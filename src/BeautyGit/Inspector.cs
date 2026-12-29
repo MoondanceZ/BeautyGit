@@ -119,12 +119,8 @@ public sealed partial class MainPage
 
     void SelectDelta(Revision r,FileDelta f,bool showDiff=false)
     {
-        var options=DiffSettings;
         long started=System.Diagnostics.Stopwatch.GetTimestamp();
-        ReadView(async (source,ct)=>{
-            var text=f.Binary?"二进制文件":await source.Patch(r.Id,f,ct);
-            return options.Parse(f.Path,text,ct);
-        },result=>{
+        ReadDiff(new(null,false,r.Id,f,repo!.IgnoreCrAtEol),result=>{
             var text=result.Source;
             performance.Record("历史文件差异",started);
             if(showDiff&&mainDiff.Full!=null)

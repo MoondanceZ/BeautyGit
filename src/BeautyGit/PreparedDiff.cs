@@ -6,8 +6,10 @@ public sealed partial class MainPage
 {
     sealed record PreparedDiff(string Source,PatchView Patch,DiffRows? Layout)
     {
-        public long EstimatedBytes=>256+6L*Source.Length+128L*(Patch.Added+Patch.Deleted)+
-            104L*Patch.Hunks.Length+24L*Patch.Changes.Length+80L*(Layout?.Replacements.Count??0);
+        public long EstimatedBytes {get;}=256+6L*Source.Length+96L*Patch.Hunks.Sum(h=>(long)h.Lines.Length)+
+            104L*Patch.Hunks.Length+24L*Patch.Changes.Length+48L*(Layout?.Rows.Capacity??0)+
+            96L*(Layout?.Replacements.Count??0);
+        public PreparedDiff NewView()=>Layout==null?this:this with{Layout=Layout.NewView()};
     }
 
     // Capture presentation options before hopping off the AwAUI thread. The
@@ -18,7 +20,7 @@ public sealed partial class MainPage
         {
             var parsed=PatchView.Parse(text,ct);
             ct.ThrowIfCancellationRequested();
-            var rows=parsed.Added+parsed.Deleted>=800||text.Length>=64*1024?
+            var rows=parsed.Added+parsed.Deleted>=96||text.Length>=16*1024?
                 new DiffRows(new(path,null),parsed,null,null,Parallel,Fonts):null;
             ct.ThrowIfCancellationRequested();
             return new(text,parsed,rows);
@@ -29,12 +31,18 @@ public sealed partial class MainPage
     async Task<PreparedDiff> PrepareWorkspaceDiff(Repository source,Change file,bool index,CancellationToken ct,bool log=true)
     {
         var options=DiffSettings;
+        var tab=ActiveSnapshot;
+        long stamp=tab?.Watch.Version??-1;
+        var key=new PreviewTarget(file,index,null,null,source.IgnoreCrAtEol);
         var started=Stopwatch.GetTimestamp();
         var result=await Task.Run(async ()=>{
             string text=await ReadPreview(source,file,index,ct,log);
             return options.Parse(file.Path,text,ct);
         },ct);
+        ct.ThrowIfCancellationRequested();
         performance.Record("工作区差异",started);
+        if(tab!=null&&tab==ActiveSnapshot&&tab.Source==source)
+            tab.RememberPreview(key,stamp,result,PreviewBudget(tabCacheBudget));
         return result;
     }
 

@@ -21,17 +21,22 @@ public sealed partial class MainPage
     // discard a bookmark, base Git state or a watcher to meet this budget.
     void TrimTabCache(long budget)
     {
-        long remaining=budget;
+        long perTab=PreviewBudget(budget);
+        var active=ActiveSnapshot;
+        active?.TrimPreviews(perTab);
+        long remaining=budget-(active?.PreviewBytes??0);
         foreach(var tab in snapshots)
         {
             string path=tab.Source.Root;
-            if(IsActiveTab(path)||Projects.Paths.Equals(path,openingTab))continue;
+            if(IsActiveTab(path))continue;
+            if(Projects.Paths.Equals(path,openingTab)){tab.TrimPreviews(perTab);continue;}
             tabViews.TryGetValue(path,out var view);
             long size=tab.DetailBytes+1024L*tab.Searches.Sum(x=>x.Rows.Length)+160L*(tab.FirstGraph?.Rows.Length??0)+
                 (view?.Content?.EstimatedBytes(tab)??0)+(tab.WarmPatch?.Prepared.EstimatedBytes??0);
+            tab.TrimPreviews(Math.Min(perTab,remaining-size));
             if(size<=remaining)
             {
-                remaining-=size;
+                remaining-=size+tab.PreviewBytes;
                 continue;
             }
             // An individual preview larger than the entire budget should

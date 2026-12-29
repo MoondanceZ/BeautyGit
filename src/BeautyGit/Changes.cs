@@ -119,6 +119,7 @@ public sealed partial class MainPage
                 c.Conflict?Icon(L.ChevronRight):Tool(index?L.Minus:L.Plus,index?"取消暂存":"暂存",()=>Stage(c,index),"stageFile"));
             row.Key=c.Path;row.AriaLabel=c.Path;
             EnableFileSelection(row,c,group.Visible,index);
+            if(!c.Conflict)PrepareOnHover(row,new(c,index,null,null,repo!.IgnoreCrAtEol));
             return row;
         }
         bool empty=files.Length==0;

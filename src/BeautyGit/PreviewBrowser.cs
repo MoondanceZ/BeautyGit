@@ -35,12 +35,29 @@ public sealed partial class MainPage
         async Task Read(CancellationToken ct)
         {
             var file=File!;
+            var files=Files!;
+            var tab=owner.ActiveSnapshot;
+            long stamp=tab?.Watch.Version??-1;
+            var key=new PreviewTarget(null,files.Stash?.Index==true,files.Pair?.Left.Id??files.Stash!.Entry.Id,
+                file,owner.repo!.IgnoreCrAtEol,files.Pair?.Right.Id,files.Stash!=null);
             var options=owner.DiffSettings;
-            var text=await Files!.Read(file,ct);
-            var prepared=await Task.Run(()=>options.Parse(file.Path,text,ct),ct);
+            var prepared=tab?.FindPreview(key,stamp);
+            if(prepared==null)
+            {
+                var text=await files.Read(file,ct);
+                prepared=await Task.Run(()=>options.Parse(file.Path,text,ct),ct);
+                ct.ThrowIfCancellationRequested();
+                if(tab!=null&&tab==owner.ActiveSnapshot)
+                    tab.RememberPreview(key,stamp,prepared,PreviewBudget(owner.tabCacheBudget));
+            }
+            else
+            {
+                owner.performance.Skipped++;
+                prepared=prepared.NewView();
+            }
             ct.ThrowIfCancellationRequested();
             owner.mainDiff.Prepared=prepared;
-            Patch=text;
+            Patch=prepared.Source;
         }
         async Task Request(Func<CancellationToken,Task> task)
         {

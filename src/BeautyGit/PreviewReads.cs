@@ -9,6 +9,7 @@ public sealed partial class MainPage
 
     void CancelPreview()
     {
+        StopHover();
         var previous=previewRead;
         previewRead=null;pendingFile=pendingDelta=null;
         if(previous!=null)_=previous.CancelAsync();
@@ -51,12 +52,8 @@ public sealed partial class MainPage
         if(file.Conflict){Run("读取冲突",()=>PreviewChange(file));return;}
         var tab=ActiveSnapshot;
         var stamp=tab?.Watch.TrackPreview(file.Path)??-1;
-        var options=DiffSettings;
         long started=System.Diagnostics.Stopwatch.GetTimestamp();
-        ReadView(async (source,ct)=>{
-            var text=await ReadPreview(source,file,index,ct);
-            return options.Parse(file.Path,text,ct);
-        },result=>{
+        ReadDiff(new(file,index,null,null,repo!.IgnoreCrAtEol),result=>{
             if(tab!=null)tab.PreviewStamp=stamp;
             picked=file;patch=result.Source;stagedSide=index;
             mainDiff.Prepared=result;

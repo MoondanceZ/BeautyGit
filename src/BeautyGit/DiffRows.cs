@@ -27,10 +27,19 @@ public sealed partial class MainPage
         public readonly string Path;
         public readonly FontPreferences Fonts;
         public readonly int NumberWidth,Digits;
-        public readonly Dictionary<int,(SourceHighlighter Old,SourceHighlighter New)> Syntax=[];
-        public readonly double[] Top;
+        public Dictionary<int,(SourceHighlighter Old,SourceHighlighter New)> Syntax {get;private set;}=[];
+        public double[] Top {get;private set;}
         public int Start,End;
-        public bool Virtual=>Rows.Count>1000;
+        public bool Virtual=>Rows.Count>96;
+        // A cached layout is an unmeasured template. Share its logical rows,
+        // but keep wrapping, scroll range and syntax checkpoints local to the view.
+        public DiffRows NewView()
+        {
+            var copy=(DiffRows)MemberwiseClone();
+            copy.Top=(double[])Top.Clone();
+            copy.Syntax=[];
+            return copy;
+        }
         public int ElementIndex(int row)=>row-Start+(Start==0?0:1);
         public int RowAt(double y)
         {
@@ -142,7 +151,7 @@ public sealed partial class MainPage
             int first=layout.RowAt(y);
             // Materialise a small overscan on the first paint. A larger
             // buffer is useful only once scrolling has actually started.
-            int overscan=first==0?16:36;
+            int overscan=first==0?12:36;
             start=Math.Max(0,first-overscan);
             double viewport=scroll.ViewportSize.Height>0?scroll.ViewportSize.Height:HostWindow!.ClientSize.Height;
             end=Math.Min(rows.Count,layout.RowAt(y+viewport)+overscan);
@@ -154,23 +163,9 @@ public sealed partial class MainPage
                     end<rows.Count&&e.Offset.Y+scroll.ViewportSize.Height>layout.Top[end-10])Invalidate();
             };
         }
-        else
-        {
-            if(jump>=0)
-            {
-                if(full!=null)full.Limit=Math.Max(full.Limit,jump+100);
-                else state.Limit=Math.Max(state.Limit,jump+100);
-            }
-            end=Math.Min(end,Math.Max(full?.Limit??state.Limit,jump+100));
-            if(end<rows.Count)GrowAtEnd(body,()=>{if(full!=null)full.Limit=end+400;else state.Limit=end+400;});
-        }
         layout.Start=start;layout.End=end;
         state.ChangeRows.Clear();
-        foreach(int index in layout.Changes)
-        {
-            if(!layout.Virtual&&index>=end)break;
-            state.ChangeRows.Add(index);
-        }
+        state.ChangeRows.AddRange(layout.Changes);
         int current=state.Current<0||state.Current>=layout.Changes.Count?-1:layout.Changes[state.Current];
         var target=state.Current<0?default:diff.Changes[state.Current];
         bool deleted=state.Version!.Deleted;

@@ -61,6 +61,10 @@ static class RefreshChecks
             var full=await repo.Load();
             check(updated.Head==full.Head&&updated.History.Select(r=>(r.Id,r.Decorations)).SequenceEqual(
                 full.History.Select(r=>(r.Id,r.Decorations))),"incremental external commit matches full reload");
+            stamp=watch.TrackPreview(name);
+            File.WriteAllText(Path.Combine(repo.Root,".git","info","attributes"),"*.cs -diff\n");
+            await Until(()=>!watch.IsPreviewCurrent(name,stamp));
+            check((await repo.Diff(new(name,' ','M'),false)).Contains("Binary files"),"local Git attributes invalidate text previews");
         }
 
         Revision R(string id,params string[] parents)=>new(id,parents,"","",DateTimeOffset.UnixEpoch,"","");

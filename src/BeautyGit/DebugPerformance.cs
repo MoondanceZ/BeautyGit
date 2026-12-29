@@ -75,6 +75,20 @@ public sealed partial class MainPage
         await wait(()=>details!=null&&singleRequest==null);
         InspectTab(1,saved,details!);
         await wait(()=>previewRead==null&&detailTab==1);
+        var savedDiff=preview;
+        var earlier=data.History[4];
+        async Task SelectFile(Revision row)
+        {
+            PickCommit(row.Id,KeyModifiers.None);
+            await wait(()=>details!=null&&singleRequest==null);
+            InspectTab(1,row,details!);
+            await wait(()=>previewRead==null&&detailTab==1);
+        }
+        await SelectFile(earlier);
+        check(preview!=savedDiff&&detailPath=="Test.cs","Same path has separate diffs at different commits");
+        int previousSkips=performance.Skipped;
+        await SelectFile(saved);
+        check(preview==savedDiff&&performance.Skipped>previousSkips,"Reopening a commit file skips Git");
         await select(2);
         tabViews[a.Source.Root].Content=null;
         a.ReleaseDetails();
@@ -120,6 +134,62 @@ public sealed partial class MainPage
         await select(0);
         await select(1);
         check(mainDiff.Layout is {Virtual:true}&&picked?.Path=="Large.cs","Warm file selection restored");
+
+        var medium=Path.Combine(tabs[1],"Medium.cs");
+        File.WriteAllLines(medium,Enumerable.Range(0,540).Select(i=>"public int Value"+i+" = "+i+";"));
+        await wait(()=>data!.Changes.Length==4&&a.Watch.Version==a.FileVersion);
+        await Frame();
+        Element Row(string path)=>walk(Root!.RootElement).First(e=>e.HasClass("changeItem")&&e.AriaLabel==path);
+        void Hover(string path)=>Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,
+            Row(path).BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,
+            TimeSpan.FromMilliseconds(Environment.TickCount64),0,0,0,false));
+        Hover("Other.cs");
+        var abandoned=hoverRead;
+        Hover("Medium.cs");
+        await wait(()=>hoverRead==null);
+        check(abandoned is {Work:null}&&picked?.Path=="Large.cs","Moving across rows cancels speculative reads without changing selection");
+        int beforeClick=performance.Skipped;
+        long warmMs=await MeasureFrame(()=>Root!.Input.DispatchClick(Row("Medium.cs")),
+            ()=>previewRead==null&&mainDiff.Layout?.Path=="Medium.cs");
+        check(performance.Skipped>beforeClick&&mainDiff.Layout is {Virtual:true,End:<200,Rows.Count:541},
+            $"Hover prepares a 540-line diff before click, first viewport {warmMs}ms");
+        var oldLayout=mainDiff.Layout;
+        Root!.Input.DispatchClick(Large());
+        await wait(()=>previewRead==null&&mainDiff.Layout?.Path=="Large.cs");
+        var mediumRow=Row("Medium.cs");
+        var revisit=await MeasureFrame(()=>Root.Input.DispatchClick(mediumRow),()=>mainDiff.Layout?.Path=="Medium.cs");
+        check(mainDiff.Layout!=oldLayout&&mainDiff.Layout!.Rows==oldLayout!.Rows&&mainDiff.Layout.Top!=oldLayout.Top,
+            $"Cached rows with independent scroll measurements, revisit {revisit}ms");
+        Root.Input.DispatchClick(Row("Other.cs"));
+        Root.Input.DispatchClick(mediumRow);
+        await Task.Delay(160);
+        check(previewRead==null&&picked?.Path=="Medium.cs","Immediate cached choice supersedes a pending file");
+
+        await Git(1,"add","--","Test.cs");
+        File.AppendAllText(file,"// worktree only\n");
+        await wait(()=>data!.Changes.Any(c=>c.Path=="Test.cs"&&c.Staged&&c.Unstaged)&&a.FileVersion==a.Watch.Version);
+        var both=data!.Changes.Single(c=>c.Path=="Test.cs");
+        async Task Side(bool staged)
+        {
+            ViewChange(both,staged);
+            await wait(()=>previewRead==null);
+            await Frame();
+        }
+        await Side(false);
+        check(patch.Contains("worktree only"),"Working tree diff includes latest save");
+        await Side(true);
+        check(!patch.Contains("worktree only")&&patch.Contains("inactive edit"),"Staged diff is isolated from working tree");
+        previousSkips=performance.Skipped;
+        await Side(false);
+        check(performance.Skipped>previousSkips&&patch.Contains("worktree only"),"Returning to the working side reuses the correct diff");
+        await Side(true);
+        var version=a.Watch.Version;
+        File.AppendAllText(file,"// edited again\n");
+        await wait(()=>a.Watch.Version>version&&a.FileVersion==a.Watch.Version);
+        await Side(false);
+        check(patch.Contains("edited again"),"A save invalidates a cached file even with unchanged status");
+        TrimTabCache(0);
+        check(a.PreviewBytes==0&&mainDiff.Source==patch,"Memory pressure releases cached patches but keeps the current view");
         foreach(var small in new[]{false,true})
         {
             if(small){HostWindow!.Resize(new Size(1080,660));await Task.Delay(300);}

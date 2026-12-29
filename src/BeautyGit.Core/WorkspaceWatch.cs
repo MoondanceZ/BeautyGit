@@ -91,7 +91,7 @@ public sealed class WorkspaceWatch : IDisposable
         }
         // Ignore transient lock files and the object database, even during large fetches.
         if(name.EndsWith(".lock",StringComparison.Ordinal))return;
-        if(name=="index")Signal(false);
+        if(name=="index"||name==Path.Combine("info","attributes"))Signal(false);
         else if(name.StartsWith("refs"+Path.DirectorySeparatorChar+"heads"+Path.DirectorySeparatorChar,StringComparison.Ordinal)||
             name.StartsWith("refs"+Path.DirectorySeparatorChar+"remotes"+Path.DirectorySeparatorChar,StringComparison.Ordinal)||
             name.StartsWith("refs"+Path.DirectorySeparatorChar+"tags"+Path.DirectorySeparatorChar,StringComparison.Ordinal))

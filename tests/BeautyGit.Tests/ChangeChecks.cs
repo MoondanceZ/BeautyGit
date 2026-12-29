@@ -39,6 +39,14 @@ static class ChangeChecks
         test(removed.Changes is [{Before:1,After:1,Added:0},{Before:6,After:5,Added:0}],
             "zero-context deletions target the next surviving line or the end of the file");
         test(PatchView.Parse("Binary files a/icon and b/icon differ").Changes.Length==0,"binary patches have no navigation targets");
+        const string mixed="diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@ 第一处\r\n-old\r\n+new\r\n@@ -6 +6,2 @@\n six\n+";
+        var raw=PatchView.Parse(mixed);
+        test(raw.Header+string.Concat(raw.Hunks.Select(h=>h.Raw))==mixed&&raw.Hunks[0].Label=="@@ -1 +1 @@ 第一处"&&
+            raw.Hunks[0].Lines[1].Text=="new"&&raw.Hunks[1].Lines[^1].Text=="","hunk offsets preserve mixed endings and empty added lines");
+        string large="@@ -0,0 +1,12000 @@\n"+string.Concat(Enumerable.Repeat("+一行\r\n",12000));
+        var whole=PatchView.Parse(large);
+        test(whole.Header==""&&whole.Hunks.Single().Raw==large&&whole.Hunks[0].Lines[^1].After==12000&&
+            whole.Changes is [{Added:12000,Deleted:0}],"large added file parses as one contiguous change without a synthetic header");
         await repo.StageHunk(change,false,source,1);
         var staged=await repo.StagedPatch();
         test(staged.Contains("+end")&&!staged.Contains("+two")&&File.ReadAllText(path)==updated,"stage only second hunk without modifying file");

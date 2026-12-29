@@ -199,6 +199,7 @@ public sealed partial class MainPage
             prefs.ShowReviewMarks?ReviewMark(r,file):null);
         node.Style=$"padding-left:{4+indent}px";
         node.Key=path;node.AriaLabel=path;
+        PrepareOnHover(node,new(null,false,r.Id,file,repo!.IgnoreCrAtEol));
         return node;
     }
 

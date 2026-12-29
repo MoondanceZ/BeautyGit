@@ -25,7 +25,7 @@ public sealed partial class MainPage
             Searches.Insert(0,(query,rows));
             while(Searches.Count>4||Searches.Sum(x=>x.Rows.Length)>5000)Searches.RemoveAt(Searches.Count-1);
         }
-        public void ReleaseDetails(){details=null;FirstGraph=null;Searches.Clear();WarmPatch=null;}
+        public void ReleaseDetails(){details=null;FirstGraph=null;Searches.Clear();WarmPatch=null;TrimPreviews(0);}
         long readAt=Environment.TickCount64;
         readonly string git=GitInstallation.Executable;
         // Only a clean, watched history can temporarily display old ref labels.
@@ -44,7 +44,7 @@ public sealed partial class MainPage
         public void AcceptSnapshot(Snapshot fresh,long start,long startMetadata)
         {
             if(Watch.RequiresFullRead(metadata))details=null;
-            FirstGraph=null;Searches.Clear();WarmPatch=null;
+            FirstGraph=null;Searches.Clear();WarmPatch=null;TrimPreviews(0);
             NetworkChanged=false;VerifyingRefs=false;
             State=fresh;
             version=start;
@@ -55,7 +55,10 @@ public sealed partial class MainPage
         public void AcceptChanges(WorkspaceStatus status,long start)
         {
             if(State.StagedVersion!=status.StagedVersion||!State.Changes.SequenceEqual(status.Changes))
+            {
+                TrimPreviews(0);
                 State=State with{Changes=status.Changes,StagedVersion=status.StagedVersion};
+            }
             version=start;
             StatusAt=Environment.TickCount64;
         }
