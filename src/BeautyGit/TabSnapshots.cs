@@ -10,7 +10,9 @@ public sealed partial class MainPage
         public readonly WorkspaceWatch Watch=watch;
         public Snapshot State {get;private set;}=state;
         public long FileVersion=>version;
-        public readonly RecentDetails Details=new();
+        RecentDetails? details;
+        public RecentDetails Details=>details??=new();
+        public void ReleaseDetails()=>details=null;
         long readAt=Environment.TickCount64;
         readonly string git=GitInstallation.Executable;
         // Age calls for a background verification, not a blocking reopen. Known
@@ -38,12 +40,14 @@ public sealed partial class MainPage
             version=start;
         }
 
-        public async Task<bool> TryReuse(CancellationToken token)
+        public async Task<bool> TryReuse(bool historyPage,CancellationToken token)
         {
             if(!CanReuseHistory)return false;
             var current=Watch.Version;
-            if(current==version)return true;
-            // An editor save or an index change alone cannot change the commit graph.
+            // An editor save cannot move a ref. History can paint from the
+            // verified graph while StartWorkspaceWatch checks the file badge.
+            // Work and conflict views still require an up-to-date file list.
+            if(current==version||historyPage)return true;
             var files=await Task.Run(()=>Source.ReadChanges(token),token);
             token.ThrowIfCancellationRequested();
             if(!CanReuseHistory||files.Any(c=>c.Conflict))return false;
@@ -52,12 +56,13 @@ public sealed partial class MainPage
         }
     }
 
-    const int MaxSnapshots=16;
+    const int MaxDetailedTabs=16;
     readonly List<TabSnapshot> snapshots=[];
     TabSnapshot? ActiveSnapshot=>snapshots.Count>0&&snapshots[0].Source==repo?snapshots[0]:null;
 
     void EvictSnapshot(string root)
     {
+        CancelTabRead(root);
         if(!tabs.Contains(root,Projects.Paths))tabViews.Remove(root);
         else if(tabViews.TryGetValue(root,out var saved))saved.Content=null;
         int i=snapshots.FindIndex(t=>Projects.Paths.Equals(t.Source.Root,root));
@@ -68,18 +73,36 @@ public sealed partial class MainPage
 
     void TrimSnapshots()
     {
+        var open=new HashSet<string>(tabs,Projects.Paths);
         foreach(var key in tabViews.Keys.ToArray())
-            if(!tabs.Contains(key,Projects.Paths))tabViews.Remove(key);
+            if(!open.Contains(key))tabViews.Remove(key);
         foreach(var item in snapshots.ToArray())
-            if(!tabs.Contains(item.Source.Root,Projects.Paths))EvictSnapshot(item.Source.Root);
-        while(snapshots.Count>MaxSnapshots)EvictSnapshot(snapshots[^1].Source.Root);
+            if(!open.Contains(item.Source.Root))EvictSnapshot(item.Source.Root);
+        if(preloading is {} pending&&!open.Contains(pending.Path))CancelTabRead(pending.Path);
+        // Keep a base snapshot for every open tab. Bound the heavier graph,
+        // file previews and commit-detail caches by recent foreground use.
+        for(int i=MaxDetailedTabs;i<snapshots.Count;i++)
+        {
+            var tab=snapshots[i];
+            tab.ReleaseDetails();
+            if(tabViews.TryGetValue(tab.Source.Root,out var view))view.Content=null;
+        }
     }
 
     async Task<TabSnapshot> LoadTab(string path,bool exactRoot)
     {
-        var hit=snapshots.Find(t=>Projects.Paths.Equals(t.Source.Root,path));
         var token=lifetime.Token;
-        if(hit!=null&&await hit.TryReuse(token))return hit;
+        if(preloading is {} pending&&Projects.Paths.Equals(path,pending.Path))
+            await pending.Ready;
+        token.ThrowIfCancellationRequested();
+        var hit=snapshots.Find(t=>Projects.Paths.Equals(t.Source.Root,path));
+        bool history=!tabViews.TryGetValue(path,out var view)||view.Content?.HistoryPage==true;
+        if(hit!=null&&await hit.TryReuse(history,token))return hit;
+        return await ReadSnapshot(path,exactRoot,false,token);
+    }
+
+    async Task<TabSnapshot> ReadSnapshot(string path,bool exactRoot,bool preload,CancellationToken token)
+    {
         var loaded=await Task.Run(async ()=>{
             var next=await Repository.Open(path,token);
             if(exactRoot&&!Projects.Paths.Equals(next.Root,path))
@@ -89,7 +112,9 @@ public sealed partial class MainPage
             try
             {
                 long version=watch.Version,metadata=watch.MetadataVersion;
-                return new TabSnapshot(next,watch,await next.Load(token),version,metadata);
+                var state=preload?await next.Preload(token):await next.Load(token);
+                token.ThrowIfCancellationRequested();
+                return new TabSnapshot(next,watch,state,version,metadata);
             }
             catch{watch.Dispose();throw;}
         },token);

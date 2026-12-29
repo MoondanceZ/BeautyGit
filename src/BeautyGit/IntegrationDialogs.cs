@@ -25,7 +25,7 @@ public sealed partial class MainPage
             return Box("form opForm",
                 Box("column planRefs",FlowRef("合并来源",branch,plan.Tip,remote),FlowRef("当前分支",s.Branch,plan.Head)),
                 Box("line",T($"传入 {plan.Incoming} 个提交","strong small"),T($"当前独有 {plan.LocalCount} 个","small muted"),Gap(),
-                    plan.Incoming==0?null:Btn("检测冲突",()=>Run("检测冲突",async()=>conflicts=await repo.CheckMerge(plan,lifetime.Token)),L.Search,"flat accent testMerge")),
+                    plan.Incoming==0?null:DialogTask("检测冲突",async()=>conflicts=await repo.CheckMerge(plan,lifetime.Token),L.Search,"flat accent testMerge")),
                 conflicts==null?null:conflicts.Length==0?T("未发现提交间的文件冲突。","small accent"):
                     Box("column conflictForecast",T($"预计有 {conflicts.Length} 个冲突文件","small error"),
                         ListBox("column scroll conflictPaths",conflicts.Select(n=>T(n,"small wrap")))),

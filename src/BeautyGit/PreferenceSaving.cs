@@ -51,9 +51,12 @@ public sealed partial class MainPage
         apiKey=sessionKey;
         if(imagesChanged)ResetPhotos();
         // Repository watchers cannot see a global config change outside the repository.
-        if(globalChanged)
+        if(globalChanged||pathChanged)
+        {
+            if(preloading is {} activeRead)_=activeRead.Stop.CancelAsync();
             foreach(var tab in snapshots.ToArray())
                 if(home||tab.Source!=repo)EvictSnapshot(tab.Source.Root);
+        }
         if(repo!=null)repo.IgnoreCrAtEol=prefs.IgnoreCrAtEol;
         if(timerChanged)ResetFetchTimer();
         Dismiss();

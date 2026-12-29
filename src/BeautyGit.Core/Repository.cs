@@ -17,8 +17,10 @@ public sealed partial class Repository
     // Only display commands use this option. Exports, staging and generated commit input require exact bytes.
     string[] PreviewFlags=>IgnoreCrAtEol?["--ignore-cr-at-eol"]:[];
     readonly string gitDirectory;
-    private Repository(string root,string? metadata=null)
+    readonly bool preload;
+    private Repository(string root,string? metadata=null,bool preload=false)
     {
+        this.preload=preload;
         Root=root;
         gitDirectory=metadata??Path.Combine(root,".git");
     }
@@ -54,8 +56,8 @@ public sealed partial class Repository
         long started=Stopwatch.GetTimestamp();
         var r = await Runner.Run(Root, GitInstallation.Executable, ["--no-pager",..paths,"-c","core.quotepath=false","-c","color.ui=false",..args],stdin,ct,300,
             keepCommitMessage:args is ["rebase","--continue"] or ["rebase","--skip"]||todo!=null,rebaseTodoFile:todo,indexFile:indexFile,
-            invariantOutput:args is ["push","--porcelain",..],background:background,
-            localOnly:background&&args[0]=="show");
+            invariantOutput:args is ["push","--porcelain",..],background:preload||background,
+            localOnly:preload||background&&args[0]=="show");
         if(log&&(CommandLogged!=null||Record!=null))
         {
             var elapsed=Stopwatch.GetElapsedTime(started);
@@ -79,6 +81,11 @@ public sealed partial class Repository
 
     public async Task<Change[]> ReadChanges(CancellationToken ct=default,bool log=true)=>
         ParseStatus((await Run(["status","--porcelain=v1","-z","--untracked-files=all"],ct:ct,log:log)).Require());
+
+    // Use a separate command context so speculative reads never prompt for
+    // credentials, fetch missing objects or change how foreground commands run.
+    public Task<Snapshot> Preload(CancellationToken ct)=>
+        new Repository(Root,gitDirectory,preload:true).Load(ct);
 
     public Task<Snapshot> Load()=>Load(CancellationToken.None);
 

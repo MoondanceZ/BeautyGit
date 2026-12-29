@@ -44,6 +44,7 @@ public sealed partial class MainPage
     sealed class TabContent(MainPage p,TabSnapshot tab)
     {
         public readonly long Version=tab.FileVersion;
+        public readonly bool HistoryPage=p.page=="history";
         public readonly bool IgnoreCr=p.repo!.IgnoreCrAtEol;
         public readonly Revision[]? Rows=p.data!.History.Length<=5000?p.data.History:null;
         public readonly GraphLayout? Graph=p.data!.History==p.rendered&&p.rendered.Length<=5000?

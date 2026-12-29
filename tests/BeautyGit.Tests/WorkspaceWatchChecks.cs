@@ -38,7 +38,22 @@ static class WorkspaceWatchChecks
         File.WriteAllText(repo.WorkPath("new.txt"),"new");
         changes=await repo.ReadChanges();
         test(changes.Length==2&&changes.Any(x=>x.Staged&&x.Unstaged)&&changes.Any(x=>x.Index=='?'),"mixed status and untracked entries respect ignore rules");
-        test(Enumerable.SequenceEqual(changes,(await repo.Load()).Changes),"live status agrees with full refresh");
+        var fresh=await repo.Load();
+        test(Enumerable.SequenceEqual(changes,fresh.Changes),"live status agrees with full refresh");
+        int logged=0;
+        void Record(GitCommandEntry entry)=>Interlocked.Increment(ref logged);
+        repo.CommandLogged+=Record;
+        var warm=await repo.Preload(default);
+        test(warm.Head==fresh.Head&&warm.Branch==fresh.Branch&&warm.Changes.SequenceEqual(changes)&&
+            warm.History.Select(r=>r.Id).SequenceEqual(fresh.History.Select(r=>r.Id))&&logged==0,
+            "a local tab preload returns working state and history without foreground log entries");
+        bool cancelled=false;
+        try{await repo.Preload(new CancellationToken(true));}
+        catch(OperationCanceledException){cancelled=true;}
+        test(cancelled&&logged==0,"cancel a tab preload without affecting active commands");
+        await repo.ReadChanges();
+        repo.CommandLogged-=Record;
+        test(logged==1,"foreground command logging survives a preload");
         await Task.Delay(200);
         start=monitor.Version;
         File.Move(repo.WorkPath("new.txt"),repo.WorkPath("moved.txt"));

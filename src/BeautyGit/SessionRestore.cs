@@ -52,6 +52,11 @@ public sealed partial class MainPage
             }
             if(!available.Paths.SequenceEqual(previous.Paths??[],Projects.Paths)||available.Active!=null)Save();
         }
-        finally{restoringTabs=false;}
+        finally
+        {
+            restoringTabs=false;
+            if(IsMounted&&!lifetime.IsCancellationRequested)
+                Root!.RequestAfterLayout(ScanRecentRepositories);
+        }
     }
 }

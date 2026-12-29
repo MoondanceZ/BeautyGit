@@ -4,7 +4,7 @@ public sealed partial class MainPage
 {
     enum CloseScope { Single, Others, Right }
     readonly HashSet<string> pinnedTabs=new(Projects.Paths);
-    string? tabMenuPath;
+    string? tabMenuPath,openingTab;
     static readonly SvgDocument CloseOtherTabsIcon=BranchIcon("M4 8V5a2 2 0 0 1 2-2h11M2 12a2 2 0 0 1 2-2h5v11H4a2 2 0 0 1-2-2zM13 9l8 8m0-8-8 8");
     static readonly SvgDocument CloseRightTabsIcon=BranchIcon("M9 4v16M14 9l6 6m0-6-6 6M5 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1");
 
@@ -34,14 +34,19 @@ public sealed partial class MainPage
         void Select()
         {
             if(IsActiveTab(path)){if(InPreferences)Dismiss();return;}
-            Run("正在切换仓库",()=>Open(path));
+            Run("正在切换仓库",async()=>{
+                openingTab=path;
+                try{await Open(path);}
+                finally{openingTab=null;}
+            });
         }
         bool pinned=pinnedTabs.Contains(path);
         var action=pinned?Hit("clear tabPin",()=>ToggleTabPin(path),Icon(L.Pin,13)):
             Hit("clear tabClose",()=>CloseTab(path),Icon(L.X,13));
         action.AriaLabel=(pinned?"取消固定 ":"关闭 ")+name;
         var tab=Hit("tab repoTab"+(pinned?" pinnedTab":"")+(active?" current":"")+(Projects.Paths.Equals(tabMenuPath,path)?" menuAnchor":""),Select,
-            Logo(tech.Icon,16),Hint(name+"\n"+path,T(name,"medium tabCaption")),action);
+            Projects.Paths.Equals(openingTab,path)?Icon(L.LoaderCircle,16,"actionRing openingTab accent"):Logo(tech.Icon,16),
+            Hint(name+"\n"+path,T(name,"medium tabCaption")),action);
         tab.Key=path;
         tab.AriaLabel=path;
         AttachActions(tab,items=>TabActions(items,path));

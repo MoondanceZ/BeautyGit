@@ -111,7 +111,7 @@ public sealed partial class MainPage
         string filter="";
         async Task Restore(string[] names)=>await WithRefresh(()=>repo.SetAssumed(names,false,lifetime.Token));
         Node Item(string path)=>Box("line workName",FileIcon(path),T(path,"small wrap grow"),
-            Btn("恢复检测",()=>Run("恢复检测",async()=>{await Restore([path]);Dismiss();}),null,"flat accent restoreOne"));
+            DialogTask("恢复检测",async()=>{await Restore([path]);Dismiss();},null,"flat accent restoreOne",path));
         if(files.Length==0){Show("已忽略的跟踪文件",()=>T("当前没有暂停检测的跟踪文件。","small muted"));return;}
         Show("已忽略的跟踪文件",()=>Box("form",
             Search("查找文件",filter,v=>Update(()=>filter=v),"assumedSearch"),

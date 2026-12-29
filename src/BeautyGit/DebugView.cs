@@ -16,6 +16,14 @@ public sealed partial class MainPage
         if(Environment.GetEnvironmentVariable("BEAUTYGIT_CAPTURE") is not {Length:>0} output)return;
         try
         {
+            if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_WARM_TABS") is string warmTest&&
+                warmTest is "click" or "close" or "queue" or "many" or "loading" or "after" or "profile" or "bad"&&
+                Projects.Paths.Equals(Path.GetFullPath(output),Path.GetFullPath(".work/tabwarm22/lab"))&&
+                Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json")))
+            {
+                await CheckWarmTabs(output,warmTest,Walk,Capture);
+                return;
+            }
             await Task.Delay(1400);
             for(int i=0;i<120 && (busy!=""||summaries.Count<prefs.Recent.Count);i++)await Task.Delay(75);
             async Task Capture(string name)

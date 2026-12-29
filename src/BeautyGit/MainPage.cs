@@ -46,9 +46,7 @@ public sealed partial class MainPage : Component
             restoringTabs=true;
             Run("正在打开仓库",RestoreTabs);
         }
-        string? startup=Program.StartPath??prefs.Session?.Active;
-        foreach(var path in prefs.Recent.ToArray())
-            if(!Projects.Paths.Equals(path,startup))_=Scan(path);
+        else ScanRecentRepositories();
 #if DEBUG
         _=Preview();
 #endif
@@ -106,18 +104,19 @@ public sealed partial class MainPage : Component
     {
         edit();if(save)Save();Invalidate();
     }
-    async void Run(string message,Func<Task> action)
+    object? busyButton;
+    async void Run(string message,Func<Task> action,object? button=null)
     {
         if(busy!="")return;
         if(remoteFetch!=null)_=remoteFetch.CancelAsync();
         if(branchLookup!=null)_=branchLookup.CancelAsync();
         using var finished=new CancellationTokenSource();
         _=DelayedProgress(finished.Token);
-        busy=message;notice="";error=null;Invalidate();
+        busy=message;busyButton=button;notice="";error=null;Invalidate();
         try{await action();}
         catch(OperationCanceledException){notice="已取消";}
         catch(Exception e){error=e.Message;}
-        finally{finished.Cancel();busy="";showProgress=false;if(IsMounted)Invalidate();}
+        finally{finished.Cancel();busy="";busyButton=null;showProgress=false;if(IsMounted)Invalidate();}
     }
     async Task DelayedProgress(CancellationToken ct)
     {
@@ -144,7 +143,7 @@ public sealed partial class MainPage : Component
     void Apply()
     {
         if(confirm is not {} ok||canConfirm?.Invoke()==false)return;
-        Run("处理中",async()=>{await ok();if(confirm==ok)Dismiss();});
+        Run(PendingCaption(accept),async()=>{await ok();if(confirm==ok)Dismiss();},ok);
     }
     void Home(ProjectGroup? group=null,bool other=false)
     {
@@ -251,14 +250,45 @@ public sealed partial class MainPage : Component
         return status;
     }
 
+    static string PendingCaption(string caption)=>caption switch
+    {
+        "确认丢弃"=>"正在丢弃",
+        "开始变基"=>"正在变基",
+        "确认删除" or "强制删除"=>"正在删除",
+        "选择文件夹"=>"正在选择",
+        "恢复检测" or "全部恢复检测"=>"正在恢复检测",
+        _=>"正在"+caption
+    };
+
+    // Both states use the progress label's natural width, including the
+    // spinner. This keeps the button still even at custom font sizes.
+    Div ActionButton(string caption,Action click,string css,object key,SvgDocument? icon=null,bool disabled=false)
+    {
+        bool loading=Equals(busyButton,key);
+        var progress=PendingCaption(caption);
+        var button=Hit("btn actionButton "+css+(loading?" pendingAction":""),
+            click,Box("line "+(loading?"actionSpinner":"actionSizer"),
+                loading?Icon(L.LoaderCircle,14,"actionRing"):Box("ringSpace"),T(progress,"actionText")),
+            loading?null:Box("line buttonCaption",icon==null?null:Icon(icon,16),T(caption)));
+        button.AriaLabel=loading?progress:caption;
+        button.AriaDisabled=disabled||busy!="";
+        return button;
+    }
+
+    Div DialogTask(string caption,Func<Task> action,SvgDocument? icon,string css,string? id=null)
+    {
+        string key=id??caption;
+        return ActionButton(caption,()=>Run(PendingCaption(caption),action,key),css,key,icon);
+    }
+
     Node Overlay()
     {
         if(title=="比较分支")return Box("veil",dialog!());
         bool destructive=accept.StartsWith("删除")||accept.StartsWith("强制删除")||accept is "安全强推" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存";
         bool blocked=busy!=""||canConfirm?.Invoke()==false;
-        var primary=confirm==null?null:Hit("btn "+(blocked?"inactive blockedAction":
-            destructive?"destructive applyDialog":"primary applyDialog"),Apply,T(accept));
-        if(primary!=null)primary.AriaDisabled=blocked;
+        var primary=confirm==null?null:ActionButton(accept,Apply,
+            blocked&&!Equals(busyButton,confirm)?"inactive blockedAction":
+            (destructive?"destructive":"primary")+(blocked?" blockedAction":" applyDialog"),confirm,disabled:blocked);
         string css=title switch{
             CommandLogTitle=>"modal commandDialog",
             "管理项目" or "新建项目"=>"modal projectDialog",

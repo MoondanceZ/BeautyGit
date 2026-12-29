@@ -100,10 +100,10 @@ public sealed partial class MainPage
         Show(clone?"克隆仓库":"新建仓库",()=>Box("form",
             clone?Field("仓库地址",Txt("https://…",url,s=>url=s,"url")):null,
             Field("目标文件夹",Box("line",Txt("输入完整的本地目录",path,s=>path=s,"path"),
-                Btn("选择文件夹",()=>Run("选择文件夹",async()=>{
+                DialogTask("选择文件夹",async()=>{
                     var folder=await Platform.Files.OpenFolderAsync(new FilePickerOptions{Title="选择目标文件夹"});
                     if(folder?.Path!=null)path=folder.Path;
-                }),L.FolderOpen,"outline browseDestination"))),T("请选择或输入目标仓库本身所在的目录。","muted small")),
+                },L.FolderOpen,"outline browseDestination"))),T("请选择或输入目标仓库本身所在的目录。","muted small")),
             clone?"克隆":"创建",async()=>{
                 if(string.IsNullOrWhiteSpace(path))throw new ArgumentException("请输入本地路径。");
                 var r=clone?await Repository.Clone(url,path,lifetime.Token):await Repository.Init(path);
