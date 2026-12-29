@@ -3,8 +3,20 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     enum ToastKind { Success, Error, Warning, Info }
-    sealed record Toast(ToastKind Kind,string Message,string? Details);
-    Toast? toast;
+    sealed record Toast(ToastKind Kind,string Message,string? Details)
+    {
+        public int Remaining=Kind switch{
+            ToastKind.Success=>2400,ToastKind.Info=>3000,ToastKind.Warning=>4200,_=>5000};
+        public long Started;
+        public CancellationTokenSource? Timer;
+        public bool Fading;
+    }
+    readonly Ref<Element> toastFrame=new();
+    Toast? toast
+    {
+        get;
+        set{field?.Timer?.Cancel();field=value;}
+    }
 
     void NotifyError(string message)
     {
@@ -17,19 +29,38 @@ public sealed partial class MainPage
     void Notify(ToastKind kind,string message,string? details=null)
     {
         if(!IsMounted)return;
+        // Replacing a hovered notification may reuse its element without another pointer enter.
+        bool hovered=toastFrame.Current?.States.HasFlag(PseudoStates.Hover)==true;
         toast=new(kind,message,details);
         Invalidate();
-        _=ExpireToast(toast);
+        if(!hovered)_=ExpireToast(toast);
+    }
+
+    void PauseToast(Toast item)
+    {
+        if(!ReferenceEquals(item,toast)||item.Timer==null)return;
+        item.Remaining=(int)Math.Max(0,item.Remaining-(Environment.TickCount64-item.Started));
+        item.Timer.Cancel();
+        item.Timer=null;
+        if(item.Fading)Update(()=>item.Fading=false);
     }
 
     async Task ExpireToast(Toast item)
     {
-        int duration=item.Kind switch{
-            ToastKind.Success=>2400,ToastKind.Info=>3000,ToastKind.Warning=>4200,_=>5000};
-        try{await Task.Delay(duration,lifetime.Token);}
-        catch(OperationCanceledException){return;}
-        // Repeating the same action still gives the latest notification its full duration.
-        if(IsMounted&&ReferenceEquals(toast,item))Update(()=>toast=null);
+        if(!ReferenceEquals(item,toast)||item.Timer!=null)return;
+        using var timer=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        item.Timer=timer;
+        item.Started=Environment.TickCount64;
+        try
+        {
+            const int fade=140;
+            await Task.Delay(Math.Max(0,item.Remaining-fade),timer.Token);
+            if(timer.IsCancellationRequested)return;
+            Update(()=>item.Fading=true);
+            await Task.Delay(fade,timer.Token);
+            if(!timer.IsCancellationRequested)Update(()=>toast=null);
+        }
+        catch(OperationCanceledException) when(timer.IsCancellationRequested){}
     }
 
     Node? Notification()
@@ -40,12 +71,23 @@ public sealed partial class MainPage
             dialogFrame.Current?.Focus();
         }),Icon(L.X,14));
         close.AriaLabel="关闭提示";
+        void PauseOnHover(ElementNode node)
+        {
+            node.OnPointerEnter=_=>PauseToast(item);
+            node.OnPointerLeave=e=>_=ExpireToast(item);
+        }
         Node message=T(item.Message,"medium toastText wrap");
         if(item.Details is {} details)
+        {
+            var content=T(details,"toastDetails");
+            PauseOnHover(content);
             message=new AwAUI.Controls.ToolTip{
-                Content=T(details,"toastDetails"),ShowDelay=400,Side=AwAUI.Controls.Primitives.Side.Bottom,
+                Content=content,ShowDelay=400,Side=AwAUI.Controls.Primitives.Side.Bottom,
                 SideOffset=12,Children=[message]};
-        var view=Box("line toast toast"+item.Kind,message,close);
+        }
+        var view=Box("line toast toast"+item.Kind+(item.Fading?" fading":""),message,close);
+        view.Ref=toastFrame;
+        PauseOnHover(view);
         view.Role=item.Kind is ToastKind.Error or ToastKind.Warning?Role.Alert:Role.Status;
         view.AriaLabel=item.Message;
         return view;

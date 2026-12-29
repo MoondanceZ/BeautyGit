@@ -36,6 +36,9 @@ public sealed partial class MainPage
                 Math.Abs(box.Top-Find("top").BoundingRect.Bottom-7)<1&&
                 view.Children.Count==2&&Find("toastText").BoundingRect.Right<=Find("closeToast").BoundingRect.Left;
         }
+        void Hover(string cls)=>Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,
+            Find(cls).BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,
+            TimeSpan.FromMilliseconds(Environment.TickCount64),0,0,0,false));
         void Type(string value,int index=0,string cls="edit")
         {
             var panel=walk(Find("prefsContent")).ToList();
@@ -155,12 +158,22 @@ public sealed partial class MainPage
             "跨页保存后保留当前页，清除未保存标记并提示成功");
         await capture("toast-success");
         Check(CenteredBelowTabs(),"常规窗口在标签栏下方居中显示提示文字和关闭按钮");
+        await Task.Delay(380);
+        Hover("toastText");await Task.Delay(1700);
+        Hover("closeToast");await Task.Delay(1000);
+        Check(SavedOn(0)&&CenteredBelowTabs(),"鼠标停在提示文字或关闭按钮上时暂停计时");
+        Hover("prefsTab4");await Task.Delay(300);
+        Check(SavedOn(0),"移开鼠标后提示仍有剩余显示时间");
+        await Task.Delay(1600);
+        Check(toast==null,"移开后只用完剩余时间，不从头计时");
         await Tap("savePrefs");
         Check(InPreferences&&toast?.Kind==ToastKind.Info&&walk(Root!.RootElement).Count(e=>e.HasClass("toast"))==1,
             "无改动再次保存只显示一条信息");
         await capture("toast-info");
         Check(CenteredBelowTabs(),"普通信息与成功提示使用相同位置和布局");
+        Hover("closeToast");
         await Tap("closeToast");
+        Hover("prefsTab4");
         Check(InPreferences&&toast==null,"手动关闭提示不退出偏好设置");
         await Tap("prefsTab4");await Tap("pullFF");await Tap("pullMerge");
         Check(!walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged")),"改回原值后清除未保存标记");
