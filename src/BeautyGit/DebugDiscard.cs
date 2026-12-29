@@ -89,13 +89,29 @@ public sealed partial class MainPage
         await CheckSize(false);
         await Escape();
         Check(dialog==null&&File.ReadAllText(file)==edited,"Escape preserves changes");
+        var bodyBefore=Find("body")!.BoundingRect;
+        var footerBefore=Find("foot")!.BoundingRect;
         await OpenReview();
         File.AppendAllText(file,"// new edit");
         Tap("applyDialog");await Idle();
         Check(dialog==null&&error?.Contains("变化")==true&&patch.Contains("new edit")&&File.ReadAllText(file)==edited+"// new edit",
             "Stale approval dismissed, latest diff visible with no overwritten content");
+        void CheckToast()
+        {
+            Check(Find("alert")==null&&Find("toast",1)==null&&Find("toastError")?.AriaLabel==error&&
+                Find("toastError")!.BoundingRect.Top>=Find("top")!.BoundingRect.Bottom,
+                "One global error shows the exact reason without covering tabs");
+        }
+        CheckToast();
+        Check(Find("body")!.BoundingRect==bodyBefore&&Find("foot")!.BoundingRect==footerBefore,
+            "An error leaves the workspace and footer in place");
         await capture("updated");
         HostWindow!.Resize(new Size(1080,660));await Idle();
+        CheckToast();
+        await capture("compact-updated");
+        var compactBody=Find("body")!.BoundingRect;
+        Tap("closeToast");await Idle();
+        Check(Find("toast")==null&&Find("body")!.BoundingRect==compactBody,"Closing the error does not move the workspace");
         edited=File.ReadAllText(file);
         await OpenReview();
         await CheckSize(true);

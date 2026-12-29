@@ -49,7 +49,9 @@ public sealed partial class MainPage
         catch(Exception ex) when(ex is IOException or InvalidOperationException or UnauthorizedAccessException or
             TimeoutException or System.ComponentModel.Win32Exception)
         {
-            if(Ready())Update(()=>notice="定时抓取失败，请手动抓取查看详情");
+            if(!Ready())return;
+            notice="";
+            Notify(ToastKind.Error,"定时抓取失败，请手动抓取查看详情");
         }
         finally{if(remoteFetch==request)remoteFetch=null;}
     }

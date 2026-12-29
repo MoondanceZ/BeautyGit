@@ -17,7 +17,7 @@ public sealed partial class MainPage : Component
         set
         {
             field=value;
-            if(value!=null&&dialog!=null&&!InPreferences)NotifyError(value);
+            if(value!=null&&IsMounted)NotifyError(value);
         }
     }
     string notice="", busy="", title="", accept="";
@@ -49,12 +49,15 @@ public sealed partial class MainPage : Component
         HostWindow!.Host!.EnableSynchronizationContext();
         Root!.LayoutCompleted+=LayoutTabs;
         Root.LayoutCompleted+=MeasureDialog;
+        // The constructor can fail to read settings before notifications can render.
+        var startupError=error;
         if(Program.StartPath!=null||prefs.Session?.Paths is {Length:>0})
         {
             restoringSession=true;
             Run("正在恢复标签页",RestoreTabs);
         }
         else ScanRecentRepositories();
+        if(startupError!=null)NotifyError(startupError);
 #if DEBUG
         _=Preview();
 #endif
@@ -125,11 +128,7 @@ public sealed partial class MainPage : Component
         busy=message;busyButton=button;notice="";error=null;Invalidate();
         try{await action();}
         catch(OperationCanceledException){Notify(ToastKind.Info,"已取消");}
-        catch(Exception e)
-        {
-            error=e.Message;
-            if(dialog==null)Notify(ToastKind.Error,"操作失败，请查看下方详情");
-        }
+        catch(Exception e){error=e.Message;}
         finally{finished.Cancel();busy="";busyButton=null;showProgress=false;if(IsMounted)Invalidate();}
     }
     async Task DelayedProgress(CancellationToken ct)
@@ -352,7 +351,6 @@ public sealed partial class MainPage : Component
         var main=Box("frame",Header(),!home&&merge==null?data!.Rebase is {} rebase?RebaseBar(rebase):Bar():null,
             InPreferences?Box("body",!home&&merge==null?RepositorySidebar():null,Box("prefsSurface grow",dialog!())):
                 restoringTabs&&home?Box("body"):Box("body",home?HomeView():merge!=null?MergeView():RepositoryView(),RailVisible?Rail():null),
-            error!=null&&dialog==null?Box("alert",T(Shorten(error,400),"error grow wrap"),Tool(L.X,"关闭",()=>Update(()=>error=null))):null,
             Footer(),dialog!=null&&!InPreferences?Overlay():null,MenuVisible?ContextPopup():null,Notification());
         if(HostWindow?.IsMaximized!=true)
         {

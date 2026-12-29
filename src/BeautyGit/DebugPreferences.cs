@@ -56,7 +56,8 @@ public sealed partial class MainPage
             catch(Exception) when(error?.Contains(reason)==true){}
             await Task.Delay(150);
             Check(InPreferences&&error?.Contains(reason)==true&&Find("prefsTab"+tab).HasClass("navHere")&&
-                toast is {Kind:ToastKind.Error,Message:"保存失败"}&&walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged")),
+                toast?.Kind==ToastKind.Error&&toast.Message.Contains(reason)&&
+                !walk(Find("prefsActions")).Any(e=>e.HasClass("error"))&&walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged")),
                 "校验失败保留草稿并显示对应页面 · "+reason);
         }
         if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_AVATARS")=="1")
@@ -269,9 +270,9 @@ public sealed partial class MainPage
             Environment.SetEnvironmentVariable("GIT_CONFIG_COUNT","invalid");
             await Tap("savePrefs");
         }
-        catch(Exception) when(error?.Contains("仓库刷新失败")==true){}
         finally{Environment.SetEnvironmentVariable("GIT_CONFIG_COUNT",count);}
-        Check(InPreferences&&!Disk().IgnoreCrAtEol&&toast?.Kind==ToastKind.Warning&&WindowCentered()&&
+        Check(InPreferences&&!Disk().IgnoreCrAtEol&&toast?.Kind==ToastKind.Warning&&
+            toast.Details?.Contains("仓库刷新失败")==true&&WindowCentered()&&
             !walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged")),"设置已保存但刷新失败时显示警告，保留已保存的值");
         await capture("toast-warning");
         await Tap("ignoreCr");await Tap("savePrefs");

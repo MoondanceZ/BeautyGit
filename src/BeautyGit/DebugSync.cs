@@ -112,6 +112,14 @@ public sealed partial class MainPage
         nextRemoteFetch=0;
         for(int i=0;i<400&&data.Behind==0;i++)await Task.Delay(70);
         Check(data.Behind==1&&data.Head==initial&&commit=="添加筛选按钮","定时抓取更新距离且保留当前分支和草稿");
+        await Git("remote","set-url","origin",Path.Combine(output,"missing.git"));
+        try
+        {
+            await FetchWhileIdle(repo!,lifetime.Token);
+            Check(toast is {Kind:ToastKind.Error,Message:"定时抓取失败，请手动抓取查看详情"}&&notice=="",
+                "定时抓取失败在顶部提示并清除旧的抓取状态");
+        }
+        finally{await Git("remote","set-url","origin",bare);}
         await StageFile("search.cs","// filter");
         page="work";await Refresh();Invalidate();await Task.Delay(280);
         await Tap("pushBtn");await Tap("applyDialog");
@@ -181,10 +189,9 @@ public sealed partial class MainPage
         await StageFile("app.cs","// local");
         await client.Commit("调整本地配置");await Refresh();
         PushCurrent();await Task.Delay(250);
-        try{await Tap("applyDialog");}
-        catch(Exception) when(error?.Contains("变基遇到冲突")==true){}
+        await Tap("applyDialog");
         Check(dialog==null&&InWork&&data.Rebase!=null&&data.Changes.Any(c=>c.Conflict)&&toast?.Kind==ToastKind.Warning&&
-            await Git("--git-dir",bare,"rev-parse","main")==conflicting,"冲突时显示工作区并保留远程提交");
+            toast.Details?.Contains("变基遇到冲突")==true&&await Git("--git-dir",bare,"rev-parse","main")==conflicting,"冲突时显示工作区并保留远程提交");
         await capture("sync-conflict");
         await client.ResumeRebase(data.Rebase!,RebaseAction.Abort);
     }

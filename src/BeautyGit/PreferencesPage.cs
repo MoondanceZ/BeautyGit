@@ -120,7 +120,6 @@ public sealed partial class MainPage
             catch(Exception ex) when(ex is not OperationCanceledException)
             {
                 if(InPreferences&&ex is not IOException)Edit(()=>section=tab);
-                Notify(ToastKind.Error,"保存失败");
                 throw;
             }
             // Keep the current page and selection while adopting the normalized values.
@@ -134,11 +133,7 @@ public sealed partial class MainPage
             draft=new TemplateDraft(form);
             draft.Select(selected);
             if(warning==null)Notify(ToastKind.Success,"保存成功");
-            else
-            {
-                error=warning;
-                Notify(ToastKind.Warning,"设置已保存，但仓库刷新失败");
-            }
+            else Notify(ToastKind.Warning,"设置已保存，但仓库刷新失败",warning);
         });
         void ChangeSource(Action change)=>Change(()=>{
             change();availableModels=[];modelListOpen=filterModels=false;
@@ -251,8 +246,7 @@ public sealed partial class MainPage
                 Box("line",T(labels[section],"prefTitle"),Gap(),Tool(L.X,"关闭设置",Dismiss,"closePrefs")),
                 content,
                 Box("line prefsActions",
-                    error==null?T(dirty?"有未保存的更改":"修改后可统一保存","small muted grow"):
-                        T(Shorten(error,125),"error small wrap grow"),
+                    T(dirty?"有未保存的更改":"修改后可统一保存","small muted grow"),
                     Btn("取消",Dismiss,null,"outline cancelPrefs"),
                     Btn(busy=="保存设置"?"保存中…":"保存设置",SaveAll,L.Check,"primary savePrefs"))));
             view.OnKeyDownCapture=e=>{

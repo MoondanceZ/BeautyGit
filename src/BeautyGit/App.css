@@ -8,7 +8,7 @@
 .frame div { box-sizing:border-box;display:flex;min-width:0;min-height:0;flex-shrink:0; }
 .frame text {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:22px}
 .grow {flex:1;min-height:0;min-width:0;}
-.line,.top,.word,.tab,.tabs,.foot,.bar,.branchBtn,.nav,.branchRow,.rev,.sectionTitle,.file,.mergeLine,.mergeSide,.homeNav,.homeTab,.tableHead,.repoLine,.railTitle,.groupHead,.repoRow,.twig,.choice,.find,.alert {
+.line,.top,.word,.tab,.tabs,.foot,.bar,.branchBtn,.nav,.branchRow,.rev,.sectionTitle,.file,.mergeLine,.mergeSide,.homeNav,.homeTab,.tableHead,.repoLine,.railTitle,.groupHead,.repoRow,.twig,.choice,.find {
     flex-direction:row;align-items:center;gap:8px;
 }
 .column,.home,.rail,.groupList,.group,.names,.empty,.scroll,.stack,.sidebar,.workFiles,.inspector,.doc,.composer,.modal,.modalBody,.field,.form,.picker {flex-direction:column}
@@ -192,7 +192,6 @@
 .picker .btn {justify-content:flex-start;padding:5px 10px;gap:10px}
 .picker .wrap {white-space:pre-wrap;overflow-wrap:anywhere;line-height:20px}
 .choice {height:35px;padding:0 7px;gap:10px;border-radius:7px}
-.alert {padding:6px 15px;background-color:#fff5f5}
 .stackSummary,.langList {flex-direction:column;gap:12px}
 .stackSummary {border:1px solid var(--line);border-radius:9px;padding:14px}
 .langList {max-height:152px;overflow-y:auto}

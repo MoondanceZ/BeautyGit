@@ -124,7 +124,9 @@ public sealed partial class MainPage
             if(ignored>0)messages.Add($"已跳过 {ignored} 项");
             if(imported.Count>0||drop.Repositories.Length>1)Save();
             foreach(var path in refresh)_=Scan(path);
-            notice=string.Join(" · ",messages);
+            var summary=string.Join(" · ",messages);
+            if(unreadable==0&&ignored==0)notice=summary;
+            else if(error==null)Notify(ToastKind.Warning,summary);
         }
     }
 }

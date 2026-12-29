@@ -380,7 +380,9 @@ public sealed partial class MainPage
                         tabs.Add(missing);Invalidate();await Idle();
                         await Menu(1);Key(PhysicalKey.KeyE,KeyModifiers.Control);
                         await Task.Delay(250);
-                        Check(error?.Contains(missing)==true&&!MenuVisible&&IsActiveTab(second),"Ctrl+E checks target folder");
+                        Check(error?.Contains(missing)==true&&!MenuVisible&&IsActiveTab(second)&&
+                            toast?.Kind==ToastKind.Error&&toast.Message.StartsWith("找不到仓库目录")&&
+                            (toast.Details??toast.Message)==error&&Names("alert").Length==0,"Ctrl+E reports the missing folder at the top");
                         error=null;Invalidate();await Idle();
                         await Menu(1);Tap("cmd-closeOthers");await Task.Delay(250);
                         while(busy!=""||tabRead!=null)await Task.Delay(50);
@@ -1173,6 +1175,9 @@ public sealed partial class MainPage
                     await Capture("tabs");
                     await Drop(Drag(folder,group.Members[1]));
                     if(!home||selectedGroup!=group||tabs.Count!=2)throw new Exception("Mixed folder and repository drop failed");
+                    await Drop(Drag(folder,Path.Combine(group.Members[0],".git")));
+                    if(toast?.Kind!=ToastKind.Warning||!toast.Message.Contains("已跳过 1 项")||notice!="")
+                        throw new Exception("Partial import should warn at the top only");
                     GroupEditor(group);
                     await Task.Delay(120);
                     if(host.OnDragEnter(drag)!=DragDropEffects.None||draggingFolders)throw new Exception("Drop during modal");

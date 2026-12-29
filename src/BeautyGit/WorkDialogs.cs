@@ -62,7 +62,7 @@ public sealed partial class MainPage
             ReconcileSelection(changes);
             statusUnavailable=false;
             await PreviewChange();
-            if(stale)error="确认期间文件或暂存内容已变化，未丢弃更改。请查看最新差异后重新选择。";
+            if(stale)error="文件或暂存内容已变化，未丢弃更改。请检查最新差异。";
             else if(changes.Length>0)
             {
                 var targets=review.Files.Select(f=>f.Path).ToHashSet(Projects.Paths);

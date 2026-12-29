@@ -33,7 +33,8 @@ public sealed partial class MainPage
         tabRead=request;
         if(remoteFetch!=null)_=remoteFetch.CancelAsync();
         if(branchLookup!=null)_=branchLookup.CancelAsync();
-        notice="";error=null;toast=null;
+        notice="";error=null;
+        if(!restoringSession)toast=null;
         try{await read(request.Token);}
         catch(Exception ex)
         {
