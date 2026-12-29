@@ -28,6 +28,7 @@ Test(Tech("a.vue","src/X.java","src/Y.ts").Languages.Count==3,"secondary languag
 var dir=Directory.CreateTempSubdirectory("BeautyGit.Tests-");
 try
 {
+    SourceHighlightChecks.Run(Test);
     await CommitGeneratorChecks.Run(Test);
     await AvatarChecks.Run(dir,Test);
     TechnologyChecks.Run(dir,Test);

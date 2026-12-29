@@ -8,10 +8,18 @@ public sealed partial class MainPage
     bool stagedSide;
     MergeSession? merge;
 
-    static Node Document(string text,bool diff=true)
+    static Node Document(string text,bool diff=true,string? path=null)
     {
-        var lines=text.Replace("\r\n","\n").Split('\n');
-        return ListBox("doc",lines.Take(600).Select(s=>T(s==""?" ":Shorten(s,600),"code wrap"+(!diff?"":s.StartsWith('+')?" plus":s.StartsWith('-')?" minus":s.StartsWith("@@")?" hunk":"")))
+        var lines=text.Replace("\r\n","\n").Split('\n',601);
+        var syntax=path==null?null:new SourceHighlighter(path);
+        Text Line(string s)
+        {
+            var value=Shorten(s,600);
+            if(syntax!=null)return SourceLine(value,syntax,"code wrap");
+            string style=!diff?"":s.StartsWith('+')?" plus":s.StartsWith('-')?" minus":s.StartsWith("@@")?" hunk":"";
+            return T(value==""?" ":value,"code wrap"+style);
+        }
+        return ListBox("doc",lines.Take(600).Select(Line)
             .Concat(lines.Length>600?[T("预览仅显示前 600 行","small muted")]:Array.Empty<Text>()));
     }
     readonly ScrollController historyScroll=new(){ScrollAnchoring=false};

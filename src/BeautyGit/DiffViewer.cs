@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace BeautyGit;
 
 public sealed partial class MainPage
@@ -40,31 +38,30 @@ public sealed partial class MainPage
     static readonly SvgDocument InlineIcon=SvgDocument.Parse("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 12H21" stroke="currentColor" stroke-width="1.7"/></svg>""");
     static readonly SvgDocument SplitIcon=SvgDocument.Parse("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3V21" stroke="currentColor" stroke-width="1.7"/></svg>""");
 
-    static readonly Regex Tokens=new("""(?<comment>//.*|#\s.*)|(?<quoted>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(?<keyword>\b(?:using|import|export|from|class|namespace|public|static|private|protected|interface|sealed|record|async|await|return|if|else|const|let|var|for|foreach|in|of|this|new|int|string|bool|void|true|false|null|function|def|as|type|extends|throw|try|catch|readonly|enum|override|switch|case|break|yield)\b)|(?<number>\b\d+(?:\.\d+)?\b)|(?<name>\b[A-Z][a-zA-Z0-9_]*\b|[a-z_]\w*\()""",RegexOptions.CultureInvariant|RegexOptions.NonBacktracking);
-    static readonly Color[] TokenColors=[Color.Parse("#829095"),Color.Parse("#007f70"),Color.Parse("#983eca"),Color.Parse("#c76114"),Color.Parse("#1762bd")];
-    static Text SourceLine(string source)
+    static readonly Dictionary<SourceKind,Color> TokenColors=new()
+    {
+        [SourceKind.Comment]=Color.Parse("#697d82"),[SourceKind.Literal]=Color.Parse("#007766"),
+        [SourceKind.Keyword]=Color.Parse("#8b36bc"),[SourceKind.Number]=Color.Parse("#b44f0b"),
+        [SourceKind.Name]=Color.Parse("#1762bd"),[SourceKind.Tag]=Color.Parse("#a02b50"),
+        [SourceKind.Property]=Color.Parse("#875916")
+    };
+    static Text SourceLine(string source,SourceHighlighter? syntax=null,string css="sourceLine")
     {
         string value=source.Replace("\t","    ");
-        var line=T(value.Length==0?" ":value,"sourceLine");
-        if(value.Length is 0 or >1600)return line;
-        var spans=new List<TextHighlightSpan>();
-        foreach(Match m in Tokens.Matches(value))
-        {
-            int color=m.Groups["comment"].Success?0:m.Groups["quoted"].Success?1:m.Groups["keyword"].Success?2:m.Groups["number"].Success?3:4;
-            spans.Add(new(m.Index,m.Index+m.Length,null,TokenColors[color]));
-        }
-        line.HighlightSpans=spans;
+        var line=T(value.Length==0?" ":value,css);
+        var tokens=(syntax??new SourceHighlighter("sample.ts")).Highlight(value);
+        if(tokens.Count>0)line.HighlightSpans=tokens.ConvertAll(t=>new TextHighlightSpan(t.Start,t.End,null,TokenColors[t.Kind]));
         return line;
     }
 
-    static Node CodeCell(DiffLine? line,bool? right)
+    static Node CodeCell(DiffLine? line,bool? right,SourceHighlighter syntax)
     {
         string style=line?.Kind switch{'+'=>" plusCell",'-'=>" minusCell",'\\'=>" noteCell",_=>line==null?" blankCell":""};
         Node Number(int? n)=>T(n?.ToString()??"","lineNo");
         return Box("codeCell"+style+(right==false?" leftCell":""),
             right!=true?Number(line?.Before):null,right!=false?Number(line?.After):null,
             T(line?.Kind switch{'-'=>"−",'+'=>"+",_=>""},"sign"),
-            line==null?null:SourceLine(line.Text));
+            line==null?null:line.Kind=='\\'?T(line.Text,"sourceLine"):SourceLine(line.Text,syntax));
     }
 
     Node FullFileBody(DiffState state,FullFile full)
@@ -75,6 +72,7 @@ public sealed partial class MainPage
         body.ScrollController=full.Scroll;
         int count=Math.Min(full.Limit,full.Lines.Length);
         bool deleted=state.Version!.Deleted;
+        var syntax=new SourceHighlighter(state.Version.Path);
         foreach(var change in state.Patch!.Changes)
         {
             int row=FileRow(change,deleted,full.Lines.Length);
@@ -90,7 +88,7 @@ public sealed partial class MainPage
             string style=!active?"":length==0?(target.After>full.Lines.Length?" deletedBelow":" deletedAbove"):
                 deleted?" minusCell":" selectedFileLine";
             body.Children.Add(Box("codePair"+(active?" currentChange":"")+style,
-                Box("codeCell fileLine",T((i+1).ToString(),"lineNo"),SourceLine(full.Lines[i]))));
+                Box("codeCell fileLine",T((i+1).ToString(),"lineNo"),SourceLine(full.Lines[i],syntax))));
         }
         if(full.Lines.Length>full.Limit)GrowAtEnd(body,()=>full.Limit+=400);
         return body;
@@ -155,7 +153,7 @@ public sealed partial class MainPage
             bool binary=source.Contains("Binary files")||source.StartsWith("二进制");
             return Box("column grow",head,binary||source.Length==0?
                 Box("empty",Icon(L.File,28),T(binary?"二进制文件，无法显示文本差异":
-                    prefs.IgnoreCrAtEol?"忽略 CRLF 与 LF 后没有文本差异":"文件没有文本差异","muted")):Document(source,false));
+                    prefs.IgnoreCrAtEol?"忽略 CRLF 与 LF 后没有文本差异":"文件没有文本差异","muted")):Document(source,false,path));
         }
         bool partial=file!=null&&diff.SupportsPartial&&(stagedSide?file.Index:file.Tree)=='M';
         var body=Box("column grow scroll codeScroll");
@@ -183,18 +181,22 @@ public sealed partial class MainPage
                     state.ChangeRows.Add(body.Children.Count-1);
                 continue;
             }
+            // A deleted comment or tag must not affect the new file. Hunks can omit arbitrary lines.
+            var before=new SourceHighlighter(path);
+            var after=new SourceHighlighter(path);
             if(sideBySide)
             {
                 foreach(var pair in hunk.SideBySide())
                 {
                     if(remaining--<=0)break;
-                    Row((pair.Left??pair.Right)!.ChangeIndex,CodeCell(pair.Left,false),CodeCell(pair.Right,true));
+                    Row((pair.Left??pair.Right)!.ChangeIndex,CodeCell(pair.Left,false,before),CodeCell(pair.Right,true,after));
                 }
             }
             else foreach(var line in hunk.Lines)
             {
                 if(remaining--<=0)break;
-                Row(line.ChangeIndex,CodeCell(line,null));
+                if(line.Kind==' ')before.Highlight(line.Text);
+                Row(line.ChangeIndex,CodeCell(line,null,line.Kind=='-'?before:after));
             }
             if(remaining<=0&&(remaining<0||i+1<diff.Hunks.Length))
                 GrowAtEnd(body,()=>state.Limit+=400);

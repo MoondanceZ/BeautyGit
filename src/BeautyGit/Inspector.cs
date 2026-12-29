@@ -151,7 +151,7 @@ public sealed partial class MainPage
             Box("body",detailTab==1?DeltaPane(r,d):TreePane(r),
                 Box("column grow",detailPath==null?Box("empty",Icon(L.FileText,22),T(detailTab==2?"选择文件预览内容":"没有文件变更","muted")):
                     detailTab==1?DiffView(detailVersion!,preview):
-                    Box("column grow",Box("fileCaption",T(detailPath,"grow small medium"),CopyButton(detailPath,"复制文件路径")),Document(preview,false)))));
+                    Box("column grow",Box("fileCaption",T(detailPath,"grow small medium"),CopyButton(detailPath,"复制文件路径")),Document(preview,false,detailPath)))));
     }
     Node CommitOverview(Revision r,CommitDetail? d)
     {
