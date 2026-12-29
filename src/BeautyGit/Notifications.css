@@ -2,8 +2,9 @@
 .toast {
     position:absolute;top:56px;align-self:center;z-index:61;max-width:48%;
     padding:4px 5px 4px 12px;gap:8px;border-radius:7px;
-    color:var(--toast-color);border:1px solid var(--toast-color);
-    background-color:#fff;box-shadow:0 2px 8px #16243c1a;
+    color:var(--toast-color);border:1px solid;
+    border-color:color-mix(in srgb,var(--toast-color) 40%,white);
+    background-color:#fff;box-shadow:0 2px 8px #16243c21;
     animation:toastAppear .14s ease-out;transition:opacity .14s ease-in;
 }
 .toast.fading {opacity:0}
