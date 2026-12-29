@@ -43,7 +43,11 @@
 .frame .brand {font-size:20px;font-weight:700;line-height:30px}
 .word {gap:6px}
 .vline {height:17px;width:1px;background-color:#dbe0e6;margin:0 10px}
-.frame .tabRail {flex-direction:row;align-items:center;max-width:60%;height:48px;flex-shrink:1;overflow:hidden}
+.frame .tabBands,.frame .tabRail {flex-direction:row;align-items:center;height:48px;flex-shrink:1;overflow:hidden}
+.pinDivider {width:1px;height:18px;margin:0 5px;background-color:var(--line)}
+.repoTab.pinnedTab {gap:5px;padding:0 5px}
+.repoTab .tabPin {color:var(--green)}
+.repoTab .tabPin:hover {background-color:var(--tint)}
 .frame .tabs {flex-shrink:1;overflow-x:auto;height:48px;scrollbar-width:none}
 .tabStep {width:28px;height:28px}
 .tabStep:hover {color:var(--ink)}
@@ -58,7 +62,7 @@
 .repoTab .tabCaption {max-width:196px}
 .repoTab .tabClose:hover {background-color:#e6ebef;color:var(--ink)}
 .current {border-bottom-color:var(--accent);color:var(--ink)}
-.drag {flex:1;height:46px}
+.frame .drag {flex:1;min-width:48px;height:46px}
 .body {flex:1;flex-direction:row;overflow:hidden}
 .foot {height:31px;color:var(--mute);padding:0 15px;border-top:1px solid var(--line);gap:11px}
 .home {padding:44px 4% 0;overflow:hidden;flex:1}

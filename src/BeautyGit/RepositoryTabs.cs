@@ -3,11 +3,28 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     enum CloseScope { Single, Others, Right }
+    readonly HashSet<string> pinnedTabs=new(Projects.Paths);
     string? tabMenuPath;
     static readonly SvgDocument CloseOtherTabsIcon=BranchIcon("M4 8V5a2 2 0 0 1 2-2h11M2 12a2 2 0 0 1 2-2h5v11H4a2 2 0 0 1-2-2zM13 9l8 8m0-8-8 8");
     static readonly SvgDocument CloseRightTabsIcon=BranchIcon("M9 4v16M14 9l6 6m0-6-6 6M5 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1");
 
     bool IsActiveTab(string path)=>!home&&Projects.Paths.Equals(path,repo?.Root);
+
+    void ToggleTabPin(string path)
+    {
+        int index=tabs.FindIndex(p=>Projects.Paths.Equals(path,p));
+        if(index<0||busy!="")return;
+        // The shared boundary is the end of the pinned group or the
+        // beginning of the regular group. No repository switch is needed.
+        path=tabs[index];
+        tabs.RemoveAt(index);
+        bool unpin=pinnedTabs.Remove(path);
+        tabs.Insert(pinnedTabs.Count,path);
+        if(!unpin)pinnedTabs.Add(path);
+        revealTab=path;
+        Save();
+        Invalidate();
+    }
 
     Node RepositoryTab(string path,int index)
     {
@@ -19,10 +36,12 @@ public sealed partial class MainPage
             if(IsActiveTab(path)){if(InPreferences)Dismiss();return;}
             Run("正在切换仓库",()=>Open(path));
         }
-        var close=Hit("clear tabClose",()=>CloseTab(path),Icon(L.X,13));
-        close.AriaLabel="关闭 "+name;
-        var tab=Hit("tab repoTab"+(active?" current":"")+(Projects.Paths.Equals(tabMenuPath,path)?" menuAnchor":""),Select,
-            Logo(tech.Icon,16),Hint(name+"\n"+path,T(name,"medium tabCaption")),close);
+        bool pinned=pinnedTabs.Contains(path);
+        var action=pinned?Hit("clear tabPin",()=>ToggleTabPin(path),Icon(L.Pin,13)):
+            Hit("clear tabClose",()=>CloseTab(path),Icon(L.X,13));
+        action.AriaLabel=(pinned?"取消固定 ":"关闭 ")+name;
+        var tab=Hit("tab repoTab"+(pinned?" pinnedTab":"")+(active?" current":"")+(Projects.Paths.Equals(tabMenuPath,path)?" menuAnchor":""),Select,
+            Logo(tech.Icon,16),Hint(name+"\n"+path,T(name,"medium tabCaption")),action);
         tab.Key=path;
         tab.AriaLabel=path;
         AttachActions(tab,items=>TabActions(items,path));
@@ -40,11 +59,15 @@ public sealed partial class MainPage
             if(!await Platform.Clipboard.SetTextAsync(path))error="剪贴板不可用";
         }));
         menu.Divider();
+        bool pinned=pinnedTabs.Contains(path);
+        menu.Add("pinTab",L.Pin,pinned?"取消固定标签页":"固定标签页",()=>ToggleTabPin(path));
         menu.Add("editTab",L.Pencil,"编辑",()=>RepoEditor(path,true));
         menu.Divider();
-        menu.Add("closeTab",L.X,"关闭标签页",()=>CloseTab(path),"Ctrl+W");
-        menu.Add("closeOthers",CloseOtherTabsIcon,"关闭其他标签页",()=>CloseTab(path,CloseScope.Others),enabled:tabs.Count>1);
-        menu.Add("closeRight",CloseRightTabsIcon,"关闭右侧标签页",()=>CloseTab(path,CloseScope.Right),enabled:index>=0&&index<tabs.Count-1);
+        menu.Add("closeTab",L.X,"关闭标签页",()=>CloseTab(path),"Ctrl+W",enabled:!pinned);
+        menu.Add("closeOthers",CloseOtherTabsIcon,"关闭其他标签页",()=>CloseTab(path,CloseScope.Others),
+            enabled:tabs.Count-pinnedTabs.Count>(pinned?0:1));
+        menu.Add("closeRight",CloseRightTabsIcon,"关闭右侧标签页",()=>CloseTab(path,CloseScope.Right),
+            enabled:index>=0&&Math.Max(index+1,pinnedTabs.Count)<tabs.Count);
     }
 
     bool TabShortcut(KeyEvent e,string path)
@@ -86,10 +109,10 @@ public sealed partial class MainPage
     void CloseTab(string path,CloseScope scope=CloseScope.Single)
     {
         int index=tabs.FindIndex(p=>Projects.Paths.Equals(path,p));
-        if(index<0)return;
+        if(index<0||scope==CloseScope.Single&&pinnedTabs.Contains(path))return;
         var remaining=scope switch{
-            CloseScope.Others=>new List<string>{tabs[index]},
-            CloseScope.Right=>tabs.Take(index+1).ToList(),
+            CloseScope.Others=>tabs.Where((p,i)=>pinnedTabs.Contains(p)||i==index).ToList(),
+            CloseScope.Right=>tabs.Take(Math.Max(index+1,pinnedTabs.Count)).ToList(),
             _=>tabs.Where((_,i)=>i!=index).ToList()};
         if(remaining.Count==tabs.Count)return;
 
@@ -108,7 +131,7 @@ public sealed partial class MainPage
         {
             // Load the replacement first, so a missing repository leaves the tabs usable.
             if(remaining.Count==0){merge=null;Home();}
-            else await Open(remaining[Math.Min(index,remaining.Count-1)]);
+            else await Open(scope==CloseScope.Single?remaining[Math.Min(index,remaining.Count-1)]:path);
             KeepRemaining();
         }
         if(merge!=null)

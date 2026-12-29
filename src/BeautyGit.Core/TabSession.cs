@@ -4,6 +4,7 @@ namespace BeautyGit.Core;
 public sealed record TabSession(string[] Paths,string? Active,string Page)
 {
     public static TabSession Empty {get;}=new([],null,"home");
+    public string[] Pinned {get;init;}=[];
 
     public TabSession Available()
     {
@@ -22,18 +23,24 @@ public sealed record TabSession(string[] Paths,string? Active,string Page)
             if(Directory.Exists(marker)||File.Exists(marker))paths.Add(path);
         }
         if(paths.Count==0)return Empty;
-        if(Active==null&&Page=="home")return new([..paths],null,"home");
+        // Pinning is per open repository. Use the saved strip order, even if the
+        // list of pins is stale, duplicated or in a different order.
+        var pins=new HashSet<string>(Pinned??[],Projects.Paths);
+        TabSession Result(string? path,string page)=>new(paths.OrderBy(p=>!pins.Contains(p)).ToArray(),path,page){
+            Pinned=paths.Where(pins.Contains).ToArray()};
+        if(Active==null&&Page=="home")return Result(null,"home");
         // When the selected directory has disappeared, prefer its right neighbor, then the left.
         string active=paths[Math.Clamp(activePosition,0,paths.Count-1)];
         string page=Projects.Paths.Equals(active,Active)&&Page is "work" or "stash"?Page:"history";
-        return new([..paths],active,page);
+        return Result(active,page);
     }
 
     // The insertion slot refers to the gaps in the original strip, including both outer edges.
-    public static bool Move(List<string> tabs,string path,int slot)
+    public static bool Move(List<string> tabs,string path,int slot,int pinnedCount=0)
     {
         int from=tabs.FindIndex(p=>Projects.Paths.Equals(p,path));
         if(from<0||slot<0||slot>tabs.Count)return false;
+        if(from<pinnedCount?slot>pinnedCount:slot<pinnedCount)return false;
         int to=slot>from?slot-1:slot;
         if(to==from)return false;
         var item=tabs[from];

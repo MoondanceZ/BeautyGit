@@ -1,10 +1,10 @@
 # BeautyGit
 
-基于 AwAUI 的 Windows Git 客户端。当前为 0.18.1 开发预览版，使用本机 Git 读写实际仓库。`BeautyGit.html` 和 `项目分组预览` 是早期交互稿，使用模拟数据。
+基于 AwAUI 的 Windows Git 客户端。当前为 0.20.0 开发预览版，使用本机 Git 读写实际仓库。`BeautyGit.html` 和 `项目分组预览` 是早期交互稿，使用模拟数据。
 
 ## 运行
 
-Windows x64 启动入口是 `artifacts/win-x64/BeautyGit.exe`，另有版本存档 `artifacts/BeautyGit-0.18.1-win-x64/BeautyGit.exe`。单文件版已包含 .NET 运行时，需要安装 Git。可从系统 PATH 自动检测，也可在「偏好设置 → Git 配置」选择 `git.exe`。首次启动可以选择主文件夹添加项目，也可以点击「打开仓库」选择单个 Git 仓库，或将仓库路径作为第一个启动参数。
+Windows x64 启动入口是 `artifacts/win-x64/BeautyGit.exe`，版本存档位于 `artifacts/`，集成版目录名为 `BeautyGit-0.20.0-workspace-<提交短哈希>-win-x64`。单文件版已包含 .NET 运行时，需要安装 Git。可从系统 PATH 自动检测，也可在「偏好设置 → Git 配置」选择 `git.exe`。首次启动可以选择主文件夹添加项目，也可以点击「打开仓库」选择单个 Git 仓库，或将仓库路径作为第一个启动参数。
 
 ## 偏好设置
 
@@ -39,8 +39,9 @@ Windows x64 启动入口是 `artifacts/win-x64/BeautyGit.exe`，另有版本存�
 ## 仓库与工作区
 
 - 从资源管理器把一个或多个文件夹拖到 BeautyGit 窗口。拖入 Git 仓库会打开对应标签，拖入主文件夹会按文件夹名创建项目。混合拖入时，窗口停留在项目页，单独拖入的仓库可从顶部标签切换。重复拖入会复用原项目和标签。拖出窗口即可取消，扫描期间也可以按 Esc 取消。弹窗、合并编辑和任务进行中会暂停接收拖放。
-- 顶部标签放不下时，两端会显示左右箭头。点击箭头可以完整显示相邻标签。在标签栏上向下滚动可向右浏览，向上滚动可向左浏览。也支持触控板横向滚动，浏览时保持当前仓库不变。
-- 拖动顶部仓库标签，在插入线处松开即可排序。拖到标签栏边缘可自动滚动，按 Esc 取消拖动。用鼠标中键单击标签即可关闭，移动或关闭后台标签不影响当前仓库。
+- 顶部标签按仓库名自然排布，「＋」紧跟最后一个标签。标签较多时会利用标题栏剩余空间，并为拖动窗口保留至少 48 像素。放不下时，两端会显示左右箭头。点击箭头可以完整显示相邻标签。在标签栏上向下滚动可向右浏览，向上滚动可向左浏览。也支持触控板横向滚动，浏览时保持当前仓库不变。
+- 右键仓库标签选择「固定标签页」，标签会移到左侧，重启后保留固定状态和顺序。固定区和普通区可以分别滚动、拖拽排序。点击图钉或右键选择「取消固定标签页」，标签会移到普通区的最前面。
+- 拖动顶部仓库标签，在插入线处松开即可排序。拖到标签栏边缘可自动滚动，按 Esc 取消拖动。中键、Ctrl+W 和批量关闭都会保留固定标签。要关闭固定标签，请先取消固定。移动或关闭后台标签不影响当前仓库。
 - 启动时按上次的顺序恢复仓库标签，回到当前仓库的提交历史、工作区或储藏页。退出前主动回到仓库中心，下次仍显示仓库中心并保留标签。启动参数指定的仓库优先打开。已移走的仓库会跳过。
 - 在同一次运行中，每个打开的仓库标签会单独记住页面、历史位置、筛选条件、选中的提交或文件、分支树展开状态和滚动位置。切回时按提交哈希或文件路径恢复。关闭标签会释放该标签的页面缓存，提交说明草稿仍保存在本机。
 - 最近 16 个仓库还会缓存提交图、已读详情和差异预览。长时间未查看的标签在文件监听正常、仓库未变更时先恢复页面，超过两分钟的快照由后台核对。只有文件或暂存区变化时会单独核对工作区，分支、标签等 Git 元数据变化、存在未完成的合并或监听异常时会重新读取仓库。按 F5 可手动刷新。
@@ -117,7 +118,7 @@ Windows x64 启动入口是 `artifacts/win-x64/BeautyGit.exe`，另有版本存�
 dotnet build BeautyGit.slnx -c Release
 dotnet run --project tests/BeautyGit.Tests -c Release
 dotnet run --project src/BeautyGit
-dotnet publish src/BeautyGit -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o artifacts/BeautyGit-0.18.1-win-x64
+dotnet publish src/BeautyGit -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o artifacts/BeautyGit-0.20.0-win-x64
 ```
 
 `src/BeautyGit.Core` 提供 Git 操作、技术栈识别、项目分组、提交图、三方合并以及提交说明生成。`src/BeautyGit` 包含 AwAUI 桌面界面、样式和本地 SVG 资源。测试使用临时仓库和离线 HTTP 响应，不连接外部 AI 服务。

@@ -21,11 +21,21 @@ static class TabSessionChecks
         check(TabSession.Move(paths,b,1)&&paths.SequenceEqual([d,b,c,a]),"insert between tabs from the right");
         check(!TabSession.Move(paths,b,1)&&!TabSession.Move(paths,b,2)&&!TabSession.Move(paths,a,-1)&&
             !TabSession.Move(paths,missing,0)&&!TabSession.Move(paths,c,5)&&paths.SequenceEqual([d,b,c,a]),"cancel or drop next to self leaves order intact");
+        check(!TabSession.Move(paths,b,3,2)&&!TabSession.Move(paths,c,1,2)&&paths.SequenceEqual([d,b,c,a]),
+            "drag cannot cross the boundary between pinned and regular tabs");
+        check(TabSession.Move(paths,d,2,2)&&TabSession.Move(paths,a,2,2)&&paths.SequenceEqual([b,d,a,c]),
+            "the shared insertion slot is available to both groups");
         var settings=Path.Combine(root.FullName,"prefs.json");
         var prefs=new Preferences{Recent=[a,b],Session=new([..paths],b,"work")};
         prefs.Save(settings);
         var restored=Preferences.Load(settings).Session!.Available();
         check(restored.Paths.SequenceEqual(paths)&&restored.Active==b&&restored.Page=="work","session is independent of recents and survives a settings round trip");
+        check(restored.Pinned.Length==0,"default session has no pins");
+        prefs.Session=new([c,b,missing,d,a],c,"work"){Pinned=[d,missing,b,b]};
+        prefs.Save(settings);
+        var pinned=Preferences.Load(settings).Session!.Available();
+        check(pinned.Paths.SequenceEqual([b,d,c,a])&&pinned.Pinned.SequenceEqual([b,d])&&pinned.Active==c&&pinned.Page=="work",
+            "restore valid pins in tab order by path without changing the active tab");
         var clean=new TabSession([a,"",b,"relative",missing,a,b,c],missing,"stash").Available();
         check(clean.Paths.SequenceEqual([a,b,c])&&clean.Active==c&&clean.Page=="history","drop stale and duplicate tabs and select surviving neighbor");
         check(new TabSession([b,a,missing],missing,"work").Available().Active==a,"missing last tab restores its left neighbor");

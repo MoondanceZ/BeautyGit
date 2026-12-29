@@ -5,6 +5,7 @@ public sealed partial class MainPage
 {
     async Task CheckTabSession(string output,string step,Func<Element,IEnumerable<Element>> walk,Func<string,Task> capture)
     {
+        var tabScroll=regularRail.Scroll;
         var group=prefs.Projects.Single();
         string a=group.Members[0],b=group.Members[1],c=group.Members[2],d=group.Members[3];
         var files=group.Members;
@@ -35,6 +36,7 @@ public sealed partial class MainPage
         async Task Click(int i,PointerButtons button=PointerButtons.Middle,string cls="repoTab")
         {
             var pt=Find(cls,i).BoundingRect.Center;
+            if(button==PointerButtons.Right)Send(RawPointerEventType.Move,pt,PointerButtons.None);
             Send(RawPointerEventType.Down,pt,button);
             Send(RawPointerEventType.Up,pt,button);
             await Settle();
@@ -55,6 +57,106 @@ public sealed partial class MainPage
         }
         await Settle();
         if(step=="views"){await CheckTabViews(output,walk);return;}
+        if(step=="pin")
+        {
+            tabs.AddRange([b,c,d]);Invalidate();await Settle();
+            var original=data;
+            async Task Command(int index,string command)
+            {
+                await Click(index,PointerButtons.Right);
+                Check(tabMenuPath==tabs[index],"Context menu targets "+Path.GetFileName(tabs[index]));
+                if(command=="pinTab"&&pinnedTabs.Count==1)await capture("tab-pin-menu");
+                await Click(0,PointerButtons.Left,"cmd-"+command);
+            }
+            await Command(1,"pinTab");
+            Check(tabs.SequenceEqual([b,a,c,d])&&pinnedTabs.SetEquals([b])&&IsActiveTab(a)&&data==original,
+                "Pin background tab without switching or reloading");
+            await Command(2,"pinTab");
+            await Drag(1,0);
+            await Drag(3,2);
+            Check(tabs.SequenceEqual([c,b,d,a])&&pinnedTabs.SetEquals([b,c]),"Drag separately in each group");
+            await Click(0);
+            await Click(0,PointerButtons.Right);
+            Check(Find("cmd-closeTab").HasClass("unavailable")&&tabMenuPath==c,"Middle click and close action protect a pin");
+            await capture("tab-pinned");
+            Root!.Input.DispatchKey(new RawKeyEvent(RawKeyEventType.Down,PhysicalKey.KeyW,KeyModifiers.Control,false,0,
+                TimeSpan.FromMilliseconds(clock+=80)),"W");
+            await Settle();
+            Check(!MenuVisible&&tabs.Count==4&&IsActiveTab(a),"Ctrl+W on a pin leaves it open");
+            tabs.AddRange(files.Skip(4));Invalidate();await Settle();
+            HostWindow!.Resize(new Size(1080,660));await Settle();
+            var fixedTab=Find("repoTab").BoundingRect;
+            double previousOffset=tabScroll.OffsetX;
+            Check(!pinnedRail.Overflow&&regularRail.Overflow,"Two compact pins fit beside a scrolling group");
+            await Click(0,PointerButtons.Left,"tabRight");
+            await capture("tab-pinned-scroll");
+            Check(tabScroll.OffsetX>previousOffset&&Find("repoTab").BoundingRect==fixedTab&&
+                Find("quit").BoundingRect.Right<=HostWindow.ClientSize.Width+1,
+                $"Pinned tabs stay put while regular tabs scroll (pins {pinnedRail.Scroll.ContentSize.Width:0.00}/{pinnedRail.Scroll.ViewportSize.Width:0.00}, regular {tabScroll.ViewportSize.Width:0.00})");
+            tabScroll.JumpTo(0,0);await Settle();
+            await Command(0,"closeRight");
+            Check(tabs.SequenceEqual([c,b])&&IsActiveTab(c),"Close right preserves other pins and activates the target");
+            await Open(a);tabs.Add(d);Invalidate();await Settle();
+            await Command(2,"closeOthers");
+            Check(tabs.SequenceEqual([c,b,a])&&IsActiveTab(a),"Close others keeps pins and its regular target");
+            return;
+        }
+        if(step=="pin-restart")
+        {
+            Check(tabs.SequenceEqual([c,b,a])&&pinnedTabs.SetEquals([b,c])&&IsActiveTab(a),"Restore pins, order and active tab");
+            await capture("tab-pin-restart");
+            await Click(0,PointerButtons.Right);
+            Check(tabMenuPath==c,"Open menu after restart");
+            await Click(0,PointerButtons.Left,"cmd-pinTab");
+            Check(tabs.SequenceEqual([b,c,a])&&pinnedTabs.SetEquals([b])&&IsActiveTab(a),"Unpin at start of regular group");
+            await Click(0,PointerButtons.Left,"tabPin");
+            Check(pinnedTabs.Count==0&&IsActiveTab(a),"Pin button unpins without selecting");
+            await Click(0);
+            Check(tabs.SequenceEqual([c,a])&&IsActiveTab(a),"Unpinned tabs can close as usual");
+            HostWindow!.Resize(new Size(1080,660));
+            tabs.Add(b);tabs.AddRange(files.Skip(3));
+            foreach(var path in tabs.Take(5).ToArray())ToggleTabPin(path);
+            await Settle();
+            var pins=pinnedRail.Scroll;
+            Check(pinnedRail.Overflow&&regularRail.Overflow&&pins.OffsetX>0&&tabScroll.OffsetX<.5,
+                "Overflow in both groups reveals the newest pin independently");
+            await Click(0,PointerButtons.Left,"tabLeft");
+            Check(pins.OffsetX<pins.MaxOffset.X-.5&&tabScroll.OffsetX<.5,"Scroll only pinned tabs");
+            foreach(var path in tabs.Skip(5).ToArray())ToggleTabPin(path);
+            await Settle();
+            Check(pinnedTabs.Count==tabs.Count&&walk(Root!.RootElement).Count(x=>x.HasClass("tabRail"))==1&&
+                pins.OffsetX>=pins.MaxOffset.X-1,"All pinned tabs share the full available space");
+            return;
+        }
+        if(step=="width")
+        {
+            bool Arrows()=>walk(Root!.RootElement).Count(e=>e.HasClass("tabStep"))==2;
+            double DragWidth()=>Find("drag").BoundingRect.Width;
+            double RailWidth()=>Find("tabRail").BoundingRect.Width;
+            async Task Resize(int width)
+            {
+                HostWindow!.Resize(new Size(width,820));await Settle();
+                Check(Find("quit").BoundingRect.Right<=HostWindow.ClientSize.Width+1,
+                    $"Width {HostWindow.ClientSize.Width:0}: {tabs.Count} tabs, content {tabScroll.ContentSize.Width:0}, rail {RailWidth():0}, drag {DragWidth():0}, arrows {Arrows()}");
+            }
+            await Resize(1920);
+            var single=Find("repoTab").BoundingRect.Width;
+            Check(!Arrows()&&Math.Abs(RailWidth()-single)<1&&DragWidth()>300,"Short strip keeps natural widths");
+            tabs.AddRange(files.Skip(1));Invalidate();await Settle();
+            await Resize(1920);
+            await capture("tab-width-overflow");
+            Check(Arrows()&&DragWidth()>=47&&DragWidth()<=65,"Wide window uses available width before scrolling");
+            tabs.RemoveRange(8,tabs.Count-8);Invalidate();await Settle();
+            await Resize(1920);
+            await capture("tab-width-fit");
+            Check(!Arrows()&&tabScroll.MaxOffset.X<.5&&Math.Abs(Find("repoTab").BoundingRect.Width-single)<1,
+                "Eight repositories fit without stretching or clipping");
+            await Resize(1080);
+            Check(Arrows()&&DragWidth()>=47&&DragWidth()<=65,"Narrow window still reserves draggable space");
+            await Resize(1920);
+            Check(!Arrows()&&tabScroll.MaxOffset.X<.5,"Gaining space removes both arrows");
+            return;
+        }
         if(step=="scroll")
         {
             bool Arrows()=>walk(Root!.RootElement).Count(e=>e.Classes.Contains("tabStep"))==2;

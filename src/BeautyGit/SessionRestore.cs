@@ -3,7 +3,7 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     bool restoringTabs;
-    TabSession CurrentSession()=>new([..tabs],home?null:repo?.Root,home?"home":page);
+    TabSession CurrentSession()=>new([..tabs],home?null:repo?.Root,home?"home":page){Pinned=tabs.Where(pinnedTabs.Contains).ToArray()};
 
     void SaveNavigation()
     {
@@ -22,6 +22,7 @@ public sealed partial class MainPage
             var available=await Task.Run(previous.Available,token);
             token.ThrowIfCancellationRequested();
             tabs.AddRange(available.Paths);
+            pinnedTabs.UnionWith(available.Pinned);
             // An explicit launch path wins, while the previous strip is retained.
             if(Program.StartPath is {} requested)
             {
@@ -44,6 +45,7 @@ public sealed partial class MainPage
                     {
                         // A .git file may point at a worktree that is no longer registered.
                         tabs.RemoveAt(index);
+                        pinnedTabs.Remove(path);
                         index=Math.Min(index,tabs.Count-1);
                     }
                 }

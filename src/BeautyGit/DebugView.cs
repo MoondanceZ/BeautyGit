@@ -295,7 +295,7 @@ public sealed partial class MainPage
                             string expected=tabs[index];
                             var rect=Find(cls,index).BoundingRect;
                             Tap(cls,index,PointerButtons.Right);await Idle();
-                            Check(MenuVisible&&tabMenuPath==expected&&Names("branchAction").Length==7&&
+                            Check(MenuVisible&&tabMenuPath==expected&&Names("branchAction").Length==8&&Names("cmd-pinTab").Length==1&&
                                 Names("cmd-openRepoFolder").Length==1&&Names("cmd-copyRepoPath").Length==1,
                                 $"Right click {expected} @ {rect} got {tabMenuPath} / {Names("branchAction").Length} entries, busy {busy}");
                         }

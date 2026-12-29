@@ -83,7 +83,7 @@ public sealed partial class MainPage
                 ()=>ListBox("picker",prefs.Projects.Cast<ProjectGroup?>().Append(null).Select(g=>
                     DropdownChoice(g?.Name??"未分组",g==target,()=>Update(()=>target=g),Mark(g,true),"projectOption"))))),
             editTab?null:Btn("从列表移除",()=>Show("移除仓库",()=>T("仅从 BeautyGit 列表中移除，保留本地文件。"),"移除",()=>{
-                projects.Forget(path);tabs.RemoveAll(x=>Projects.Paths.Equals(x,path));EvictSnapshot(path);Save();return Task.CompletedTask;
+                projects.Forget(path);pinnedTabs.Remove(path);tabs.RemoveAll(x=>Projects.Paths.Equals(x,path));EvictSnapshot(path);Save();return Task.CompletedTask;
             }),L.Trash,"flat error")),"保存",()=>{
                 projects.SetDisplayName(path,alias);
                 if(projects.For(path)!=target)
