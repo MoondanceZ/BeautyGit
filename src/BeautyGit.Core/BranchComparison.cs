@@ -17,23 +17,25 @@ public sealed partial class Repository
 
     public async Task<BranchComparison> CompareBranches(string left,string leftName,string right,string rightName,CancellationToken ct=default)
     {
-        var a=new ComparedRef(leftName,left,await ResolveCommit(left,ct));
-        var b=new ComparedRef(rightName,right,await ResolveCommit(right,ct));
+        var ids=await Task.WhenAll(ResolveCommit(left,ct),ResolveCommit(right,ct));
+        var a=new ComparedRef(leftName,left,ids[0]);
+        var b=new ComparedRef(rightName,right,ids[1]);
         return await CompareBranches(a,b,ct);
     }
 
     public async Task<BranchComparison> CompareBranches(ComparedRef left,ComparedRef right,CancellationToken ct=default)
     {
         int lc=0,rc=0;
+        var summary=Run(["diff","--no-ext-diff","--no-textconv","--raw","--numstat","-z","-M",
+            ..DiffRange(left,right),"--"],ct:ct);
         if(!left.WorkingTree&&!right.WorkingTree)
         {
-            var counts=await Run(["rev-list","--left-right","--count",left.Id+"..."+right.Id,"--"],ct:ct);
-            var pair=counts.Require().Trim().Split('\t');
+            var counts=Run(["rev-list","--left-right","--count",left.Id+"..."+right.Id,"--"],ct:ct);
+            await Task.WhenAll(summary,counts);
+            var pair=(await counts).Require().Trim().Split('\t');
             lc=int.Parse(pair[0]);rc=int.Parse(pair[1]);
         }
-        var summary=await Run(["diff","--no-ext-diff","--no-textconv","--raw","--numstat","-z","-M",
-            ..DiffRange(left,right),"--"],ct:ct);
-        return new(left,right,CommitDetail.ParseChanges(summary.Require()),lc,rc);
+        return new(left,right,CommitDetail.ParseChanges((await summary).Require()),lc,rc);
     }
 
     public async Task<string> FileComparison(BranchComparison comparison,FileDelta file,CancellationToken ct=default)

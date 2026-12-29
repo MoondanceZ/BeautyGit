@@ -36,18 +36,33 @@ public sealed partial class MainPage
         state.Hits.Clear();state.MatchAt=0;state.FindJump=null;
         if(string.IsNullOrEmpty(query)||state.Layout==null)return;
         var rows=state.Layout.Rows;
+        void Scan(ReadOnlySpan<char> source,int row,int side)
+        {
+            // Columns are displayed with four spaces per tab. For ordinary
+            // searches only count tabs preceding a hit, without expanding lines.
+            bool tabs=source.Contains('\t');
+            if(tabs&&(query.Contains(' ')||query.Contains('\t')))
+            {
+                source=source.ToString().Replace("\t","    ");
+                tabs=false;
+            }
+            int column=0;
+            while(source.Length>=query.Length)
+            {
+                int found=source.IndexOf(query,StringComparison.OrdinalIgnoreCase);
+                if(found<0)break;
+                column+=found+(tabs?3*source[..found].Count('\t'):0);
+                state.Hits.Add(new(row,side,column));
+                column+=query.Length;
+                source=source[(found+query.Length)..];
+            }
+        }
         for(int i=0;i<rows.Count;i++)
         {
             var row=rows[i];
-            void Scan(string? source,int side)
-            {
-                if(source==null)return;
-                var value=source.Replace("\t","    ");
-                for(int pos=0;(pos=value.IndexOf(query,pos,StringComparison.OrdinalIgnoreCase))>=0;pos+=query.Length)
-                    state.Hits.Add(new(i,side,pos));
-            }
-            Scan(row.File??row.Left?.Text,0);
-            if(row.Right!=row.Left)Scan(row.Right?.Text,1);
+            if(row.File!=null)Scan(row.File,i,0);
+            else if(row.Left!=null)Scan(row.Left.Characters,i,0);
+            if(row.Right!=null&&row.Right!=row.Left)Scan(row.Right.Characters,i,1);
         }
         if(state.Hits.Count>0)state.FindJump=state.Hits[0].Row;
     }

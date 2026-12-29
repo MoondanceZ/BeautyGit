@@ -7,7 +7,24 @@ public sealed partial class MainPage
     const int RowHeight=32;
     Revision[]? rendered;
     GraphRow[] graph=[];
-    readonly Dictionary<string,SvgDocument> graphArt=[];
+    // Look up the drawing before allocating path strings. Repeated rows can
+    // share artwork even when they belong to different commits or tabs.
+    readonly record struct GraphKey(GraphRow Row,int Pitch,int Primary,string Accent,bool Active)
+    {
+        public bool Equals(GraphKey other)=>Pitch==other.Pitch&&Primary==other.Primary&&Active==other.Active&&
+            Accent==other.Accent&&(ReferenceEquals(Row,other.Row)||Row.Lane==other.Row.Lane&&
+            Row.Color==other.Row.Color&&Row.Incoming==other.Row.Incoming&&Row.Edges.AsSpan().SequenceEqual(other.Row.Edges));
+
+        public override int GetHashCode()
+        {
+            var hash=new HashCode();
+            hash.Add(Pitch);hash.Add(Primary);hash.Add(Active);hash.Add(Accent);
+            hash.Add(Row.Lane);hash.Add(Row.Color);hash.Add(Row.Incoming);
+            foreach(var edge in Row.Edges)hash.Add(edge);
+            return hash.ToHashCode();
+        }
+    }
+    readonly Dictionary<GraphKey,SvgDocument> graphArt=[];
     Dictionary<string,int> branchHues=new(StringComparer.Ordinal);
     sealed record GraphLayout(GraphRow[] Rows,Dictionary<string,int> Hues,int Pitch,int Primary);
     int pitch,primaryLine;
@@ -25,9 +42,6 @@ public sealed partial class MainPage
             ?warm:BuildGraph(revisions,data!.Head,rendered==null?null:HistoryGraph.Reuse(rendered,graph,revisions));
         if(ActiveSnapshot is {} tab)tab.FirstGraph=null;
         (graph,branchHues,pitch,primaryLine)=(layout.Rows,layout.Hues,layout.Pitch,layout.Primary);
-        // SVG keys include geometry and colors, so repeated rows can be shared
-        // across tab switches without tying a rendered control to a repository.
-        if(graphArt.Count>256)graphArt.Clear();
         rendered=revisions;
     }
 
@@ -52,10 +66,12 @@ public sealed partial class MainPage
         var r=graph[index];
         int X(int lane)=>8+lane*pitch;
         int width=X(r.LaneCount-1)+8;
+        var key=new GraphKey(r,pitch,primaryLine,AccentColor,active);
+        if(graphArt.TryGetValue(key,out var image))return new Svg(image){Width=width,Height=RowHeight};
         string Ink(int i)
         {
             int hue=LineHue(i);
-            return hue==0?AccentColor:Colors[hue];
+            return hue==0?key.Accent:Colors[hue];
         }
         var svg=new StringBuilder($"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="32" viewBox="0 0 {width} 32">""");
         void Line(string d,int color)=>svg.Append($"""<path d="{d}" stroke="{Ink(color)}" fill="none" stroke-width="1.8"/>""");
@@ -71,8 +87,8 @@ public sealed partial class MainPage
             svg.Append($"""<circle cx="{center}" cy="16" r="6" stroke="{Ink(r.Color)}" stroke-width="2" fill="white"/><circle cx="{center}" cy="16" r="3" fill="{Ink(r.Color)}"/>""");
         else svg.Append($"""<circle cx="{center}" cy="16" r="3.5" stroke="white" stroke-width="1" fill="{Ink(r.Color)}"/>""");
         svg.Append("</svg>");
-        string key=svg.ToString();
-        if(!graphArt.TryGetValue(key,out var image))graphArt[key]=image=SvgDocument.Parse(key);
+        if(graphArt.Count>=256)graphArt.Clear();
+        graphArt[key]=image=SvgDocument.Parse(svg.ToString());
         return new Svg(image){Width=width,Height=RowHeight};
     }
 }

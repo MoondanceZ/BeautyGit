@@ -118,7 +118,7 @@ public sealed partial class MainPage
         check(InWork&&patch.Contains("inactive edit")&&a.WarmPatch==null,"Inactive workspace prepares selected diff before click");
 
         var large=Path.Combine(tabs[1],"Large.cs");
-        File.WriteAllLines(large,Enumerable.Range(0,12000).Select(i=>"// source line "+i));
+        File.WriteAllLines(large,Enumerable.Range(0,12000).Select(i=>i==11999?"\tNeedle\tneedle":"// source line "+i));
         await wait(()=>data!.Changes.Length==3);
         await Frame();
         Element Large()=>walk(Root!.RootElement).First(e=>e.HasClass("changeItem")&&e.AriaLabel=="Large.cs");
@@ -131,6 +131,16 @@ public sealed partial class MainPage
             ()=>previewRead==null&&picked?.Path=="Large.cs"&&mainDiff.Layout?.Path=="Large.cs");
         check(mainDiff.Layout is {Virtual:true,Rows.Count:>12000}&&mainDiff.Layout.End<300,
             $"12000-line diff first viewport {diffMs}ms");
+        var findMs=await MeasureFrame(()=>Update(()=>{
+            mainDiff.FindOpen=true;
+            FindCode(mainDiff,"needle");
+        }),()=>mainDiff.Layout is {Start:>11000,End:>12000});
+        check(mainDiff.Hits is [{Row:12000,Offset:4},{Row:12000,Offset:14}],
+            $"Search jumps to the last line and accounts for preceding tabs in {findMs}ms");
+        FindCode(mainDiff,"    needle");
+        check(mainDiff.Hits is [{Offset:0},{Offset:10}],"Search including spaces matches expanded tabs");
+        CloseFind(mainDiff);
+        await Frame();
         await select(0);
         await select(1);
         check(mainDiff.Layout is {Virtual:true}&&picked?.Path=="Large.cs","Warm file selection restored");

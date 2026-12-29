@@ -138,10 +138,12 @@ public sealed partial class Repository
     {
         if(entry.Parents.Length<2)throw new InvalidOperationException("储藏的基础版本不可用。");
         string[] opts=["--no-ext-diff","--no-textconv","--raw","--numstat","-z","-M"];
-        var tracked=CommitDetail.ParseChanges((await Run(["diff",..opts,entry.Parents[0],index?entry.Parents[1]:entry.Id,"--"],ct:ct)).Require());
-        FileDelta[] extra=[];
-        if(!index&&entry.Parents.Length>=3)
-            extra=CommitDetail.ParseChanges((await Run(["show","--root","--format=","--no-show-signature","--no-notes",..opts,entry.Parents[2],"--"],ct:ct)).Require()).Files;
+        var summary=Run(["diff",..opts,entry.Parents[0],index?entry.Parents[1]:entry.Id,"--"],ct:ct);
+        if(index||entry.Parents.Length<3)return new(entry,index,CommitDetail.ParseChanges((await summary).Require()),new HashSet<string>());
+        var added=Run(["show","--root","--format=","--no-show-signature","--no-notes",..opts,entry.Parents[2],"--"],ct:ct);
+        await Task.WhenAll(summary,added);
+        var tracked=CommitDetail.ParseChanges((await summary).Require());
+        var extra=CommitDetail.ParseChanges((await added).Require()).Files;
         return new(entry,index,new("",[..tracked.Files,..extra]),extra.Select(f=>f.Path).ToHashSet());
     }
 

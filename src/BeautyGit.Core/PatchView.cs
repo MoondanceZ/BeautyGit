@@ -6,6 +6,8 @@ public sealed record DiffLine(char Kind,string Text,int? Before,int? After)
     internal DiffLine(char kind,ReadOnlyMemory<char> content,int? before,int? after)
         :this(kind,"",before,after)=>text=new(content);
     internal ReadOnlyMemory<char> Content=>text.Content;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ReadOnlySpan<char> Characters=>text.Content.Span;
     public string Text {get=>text.ToString();init=>text=new(value.AsMemory());}
     public int ChangeIndex {get;init;}=-1;
     public int Number {get;init;}=-1;

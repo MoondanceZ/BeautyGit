@@ -36,6 +36,8 @@ public sealed record FilePreview(string Text,string? Message=null);
 
 public sealed partial class Repository
 {
+    static volatile string? legacyCatFile;
+
     public async Task<FilePreview> ReadFile(FileVersion version,CancellationToken ct=default)
     {
         const int limit=1_048_576;
@@ -45,6 +47,28 @@ public sealed partial class Repository
         if(version.Tree!=null)
         {
             string spec=version.Tree+":"+version.Path;
+            if(spec.Contains('\0'))throw new ArgumentException("文件路径不能包含空字符。");
+            // Size filtering and content now refer to the very same object,
+            // even when another application updates the index during a read.
+            string git=GitInstallation.Executable;
+            if(legacyCatFile!=git)
+            {
+                var batch=await Run(["cat-file","--batch=%(objecttype)","-Z","--filter=blob:limit="+(limit+1)],spec+"\0",ct);
+                if(batch.Code==129)legacyCatFile=git; // older Git lacking -Z or --filter
+                else
+                {
+                    var raw=batch.Require().AsSpan();
+                    if(raw.StartsWith("blob\0")&&raw.Length>=6&&raw[^1]=='\0')
+                    {
+                        var body=raw[5..^1];
+                        if(body.Contains('\0'))return new("","二进制文件");
+                        if(!body.IsEmpty&&body[0]=='\uFEFF')body=body[1..];
+                        return body.IsEmpty?new("","空文件"):new(body.ToString());
+                    }
+                    if(raw.EndsWith(" excluded\0"))return new("",tooLarge);
+                    // For missing objects and non-blobs preserve Git's error message.
+                }
+            }
             var size=(await Run(["cat-file","-s",spec],ct:ct)).Require();
             if(!long.TryParse(size,out long bytes)||bytes>limit)return new("",tooLarge);
             text=(await Run(["cat-file","blob",spec],ct:ct)).Require();

@@ -27,6 +27,7 @@ public sealed partial class MainPage
         public readonly string Path;
         public readonly FontPreferences Fonts;
         public readonly int NumberWidth,Digits;
+        public bool? SupportsPartial;
         public Dictionary<int,(SourceHighlighter Old,SourceHighlighter New)> Syntax {get;private set;}=[];
         public double[] Top {get;private set;}
         public int Start,End;
@@ -106,11 +107,11 @@ public sealed partial class MainPage
             {
                 var row=Rows[i];
                 if(row.Header){old=new(Path);next=new(Path);}
-                else if(row.File!=null)next.Highlight(row.File);
+                else if(row.File!=null)next.Advance(row.File);
                 else
                 {
-                    if(row.Left is {Kind:'-' or ' '} left)old.Highlight(left.Text);
-                    if((Split?row.Right:row.Left) is {Kind:'+' or ' '} right)next.Highlight(right.Text);
+                    if(row.Left is {Kind:'-' or ' '} left)old.Advance(left.Characters);
+                    if((Split?row.Right:row.Left) is {Kind:'+' or ' '} right)next.Advance(right.Characters);
                 }
                 if((i+1)%128==0)Syntax[i+1]=(old.Copy(),next.Copy());
             }
@@ -172,7 +173,8 @@ public sealed partial class MainPage
         bool deleted=state.Version!.Deleted;
         int length=deleted?target.Deleted:target.Added;
         var (before,after)=layout.SyntaxAt(start);
-        bool canStage=file!=null&&full==null&&state.Original?.SupportsPartial==true&&(stagedSide?file.Index:file.Tree)=='M';
+        bool canStage=file!=null&&full==null&&(stagedSide?file.Index:file.Tree)=='M'&&
+            (layout.SupportsPartial??=state.Original?.SupportsPartial==true);
         bool partial=canStage&&!state.IgnoreSpace;
         for(int i=start;i<end;i++)
         {
@@ -208,7 +210,7 @@ public sealed partial class MainPage
                     view=Box(style,Cell(row.Left,false,before),Cell(row.Right,true,after));
                 else
                 {
-                    if(row.Left!.Kind==' ')before.Highlight(row.Left.Text);
+                    if(row.Left!.Kind==' ')before.Advance(row.Left.Characters);
                     view=Box(style,Cell(row.Left,null,row.Left.Kind=='-'?before:after));
                 }
                 Node Cell(DiffLine? line,bool? right,SourceHighlighter syntax)=>

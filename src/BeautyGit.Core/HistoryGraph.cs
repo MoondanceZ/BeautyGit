@@ -4,7 +4,12 @@ public readonly record struct GraphEdge(int From,int To,int Color);
 public record GraphRow(int Lane,int Color,bool Incoming,GraphEdge[] Edges)
 {
     // A line can pass to the right of this commit or bend into a new lane on this row.
-    public int LaneCount {get;}=1+Edges.Select(e=>Math.Max(e.From,e.To)).Append(Lane).Max();
+    public int LaneCount {get;}=Width(Lane,Edges);
+    static int Width(int lane,GraphEdge[] edges)
+    {
+        foreach(var edge in edges)lane=Math.Max(lane,Math.Max(edge.From,edge.To));
+        return lane+1;
+    }
 }
 
 /// <summary>Maintains open ancestry lines in the same topological order as git log --date-order.</summary>
@@ -43,52 +48,58 @@ public static class HistoryGraph
 
     public static GraphRow[] Trace(Revision[] revisions)
     {
-        List<(string Id,int Color)> lanes=[];
-        List<GraphRow> trace=[];
-        int nextColor=0;
-        foreach(var commit in revisions)
+        // Keep each line's previous slot and colour through insertions. This
+        // avoids cloning the lanes and searching them again for every edge.
+        List<(string Id,int Color,int From,int PriorColor)> lanes=[];
+        int Find(string id)
         {
-            int lane=lanes.FindIndex(l=>l.Id==commit.Id);
+            for(int i=0;i<lanes.Count;i++)if(lanes[i].Id==id)return i;
+            return -1;
+        }
+        var trace=new GraphRow[revisions.Length];
+        int nextColor=0;
+        for(int row=0;row<revisions.Length;row++)
+        {
+            var commit=revisions[row];
+            int lane=Find(commit.Id);
             bool incoming=lane>=0;
-            var before=lanes.ToArray();
-            if(!incoming)
-            {
-                lane=lanes.Count;
-                lanes.Add((commit.Id,nextColor++));
-            }
-            int color=lanes[lane].Color;
-            lanes.RemoveAt(lane);
+            int color=incoming?lanes[lane].Color:nextColor++;
+            if(incoming)lanes.RemoveAt(lane);
+            else lane=lanes.Count;
+            int pass=lanes.Count;
             int insert=lane;
             for(int p=0;p<commit.Parents.Length;p++)
             {
                 string parent=commit.Parents[p];
-                int existing=lanes.FindIndex(l=>l.Id==parent);
+                int existing=Find(parent);
                 if(existing>=0)
                 {
                     // When two paths meet, keep the leftmost first-parent line straight.
                     if(p==0&&existing>=lane)
                     {
+                        var prior=lanes[existing];
                         lanes.RemoveAt(existing);
-                        lanes.Insert(insert++,(parent,color));
+                        lanes.Insert(insert++,(parent,color,prior.From,prior.PriorColor));
                     }
                     continue;
                 }
-                lanes.Insert(insert++,(parent,p==0?color:nextColor++));
+                lanes.Insert(insert++,(parent,p==0?color:nextColor++,-1,0));
             }
-            List<GraphEdge> edges=[];
-            for(int j=0;j<before.Length;j++)
+            var edges=new GraphEdge[pass+commit.Parents.Length];
+            for(int dst=0;dst<lanes.Count;dst++)
             {
-                if(j==lane)continue;
-                int dst=lanes.FindIndex(l=>l.Id==before[j].Id);
-                edges.Add(new(j,dst,before[j].Color));
+                var line=lanes[dst];
+                if(line.From>=0)
+                    edges[line.From>lane?line.From-1:line.From]=new(line.From,dst,line.PriorColor);
+                lanes[dst]=(line.Id,line.Color,dst,line.Color);
             }
             for(int j=0;j<commit.Parents.Length;j++)
             {
-                int dst=lanes.FindIndex(l=>l.Id==commit.Parents[j]);
-                edges.Add(new(lane,dst,j==0?color:lanes[dst].Color));
+                int dst=Find(commit.Parents[j]);
+                edges[pass+j]=new(lane,dst,j==0?color:lanes[dst].Color);
             }
-            trace.Add(new(lane,color,incoming,[..edges]));
+            trace[row]=new(lane,color,incoming,edges);
         }
-        return trace.ToArray();
+        return trace;
     }
 }

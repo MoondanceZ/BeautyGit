@@ -10,7 +10,7 @@ public static class Runner
     public static async Task<CommandResult> Run(string cwd, string exe, IEnumerable<string> args,
         string? input = null, CancellationToken ct = default, int timeoutSeconds = 90, int maxChars = 8_000_000,
         bool keepCommitMessage = false,string? rebaseTodoFile=null,string? indexFile=null,bool invariantOutput=false,bool background=false,bool localOnly=false,
-        Action<string>? stdoutLine=null,Action<ReadOnlySpan<char>>? stdoutSpan=null)
+        Action<string>? stdoutLine=null,Action<ReadOnlySpan<char>>? stdoutSpan=null,bool repositoryRead=false)
     {
         if(stdoutLine!=null)
         {
@@ -30,11 +30,10 @@ public static class Runner
         info.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         if(localOnly)info.Environment["GIT_NO_LAZY_FETCH"]="1";
         if(invariantOutput)info.Environment["LC_ALL"]=info.Environment["LANGUAGE"]="C";
+        // Repository reads consume the complete output or stream it in batches.
+        if(repositoryRead||background&&stdoutSpan!=null)info.Environment.TryAdd("GIT_FLUSH","0");
         if(background)
         {
-            // Let Git batch history output instead of flushing the pipe after
-            // each commit. Keep an explicit user override and still stream rows.
-            if(stdoutSpan!=null)info.Environment.TryAdd("GIT_FLUSH","0");
             info.Environment["GCM_INTERACTIVE"]="never";
             info.Environment["SSH_ASKPASS_REQUIRE"]="never";
             info.Environment["GIT_ASKPASS"]="";
@@ -69,7 +68,10 @@ public static class Runner
                 }; beauty_sequence
                 """;
         }
-        using var proc = Process.Start(info) ?? throw new InvalidOperationException($"未能启动 {exe}");
+        // Process.Start itself can block for several frames on Windows.
+        // Keep read launches off the UI thread and honor cancellation while queued.
+        Process Start()=>Process.Start(info)??throw new InvalidOperationException($"未能启动 {exe}");
+        using var proc=repositoryRead?await Task.Run(Start,ct).ConfigureAwait(false):Start();
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
         using var registration = limit.Token.Register(() => {

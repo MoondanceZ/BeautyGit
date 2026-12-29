@@ -25,6 +25,7 @@ public sealed class ChangeListing
     {
         public readonly string Path=path;
         public readonly Dictionary<string,Folder> Children=new(StringComparer.Ordinal);
+        public Folder? LastChild;
         public readonly List<FileDelta> Files=[];
         public int Count;
         public long Total;
@@ -34,7 +35,19 @@ public sealed class ChangeListing
     public ChangeListing(FileDelta[] source,string query,char? status,bool tree,bool largest,IReadOnlySet<string> collapsed)
     {
         string term=query.Trim().Replace('\\','/');
-        var matches=source.Where(f=>(status==null||f.Status==status)&&(term.Length==0||
+        bool all=term.Length==0&&status==null;
+        if(all)
+        {
+            positions.EnsureCapacity(source.Length);
+            Files.EnsureCapacity(source.Length);
+        }
+        void ReserveRows(int count)
+        {
+            if(!all)return;
+            rows.EnsureCapacity(source.Length);
+            Rows.EnsureCapacity(count);
+        }
+        var matches=all?source:source.Where(f=>(status==null||f.Status==status)&&(term.Length==0||
             f.Path.Contains(term,StringComparison.OrdinalIgnoreCase)||f.Previous?.Contains(term,StringComparison.OrdinalIgnoreCase)==true));
 
         void AddFiles(IEnumerable<FileDelta> files,int depth,bool visible)
@@ -50,7 +63,7 @@ public sealed class ChangeListing
             }
         }
 
-        if(!tree){AddFiles(matches,0,true);return;}
+        if(!tree){ReserveRows(source.Length);AddFiles(matches,0,true);return;}
         var root=new Folder("");
         foreach(var file in matches)
         {
@@ -58,11 +71,19 @@ public sealed class ChangeListing
             var path=file.Path;
             for(int i=path.IndexOf('/');i>=0;i=path.IndexOf('/',i+1))
             {
-                string prefix=path[..i];
-                if(!parent.Children.TryGetValue(prefix,out var folder))
+                // Git usually returns adjacent paths in the same directory.
+                var folder=parent.LastChild;
+                var prefix=path.AsSpan(0,i);
+                if(folder==null||!prefix.SequenceEqual(folder.Path))
                 {
-                    Folders.Add(prefix);
-                    parent.Children[prefix]=folder=new(prefix);
+                    var names=parent.Children.GetAlternateLookup<ReadOnlySpan<char>>();
+                    if(!names.TryGetValue(prefix,out folder))
+                    {
+                        string name=prefix.ToString();
+                        Folders.Add(name);
+                        parent.Children[name]=folder=new(name);
+                    }
+                    parent.LastChild=folder;
                 }
                 parent=folder;
                 parent.Include(file);
@@ -76,8 +97,10 @@ public sealed class ChangeListing
                 if(visible)Rows.Add(new(folder.Path,depth,null,folder.Count));
                 Visit(folder,depth+1,visible&&!collapsed.Contains(folder.Path));
             }
-            AddFiles(parent.Files.OrderBy(f=>f.Path,StringComparer.Ordinal),depth,visible);
+            if(!largest)parent.Files.Sort(static (a,b)=>string.CompareOrdinal(a.Path,b.Path));
+            AddFiles(parent.Files,depth,visible);
         }
+        if(collapsed.Count==0)ReserveRows(source.Length+Folders.Count);
         Visit(root,0,true);
     }
 }

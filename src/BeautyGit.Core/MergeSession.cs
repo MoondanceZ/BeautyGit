@@ -39,12 +39,13 @@ public sealed class MergeSession
         var temp=Directory.CreateTempSubdirectory("BeautyGit-Merge-");
         try
         {
-            foreach (var n in new[]{"1","2","3"})
+            async Task WriteStage(string n)
             {
                 var blob=entries.TryGetValue(n,out var e)?await repo.Git("cat-file","blob",e[1]):"";
                 if(blob.Contains('\0')||blob.Contains('\uFFFD'))throw new InvalidOperationException("不能自动合并二进制或非 UTF-8 文件。");
                 await File.WriteAllTextAsync(Path.Combine(temp.FullName,n),blob,Utf8);
             }
+            await Task.WhenAll(WriteStage("1"),WriteStage("2"),WriteStage("3"));
             var id=Guid.NewGuid().ToString("N");
             var args=new[]{"merge-file","-p","--diff3","--marker-size=24","-L",id+"L","-L",id+"B","-L",id+"R","2","1","3"};
             var merged=await Runner.Run(temp.FullName,GitInstallation.Executable,args);

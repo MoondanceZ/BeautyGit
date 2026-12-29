@@ -54,10 +54,13 @@ public sealed partial class Repository
     {
         string[] paths=literalPaths?["--literal-pathspecs"]:[];
         long started=Stopwatch.GetTimestamp();
+        bool read=args is ["status" or "rev-parse" or "rev-list" or "ls-tree" or "for-each-ref" or "cat-file",..]
+            or ["config","--show-scope","--null","--get-regexp",..] or ["remote"] or ["stash","list",..] ||
+            args is ["log" or "show" or "diff",..]&&!Array.Exists(args,a=>a.StartsWith("--output",StringComparison.Ordinal));
         var r = await Runner.Run(Root, GitInstallation.Executable, ["--no-pager",..paths,"-c","core.quotepath=false","-c","color.ui=false",..args],stdin,ct,300,
             keepCommitMessage:args is ["rebase","--continue"] or ["rebase","--skip"]||todo!=null,rebaseTodoFile:todo,indexFile:indexFile,
             invariantOutput:args is ["push","--porcelain",..],background:preload||background,
-            localOnly:preload||background&&args[0] is "show" or "log",stdoutSpan:stdoutLine);
+            localOnly:preload||background&&args[0] is "show" or "log",stdoutSpan:stdoutLine,repositoryRead:read);
         if(log&&(CommandLogged!=null||Record!=null))
         {
             var elapsed=Stopwatch.GetElapsedTime(started);
@@ -101,13 +104,14 @@ public sealed partial class Repository
     async Task<Snapshot> ReadSnapshot(Snapshot? previous,CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        // History can walk many references before yielding its first page.
+        var history = History(ct:ct);
         var status = ReadWorkspace(ct,lightweight:false);
         var remote = previous==null?ReadRemoteNames(ct):Task.FromResult(previous.Remotes);
         var refs = Run(["for-each-ref","--format=%(refname)%09%(symref)%09%(objectname)%09%(upstream)%09%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream:trackshort)%09%(worktreepath)","refs/heads","refs/tags","refs/remotes"],ct:ct);
         var stashes = previous==null?ReadStashes(ct):Task.FromResult(previous.Stashes);
         var config = previous==null?ReadConfiguration(ct):
             Task.FromResult((previous.LocalConfig,previous.InheritedConfig,previous.EffectiveConfig,previous.Tools));
-        var history = History(ct:ct);
         await Task.WhenAll((Task)status,remote,refs,stashes,config,history);
         var (localConfig,inherited,effective,tools)=await config;
         var locals=new Dictionary<string,LocalRef>(StringComparer.Ordinal);
@@ -210,29 +214,32 @@ public sealed partial class Repository
         CommitId(tip);
         int local=Array.FindIndex(loaded,r=>r.Id==tip);
         if(local>=0)return (loaded,offset,local);
-        // Keep the same order as History. Load only IDs until the target page is known.
-        const int batch=8192;
-        for(int skip=0;;skip+=batch)
+        // --skip walks the skipped history again. Grow the search window for
+        // distant targets, but stream only IDs and keep memory independent of depth.
+        int skip=0,batch=16_384;
+        while(true)
         {
             ct.ThrowIfCancellationRequested();
-            var ids=(await Run(["rev-list","--exclude=refs/stash","--all","--date-order","-n",batch.ToString(),$"--skip={skip}"],ct:ct)).Require();
-            int i=0;
-            bool found=false;
-            foreach(var line in ids.AsSpan().EnumerateLines())
+            int count=0,found=-1;
+            void Accept(ReadOnlySpan<char> line)
             {
-                if(line.IsEmpty)continue;
-                if(line.SequenceEqual(tip)){found=true;break;}
-                i++;
+                if(line.IsEmpty)return;
+                if(found<0&&line.SequenceEqual(tip))found=count;
+                count++;
             }
-            if(found)
+            (await Run(["rev-list","--exclude=refs/stash","--all","--date-order","-n",batch.ToString(),$"--skip={skip}"],
+                ct:ct,stdoutLine:Accept)).Require();
+            if(found>=0)
             {
-                int start=Math.Max(0,skip+i-HistoryPageSize/2);
+                int start=Math.Max(0,skip+found-HistoryPageSize/2);
                 var page=await History(start,ct:ct);
                 int at=Array.FindIndex(page,r=>r.Id==tip);
                 if(at>=0)return (page,start,at);
                 break;
             }
-            if(i<batch)break;
+            if(count<batch)break;
+            skip+=count;
+            batch=Math.Min(batch*4,262_144);
         }
         throw new InvalidOperationException("找不到该提交，请刷新后重试。");
     }

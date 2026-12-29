@@ -95,7 +95,7 @@ public sealed class SourceHighlighter
     };
 
     // A comparison or generic in a Vue script must not consume subsequent lines as tag attributes.
-    bool StartsTag(string text,int i,char next)
+    bool StartsTag(ReadOnlySpan<char> text,int i,char next)
     {
         if(next=='/')return true;
         if(interpolation||mode is "TypeScript" or "CSS")return false;
@@ -119,20 +119,31 @@ public sealed class SourceHighlighter
     public List<SourceToken> Highlight(string text)
     {
         List<SourceToken> tokens=[];
-        if(text.Length is 0 or >1600||language=="Text")return tokens;
+        Scan(text,tokens);
+        return tokens;
+    }
+
+    // Jumping to a distant viewport only needs the lexical state before the
+    // first visible line. The same scanner handles block ends and embedded code.
+    public void Advance(ReadOnlySpan<char> text)=>Scan(text,null);
+
+    void Scan(ReadOnlySpan<char> text,List<SourceToken>? tokens)
+    {
+        if(text.Length is 0 or >1600||language=="Text")return;
         if(language=="Markdown")
         {
             var trimmed=text.TrimStart();
             if(fence!=null&&trimmed.StartsWith(fence,StringComparison.Ordinal))
             {
                 fence=null;fencedCode=null;
-                return [new(0,text.Length,SourceKind.Comment)];
+                tokens?.Add(new(0,text.Length,SourceKind.Comment));
+                return;
             }
-            if(fencedCode!=null)return fencedCode.Highlight(text);
+            if(fencedCode!=null){fencedCode.Scan(text,tokens);return;}
             if(trimmed.StartsWith("```",StringComparison.Ordinal)||trimmed.StartsWith("~~~",StringComparison.Ordinal))
             {
-                fence=trimmed[..3];
-                var lang=trimmed[3..].Trim().Split(' ')[0].ToLowerInvariant();
+                fence=trimmed[..3].ToString();
+                var lang=trimmed[3..].Trim().ToString().Split(' ')[0].ToLowerInvariant();
                 var ext=lang switch
                 {
                     "python"=>"py","typescript"=>"ts","javascript"=>"js","csharp"=>"cs","shell"=>"sh",
@@ -140,37 +151,43 @@ public sealed class SourceHighlighter
                 };
                 fencedCode=new("file."+ext);
                 if(fencedCode.language=="Markdown")fencedCode=new("file.txt");
-                return [new(0,text.Length,SourceKind.Comment)];
+                tokens?.Add(new(0,text.Length,SourceKind.Comment));
+                return;
             }
-            if(trimmed.StartsWith('#'))return [new(0,text.Length,SourceKind.Keyword)];
+            if(!trimmed.IsEmpty&&trimmed[0]=='#'){tokens?.Add(new(0,text.Length,SourceKind.Keyword));return;}
         }
+        // Outside markup, only these delimiters can change the next line's state.
+        if(tokens==null&&!markup&&blockEnd==null&&text.IndexOf("/*")<0&&
+            (mode!="PowerShell"||text.IndexOf("<#")<0)&&
+            (mode is not ("Python" or "C#" or "Java" or "Kotlin")||
+                text.IndexOf("\"\"\"")<0&&text.IndexOf("'''")<0))return;
 
         int i=0;
         bool declaration=false,bindings=false;
         void Emit(int end,SourceKind kind)
         {
-            tokens.Add(new(i,end,kind));
+            tokens?.Add(new(i,end,kind));
             i=end;
         }
-        void Block(string end,SourceKind kind,int skip)
+        void Block(ReadOnlySpan<char> source,string end,SourceKind kind,int skip)
         {
-            int close=text.IndexOf(end,i+skip,StringComparison.Ordinal);
+            int close=source[(i+skip)..].IndexOf(end,StringComparison.Ordinal);
             blockEnd=close<0?end:null;blockKind=kind;
-            Emit(close<0?text.Length:close+end.Length,kind);
+            Emit(close<0?source.Length:i+skip+close+end.Length,kind);
         }
         while(i<text.Length)
         {
-            if(blockEnd!=null){Block(blockEnd,blockKind,0);continue;}
+            if(blockEnd!=null){Block(text,blockEnd,blockKind,0);continue;}
             char c=text[i];
             if(char.IsWhiteSpace(c)){i++;continue;}
             char next=i+1<text.Length?text[i+1]:'\0';
-            var rest=text.AsSpan(i);
-            if(markup&&c=='<'&&rest.StartsWith("<!--")){Block("-->",SourceKind.Comment,4);continue;}
+            var rest=text[i..];
+            if(markup&&c=='<'&&rest.StartsWith("<!--")){Block(text,"-->",SourceKind.Comment,4);continue;}
             if(markup&&!inTag&&c=='<'&&StartsTag(text,i,next))
             {
                 int end=i+(next is '/' or '!' or '?'?2:1);
                 while(end<text.Length&&NameChar(text[end]))end++;
-                var tag=text.AsSpan(i+(next=='/'?2:1),end-i-(next=='/'?2:1));
+                var tag=text[(i+(next=='/'?2:1))..end];
                 if(language is "Component" or "HTML")
                 {
                     if(tag.Equals("script",StringComparison.OrdinalIgnoreCase))afterTag=next=='/'?language:"TypeScript";
@@ -205,10 +222,10 @@ public sealed class SourceHighlighter
             }
 
             if(LineComment(c,next)){Emit(text.Length,SourceKind.Comment);continue;}
-            if(c=='/'&&next=='*'&&(SlashComments||mode=="SQL")){Block("*/",SourceKind.Comment,2);continue;}
-            if(mode=="PowerShell"&&rest.StartsWith("<#")){Block("#>",SourceKind.Comment,2);continue;}
+            if(c=='/'&&next=='*'&&(SlashComments||mode=="SQL")){Block(text,"*/",SourceKind.Comment,2);continue;}
+            if(mode=="PowerShell"&&rest.StartsWith("<#")){Block(text,"#>",SourceKind.Comment,2);continue;}
             if(mode is "Python" or "C#" or "Java" or "Kotlin"&&c is '\'' or '"'&&next==c&&rest.Length>=3&&rest[2]==c)
-            {Block(text.Substring(i,3),SourceKind.Literal,3);continue;}
+            {Block(text,c=='"'?"\"\"\"":"'''",SourceKind.Literal,3);continue;}
             if(c is '"' or '\'' or '`')
             {
                 int end=i+1;
@@ -217,7 +234,7 @@ public sealed class SourceHighlighter
                     if(text[end]=='\\'&&end+1<text.Length){end+=2;continue;}
                     if(text[end++]==c)break;
                 }
-                if(afterTag=="TypeScript"&&end-i==5&&text.AsSpan(i+1,3) is "tsx" or "jsx")afterTag="JSX";
+                if(afterTag=="TypeScript"&&end-i==5&&text.Slice(i+1,3) is "tsx" or "jsx")afterTag="JSX";
                 Emit(end,mode=="JSON"&&Following(text,end)==':'?SourceKind.Property:SourceKind.Literal);
                 continue;
             }
@@ -250,7 +267,7 @@ public sealed class SourceHighlighter
                 int end=i+1;
                 while(end<text.Length&&(char.IsLetterOrDigit(text[end])||text[end] is '_' or '$'||
                     text[end]=='-'&&(style||mode is "Config" or "PowerShell")))end++;
-                var word=text.AsSpan(i,end-i);
+                var word=text[i..end];
                 char following=Following(text,end);
                 if(mode=="Config"&&following is '=' or ':'||style&&following==':'||mode=="JSON"&&following==':')
                     Emit(end,SourceKind.Property);
@@ -263,11 +280,10 @@ public sealed class SourceHighlighter
             }
             i++;
         }
-        return tokens;
     }
 
     static bool NameChar(char c)=>char.IsLetterOrDigit(c)||c is '_' or '-' or ':' or '.';
-    static char Following(string text,int i)
+    static char Following(ReadOnlySpan<char> text,int i)
     {
         while(i<text.Length&&char.IsWhiteSpace(text[i]))i++;
         return i==text.Length?'\0':text[i];

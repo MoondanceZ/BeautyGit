@@ -8,14 +8,20 @@ public readonly record struct LineEdit(int OldStart,int OldEnd,int NewStart,int 
     public static LineEdit[] Between(string before,string after)
     {
         if(before==after||before.Length>4096||after.Length>4096)return [];
-        var left=StringInfo.ParseCombiningCharacters(before);
-        var right=StringInfo.ParseCombiningCharacters(after);
-        int A(int i)=>i==left.Length?before.Length:left[i];
-        int B(int j)=>j==right.Length?after.Length:right[j];
-        bool Same(int i,int j)=>before.AsSpan(A(i),A(i+1)-A(i)).SequenceEqual(after.AsSpan(B(j),B(j+1)-B(j)));
+        // Plain ASCII source has one UTF-16 unit per grapheme (except CRLF).
+        // Keep the Unicode segmentation path for combining marks and emoji.
+        bool simple=System.Text.Ascii.IsValid(before)&&System.Text.Ascii.IsValid(after)&&
+            !before.Contains('\r')&&!after.Contains('\r');
+        int[] left=simple?[]:StringInfo.ParseCombiningCharacters(before);
+        int[] right=simple?[]:StringInfo.ParseCombiningCharacters(after);
+        int A(int i)=>simple?i:i==left.Length?before.Length:left[i];
+        int B(int j)=>simple?j:j==right.Length?after.Length:right[j];
+        bool Same(int i,int j)=>simple?before[i]==after[j]:
+            before.AsSpan(A(i),A(i+1)-A(i)).SequenceEqual(after.AsSpan(B(j),B(j+1)-B(j)));
 
-        int start=0,m=left.Length,n=right.Length;
-        while(start<m&&start<n&&Same(start,start))start++;
+        int start=0,m=simple?before.Length:left.Length,n=simple?after.Length:right.Length;
+        if(simple)start=before.AsSpan().CommonPrefixLength(after.AsSpan());
+        else while(start<m&&start<n&&Same(start,start))start++;
         while(m>start&&n>start&&Same(m-1,n-1)){m--;n--;}
         // Keep the cost per visible pair bounded even for generated or minified files.
         int width=n-start+1,cells=(m-start+1)*width;
