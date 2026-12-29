@@ -35,18 +35,17 @@ public sealed partial class MainPage
     Node? Notification()
     {
         if(toast is not {} item)return null;
-        var icon=item.Kind switch{
-            ToastKind.Success=>L.CircleCheck,ToastKind.Error=>L.CircleX,
-            ToastKind.Warning=>L.TriangleAlert,_=>L.Info};
         var close=Hit("clear closeToast",()=>Update(()=>{
             toast=null;
             dialogFrame.Current?.Focus();
         }),Icon(L.X,14));
         close.AriaLabel="关闭提示";
-        var mark=Icon(icon,18);
-        var position=dialog==null&&tabs.Count>0?" belowTabs":"";
-        var view=Box("line toast toast"+item.Kind+position,item.Details==null?mark:Hint(item.Details,mark),
-            T(item.Message,"medium toastText wrap"),close);
+        Node message=T(item.Message,"medium toastText wrap");
+        if(item.Details is {} details)
+            message=new AwAUI.Controls.ToolTip{
+                Content=T(details,"toastDetails"),ShowDelay=400,Side=AwAUI.Controls.Primitives.Side.Bottom,
+                SideOffset=12,Children=[message]};
+        var view=Box("line toast toast"+item.Kind,message,close);
         view.Role=item.Kind is ToastKind.Error or ToastKind.Warning?Role.Alert:Role.Status;
         view.AriaLabel=item.Message;
         return view;

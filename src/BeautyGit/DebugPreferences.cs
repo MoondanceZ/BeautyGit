@@ -28,10 +28,13 @@ public sealed partial class MainPage
         Element Find(string cls)=>walk(Root!.RootElement).First(e=>e.HasClass(cls));
         bool SavedOn(int tab)=>InPreferences&&Find("prefsTab"+tab).HasClass("navHere")&&
             !walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged"))&&toast is {Kind:ToastKind.Success,Message:"保存成功"};
-        bool WindowCentered()
+        bool CenteredBelowTabs()
         {
-            var box=Find("toast").BoundingRect;
-            return Math.Abs(box.Center.X-Find("frame").BoundingRect.Center.X)<1&&box.Top>0&&box.Bottom<=Find("top").BoundingRect.Bottom;
+            var view=Find("toast");
+            var box=view.BoundingRect;
+            return Math.Abs(box.Center.X-Find("frame").BoundingRect.Center.X)<1&&
+                Math.Abs(box.Top-Find("top").BoundingRect.Bottom-7)<1&&
+                view.Children.Count==2&&Find("toastText").BoundingRect.Right<=Find("closeToast").BoundingRect.Left;
         }
         void Type(string value,int index=0,string cls="edit")
         {
@@ -151,11 +154,12 @@ public sealed partial class MainPage
         Check(SavedOn(0)&&home&&Disk().Sync.DefaultPull==PullMode.Merge&&Disk().RepositoryPullModes.Count==0,
             "跨页保存后保留当前页，清除未保存标记并提示成功");
         await capture("toast-success");
-        Check(WindowCentered(),"常规窗口按整个窗口居中显示提示");
+        Check(CenteredBelowTabs(),"常规窗口在标签栏下方居中显示提示文字和关闭按钮");
         await Tap("savePrefs");
         Check(InPreferences&&toast?.Kind==ToastKind.Info&&walk(Root!.RootElement).Count(e=>e.HasClass("toast"))==1,
             "无改动再次保存只显示一条信息");
         await capture("toast-info");
+        Check(CenteredBelowTabs(),"普通信息与成功提示使用相同位置和布局");
         await Tap("closeToast");
         Check(InPreferences&&toast==null,"手动关闭提示不退出偏好设置");
         await Tap("prefsTab4");await Tap("pullFF");await Tap("pullMerge");
@@ -167,7 +171,8 @@ public sealed partial class MainPage
         Check(SavedOn(3)&&Disk().Template==0&&Disk().Templates[1].Name=="新名称"&&
             walk(Find("templateName")).OfType<InputElement>().Single().Value=="新名称","保存后保留非默认模板并清除首尾空格");
         await Tap("closePrefs");
-        Check(!InPreferences&&WindowCentered(),"离开偏好设置后全局提示保持原位");
+        Check(!InPreferences&&CenteredBelowTabs(),"离开偏好设置后全局提示保持原位");
+        await capture("home-toast");
         var source=await Repository.Init(Path.Combine(output,"Demo"));
         await source.SetIdentity("林雨","demo@example.invalid");
         await Open(source.Root);
@@ -215,7 +220,7 @@ public sealed partial class MainPage
         await Tap("syncTimerCheck");await Tap("pullRebase");await Tap("repoPullMerge");Type("9999");
         await Tap("prefsTab5");await Tap("avatarCheck");
         await Rejected("1440",4);await capture("invalid");
-        Check(WindowCentered(),"小窗口打开仓库后提示仍按窗口居中，不遮挡工具栏");
+        Check(CenteredBelowTabs(),"小窗口打开仓库后错误提示仍在标签栏下方居中");
         Type("31");await Tap("prefsTab1");Type("Editor",0,"repoUser");Type("unfinished@",0,"repoEmail");
         await Tap("ignoreCr");await Tap("prefsTab3");await Tap("newTemplate");
         Type(prefs.Templates[0].Name);await Tap("defaultCheck");
@@ -238,7 +243,7 @@ public sealed partial class MainPage
             "从外观页一次保存五个页面并重新读取");
         Check(apiKey=="private-session"&&!File.ReadAllText(path).Contains(apiKey),"密钥仅保留在当前会话");
         await capture("compact-success");
-        Check(WindowCentered(),"保存成功和保存失败出现在同一位置");
+        Check(CenteredBelowTabs(),"保存成功和保存失败出现在同一位置");
         await Tap("prefsTab1");Type("Second Editor",0,"repoUser");await Tap("savePrefs");
         Check(SavedOn(1)&&(await source.ReadGitSettings()).Local.UserName=="Second Editor","连续修改 Git 身份使用上次保存的值");
         Type("Editor",0,"repoUser");await Tap("prefsTab2");await Tap("savePrefs");
@@ -272,7 +277,7 @@ public sealed partial class MainPage
         }
         finally{Environment.SetEnvironmentVariable("GIT_CONFIG_COUNT",count);}
         Check(InPreferences&&!Disk().IgnoreCrAtEol&&toast?.Kind==ToastKind.Warning&&
-            toast.Details?.Contains("仓库刷新失败")==true&&WindowCentered()&&
+            toast.Details?.Contains("仓库刷新失败")==true&&CenteredBelowTabs()&&
             !walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged")),"设置已保存但刷新失败时显示警告，保留已保存的值");
         await capture("toast-warning");
         await Tap("ignoreCr");await Tap("savePrefs");

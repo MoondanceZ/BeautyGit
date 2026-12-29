@@ -72,6 +72,7 @@ public sealed partial class MainPage
                 Trace($"Toast {Find("toastError")?.AriaLabel} {Find("toastError")?.BoundingRect}");
                 Check(error?.Contains("index.lock")==true&&toast?.Details==error&&
                     Find("toastError")?.AriaLabel=="Git 无法锁定暂存区，请稍后重试。"&&
+                    Math.Abs(Find("toastError")!.BoundingRect.Top-Find("top")!.BoundingRect.Bottom-7)<1&&
                     Find("toastError")!.BoundingRect.Bottom<rect.Top&&Find("alert")==null&&File.ReadAllText(file)==edited,
                     "Show Git failure above the modal without losing the edit");
                 Stable("Error");
@@ -99,7 +100,7 @@ public sealed partial class MainPage
         void CheckToast()
         {
             Check(Find("alert")==null&&Find("toast",1)==null&&Find("toastError")?.AriaLabel==error&&
-                Find("toastError")!.BoundingRect.Top>=Find("top")!.BoundingRect.Bottom,
+                Math.Abs(Find("toastError")!.BoundingRect.Top-Find("top")!.BoundingRect.Bottom-7)<1,
                 "One global error shows the exact reason without covering tabs");
         }
         CheckToast();
