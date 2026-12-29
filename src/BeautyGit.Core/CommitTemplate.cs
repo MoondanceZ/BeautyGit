@@ -4,13 +4,15 @@ namespace BeautyGit.Core;
 
 public sealed record CommitTemplate(string Name, string Prompt)
 {
-    public static List<CommitTemplate> Defaults()
+    static readonly Lazy<CommitTemplate[]> BuiltIn=new(ReadDefaults);
+    public static List<CommitTemplate> Defaults()=>[..BuiltIn.Value];
+    static CommitTemplate[] ReadDefaults()
     {
         var asm = typeof(CommitTemplate).Assembly;
         return asm.GetManifestResourceNames().Where(n=>n.StartsWith("Prompts.")).Order().Select(n=>{
             using var reader=new StreamReader(asm.GetManifestResourceStream(n)!);
             return new CommitTemplate(n[(n.IndexOf('-')+1)..], reader.ReadToEnd().Trim());
-        }).ToList();
+        }).ToArray();
     }
     public string Expand(string branch,IEnumerable<string> files,string diff,string language)
     {

@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage : Component
 {
-    internal static string SettingsPath => Environment.GetEnvironmentVariable("BEAUTYGIT_SETTINGS")??Preferences.DataPath;
+    internal static string SettingsPath => StartupProfile.SettingsPath;
     readonly Preferences prefs;
     readonly Projects projects;
     readonly List<string> tabs=[];
@@ -38,11 +38,11 @@ public sealed partial class MainPage : Component
 
     public MainPage()
     {
-        try{prefs=Preferences.Load(SettingsPath);}
-        catch(Exception ex){prefs=new();failedSettings=true;error="设置读取失败，已暂停写入。"+ex.Message;}
-        try{GitInstallation.Use(prefs.GitPath);}
-        catch(ArgumentException){error="指定的 Git 不可用，暂用系统 PATH。请在偏好设置中检查 Git 路径。";}
+        var startup=StartupProfile.Take();
+        prefs=startup.Settings;failedSettings=startup.Failed;error=startup.Error;
         projects=new(prefs);
+        if(Program.StartPath!=null||prefs.Session?.Paths is {Length:>0})
+            PrepareSession(prefs.Session??TabSession.Empty);
     }
     protected override void OnMount()
     {
@@ -52,7 +52,11 @@ public sealed partial class MainPage : Component
         Root!.LayoutCompleted+=LayoutTabs;
         // The constructor can fail to read settings before notifications can render.
         var startupError=error;
-        if(Program.StartPath!=null||prefs.Session?.Paths is {Length:>0})
+#if DEBUG
+        // Install the simulated pending read before a prepared session can resume.
+        _=Preview();
+#endif
+        if(startingSession!=null)
         {
             restoringSession=true;
             Run("正在恢复标签页",RestoreTabs);
@@ -60,9 +64,6 @@ public sealed partial class MainPage : Component
         else ScanRecentRepositories();
         if(startupError!=null)NotifyError(startupError);
         _=WatchInactiveTabs(lifetime.Token);
-#if DEBUG
-        _=Preview();
-#endif
     }
     protected override void OnUnmount()
     {

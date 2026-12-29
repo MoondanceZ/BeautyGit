@@ -22,7 +22,8 @@ public sealed class Preferences
     public int? TreeWidth {get;set;}
     public int? InspectorHeight {get;set;}
     public double? CommitMessageRatio {get;set;}
-    public List<CommitTemplate> Templates {get;set;}=CommitTemplate.Defaults();
+    List<CommitTemplate>? templates;
+    public List<CommitTemplate> Templates {get=>templates??=CommitTemplate.Defaults();set=>templates=value;}
     public int Template {get;set;}
     public int Provider {get;set;}
     public string ApiBase {get;set;}="";
@@ -96,7 +97,7 @@ public sealed class Preferences
     {
         path??=DataPath;
         if(!File.Exists(path))return new();
-        var p=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path))??new();
+        var p=JsonSerializer.Deserialize(File.ReadAllText(path),ProfileJson.Default.Preferences)??new();
         p.AvatarUrls??="";
         p.Shortcuts??=[];
         if(!Enum.IsDefined(p.AvatarSource))p.AvatarSource=AvatarSource.Default;
@@ -114,7 +115,7 @@ public sealed class Preferences
         p.Provider=Math.Clamp(p.Provider,0,2);p.Template=Math.Clamp(p.Template,0,p.Templates.Count-1);
         return p;
     }
-    public string Serialize()=>JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true});
+    public string Serialize()=>JsonSerializer.Serialize(this,ProfileJson.Default.Preferences);
     public void Save(string? path=null)=>Write(Serialize(),path);
     public static void Write(string json,string? path=null)
     {
@@ -129,3 +130,7 @@ public sealed class Preferences
         finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
 }
+
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(WriteIndented=true)]
+[System.Text.Json.Serialization.JsonSerializable(typeof(Preferences))]
+internal partial class ProfileJson : System.Text.Json.Serialization.JsonSerializerContext;

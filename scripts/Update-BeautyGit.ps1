@@ -71,7 +71,8 @@ try {
     }
     Invoke-BeautyGitCommand dotnet (@('publish',(Join-Path $publishRoot 'src/BeautyGit')) + $flags + @(
         '-r','win-x64','--self-contained','true','-p:PublishSingleFile=true',
-        '-p:IncludeNativeLibrariesForSelfExtract=true','-p:EnableCompressionInSingleFile=true','-p:DebugType=None','-o',$publish))
+        '-p:IncludeNativeLibrariesForSelfExtract=true','-p:PublishReadyToRun=true',
+        '-p:EnableCompressionInSingleFile=false','-p:DebugType=None','-o',$publish))
     $candidate = Get-Item -LiteralPath (Join-Path $publish 'BeautyGit.exe')
     $version = $candidate.VersionInfo.ProductVersion
     if (!$candidate.Length -or $version -notmatch '^\d+(\.\d+){2,3}(-[\w.-]+)?$') { throw '无法验证发布文件或版本号。' }

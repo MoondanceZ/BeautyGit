@@ -14,12 +14,24 @@ public sealed partial class MainPage
            !(saved.Paths??[]).SequenceEqual(tabs,Projects.Paths))SaveSoon();
     }
 
+    Task<(TabSession,RootProbe?)>? startingSession;
+    void PrepareSession(TabSession previous)
+    {
+        var token=lifetime.Token;
+        startingSession=Task.Run(()=>{
+            var available=previous.Available();
+            var path=Program.StartPath??available.Active;
+            return (available,path==null?null:ProbeRoot(path,token));
+        },token);
+    }
+
     async Task RestoreTabs()
     {
         var previous=prefs.Session??TabSession.Empty;
         TabSession available;
-        try{available=await Task.Run(previous.Available,lifetime.Token);}
+        try{(available,nextRoot)=await startingSession!;}
         catch{restoringSession=false;throw;}
+        finally{startingSession=null;}
         lifetime.Token.ThrowIfCancellationRequested();
         // Leave the global startup gate as soon as the tab strip is known.
         RunTabRead(token=>RestoreActiveTab(previous,available,token));

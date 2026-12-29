@@ -50,17 +50,17 @@ public sealed partial class Repository
         return await Open(dir);
     }
 
-    internal async Task<CommandResult> Run(string[] args, string? stdin = null, CancellationToken ct = default,string? todo=null,string? indexFile=null,bool literalPaths=true,bool log=true,bool background=false,Action<ReadOnlySpan<char>>? stdoutLine=null)
+    internal async Task<CommandResult> Run(string[] args, string? stdin = null, CancellationToken ct = default,string? todo=null,string? indexFile=null,bool literalPaths=true,bool log=true,bool background=false,Action<ReadOnlySpan<char>>? stdoutLine=null,bool nulDelimited=false)
     {
         string[] paths=literalPaths?["--literal-pathspecs"]:[];
         long started=Stopwatch.GetTimestamp();
-        bool read=args is ["status" or "rev-parse" or "rev-list" or "ls-tree" or "for-each-ref" or "cat-file",..]
+        bool read=args is ["status" or "rev-parse" or "rev-list" or "ls-tree" or "ls-files" or "for-each-ref" or "cat-file",..]
             or ["config","--show-scope","--null","--get-regexp",..] or ["remote"] or ["stash","list",..] ||
             args is ["log" or "show" or "diff",..]&&!Array.Exists(args,a=>a.StartsWith("--output",StringComparison.Ordinal));
         var r = await Runner.Run(Root, GitInstallation.Executable, ["--no-pager",..paths,"-c","core.quotepath=false","-c","color.ui=false",..args],stdin,ct,300,
             keepCommitMessage:args is ["rebase","--continue"] or ["rebase","--skip"]||todo!=null,rebaseTodoFile:todo,indexFile:indexFile,
             invariantOutput:args is ["push","--porcelain",..],background:preload||background,
-            localOnly:preload||background&&args[0] is "show" or "log",stdoutSpan:stdoutLine,repositoryRead:read);
+            localOnly:preload||background&&args[0] is "show" or "log",stdoutSpan:stdoutLine,repositoryRead:read,nulDelimited:nulDelimited);
         if(log&&(CommandLogged!=null||Record!=null))
         {
             var elapsed=Stopwatch.GetElapsedTime(started);
@@ -108,25 +108,35 @@ public sealed partial class Repository
         var history = History(ct:ct);
         var status = ReadWorkspace(ct,lightweight:false);
         var remote = previous==null?ReadRemoteNames(ct):Task.FromResult(previous.Remotes);
-        var refs = Run(["for-each-ref","--format=%(refname)%09%(symref)%09%(objectname)%09%(upstream)%09%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream:trackshort)%09%(worktreepath)","refs/heads","refs/tags","refs/remotes"],ct:ct);
-        var stashes = previous==null?ReadStashes(ct):Task.FromResult(previous.Stashes);
+        var refs = Run(["for-each-ref","--format=%(refname)%09%(symref)%09%(objectname)%09%(upstream)%09%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream:trackshort)%09%(worktreepath)","refs/heads","refs/tags","refs/remotes","refs/stash"],ct:ct);
+        // The reflog is just a hint for parallelism. Always check Git's ref
+        // listing as well, including packed refs, worktrees and reftable.
+        var stashes = previous!=null?Task.FromResult(previous.Stashes):
+            File.Exists(Path.Combine(gitDirectory,"logs","refs","stash"))?ReadStashes(ct):null;
         var config = previous==null?ReadConfiguration(ct):
             Task.FromResult((previous.LocalConfig,previous.InheritedConfig,previous.EffectiveConfig,previous.Tools));
-        await Task.WhenAll((Task)status,remote,refs,stashes,config,history);
+        await Task.WhenAll((Task)status,remote,refs,stashes??Task.CompletedTask,config,history);
         var (localConfig,inherited,effective,tools)=await config;
         var locals=new Dictionary<string,LocalRef>(StringComparer.Ordinal);
         string[] remotes=await remote;
         var remoteRefs=new List<(string Name,string Tip)>();
         List<string> tags=[];
-        foreach(var line in Lines((await refs).Require()))
+        var references=(await refs).Require();
+        Span<Range> fields=stackalloc Range[8];
+        foreach(var line in references.AsSpan().EnumerateLines())
         {
-            var fields=line.Split('\t',8);
-            if(fields[0].StartsWith("refs/tags/"))tags.Add(fields[0][10..]);
-            else if(fields[0].StartsWith("refs/remotes/"))
+            if(line.IsEmpty)continue;
+            int count=line.Split(fields,'\t');
+            var name=line[fields[0]];
+            if(name is "refs/stash"){stashes??=ReadStashes(ct);continue;}
+            if(name.StartsWith("refs/tags/"))tags.Add(name[10..].ToString());
+            else if(count>=3&&name.StartsWith("refs/remotes/"))
             {
-                if(fields[1].Length==0)remoteRefs.Add((fields[0][13..],fields[2]));
+                if(line[fields[1]].IsEmpty)remoteRefs.Add((name[13..].ToString(),line[fields[2]].ToString()));
             }
-            else locals.Add(fields[0][11..],new(fields[3],fields[4],fields[5],fields[6]=="<",fields[7],fields[2]));
+            else if(count==8&&name.StartsWith("refs/heads/"))
+                locals.Add(name[11..].ToString(),new(line[fields[3]].ToString(),line[fields[4]].ToString(),
+                    line[fields[5]].ToString(),line[fields[6]] is "<",line[fields[7]].ToString(),line[fields[2]].ToString()));
         }
         tags.Reverse();
         var state=await status;
@@ -135,7 +145,7 @@ public sealed partial class Repository
         // includeIf.onbranch can change the effective settings on checkout.
         if(previous!=null&&current!=previous.Branch)return await Load(ct);
         return new Snapshot(current,state.Head,state.Upstream,state.Ahead,state.Behind,
-            state.Changes,[..locals.Keys],remotes,[..tags],await stashes,await history,
+            state.Changes,[..locals.Keys],remotes,[..tags],stashes==null?[]:await stashes,await history,
             File.Exists(Path.Combine(gitDirectory,"MERGE_HEAD")),effective.UserName??"",effective.Email??"",rebase){
                 LocalConfig=localConfig,InheritedConfig=inherited,EffectiveConfig=effective,
                 StagedVersion=state.StagedVersion,Tools=tools,LocalRefs=locals,RemoteTrees=RemoteTree.Build(remotes,remoteRefs),Pending=ReadPendingCommit()};

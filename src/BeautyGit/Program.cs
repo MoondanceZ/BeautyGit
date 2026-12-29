@@ -24,6 +24,7 @@ internal static class Program
     static int Main(string[] args)
     {
         StartPath=args.FirstOrDefault(Directory.Exists);
+        StartupProfile.Begin();
         using var icon=LoadWindowIcon();
         return AwAppBuilder.Create().Run<MainPage>([], w=>
         {

@@ -5,6 +5,30 @@ public sealed partial class MainPage
     sealed record PendingTab(string Path,CancellationTokenSource Stop,Task Ready);
     PendingTab? preloading;
 
+    // Verify only the next root while Git reads the current one. No watcher,
+    // working files or mutable repository data are kept by this lookahead.
+    sealed record RootProbe(string Path,string Git,long Started,Task<Repository?> Ready);
+    RootProbe? nextRoot;
+    static RootProbe ProbeRoot(string path,CancellationToken token)
+    {
+        async Task<Repository?> Probe()
+        {
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(12));
+            try{return await Repository.Open(path,timeout.Token);}
+            catch(Exception ex) when(ex is not OutOfMemoryException){return null;}
+        }
+        return new(path,GitInstallation.Executable,Environment.TickCount64,Task.Run(Probe));
+    }
+
+    Task<Repository?>? TakeProbe(string path)
+    {
+        var probe=nextRoot;
+        if(probe==null||!Projects.Paths.Equals(path,probe.Path))return null;
+        nextRoot=null;
+        return probe.Git==GitInstallation.Executable&&Environment.TickCount64-probe.Started<2000?probe.Ready:null;
+    }
+
     void ScanRecentRepositories()
     {
         if(!IsMounted||lifetime.IsCancellationRequested)return;
@@ -52,22 +76,25 @@ public sealed partial class MainPage
                 // priority, then the most recently visited open repositories.
                 var loaded=snapshots.Select(t=>t.Source.Root).ToHashSet(Projects.Paths);
                 int active=tabs.FindIndex(IsActiveTab);
-                var path=tabs.Select((path,i)=>(path,i))
+                var candidates=tabs.Select((path,i)=>(path,i))
                     .Where(x=>!tried.Contains(x.path)&&!loaded.Contains(x.path))
                     .OrderByDescending(x=>active>=0&&Math.Abs(x.i-active)==1)
                     .ThenByDescending(x=>prefs.LastOpened.GetValueOrDefault(x.path))
-                    .ThenBy(x=>Math.Abs(x.i-active)).Select(x=>x.path).FirstOrDefault();
-                if(path==null)break;
+                    .ThenBy(x=>Math.Abs(x.i-active)).Select(x=>x.path).Take(2).ToArray();
+                if(candidates.Length==0)break;
+                var path=candidates[0];
                 tried.Add(path);
                 using var stop=CancellationTokenSource.CreateLinkedTokenSource(token);
                 stop.CancelAfter(TimeSpan.FromSeconds(12));
                 preloading=new(path,stop,PreloadTab(path,stop.Token));
+                if(candidates.Length==2&&!Projects.Paths.Equals(nextRoot?.Path,candidates[1]))
+                    nextRoot=ProbeRoot(candidates[1],token);
                 await preloading.Ready;
                 preloading=null;
             }
         }
         catch(OperationCanceledException) when(token.IsCancellationRequested){}
-        finally{preloading=null;}
+        finally{preloading=null;nextRoot=null;}
     }
 
     async Task PreloadTab(string path,CancellationToken token)

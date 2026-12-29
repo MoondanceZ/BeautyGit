@@ -132,8 +132,10 @@ public sealed partial class MainPage
     async Task<TabSnapshot> ReadSnapshot(string path,bool exactRoot,bool preload,CancellationToken token)
     {
         long started=System.Diagnostics.Stopwatch.GetTimestamp();
+        var probe=TakeProbe(path);
         var loaded=await Task.Run(async ()=>{
-            var next=await Repository.Open(path,token);
+            var next=probe==null?null:await probe.WaitAsync(token);
+            next??=await Repository.Open(path,token);
             if(exactRoot&&!Projects.Paths.Equals(next.Root,path))
                 throw new InvalidOperationException("目录已不再是独立的 Git 仓库。");
             next.CommandLogged+=RecordCommand;
@@ -144,7 +146,7 @@ public sealed partial class MainPage
                 var state=preload?await next.Preload(token):await next.Load(token);
                 token.ThrowIfCancellationRequested();
                 var snapshot=new TabSnapshot(next,watch,state,version,metadata);
-                if(preload&&state.History.Length>0)
+                if(state.History.Length>0)
                     snapshot.FirstGraph=BuildGraph(state.History,state.Head);
                 return snapshot;
             }

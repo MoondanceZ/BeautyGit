@@ -45,85 +45,118 @@ public static class TechnologyDetector
         ".generated.go","_generated.go",".gen.go",".g.hpp",".g.cpp",".moc.cpp"];
     static readonly HashSet<string> Styles=["HTML","CSS","Sass","Less","Stylus","CMake"];
     public static string IconFor(string language)=>TechnologyCatalog.ByName.GetValueOrDefault(language)?.Icon??"code";
+    static readonly Dictionary<string,string[]> GeneratedByExtension=Generated
+        .GroupBy(s=>Path.GetExtension(s)).ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.Ordinal);
+
     public static async Task<Technology> Scan(Repository repo,CancellationToken ct=default)
     {
-        var result=await repo.Run(["ls-files","--cached","--others","--exclude-standard","--deduplicate","-z"],ct:ct).ConfigureAwait(false);
-        return await Task.Run(()=>Analyze(result.Require().Split('\0',StringSplitOptions.RemoveEmptyEntries),repo.Root,ct),ct).ConfigureAwait(false);
+        var files=new Collector(ct);
+        var result=await repo.Run(["ls-files","--cached","--others","--exclude-standard","--deduplicate","-z"],
+            ct:ct,stdoutLine:files.Observe,nulDelimited:true).ConfigureAwait(false);
+        result.Require();
+        return files.Finish(repo.Root);
     }
 
     public static Technology Analyze(IEnumerable<string> paths,string? root=null,CancellationToken ct=default)
     {
-        var hints=new ProjectHints();
-        Dictionary<string,int> counts=[];
-        List<string> ambiguous=[];
+        var files=new Collector(ct);
+        foreach(var path in paths)files.Observe(path);
+        return files.Finish(root);
+    }
+
+    // Both in-memory lists and Git's NUL-delimited stream use the same scoring
+    // rules. Only manifest candidates and a bounded syntax sample retain paths.
+    sealed class Collector(CancellationToken ct)
+    {
+        readonly ProjectHints hints=new();
+        readonly Dictionary<string,int> counts=[];
+        readonly List<string> ambiguous=[];
+        int headers,mFiles,vFiles;
+        bool jsx,matlab,apple,vProject;
         void Add(string language,int n=1)=>counts[language]=counts.GetValueOrDefault(language)+n;
-        int headers=0,mFiles=0,vFiles=0;
-        bool jsx=false,matlab=false,apple=false,vProject=false;
-        foreach(var path in paths)
+
+        public void Observe(ReadOnlySpan<char> path)
         {
             ct.ThrowIfCancellationRequested();
-            var parts=path.Split(['/','\\']);
-            if(parts.Any(p=>p is ".." or "." or "" || Ignored.Contains(p))
-               ||path.Contains("wwwroot/lib/",StringComparison.OrdinalIgnoreCase))continue;
-            string file=parts[^1], name=file.ToLowerInvariant(),ext=Path.GetExtension(name);
-            if(Generated.Any(s=>name.EndsWith(s,StringComparison.Ordinal)))continue;
-            if(hints.Observe(path,file,name,ext,parts.Length))continue;
+            var ignored=Ignored.GetAlternateLookup<ReadOnlySpan<char>>();
+            int depth=0,start=0;
+            foreach(var part in path.SplitAny("/\\"))
+            {
+                var segment=path[part];
+                if(segment is ".." or "." or ""||ignored.Contains(segment))return;
+                depth++;
+                start=part.Start.Value;
+            }
+            if(path.Contains("wwwroot/lib/",StringComparison.OrdinalIgnoreCase))return;
+            var file=path[start..];
+            Span<char> lower=file.Length<=256?stackalloc char[file.Length]:new char[file.Length];
+            int length=file.ToLowerInvariant(lower);
+            ReadOnlySpan<char> name=length<0?file.ToString().ToLowerInvariant():lower[..length];
+            var ext=Path.GetExtension(name);
+            if(GeneratedByExtension.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(ext,out var suffixes))
+                foreach(var suffix in suffixes)if(name.EndsWith(suffix,StringComparison.Ordinal))return;
+            if(hints.Observe(path,file,name,ext,depth))return;
             switch(ext)
             {
-                case ".h":headers++;continue;
-                case ".m":mFiles++;if(ambiguous.Count<8)ambiguous.Add(path);continue;
-                case ".v":vFiles++;continue;
+                case ".h":headers++;return;
+                case ".m":mFiles++;if(ambiguous.Count<8)ambiguous.Add(path.ToString());return;
+                case ".v":vFiles++;return;
                 case ".mat":case ".mlx":matlab=true;break;
                 case ".pbxproj":case ".mm":case ".swift":apple=true;break;
                 case ".jsx":case ".tsx":jsx=true;break;
             }
-            vProject|=name=="v.mod"||ext==".vsh";
-            if(name=="cmakelists.txt"){Add("CMake");continue;}
-            if(name=="jenkinsfile"){Add("Groovy");continue;}
-            if(file.EndsWith(".C",StringComparison.Ordinal)){Add("C++");continue;}
-            if(TechnologyCatalog.BySuffix.TryGetValue(ext,out var language))
+            vProject|=name is "v.mod"||ext is ".vsh";
+            if(name is "cmakelists.txt"){Add("CMake");return;}
+            if(name is "jenkinsfile"){Add("Groovy");return;}
+            if(file.EndsWith(".C",StringComparison.Ordinal)){Add("C++");return;}
+            if(TechnologyCatalog.BySuffix.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(ext,out var language))
             {
                 Add(language);
-                hints.RecordSource(path,language);
+                hints.RecordSource(path[..start],language);
             }
         }
-        hints.Read(root,ct);
-        if(vFiles>0)Add(vProject?"V":"Verilog",vFiles);
-        if(mFiles>0)
-        {
-            // Apple project files, MATLAB companion files, then a bounded syntax sample for ambiguous .m repositories.
-            if(!apple&&!matlab)
-            {
-                foreach(string p in ambiguous)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var sample=ProjectHints.ReadPrefix(root,p,2048);
-                    if(sample.Contains("#import")||sample.Contains("@interface")||sample.Contains("@implementation"))break;
-                    if(sample.TrimStart().StartsWith('%')||sample.Contains("function ")||sample.Contains("classdef "))
-                    {matlab=true;break;}
-                }
-            }
-            Add(matlab&&!apple?"MATLAB":"Objective-C",mFiles);
-        }
-        if(headers>0)
-        {
-            string headerLanguage=counts.ContainsKey("Objective-C++")?"Objective-C++":
-                counts.ContainsKey("Objective-C")?"Objective-C":
-                counts.ContainsKey("C++")||hints.IsProject("C++")?"C++":"C";
-            Add(headerLanguage,headers);
-        }
-        if(jsx)hints.Note("JSX / TSX");
-        var scores=hints.Scores;
-        foreach(var (lang,n) in counts)
-            scores[lang]=scores.GetValueOrDefault(lang)+(Styles.Contains(lang)?Math.Min(3,n):2*n);
 
-        // Frameworks reuse their implementation-language score. Only actual source files appear in the chart.
-        hints.ApplyFrameworks(counts);
-        var primary=scores.OrderByDescending(x=>x.Value)
-            .ThenByDescending(x=>counts.GetValueOrDefault(x.Key))
-            .ThenBy(x=>x.Key,StringComparer.Ordinal).FirstOrDefault().Key;
-        if(primary==null)return Technology.Empty;
-        var languages=counts.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key,StringComparer.Ordinal).ToDictionary();
-        return new(IconFor(primary),hints.Kind(primary),languages,hints.Evidence);
+        public Technology Finish(string? root)
+        {
+            ct.ThrowIfCancellationRequested();
+            hints.Read(root,ct);
+            if(vFiles>0)Add(vProject?"V":"Verilog",vFiles);
+            if(mFiles>0)
+            {
+                // Apple project files, MATLAB companion files, then a bounded syntax sample for ambiguous .m repositories.
+                if(!apple&&!matlab)
+                {
+                    foreach(string p in ambiguous)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var sample=ProjectHints.ReadPrefix(root,p,2048);
+                        if(sample.Contains("#import")||sample.Contains("@interface")||sample.Contains("@implementation"))break;
+                        if(sample.TrimStart().StartsWith('%')||sample.Contains("function ")||sample.Contains("classdef "))
+                        {matlab=true;break;}
+                    }
+                }
+                Add(matlab&&!apple?"MATLAB":"Objective-C",mFiles);
+            }
+            if(headers>0)
+            {
+                string headerLanguage=counts.ContainsKey("Objective-C++")?"Objective-C++":
+                    counts.ContainsKey("Objective-C")?"Objective-C":
+                    counts.ContainsKey("C++")||hints.IsProject("C++")?"C++":"C";
+                Add(headerLanguage,headers);
+            }
+            if(jsx)hints.Note("JSX / TSX");
+            var scores=hints.Scores;
+            foreach(var (lang,n) in counts)
+                scores[lang]=scores.GetValueOrDefault(lang)+(Styles.Contains(lang)?Math.Min(3,n):2*n);
+
+            // Frameworks reuse their implementation-language score. Only actual source files appear in the chart.
+            hints.ApplyFrameworks(counts);
+            var primary=scores.OrderByDescending(x=>x.Value)
+                .ThenByDescending(x=>counts.GetValueOrDefault(x.Key))
+                .ThenBy(x=>x.Key,StringComparer.Ordinal).FirstOrDefault().Key;
+            if(primary==null)return Technology.Empty;
+            var languages=counts.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key,StringComparer.Ordinal).ToDictionary();
+            return new(IconFor(primary),hints.Kind(primary),languages,hints.Evidence);
+        }
     }
 }

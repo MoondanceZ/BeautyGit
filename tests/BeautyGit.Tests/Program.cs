@@ -43,6 +43,7 @@ try
     await ProjectChecks.Run(dir,Test);
     await GitReadChecks.Run(dir,Test);
     await FastReadChecks.Run(dir,Test);
+    await StartupChecks.Run(dir,Test);
     await HistoryChecks.Run(dir,Test);
     await ChangeChecks.Run(dir,Test);
     await WorkspaceFlowChecks.Run(dir,Test);

@@ -18,30 +18,33 @@ internal sealed class ProjectHints
     int solutionDepth=int.MaxValue;
     string solution="";
 
-    public void Note(string source)
+    public void Note(ReadOnlySpan<char> source)
     {
-        if(evidence.Count<24)evidence.Add(source);
+        if(evidence.Count<24)evidence.Add(source.ToString());
     }
-    void Hint(string kind,int score,string source)
+    void Hint(string kind,int score,ReadOnlySpan<char> source)
     {
         Scores[kind]=Math.Max(score,Scores.GetValueOrDefault(kind));
         Note(source);
     }
-    static string Folder(string path)=>path[..(Math.Max(path.LastIndexOf('/'),path.LastIndexOf('\\'))+1)].Replace('\\','/');
-    static string Parent(string dir)=>dir==""?"":Folder(dir[..^1]);
-    public void RecordSource(string path,string language)
+    static string Folder(ReadOnlySpan<char> path)=>path[..(path.LastIndexOfAny('/','\\')+1)].ToString().Replace('\\','/');
+    static string Parent(string dir)=>dir==""?"":Folder(dir.AsSpan(0,dir.Length-1));
+    string lastDirectory="";
+    public void RecordSource(ReadOnlySpan<char> directory,string language)
     {
-        string dir=Folder(path);
+        // Adjacent ls-files records commonly share the same directory.
+        if(!directory.SequenceEqual(lastDirectory))lastDirectory=directory.ToString().Replace('\\','/');
+        string dir=lastDirectory;
         var key=(dir,language);
         sourceCounts[key]=sourceCounts.GetValueOrDefault(key)+1;
-        if(language is "Vue" or "Svelte" or "Astro")
+        if(sourceCounts[key]==1&&language is "Vue" or "Svelte" or "Astro")
         {
             while(dir!="" && dir[Parent(dir).Length..] is "src/" or "app/" or "components/" or "views/" or "pages/")
                 dir=Parent(dir);
             AddFramework(language,4,"*."+language.ToLowerInvariant(),dir);
         }
     }
-    void AddFramework(string name,int weight,string source,string path)
+    void AddFramework(string name,int weight,ReadOnlySpan<char> source,ReadOnlySpan<char> path)
     {
         var key=(name,Folder(path));
         frameworks[key]=Math.Max(weight,frameworks.GetValueOrDefault(key));
@@ -49,18 +52,17 @@ internal sealed class ProjectHints
     }
 
     // Return true only when the marker is metadata rather than a source file.
-    public bool Observe(string path,string file,string name,string ext,int depth)
+    public bool Observe(ReadOnlySpan<char> path,ReadOnlySpan<char> file,ReadOnlySpan<char> name,ReadOnlySpan<char> ext,int depth)
     {
-        void Framework(string kind,int weight,string source)=>AddFramework(kind,weight,source,path);
         int w=Weight(depth);
         if(ext is ".sln" or ".slnx")
         {
-            if(depth<solutionDepth||depth==solutionDepth&&ext==".slnx"){solutionDepth=depth;solution=ext;}
+            if(depth<solutionDepth||depth==solutionDepth&&ext is ".slnx"){solutionDepth=depth;solution=ext.ToString();}
             Note(file);return true;
         }
-        if(ext==".csproj"||name is "package.json" or "pubspec.yaml" or "pyproject.toml" or "requirements.txt"
+        if(ext is ".csproj"||name is "package.json" or "pubspec.yaml" or "pyproject.toml" or "requirements.txt"
             or "build.gradle.kts" or "build.gradle" or "pom.xml" or "composer.json" or "gemfile")
-            manifests.Add((depth,path,name));
+            manifests.Add((depth,path.ToString(),name.ToString()));
         var project=ext switch
         {
             ".csproj"=>"C#", ".vbproj"=>"VB.NET", ".fsproj"=>"F#", ".vcxproj"=>"C++",
@@ -70,30 +72,30 @@ internal sealed class ProjectHints
         if(project!="")
         {
             projects.Add(project);Hint(project,w,file);
-            return ext!=".gemspec";
+            return ext is not ".gemspec";
         }
-        if(name.StartsWith("dockerfile.",StringComparison.Ordinal)||ext==".dockerfile"||name is "dockerfile" or "containerfile")
+        if(name.StartsWith("dockerfile.",StringComparison.Ordinal)||ext is ".dockerfile"||name is "dockerfile" or "containerfile")
         {Hint("Docker",1,file);return true;}
-        if(name.StartsWith("next.config.",StringComparison.Ordinal)){Framework("Next.js",w,file);return true;}
-        if(name.StartsWith("nuxt.config.",StringComparison.Ordinal)){Framework("Nuxt",w,file);return true;}
-        if(name.StartsWith("astro.config.",StringComparison.Ordinal)){Framework("Astro",w,file);return true;}
-        if(name.StartsWith("svelte.config.",StringComparison.Ordinal)){Framework("Svelte",w,file);return true;}
-        if(name.StartsWith("vue.config.",StringComparison.Ordinal)){Framework("Vue",w,file);return true;}
-        if(name=="projectversion.txt"&&path.Replace('\\','/').EndsWith("ProjectSettings/ProjectVersion.txt",StringComparison.OrdinalIgnoreCase))
+        if(name.StartsWith("next.config.",StringComparison.Ordinal)){AddFramework("Next.js",w,file,path);return true;}
+        if(name.StartsWith("nuxt.config.",StringComparison.Ordinal)){AddFramework("Nuxt",w,file,path);return true;}
+        if(name.StartsWith("astro.config.",StringComparison.Ordinal)){AddFramework("Astro",w,file,path);return true;}
+        if(name.StartsWith("svelte.config.",StringComparison.Ordinal)){AddFramework("Svelte",w,file,path);return true;}
+        if(name.StartsWith("vue.config.",StringComparison.Ordinal)){AddFramework("Vue",w,file,path);return true;}
+        if(name is "projectversion.txt"&&path.ToString().Replace('\\','/').EndsWith("ProjectSettings/ProjectVersion.txt",StringComparison.OrdinalIgnoreCase))
         { AddFramework("Unity",Weight(depth-1),"ProjectSettings/ProjectVersion.txt",Parent(Folder(path)));return true; }
         switch(name)
         {
             case "package.json":return true;
             case "tsconfig.json":Hint("TypeScript",Math.Min(4,w),file);return true;
-            case "angular.json":Framework("Angular",w,file);return true;
-            case "nest-cli.json":Framework("NestJS",w,file);return true;
+            case "angular.json":AddFramework("Angular",w,file,path);return true;
+            case "nest-cli.json":AddFramework("NestJS",w,file,path);return true;
             case "tauri.conf.json":
                 // src-tauri is the native half of the app; the web sources live in its parent.
                 if(Folder(path).EndsWith("src-tauri/",StringComparison.OrdinalIgnoreCase))
                     AddFramework("Tauri",Weight(depth-1),file,Parent(Folder(path)));
-                else Framework("Tauri",w,file);
+                else AddFramework("Tauri",w,file,path);
                 return true;
-            case "androidmanifest.xml":Framework("Android",2,file);return true;
+            case "androidmanifest.xml":AddFramework("Android",2,file,path);return true;
             case "pom.xml":case "build.gradle":case "build.gradle.kts":Hint("Java",1,file);return true;
             case "settings.gradle":case "settings.gradle.kts":return true;
             case "build.sbt":Hint("Scala",w,file);return true;
@@ -101,7 +103,7 @@ internal sealed class ProjectHints
             case "go.mod":case "go.work":Hint("Go",w,file);return true;
             case "pyproject.toml":case "requirements.txt":case "setup.py":case "pipfile":Hint("Python",w/2,file);return true;
             case "composer.json":Hint("PHP",w,file);return true;
-            case "artisan":Framework("Laravel",w,file);return true;
+            case "artisan":AddFramework("Laravel",w,file,path);return true;
             case "pubspec.yaml":Hint("Dart",w,file);return true;
             case "gemfile":Hint("Ruby",w,file);return true;
             case "package.swift":Hint("Swift",w,file);return true;
@@ -115,7 +117,7 @@ internal sealed class ProjectHints
             case "gleam.toml":Hint("Gleam",w,file);return true;
             case "v.mod":Hint("V",w,file);return false;
             case "dub.json":case "dub.sdl":Hint("D",w,file);return true;
-            case "project.toml":if(file=="Project.toml")Hint("Julia",1,file);return true;
+            case "project.toml":if(file is "Project.toml")Hint("Julia",1,file);return true;
         }
         return false;
     }

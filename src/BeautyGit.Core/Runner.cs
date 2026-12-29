@@ -10,7 +10,7 @@ public static class Runner
     public static async Task<CommandResult> Run(string cwd, string exe, IEnumerable<string> args,
         string? input = null, CancellationToken ct = default, int timeoutSeconds = 90, int maxChars = 8_000_000,
         bool keepCommitMessage = false,string? rebaseTodoFile=null,string? indexFile=null,bool invariantOutput=false,bool background=false,bool localOnly=false,
-        Action<string>? stdoutLine=null,Action<ReadOnlySpan<char>>? stdoutSpan=null,bool repositoryRead=false)
+        Action<string>? stdoutLine=null,Action<ReadOnlySpan<char>>? stdoutSpan=null,bool repositoryRead=false,bool nulDelimited=false)
     {
         if(stdoutLine!=null)
         {
@@ -78,7 +78,7 @@ public static class Runner
             try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
             catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
-        var stdout = stdoutSpan==null?Read(proc.StandardOutput,maxChars):ReadLines(proc.StandardOutput,maxChars,stdoutSpan);
+        var stdout = stdoutSpan==null?Read(proc.StandardOutput,maxChars):ReadRecords(proc.StandardOutput,maxChars,stdoutSpan,nulDelimited?'\0':'\n');
         var stderr = Read(proc.StandardError, 64_000);
         try
         {
@@ -99,9 +99,9 @@ public static class Runner
         }
     }
 
-    // A line may straddle any number of reads. Carry only the unfinished tail
+    // A record may straddle any number of reads. Carry only the unfinished tail
     // and scan just the new characters. The callback never owns the buffer.
-    static async Task<string> ReadLines(StreamReader stream,int limit,Action<ReadOnlySpan<char>> accept)
+    static async Task<string> ReadRecords(StreamReader stream,int limit,Action<ReadOnlySpan<char>> accept,char separator)
     {
         var buffer=ArrayPool<char>.Shared.Rent(8192);
         int used=0;
@@ -114,10 +114,11 @@ public static class Runner
                 int end=used+count,start=0;
                 for(int scan=used;scan<end;scan=start)
                 {
-                    int pos=Array.IndexOf(buffer,'\n',scan,end-scan);
+                    int pos=Array.IndexOf(buffer,separator,scan,end-scan);
                     if((pos<0?end:pos)-start>limit)throw new InvalidOperationException("单条记录超过读取上限。");
                     if(pos<0)break;
-                    accept(buffer.AsSpan(start,pos-start).TrimEnd('\r'));
+                    ReadOnlySpan<char> record=buffer.AsSpan(start,pos-start);
+                    accept(separator=='\n'?record.TrimEnd('\r'):record);
                     start=pos+1;
                 }
                 used=end-start;

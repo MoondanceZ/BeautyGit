@@ -114,9 +114,11 @@ public record RepoSummary(string Branch,int Changes,Technology Technology,string
     {
         var repo=await Repository.Open(path,token);
         if(!Projects.Paths.Equals(repo.Root,path))throw new InvalidOperationException("该目录已不再是仓库根目录。");
-        var status=await repo.ReadWorkspace(token,lightweight:false);
-        var tech=await TechnologyDetector.Scan(repo,token);
-        return new(status.Branch??"HEAD",status.Changes.Length,tech,null,status.Ahead,status.Behind,
+        var workspace=repo.ReadWorkspace(token,lightweight:false);
+        var technology=TechnologyDetector.Scan(repo,token);
+        await Task.WhenAll(workspace,technology);
+        var status=await workspace;
+        return new(status.Branch??"HEAD",status.Changes.Length,await technology,null,status.Ahead,status.Behind,
             status.Changes.Any(c=>c.Conflict));
     }
 }
