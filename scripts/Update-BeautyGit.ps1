@@ -24,7 +24,7 @@ function Invoke-BeautyGitCommand {
 function Get-BeautyGitInstance {
     $roots = @($releaseRoot, (Join-Path $root 'src/BeautyGit/bin'))
     foreach ($app in Get-Process -Name BeautyGit -ErrorAction SilentlyContinue) {
-        if (!$app.Path -or $app.SessionId -ne [Diagnostics.Process]::GetCurrentProcess().SessionId) { continue }
+        if ($app.HasExited -or !$app.Path -or $app.SessionId -ne [Diagnostics.Process]::GetCurrentProcess().SessionId) { continue }
         foreach ($folder in $roots) {
             if ($app.Path.StartsWith($folder + '\', [StringComparison]::OrdinalIgnoreCase)) {
                 $app
@@ -93,13 +93,17 @@ try {
     # Close old previews first so the current client saves its session last.
     $old = @(Get-BeautyGitInstance | Sort-Object { $_.Path -eq $live })
     foreach ($app in $old) {
-        if ($app.HasExited) { continue }
-        Write-Host "正常关闭 BeautyGit PID $($app.Id)  $($app.Path)"
-        if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) {
-            if (!$app.HasExited) { throw "进程 $($app.Id) 尚未退出，已停止替换，未强制结束进程。" }
-        }
+        try {
+            if ($app.HasExited) { continue }
+            Write-Host "正常关闭 BeautyGit PID $($app.Id)  $($app.Path)"
+            $null = $app.CloseMainWindow()
+            if (!$app.WaitForExit(15000)) { throw "进程 $($app.Id) 尚未退出，已停止替换，未强制结束进程。" }
+        } finally { $app.Dispose() }
     }
-    if (Get-BeautyGitInstance) { throw '检测到新的 BeautyGit 窗口，已停止替换。' }
+    # The process list can still contain an exiting window or a short-lived preview.
+    for ($i = 0; $i -lt 30 -and (Get-BeautyGitInstance); $i++) { Start-Sleep -Milliseconds 200 }
+    $remaining = @(Get-BeautyGitInstance)
+    if ($remaining.Count) { throw "仍有 BeautyGit 实例正在运行，已停止替换。PID $($remaining.Id -join ', ')" }
     $backup = Join-Path $work "BeautyGit-before-$commit.bak"
     New-Item -ItemType Directory -Path (Split-Path -Parent $live) -Force | Out-Null
     if (Test-Path -LiteralPath $live) {
