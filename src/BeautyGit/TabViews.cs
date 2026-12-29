@@ -56,6 +56,8 @@ public sealed partial class MainPage
         public readonly DiffState? Diff=p.mainDiff.Source is {Length:<=524288}?p.mainDiff:null;
         public readonly PreviewBrowser? Pair=Completed(p.revisionBrowser);
         public readonly PreviewBrowser? Stash=Completed(p.stashBrowser);
+        long? estimatedBytes;
+        public long EstimatedBytes(TabSnapshot snapshot)=>estimatedBytes??=EstimateTabContent(this,snapshot);
         static PreviewBrowser? Completed(PreviewBrowser? browser)=>
             browser is {Ready:true,Files.Detail.Files.Length:<=5000}&&browser.Patch?.Length is not >1048576?browser:null;
     }

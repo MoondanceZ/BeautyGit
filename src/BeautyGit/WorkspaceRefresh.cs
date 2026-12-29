@@ -15,8 +15,10 @@ public sealed partial class MainPage
             while(true)
             {
                 await Task.Delay(900,ct);
-                if(!IsMounted||HostWindow?.WindowState==WindowState.Minimized)continue;
+                if(!IsMounted)continue;
+                BalanceTabCache();
                 foreach(var old in checkedAt.Keys.Where(t=>!snapshots.Contains(t)).ToArray())checkedAt.Remove(old);
+                if(HostWindow?.WindowState==WindowState.Minimized)continue;
                 foreach(var tab in snapshots.ToArray())
                 {
                     if(busy!=""||tabRead!=null||ct.IsCancellationRequested)break;

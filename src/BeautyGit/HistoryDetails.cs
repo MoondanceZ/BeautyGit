@@ -11,8 +11,10 @@ public sealed partial class MainPage
         readonly LinkedList<Entry> recent=[];
         readonly Dictionary<string,LinkedListNode<Entry>> entries=[];
         long total;
+        public long EstimatedBytes=>total;
 
         public bool Has(string id)=>entries.ContainsKey(id);
+        public bool Contains(CommitDetail detail)=>recent.Any(e=>ReferenceEquals(e.Detail,detail));
 
         public CommitDetail? Get(string id)
         {
@@ -22,15 +24,21 @@ public sealed partial class MainPage
             return node.Value.Detail;
         }
 
-        public void Add(string id,CommitDetail detail)
+        public static long Estimate(CommitDetail detail,long limit=long.MaxValue)
         {
-            if(entries.ContainsKey(id))return;
             long size=256L+2L*detail.Body.Length;
             foreach(var file in detail.Files)
             {
                 size+=112L+2L*(file.Path.Length+(file.Previous?.Length??0));
-                if(size>MaxSize)return;
+                if(size>limit)break;
             }
+            return size;
+        }
+
+        public void Add(string id,CommitDetail detail)
+        {
+            if(entries.ContainsKey(id))return;
+            long size=Estimate(detail,MaxSize);
             if(size>MaxSize)return;
             while(entries.Count>=MaxCount||total+size>MaxSize)
             {

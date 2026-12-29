@@ -12,6 +12,8 @@ public sealed partial class MainPage
         public long FileVersion=>version;
         RecentDetails? details;
         public RecentDetails Details=>details??=new();
+        public long DetailBytes=>details?.EstimatedBytes??0;
+        public bool HasDetail(CommitDetail detail)=>details?.Contains(detail)==true;
         public void ReleaseDetails()=>details=null;
         long readAt=Environment.TickCount64;
         readonly string git=GitInstallation.Executable;
@@ -59,7 +61,6 @@ public sealed partial class MainPage
         }
     }
 
-    const int MaxDetailedTabs=16;
     readonly List<TabSnapshot> snapshots=[];
     TabSnapshot? ActiveSnapshot=>snapshots.Count>0&&snapshots[0].Source==repo?snapshots[0]:null;
 
@@ -84,14 +85,7 @@ public sealed partial class MainPage
         foreach(var item in snapshots.ToArray())
             if(!open.Contains(item.Source.Root))EvictSnapshot(item.Source.Root);
         if(preloading is {} pending&&!open.Contains(pending.Path))CancelTabRead(pending.Path);
-        // Keep a base snapshot for every open tab. Bound the heavier graph,
-        // file previews and commit-detail caches by recent foreground use.
-        for(int i=MaxDetailedTabs;i<snapshots.Count;i++)
-        {
-            var tab=snapshots[i];
-            tab.ReleaseDetails();
-            if(tabViews.TryGetValue(tab.Source.Root,out var view))view.Content=null;
-        }
+        BalanceTabCache(changed:true);
     }
 
     async Task<TabSnapshot> LoadTab(string path,bool exactRoot,CancellationToken token)

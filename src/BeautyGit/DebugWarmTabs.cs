@@ -141,6 +141,64 @@ public sealed partial class MainPage
             return;
         }
         await WaitFor(()=>preloading==null&&snapshots.Count==tabs.Count);
+        if(step=="memory")
+        {
+            Check(tabs.Count>16&&home,$"Preloaded {tabs.Count} tabs, live budget {TabCacheBudget.Current()} bytes");
+            // Simulate pressure without allocating enough memory to affect the host.
+            nextMemorySample=long.MaxValue;
+            tabCacheBudget=TabCacheBudget.Calculate(16L<<30,8L<<30);
+            await Switch(0);
+            var firstGraph=graph;
+            var commitId=data!.History[2].Id;
+            PickCommit(commitId,KeyModifiers.None,2);
+            await WaitFor(()=>singleRequest==null);
+            for(int i=1;i<tabs.Count;i++)await Switch(i);
+            Check(tabViews.Values.Count(t=>t.Content?.Graph!=null)==tabs.Count-1,
+                "All inactive graphs retained beyond 16 repositories");
+            await Switch(0);
+            Check(ReferenceEquals(firstGraph,graph)&&ViewedCommit==commitId,"Oldest warm graph reused");
+
+            long Size(TabSnapshot t)=>t.DetailBytes+(tabViews[t.Source.Root].Content?.EstimatedBytes(t)??0);
+            var recent=snapshots[1];
+            var smaller=snapshots[2];
+            var current=ActiveSnapshot!;
+            var detailCache=current.Details;
+            var baseState=snapshots.ToArray();
+            TrimTabCache(Size(recent)+Size(smaller));
+            Check(Size(recent)>0&&Size(smaller)>0&&snapshots.Skip(3).All(t=>Size(t)==0),
+                "Least recently viewed tabs release graph and detail memory first");
+            recent.Details.Add("large",new CommitDetail(new string('a',500000),[]));
+            TrimTabCache(Size(smaller));
+            Check(Size(recent)==0&&Size(smaller)>0,"Oversized tab does not displace a smaller view");
+            TrimTabCache(0);
+            Check(snapshots.SequenceEqual(baseState)&&snapshots.Skip(1).All(t=>Size(t)==0)&&
+                ReferenceEquals(current.Details,detailCache)&&graph==firstGraph&&ViewedCommit==commitId,
+                "Critical pressure preserves active view, snapshots and watches");
+
+            HostWindow!.Resize(new Size(1080,660));await Task.Delay(230);
+            tabCacheBudget=0;
+            await Switch(1);
+            Check(tabViews[tabs[0]].Content==null,"No hidden heavy views under pressure");
+            var target=Find("repoTab",0)!;
+            target.Focus();
+            foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
+                Root!.Input.DispatchKey(new RawKeyEvent(type,PhysicalKey.Enter,KeyModifiers.None,false,0,
+                    TimeSpan.FromMilliseconds(Environment.TickCount64)),"Enter");
+            await WaitFor(()=>tabRead==null&&IsActiveTab(tabs[0])&&singleRequest==null);
+            Check(ViewedCommit==commitId&&ActiveSnapshot==current,"Enter restores the bookmark after eviction");
+            tabCacheBudget=TabCacheBudget.Calculate(8L<<30,4L<<30);
+            await Switch(1);
+            Check(tabViews[tabs[0]].Content!=null,"A revisited tab caches again when pressure subsides");
+            await Switch(0);
+            string closed=tabs[1];
+            CloseTab(closed);
+            Check(!tabViews.ContainsKey(closed)&&snapshots.Count==tabs.Count,
+                "Closing a tab releases the bookmark and watcher");
+            nextMemorySample=0;
+            await WaitFor(()=>nextMemorySample>Environment.TickCount64);
+            Check(ActiveSnapshot==current&&ViewedCommit==commitId,"Idle memory sampling preserves the active selection");
+            return;
+        }
         if(step=="many")
         {
             Check(tabs.Count>16&&home&&repo==null,"Restored home and preloaded all open repositories");

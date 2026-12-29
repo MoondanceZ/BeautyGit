@@ -17,7 +17,7 @@ public sealed partial class MainPage
         try
         {
             if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_WARM_TABS") is string warmTest&&
-                warmTest is "click" or "close" or "queue" or "many" or "loading" or "after" or "profile" or "bad" or "interrupt"&&
+                warmTest is "click" or "close" or "queue" or "many" or "memory" or "loading" or "after" or "profile" or "bad" or "interrupt"&&
                 Projects.Paths.Equals(Path.GetFullPath(output),Path.GetFullPath(".work/tabwarm22/lab"))&&
                 Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json")))
             {
