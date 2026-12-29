@@ -151,13 +151,15 @@ public sealed partial class MainPage
     Node ReviewSummary(Revision r,ChangeReview view)
     {
         var list=view.List;
-        int count=view.Detail.Files.Length,done=reviewedFiles.GetValueOrDefault((repo!.Root,r.Id))?.Count??0;
+        int count=view.Detail.Files.Length;
         string kind=view.Kind is {} k?KindName(k)+" ":"";
         string summary=$"{kind}{list.Files.Count} / {count}";
         var left=view.Filtered?Hint("清除筛选",Hit("line grow clearReview",()=>SetReview(view,view.Clear),
             T(summary,"tiny accent"),Icon(L.X,12,"accent"))):
             Hint($"共 {count} 个文件，新增 {view.Detail.Added} 行，删除 {view.Detail.Deleted} 行",
                 Box("line grow reviewStats",T("+"+view.Detail.Added,"tiny addedText"),T("−"+view.Detail.Deleted,"tiny deletedText")));
+        if(!prefs.ShowReviewMarks)return Box("line reviewSummary",left);
+        int done=reviewedFiles.GetValueOrDefault((repo!.Root,r.Id))?.Count??0;
         return Box("line reviewSummary",left,
             Hint($"本次运行已审阅 {done} / {count} 个文件，点击行末圆圈标记",T($"已审 {done}/{count}",done>0?"tiny accent":"tiny muted")));
     }
@@ -178,8 +180,10 @@ public sealed partial class MainPage
             return dir;
         }
         string path=file.Path;
-        bool compact=width-indent<230+8*ExtraFontSize;
-        int available=width-indent-(compact?89:108);
+        // The optional review button occupies 22 px plus the 5 px row gap.
+        int contentWidth=width-indent-(prefs.ShowReviewMarks?27:0);
+        bool compact=contentWidth<203+8*ExtraFontSize;
+        int available=contentWidth-(compact?62:81);
         int size=prefs.Fonts.UiSize-1;
         string label=Path.GetFileName(path);
         if(!view.Tree&&labels.TryGetValue(path,out var unique))
@@ -191,7 +195,8 @@ public sealed partial class MainPage
         }
         var name=Hint(path,T(FitLabel(label,available,size),"small grow"));
         var node=Hit("deltaRow reviewFile"+((pendingDelta??detailPath)==path?" chosen":""),()=>SelectDelta(r,file),
-            Box("deltaKind kind"+file.Status,T(file.Status.ToString(),"medium")),compact?null:FileIcon(path),name,ReviewMark(r,file));
+            Box("deltaKind kind"+file.Status,T(file.Status.ToString(),"medium")),compact?null:FileIcon(path),name,
+            prefs.ShowReviewMarks?ReviewMark(r,file):null);
         node.Style=$"padding-left:{4+indent}px";
         node.Key=path;node.AriaLabel=path;
         return node;

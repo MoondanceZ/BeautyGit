@@ -131,6 +131,8 @@ public sealed partial class MainPage
                 Box("line fontFields",FontField(false,fonts,Set),FontField(true,fonts,Set)),
                 Box("line spacingRow",T("代码行距","medium small"),Box("line opMethods spacingChoices",
                     Spacing(CodeSpacing.Compact,"紧凑"),Spacing(CodeSpacing.Standard,"标准"),Spacing(CodeSpacing.Relaxed,"宽松"))),
-                sample));
+                sample),
+            Option("showReviewMarks","在「文件变更」中显示已审阅标记和进度",form.ShowReviewMarks,
+                ()=>change(()=>form.ShowReviewMarks=!form.ShowReviewMarks)));
     }
 }

@@ -39,7 +39,7 @@ public sealed partial class MainPage
         });
         bool ServiceChanged(int id)=>paths[id]!=savedServices.Paths[id]||models[id]!=savedServices.Models[id];
         bool Changed(int id)=>id switch{
-            0=>form.Accent!=prefs.Accent||form.Fonts!=prefs.Fonts,
+            0=>form.Accent!=prefs.Accent||form.Fonts!=prefs.Fonts||form.ShowReviewMarks!=prefs.ShowReviewMarks,
             1=>form.GitPath!=prefs.GitPath||form.IgnoreCrAtEol!=prefs.IgnoreCrAtEol||git.ConfigChanged,
             2=>form.Provider!=prefs.Provider||form.Language!=prefs.Language||key!=apiKey||ServiceChanged(0)||ServiceChanged(1)||ServiceChanged(2),
             3=>draft.Default!=prefs.Template||!draft.Items.SequenceEqual(prefs.Templates),

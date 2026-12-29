@@ -10,6 +10,7 @@ static class GitSettingsChecks
         test(prefs.SidebarWidth==null&&prefs.ProjectsWidth==null&&prefs.InspectorHeight==null&&prefs.CommitMessageRatio==null,
             "existing profiles keep responsive panel sizes");
         test(prefs.Fonts==new FontPreferences(),"existing profiles keep the original interface and code fonts");
+        test(!new Preferences().ShowReviewMarks&&!prefs.ShowReviewMarks,"review marks default to hidden for new and existing profiles");
         test(prefs.Sync==new SyncPreferences()&&!prefs.Sync.AutoFetch&&prefs.Sync.RejectedPush==PushRejectionMode.Ask&&
             prefs.PullFor(null)==PullMode.FastForward&&!prefs.Sync.CheckSubmodules,
             "older profiles do not opt into automatic updates");
@@ -49,6 +50,7 @@ static class GitSettingsChecks
         edit.Templates.Add(new("team","{{diff}}"));
         edit.Template=edit.Templates.Count-1;
         edit.Avatars=false;edit.Accent="#234ABC";
+        edit.ShowReviewMarks=true;
         edit.Fonts=new("Microsoft YaHei",16,"Cascadia Mono",18,CodeSpacing.Relaxed);
         test(loaded.Fonts==new FontPreferences(),"font preview is isolated from the live profile");
         edit.Provider=1;edit.CodexModel="fixture";
@@ -64,8 +66,11 @@ static class GitSettingsChecks
             "a failed save leaves the original typography in place");
         test(writeFailed&&loaded.RepositoryPull(first)==null&&loaded.Avatars&&Preferences.Load(profile).Avatars,
             "a failed settings save keeps the active and stored preferences");
+        test(!loaded.ShowReviewMarks&&!Preferences.Load(profile).ShowReviewMarks,"unsaved review marks stay hidden");
         loaded.SaveSettings(edit,session,profile);
         var saved=Preferences.Load(profile);
+        test(loaded.ShowReviewMarks&&saved.ShowReviewMarks&&saved.SettingsDraft().ShowReviewMarks,
+            "explicitly enabled review marks survive saving and reopening settings");
         test(saved.SidebarWidth==265&&saved.ProjectsWidth==345&&saved.InspectorHeight==320&&saved.CommitMessageRatio==.57,
             "saving settings preserves panel sizes adjusted after opening the form");
         test(saved.Fonts==edit.Fonts&&loaded.Fonts==saved.Fonts&&saved.SettingsDraft().Fonts==saved.Fonts,

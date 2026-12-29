@@ -33,6 +33,7 @@ public sealed class Preferences
     public string AgyModel {get;set;}="";
     public string Language {get;set;}="简体中文";
     public bool Compact {get;set;}
+    public bool ShowReviewMarks {get;set;}
     public Dictionary<string,string> Shortcuts {get;set;}=[];
     public bool Avatars {get;set;}=true;
     // Profiles predating the separate details switch used Avatars for both views.
@@ -79,6 +80,7 @@ public sealed class Preferences
     {
         Shortcuts=new(draft.Shortcuts);
         Accent=draft.Accent;Avatars=draft.Avatars;Fonts=draft.Fonts.Normalize();
+        ShowReviewMarks=draft.ShowReviewMarks;
         DetailAvatars=draft.DetailAvatars;
         AvatarSource=draft.AvatarSource;AvatarStyle=draft.AvatarStyle;AvatarCacheDays=draft.AvatarCacheDays;AvatarUrls=draft.AvatarUrls;
         Sync=draft.Sync;GitPath=draft.GitPath;IgnoreCrAtEol=draft.IgnoreCrAtEol;
