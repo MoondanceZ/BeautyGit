@@ -6,8 +6,8 @@ public sealed partial class MainPage
 {
     sealed record PreparedDiff(string Source,PatchView Patch,DiffRows? Layout)
     {
-        public long EstimatedBytes {get;}=256+6L*Source.Length+96L*Patch.Hunks.Sum(h=>(long)h.Lines.Length)+
-            104L*Patch.Hunks.Length+24L*Patch.Changes.Length+48L*(Layout?.Rows.Capacity??0)+
+        public long EstimatedBytes {get;}=256+4L*Source.Length+112L*Patch.Hunks.Sum(h=>(long)h.Lines.Length)+
+            120L*Patch.Hunks.Length+24L*Patch.Changes.Length+48L*(Layout?.Rows.Capacity??0)+
             96L*(Layout?.Replacements.Count??0);
         public PreparedDiff NewView()=>Layout==null?this:this with{Layout=Layout.NewView()};
     }

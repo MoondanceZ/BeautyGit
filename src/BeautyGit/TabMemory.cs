@@ -75,14 +75,15 @@ public sealed partial class MainPage
         if(view.Diff is not {} diff)return bytes;
 
         // The raw patch often shares its string with the selected preview.
-        // Parsed hunk text, individual lines and layout rows are separate.
+        // Hunk and line slices share that text. Budget for each line being
+        // rendered once, without materializing any strings to measure them.
         if(!ReferenceEquals(diff.Source,view.Patch)&&!ReferenceEquals(diff.Source,view.Preview)&&
             !ReferenceEquals(diff.Source,view.Pair?.Patch)&&!ReferenceEquals(diff.Source,view.Stash?.Patch))
             bytes+=Text(diff.Source);
         if(diff.Original is {} patch)
         {
-            bytes+=24L*patch.Changes.Length;
-            foreach(var hunk in patch.Hunks)bytes+=96+2*Text(hunk.Raw)+88L*hunk.Lines.Length;
+            bytes+=24L*patch.Changes.Length+Text(diff.Source);
+            foreach(var hunk in patch.Hunks)bytes+=112L+104L*hunk.Lines.Length;
         }
         if(diff.IgnoreSpace&&diff.Patch is {} filtered)
             bytes+=24L*filtered.Changes.Length+filtered.Hunks.Sum(h=>96L+88L*h.Lines.Length);

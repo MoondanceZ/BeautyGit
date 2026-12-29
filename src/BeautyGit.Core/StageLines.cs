@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace BeautyGit.Core;
 
@@ -29,17 +28,20 @@ public sealed partial class Repository
         int offset=0;
         foreach(var hunk in patch.Hunks)
         {
-            var header=Regex.Match(hunk.Label,@"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@");
-            int group=reverse?3:1;
-            int first=int.Parse(header.Groups[group].Value)+(header.Groups[group+1].Value=="0"?1:0);
+            if(!PatchView.TryHeader(hunk.Label,out int old,out int next,out bool oldGap,out bool newGap))
+                throw new InvalidOperationException("差异块标题无效，请刷新后重试。");
+            int first=reverse?next+(newGap?1:0):old+(oldGap?1:0);
             int before=0,after=0;
             var body=new StringBuilder();
-            var raw=hunk.Raw.Split('\n');
+            var raw=hunk.Content.Span;
+            var rows=raw.Split('\n');
+            rows.MoveNext(); // skip the header, keep original CRs on content lines
             bool included=false,keep=false;
             for(int i=0;i<hunk.Lines.Length;i++)
             {
                 var line=hunk.Lines[i];
-                string value=raw[i+1];
+                if(!rows.MoveNext())throw new InvalidOperationException("差异块不完整，请刷新后重试。");
+                var value=raw[rows.Current];
                 char kind=line.Kind;
                 if(kind=='\\')
                 {
@@ -55,7 +57,7 @@ public sealed partial class Repository
                 }
                 if(kind!='+')before++;
                 if(kind!='-')after++;
-                body.Append(kind).Append(value.AsSpan(1)).Append('\n');
+                body.Append(kind).Append(value[1..]).Append('\n');
             }
             if(!included)continue;
             int oldStart=first+(reverse?offset:0)-(before==0?1:0);

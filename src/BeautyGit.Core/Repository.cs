@@ -50,14 +50,14 @@ public sealed partial class Repository
         return await Open(dir);
     }
 
-    internal async Task<CommandResult> Run(string[] args, string? stdin = null, CancellationToken ct = default,string? todo=null,string? indexFile=null,bool literalPaths=true,bool log=true,bool background=false,Action<string>? stdoutLine=null)
+    internal async Task<CommandResult> Run(string[] args, string? stdin = null, CancellationToken ct = default,string? todo=null,string? indexFile=null,bool literalPaths=true,bool log=true,bool background=false,Action<ReadOnlySpan<char>>? stdoutLine=null)
     {
         string[] paths=literalPaths?["--literal-pathspecs"]:[];
         long started=Stopwatch.GetTimestamp();
         var r = await Runner.Run(Root, GitInstallation.Executable, ["--no-pager",..paths,"-c","core.quotepath=false","-c","color.ui=false",..args],stdin,ct,300,
             keepCommitMessage:args is ["rebase","--continue"] or ["rebase","--skip"]||todo!=null,rebaseTodoFile:todo,indexFile:indexFile,
             invariantOutput:args is ["push","--porcelain",..],background:preload||background,
-            localOnly:preload||background&&args[0] is "show" or "log",stdoutLine:stdoutLine);
+            localOnly:preload||background&&args[0] is "show" or "log",stdoutSpan:stdoutLine);
         if(log&&(CommandLogged!=null||Record!=null))
         {
             var elapsed=Stopwatch.GetElapsedTime(started);
@@ -141,13 +141,20 @@ public sealed partial class Repository
 
     public static Change[] ParseStatus(string raw)
     {
-        var z=raw.Split('\0');
+        var text=raw.AsSpan();
+        var records=text.Split('\0');
         List<Change> result=[];
-        for (int i=0;i<z.Length;i++)
+        while(records.MoveNext())
         {
-            var row=z[i]; if(row.Length<4) continue;
-            var orig = row[0] is 'R' or 'C' || row[1] is 'R' or 'C' ? z[++i] : null;
-            result.Add(new Change(row[3..],row[0],row[1],orig));
+            var row=text[records.Current];
+            if(row.Length<4)continue;
+            string? orig=null;
+            if(row[0] is 'R' or 'C'||row[1] is 'R' or 'C')
+            {
+                if(!records.MoveNext()||text[records.Current].IsEmpty)throw new InvalidDataException("Git 文件状态不完整。");
+                orig=text[records.Current].ToString();
+            }
+            result.Add(new(row[3..].ToString(),row[0],row[1],orig));
         }
         return result.ToArray();
     }
@@ -155,18 +162,29 @@ public sealed partial class Repository
     public const int HistoryPageSize=75;
     static readonly string[] HistoryArgs=["log","--exclude=refs/stash","--all","--date-order","--decorate=full",
         "--decorate-refs-exclude=refs/remotes/*/HEAD","--no-show-signature","--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%D%x00%s"];
-    static Revision ReadRevision(string[] fields,int i)=>new(fields[i],fields[i+1].Split(' ',StringSplitOptions.RemoveEmptyEntries),
-        fields[i+2],fields[i+3],DateTimeOffset.FromUnixTimeSeconds(long.Parse(fields[i+4],CultureInfo.InvariantCulture)).ToLocalTime(),fields[i+5],fields[i+6]);
+    static Revision ReadRevision(ReadOnlySpan<char> text,ReadOnlySpan<Range> fields)
+    {
+        var parents=text[fields[1]];
+        string[] ids=parents.IsEmpty?[]:parents.Contains(' ')?parents.ToString().Split(' ',StringSplitOptions.RemoveEmptyEntries):[parents.ToString()];
+        var when=DateTimeOffset.FromUnixTimeSeconds(long.Parse(text[fields[4]],CultureInfo.InvariantCulture)).ToLocalTime();
+        return new(text[fields[0]].ToString(),ids,text[fields[2]].ToString(),text[fields[3]].ToString(),
+            when,text[fields[5]].ToString(),text[fields[6]].ToString());
+    }
     public async Task<Revision[]> History(int skip=0, string? path=null, string? query=null,int count=HistoryPageSize,CancellationToken ct=default)
     {
         List<string> args=[..HistoryArgs,"-z","-n",count.ToString(),$"--skip={skip}"];
         if (!string.IsNullOrEmpty(query)) args.AddRange(["--fixed-strings","-i","--grep="+query]);
         if (path!=null) args.AddRange(["--follow","--",path]);
-        var fields=(await Run([..args],ct:ct)).Require().Split('\0');
+        var text=(await Run([..args],ct:ct)).Require().AsSpan();
+        Span<Range> fields=stackalloc Range[7];
+        int field=0;
         List<Revision> log=[];
-        for(int i=0;i+6<fields.Length;i+=7)
+        foreach(var range in text.Split('\0'))
         {
-            log.Add(ReadRevision(fields,i));
+            fields[field++]=range;
+            if(field!=fields.Length)continue;
+            log.Add(ReadRevision(text,fields));
+            field=0;
         }
         return log.ToArray();
     }
@@ -197,9 +215,16 @@ public sealed partial class Repository
         for(int skip=0;;skip+=batch)
         {
             ct.ThrowIfCancellationRequested();
-            var ids=Lines((await Run(["rev-list","--exclude=refs/stash","--all","--date-order","-n",batch.ToString(),$"--skip={skip}"],ct:ct)).Require());
-            int i=Array.IndexOf(ids,tip);
-            if(i>=0)
+            var ids=(await Run(["rev-list","--exclude=refs/stash","--all","--date-order","-n",batch.ToString(),$"--skip={skip}"],ct:ct)).Require();
+            int i=0;
+            bool found=false;
+            foreach(var line in ids.AsSpan().EnumerateLines())
+            {
+                if(line.IsEmpty)continue;
+                if(line.SequenceEqual(tip)){found=true;break;}
+                i++;
+            }
+            if(found)
             {
                 int start=Math.Max(0,skip+i-HistoryPageSize/2);
                 var page=await History(start,ct:ct);
@@ -207,7 +232,7 @@ public sealed partial class Repository
                 if(at>=0)return (page,start,at);
                 break;
             }
-            if(ids.Length<batch)break;
+            if(i<batch)break;
         }
         throw new InvalidOperationException("找不到该提交，请刷新后重试。");
     }
@@ -229,12 +254,16 @@ public sealed partial class Repository
         string format="%x00"+boundary+"%x00%H%x00%b%x00";
         var raw=(await Run(DetailArguments(format,ids),ct:ct,log:false,background:true)).Require();
         var result=new Dictionary<string,CommitDetail>();
-        foreach(string record in raw.Split("\0"+boundary+"\0",StringSplitOptions.RemoveEmptyEntries))
+        var text=raw.AsSpan();
+        foreach(var range in text.Split("\0"+boundary+"\0"))
         {
             ct.ThrowIfCancellationRequested();
+            var record=text[range];
+            if(record.IsEmpty)continue;
             int end=record.IndexOf('\0');
-            if(end<0||!ids.Contains(record[..end]))throw new InvalidDataException("提交详情与请求不符。");
-            result[record[..end]]=CommitDetail.Parse(record[(end+1)..]);
+            var id=end<0?null:record[..end].ToString();
+            if(id==null||!ids.Contains(id))throw new InvalidDataException("提交详情与请求不符。");
+            result[id]=CommitDetail.Parse(record[(end+1)..]);
         }
         return result;
     }
@@ -301,7 +330,7 @@ public sealed partial class Repository
             throw new InvalidOperationException("此文件不支持按块暂存。");
         List<string> args=["apply","--cached","--whitespace=nowarn"];
         if(reverse)args.Add("--reverse");
-        (await Run([..args,"-"],patch.Header+patch.Hunks[index].Raw)).Require();
+        (await Run([..args,"-"],string.Concat(patch.Header.AsSpan(),patch.Hunks[index].Content.Span))).Require();
     }
 
     public async Task<string> HeadMessage()=>(await Git("log","-1","--format=%B","HEAD","--")).TrimEnd('\r','\n');

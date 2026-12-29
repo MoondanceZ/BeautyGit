@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.Text;
 
@@ -9,8 +10,13 @@ public static class Runner
     public static async Task<CommandResult> Run(string cwd, string exe, IEnumerable<string> args,
         string? input = null, CancellationToken ct = default, int timeoutSeconds = 90, int maxChars = 8_000_000,
         bool keepCommitMessage = false,string? rebaseTodoFile=null,string? indexFile=null,bool invariantOutput=false,bool background=false,bool localOnly=false,
-        Action<string>? stdoutLine=null)
+        Action<string>? stdoutLine=null,Action<ReadOnlySpan<char>>? stdoutSpan=null)
     {
+        if(stdoutLine!=null)
+        {
+            if(stdoutSpan!=null)throw new ArgumentException("只能指定一个逐行读取回调。");
+            stdoutSpan=line=>stdoutLine(line.ToString());
+        }
         var utf8 = new UTF8Encoding(false);
         var info = new ProcessStartInfo(exe) {
             WorkingDirectory = cwd, UseShellExecute = false, CreateNoWindow = true,
@@ -26,6 +32,9 @@ public static class Runner
         if(invariantOutput)info.Environment["LC_ALL"]=info.Environment["LANGUAGE"]="C";
         if(background)
         {
+            // Let Git batch history output instead of flushing the pipe after
+            // each commit. Keep an explicit user override and still stream rows.
+            if(stdoutSpan!=null)info.Environment.TryAdd("GIT_FLUSH","0");
             info.Environment["GCM_INTERACTIVE"]="never";
             info.Environment["SSH_ASKPASS_REQUIRE"]="never";
             info.Environment["GIT_ASKPASS"]="";
@@ -67,7 +76,7 @@ public static class Runner
             try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
             catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
-        var stdout = stdoutLine==null?Read(proc.StandardOutput,maxChars):ReadLines(proc.StandardOutput,maxChars,stdoutLine);
+        var stdout = stdoutSpan==null?Read(proc.StandardOutput,maxChars):ReadLines(proc.StandardOutput,maxChars,stdoutSpan);
         var stderr = Read(proc.StandardError, 64_000);
         try
         {
@@ -88,49 +97,89 @@ public static class Runner
         }
     }
 
-    // Bound a single record instead of buffering a repository's entire log.
-    // Drain stdout on a parser error so the child cannot block on a full pipe.
-    static async Task<string> ReadLines(StreamReader stream,int limit,Action<string> accept)
+    // A line may straddle any number of reads. Carry only the unfinished tail
+    // and scan just the new characters. The callback never owns the buffer.
+    static async Task<string> ReadLines(StreamReader stream,int limit,Action<ReadOnlySpan<char>> accept)
     {
-        var line=new StringBuilder();
-        var buffer=new char[8192];
-        Exception? failure=null;
-        int count;
-        while((count=await stream.ReadAsync(buffer))>0)
+        var buffer=ArrayPool<char>.Shared.Rent(8192);
+        int used=0;
+        try
         {
-            if(failure!=null)continue;
-            try
+            while(true)
             {
-                for(int start=0;start<count;)
+                int count=await stream.ReadAsync(buffer.AsMemory(used)).ConfigureAwait(false);
+                if(count==0)break;
+                int end=used+count,start=0;
+                for(int scan=used;scan<end;scan=start)
                 {
-                    int stop=Array.IndexOf(buffer,'\n',start,count-start);
-                    int length=(stop<0?count:stop)-start;
-                    if(line.Length+length>limit)throw new InvalidOperationException("单条记录超过读取上限。");
-                    line.Append(buffer,start,length);
-                    if(stop<0)break;
-                    accept(line.ToString().TrimEnd('\r'));
-                    line.Clear();start=stop+1;
+                    int pos=Array.IndexOf(buffer,'\n',scan,end-scan);
+                    if((pos<0?end:pos)-start>limit)throw new InvalidOperationException("单条记录超过读取上限。");
+                    if(pos<0)break;
+                    accept(buffer.AsSpan(start,pos-start).TrimEnd('\r'));
+                    start=pos+1;
+                }
+                used=end-start;
+                if(start>0)buffer.AsSpan(start,used).CopyTo(buffer);
+                if(used==buffer.Length)
+                {
+                    var larger=ArrayPool<char>.Shared.Rent(checked(used+1));
+                    buffer.CopyTo(larger,0);
+                    ArrayPool<char>.Shared.Return(buffer,clearArray:true);
+                    buffer=larger;
                 }
             }
-            catch(Exception ex){failure=ex;}
+            if(used>0)accept(buffer.AsSpan(0,used));
+            return "";
         }
-        if(failure!=null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
-        if(line.Length>0)accept(line.ToString());
-        return "";
+        catch
+        {
+            // Even after a parser error the child must be able to finish writing.
+            while(await stream.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)>0){}
+            throw;
+        }
+        finally{ArrayPool<char>.Shared.Return(buffer,clearArray:true);}
     }
 
+    // Small commands usually fit one rental. Keep larger outputs in fixed-size
+    // blocks and copy once into the returned string, never into a growing array.
     private static async Task<string> Read(StreamReader stream, int limit)
     {
-        var data = new StringBuilder();
-        char[] buffer = new char[8192];
-        bool excess = false;
-        int n;
-        while ((n = await stream.ReadAsync(buffer)) > 0)
+        var buffer=ArrayPool<char>.Shared.Rent(8192);
+        List<char[]>? blocks=null;
+        int total=0,used=0;
+        try
         {
-            if (data.Length + n <= limit) data.Append(buffer, 0, n);
-            else excess = true;
+            while(true)
+            {
+                int n=await stream.ReadAsync(buffer.AsMemory(used)).ConfigureAwait(false);
+                if(n==0)break;
+                if(n>limit-total)
+                {
+                    while(await stream.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)>0){}
+                    throw new InvalidOperationException("输出超过大小限制，请缩小变更范围后重试。");
+                }
+                total+=n;
+                used+=n;
+                if(used<buffer.Length)continue;
+                var next=ArrayPool<char>.Shared.Rent(32768);
+                (blocks??=[]).Add(buffer);
+                buffer=next;
+                used=0;
+            }
+            if(blocks==null)return new string(buffer,0,used);
+            return string.Create(total,(blocks,buffer),static (dest,state)=>{
+                foreach(var block in state.blocks)
+                {
+                    block.CopyTo(dest);
+                    dest=dest[block.Length..];
+                }
+                state.buffer.AsSpan(0,dest.Length).CopyTo(dest);
+            });
         }
-        if (excess) throw new InvalidOperationException("输出超过大小限制，请缩小变更范围后重试。");
-        return data.ToString();
+        finally
+        {
+            if(blocks!=null)foreach(var block in blocks)ArrayPool<char>.Shared.Return(block,clearArray:true);
+            ArrayPool<char>.Shared.Return(buffer,clearArray:true);
+        }
     }
 }

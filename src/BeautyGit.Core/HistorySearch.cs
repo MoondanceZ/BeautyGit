@@ -15,14 +15,18 @@ public sealed partial class Repository
         if(query.Length==0)return [];
         List<Revision> matches=[];
         int next=32;
-        void Accept(string line)
+        void Accept(ReadOnlySpan<char> line)
         {
             if(ct.IsCancellationRequested||!line.Contains(query,StringComparison.OrdinalIgnoreCase))return;
-            var fields=line.Split('\0');
-            if(fields.Length!=7)return;
-            var row=ReadRevision(fields,0);
-            if(!Matches(row,query))return;
-            matches.Add(row);
+            // A parent hash or a decoration alone must not match. Materialize
+            // only results that outlive the current read from Git.
+            Span<Range> fields=stackalloc Range[8];
+            if(line.Split(fields,'\0')!=7)return;
+            if(!line[fields[6]].Contains(query,StringComparison.OrdinalIgnoreCase)&&
+               !line[fields[2]].Contains(query,StringComparison.OrdinalIgnoreCase)&&
+               !line[fields[3]].Contains(query,StringComparison.OrdinalIgnoreCase)&&
+               !line[fields[0]].Contains(query,StringComparison.OrdinalIgnoreCase))return;
+            matches.Add(ReadRevision(line,fields));
             // Geometric batches keep copying bounded even for very broad queries.
             if(progress!=null&&matches.Count==next)
             {

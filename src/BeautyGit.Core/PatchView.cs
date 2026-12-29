@@ -1,9 +1,12 @@
-using System.Text.RegularExpressions;
-
 namespace BeautyGit.Core;
 
 public sealed record DiffLine(char Kind,string Text,int? Before,int? After)
 {
+    PatchText text=new(Text.AsMemory());
+    internal DiffLine(char kind,ReadOnlyMemory<char> content,int? before,int? after)
+        :this(kind,"",before,after)=>text=new(content);
+    internal ReadOnlyMemory<char> Content=>text.Content;
+    public string Text {get=>text.ToString();init=>text=new(value.AsMemory());}
     public int ChangeIndex {get;init;}=-1;
     public int Number {get;init;}=-1;
 }
@@ -12,6 +15,12 @@ public readonly record struct DiffChange(int Hunk,int LineIndex,int Before,int A
 
 public sealed record DiffHunk(string Label,string Raw,DiffLine[] Lines)
 {
+    PatchText raw=new(Raw.AsMemory());
+    internal DiffHunk(string label,ReadOnlyMemory<char> content,DiffLine[] lines)
+        :this(label,"",lines)=>raw=new(content);
+    internal ReadOnlyMemory<char> Content=>raw.Content;
+    public string Raw {get=>raw.ToString();init=>raw=new(value.AsMemory());}
+
     // Pair contiguous deletion/insertion runs without shifting subsequent context lines.
     public IEnumerable<LinePair> SideBySide()
     {
@@ -39,7 +48,34 @@ public sealed record DiffHunk(string Label,string Raw,DiffLine[] Lines)
 public sealed partial record PatchView(string Header,DiffHunk[] Hunks,int Added,int Deleted)
 {
     public DiffChange[] Changes {get;private init;}=[];
-    static readonly Regex Start=new(@"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,(\d+))? @@",RegexOptions.CultureInvariant);
+    // Git omits the count for a one-line range. A count of zero denotes
+    // the gap after the specified line, including the gap before line one.
+    internal static bool TryHeader(ReadOnlySpan<char> row,out int old,out int next,out bool oldGap,out bool newGap)
+    {
+        old=next=0;
+        oldGap=newGap=false;
+        if(!row.StartsWith("@@ -"))return false;
+        int sign=row.IndexOf(" +");
+        if(sign<4)return false;
+        var right=row[(sign+2)..];
+        int end=right.IndexOf(" @@");
+        return end>=0&&Range(row[4..sign],out old,out oldGap)&&Range(right[..end],out next,out newGap);
+
+        static bool Range(ReadOnlySpan<char> value,out int start,out bool gap)
+        {
+            int comma=value.IndexOf(',');
+            gap=false;
+            start=0;
+            if(comma>=0)
+            {
+                var count=value[(comma+1)..];
+                if(count.IsEmpty||count.ContainsAnyExceptInRange('0','9'))return false;
+                gap=count.SequenceEqual("0");
+                value=value[..comma];
+            }
+            return int.TryParse(value,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out start);
+        }
+    }
     public static PatchView Parse(string patch,CancellationToken ct=default)
     {
         ct.ThrowIfCancellationRequested();
@@ -63,7 +99,7 @@ public sealed partial record PatchView(string Header,DiffHunk[] Hunks,int Added,
         {
             if(at<0)return;
             FinishChange();
-            hunks.Add(new(label,patch[at..end],content.ToArray()));
+            hunks.Add(new(label,patch.AsMemory(at,end-at),content.ToArray()));
             content.Clear();
         }
         int i=0;
@@ -71,19 +107,17 @@ public sealed partial record PatchView(string Header,DiffHunk[] Hunks,int Added,
         {
             if((i++&1023)==0)ct.ThrowIfCancellationRequested();
             var row=patch.AsSpan()[range];
-            if(row.StartsWith("@@ ",StringComparison.Ordinal)&&Start.Match(row.ToString()) is {Success:true} header)
+            if(TryHeader(row,out int left,out int right,out _,out bool gap))
             {
                 int offset=range.Start.Value;
                 Finish(offset);at=offset;if(first<0)first=at;
                 label=row.TrimEnd('\r').ToString();
-                old=int.Parse(header.Groups[1].ValueSpan);next=int.Parse(header.Groups[2].ValueSpan);
-                // With zero context, +N,0 means the gap immediately after line N.
-                if(header.Groups[3].Value=="0")next++;
+                old=left;next=right+(gap?1:0);
                 continue;
             }
             if(at<0||row.Length==0)continue;
-            if(row[0]=='\\'){content.Add(new('\\',row.ToString(),null,null));continue;}
-            string text=row[1..].TrimEnd('\r').ToString();
+            if(row[0]=='\\'){content.Add(new('\\',patch.AsMemory(range),null,null));continue;}
+            var text=patch.AsMemory(range.Start.Value+1,row[1..].TrimEnd('\r').Length);
             if(start<0&&row[0] is '-' or '+'){start=content.Count;before=old;after=next;}
             switch(row[0])
             {
@@ -98,5 +132,5 @@ public sealed partial record PatchView(string Header,DiffHunk[] Hunks,int Added,
     public bool SupportsPartial=>Hunks.Length>0&&Header.StartsWith("diff --git ",StringComparison.Ordinal)
         &&Header.Contains("\n--- a/")&&Header.Contains("\n+++ b/")&&!Header.Contains("\nold mode ")
         &&!Header.Contains("\nrename ")&&!Header.Contains("\ncopy ")&&!Header.Contains(" 160000")
-        &&!Header.Contains('\ufffd')&&!Hunks.Any(h=>h.Raw.Contains('\ufffd')||h.Raw.Contains("\ndiff --git "));
+        &&!Header.Contains('\ufffd')&&!Hunks.Any(h=>h.Content.Span.Contains('\ufffd')||h.Content.Span.Contains("\ndiff --git ",StringComparison.Ordinal));
 }

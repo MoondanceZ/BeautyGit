@@ -6,7 +6,7 @@ public sealed partial record PatchView
     // original files. Never use the filtered rows to construct an index patch.
     public PatchView WithoutWhitespace()
     {
-        static bool Equal(string a,string b)
+        static bool Equal(ReadOnlySpan<char> a,ReadOnlySpan<char> b)
         {
             int i=0,j=0;
             while(true)
@@ -41,10 +41,10 @@ public sealed partial record PatchView
                     Flush();
                     lines.Add((left??right)!);
                 }
-                else if(Equal(left?.Text??"",right?.Text??""))
+                else if(Equal((left?.Content??default).Span,(right?.Content??default).Span))
                 {
                     Flush();
-                    if(left!=null&&right!=null)lines.Add(new(' ',right.Text,left.Before,right.After));
+                    if(left!=null&&right!=null)lines.Add(new(' ',right.Content,left.Before,right.After));
                 }
                 else
                 {

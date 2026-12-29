@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 
 namespace BeautyGit.Core;
@@ -54,10 +55,16 @@ public sealed partial class Repository
                 FileShare.ReadWrite|FileShare.Delete,4096,FileOptions.Asynchronous);
             long size=file.Length;
             if(size>limit)return new("",tooLarge);
-            var bytes=new byte[size];
-            await file.ReadExactlyAsync(bytes,ct);
-            text=Encoding.UTF8.GetString(bytes);
-            if(text.StartsWith('\uFEFF'))text=text[1..];
+            var buffer=ArrayPool<byte>.Shared.Rent((int)size);
+            try
+            {
+                var bytes=buffer.AsMemory(0,(int)size);
+                await file.ReadExactlyAsync(bytes,ct).ConfigureAwait(false);
+                if(bytes.Span.Contains((byte)0))return new("","二进制文件");
+                var preamble=Encoding.UTF8.Preamble;
+                text=Encoding.UTF8.GetString(bytes.Span.StartsWith(preamble)?bytes.Span[preamble.Length..]:bytes.Span);
+            }
+            finally{ArrayPool<byte>.Shared.Return(buffer,clearArray:true);}
         }
         return text.Contains('\0')?new("","二进制文件"):text.Length==0?new("","空文件"):new(text);
     }

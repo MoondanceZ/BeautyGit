@@ -138,10 +138,10 @@ public sealed partial class Repository
     {
         if(entry.Parents.Length<2)throw new InvalidOperationException("储藏的基础版本不可用。");
         string[] opts=["--no-ext-diff","--no-textconv","--raw","--numstat","-z","-M"];
-        var tracked=CommitDetail.Parse("\0"+(await Run(["diff",..opts,entry.Parents[0],index?entry.Parents[1]:entry.Id,"--"],ct:ct)).Require());
+        var tracked=CommitDetail.ParseChanges((await Run(["diff",..opts,entry.Parents[0],index?entry.Parents[1]:entry.Id,"--"],ct:ct)).Require());
         FileDelta[] extra=[];
         if(!index&&entry.Parents.Length>=3)
-            extra=CommitDetail.Parse("\0"+(await Run(["show","--root","--format=","--no-show-signature","--no-notes",..opts,entry.Parents[2],"--"],ct:ct)).Require()).Files;
+            extra=CommitDetail.ParseChanges((await Run(["show","--root","--format=","--no-show-signature","--no-notes",..opts,entry.Parents[2],"--"],ct:ct)).Require()).Files;
         return new(entry,index,new("",[..tracked.Files,..extra]),extra.Select(f=>f.Path).ToHashSet());
     }
 

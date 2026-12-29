@@ -33,7 +33,7 @@ public sealed partial class Repository
         }
         var summary=await Run(["diff","--no-ext-diff","--no-textconv","--raw","--numstat","-z","-M",
             ..DiffRange(left,right),"--"],ct:ct);
-        return new(left,right,CommitDetail.Parse("\0"+summary.Require()),lc,rc);
+        return new(left,right,CommitDetail.ParseChanges(summary.Require()),lc,rc);
     }
 
     public async Task<string> FileComparison(BranchComparison comparison,FileDelta file,CancellationToken ct=default)

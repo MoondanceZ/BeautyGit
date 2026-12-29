@@ -41,6 +41,7 @@ try
     await WorkspaceWatchChecks.Run(dir,Test);
     await RefreshChecks.Run(dir,Test);
     await ProjectChecks.Run(dir,Test);
+    await GitReadChecks.Run(dir,Test);
     await HistoryChecks.Run(dir,Test);
     await ChangeChecks.Run(dir,Test);
     await WorkspaceFlowChecks.Run(dir,Test);
