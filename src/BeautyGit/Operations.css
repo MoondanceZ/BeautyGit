@@ -28,6 +28,8 @@
 @media (max-height:750px){
     .modal .opForm {gap:10px}
     .modal .opForm .multi {height:96px}
+    .modal .mergeForm {gap:8px}
+    .mergeForm .planRef {min-height:32px;padding:4px 12px}
     .replayDialog .form {gap:10px}
 }
 .roleLabel {width:56px}
@@ -46,7 +48,9 @@
 .opPicker .picker {max-height:150px}
 .targetInfo {padding:0 1px;color:var(--green)}
 .opChecks {padding-top:8px;border-top:1px solid var(--line);gap:2px}
-.modalBody .conflictForecast {min-height:62px;background-color:#fff4f4;padding:8px 12px;border-radius:7px}
+.modalBody .conflictForecast {min-height:62px;background-color:#fff4f4;padding:8px 0 8px 12px;border-radius:7px}
+.conflictForecast > text {flex-shrink:0}
+.conflictPaths {padding-right:12px}
 .remoteCards {gap:10px}
 .remoteCard {border-radius:8px;border:1px solid var(--line);padding:9px 13px;gap:4px}
 .remoteCard .tool {width:25px;height:25px}
@@ -71,7 +75,7 @@
 .compareFilesPane {width:27%;min-width:270px;border-right:1px solid var(--line);padding:9px 10px 12px;gap:8px}
 .compareFilesPane .deltaSummary {height:28px}
 .compareFilesPane .find {width:100%;height:32px;background-color:var(--hover);border-color:var(--hover)}
-.comparedFiles {gap:2px}
+.comparedFiles {gap:2px;margin-right:-10px;padding-right:10px}
 .comparedFile {gap:7px;border-radius:6px;min-height:37px;padding:6px 7px;cursor:pointer}
 .comparedFile:hover {background-color:var(--hover)}
 .comparedFile.chosen {background-color:var(--tint)}
@@ -98,6 +102,8 @@
 .previewFile .wrap,.stashChoice .wrap {line-height:19px}
 .deltaNumbers {gap:4px}
 .storedFiles {width:29%;padding:10px 12px}
+.previewFiles {margin-right:-9px;padding-right:9px}
+.storedFiles .previewFiles {margin-right:-12px;padding-right:12px}
 .storedFiles .deltaSummary {height:34px}
 .stashChoice {padding:6px 9px;border-radius:5px;cursor:pointer}
 .stashChoices {padding:4px;border:1px solid var(--line);border-radius:7px}
@@ -123,6 +129,7 @@
     .storageActions .labeledTool,.pairHeader .labeledTool {padding:0 4px}
     .storageActions .btn svg,.pairHeader .labeledTool svg {display:none}
     .storedFiles {padding:6px;width:32%}
+    .storedFiles .previewFiles {margin-right:-6px;padding-right:6px}
     .storedFiles .deltaNumbers {display:none}
 }
 

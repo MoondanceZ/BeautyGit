@@ -200,8 +200,8 @@ public sealed partial class MainPage
                 new Input{Class="summaryInput"+(summary.Length==0?" draftHint":""),Placeholder="提交标题",AriaLabel="提交标题",
                     Key="draftTitle",Value=summary,OnInput=e=>Update(()=>EditDraft(draft with{Title=e.Value}))},
                 T($"{summary.Length} / 72",summary.Length>72?"lengthLabel error":"lengthLabel muted")),
-            new TextArea{Class="bodyInput"+(description.Length==0?" draftHint":""),Placeholder="补充说明（可选）",AriaLabel="提交正文",
-                Key="draftBody",Value=description,OnInput=e=>Update(()=>EditDraft(draft with{Body=e.Value}))});
+            ScrollEditor("draftScroll",new TextArea{Class="editorText bodyInput"+(description.Length==0?" draftHint":""),Placeholder="补充说明（可选）",AriaLabel="提交正文",
+                Key="draftBody",Value=description,OnInput=e=>Update(()=>EditDraft(draft with{Body=e.Value}))}));
         editor.Key="commitEditor:"+repo!.Root;
         return Box("composer",
             Box("line draftToolbar",T("提交说明","strong small"),Gap(),Hint("编辑提交模板",template),

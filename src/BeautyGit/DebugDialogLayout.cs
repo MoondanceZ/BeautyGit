@@ -124,6 +124,48 @@ public sealed partial class MainPage
             if(Math.Abs(Find("modal").BoundingRect.Height-height)>1)throw new Exception(key+" did not grow back");
             Tap("cancelDialog");await Idle();
         }
+        async Task CheckMergeScroll(string branch)
+        {
+            PreviewMerge(branch);await Idle();
+            Tap("mergeEdit");await Idle();Tap("testMerge");await Idle();
+            var input=walk(Find("multi")).OfType<InputElement>().Single();
+            input.Focus();input.SelectAll();
+            Root!.Input.DispatchTextInput(string.Concat(Enumerable.Repeat("此段用于验证自动换行后的滚动范围。",35)));
+            await Idle();
+            ScrollController Scroll(string css)=>Find(css).ScrollController??throw new Exception("Missing scroller "+css);
+            var pasted=Scroll("multi");
+            for(int i=0;i<25&&pasted.OffsetY<1;i++)await Task.Delay(40);
+            if(pasted.MaxOffset.Y<100||pasted.OffsetY<pasted.MaxOffset.Y-24)
+                throw new Exception($"Pasted text did not reveal the caret: {pasted.OffsetY}/{pasted.MaxOffset.Y}");
+            // Reopening a prefilled editor used to make its full text scroll the dialog.
+            Tap("mergeEdit");await Idle();Tap("mergeEdit");await Idle();
+            var list=Find("conflictPaths");
+            var editor=Find("multi");
+            var paths=Scroll("conflictPaths");
+            var text=Scroll("multi");
+            var body=Find("modalBody").ScrollController;
+            if(body?.MaxOffset.Y>.001||paths.MaxOffset.Y<1||text.MaxOffset.Y<1||
+                Math.Abs(list.BoundingRect.Right-Find("conflictForecast").BoundingRect.Right)>1||
+                Math.Abs(list.BoundingRect.Right-editor.BoundingRect.Right)>1)
+                throw new Exception("Merge scroll areas overflowed or moved away from their edges");
+            async Task Wheel(Element area)
+            {
+                Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Wheel,PointerType.Mouse,1,
+                    area.BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,
+                    TimeSpan.FromMilliseconds(time+=330),0,0,-60,false));
+                await Task.Delay(300);
+            }
+            await Wheel(list);
+            double offset=paths.OffsetY;
+            if(offset<1||text.OffsetY!=0)throw new Exception("Scrolling conflict paths moved the editor");
+            await Wheel(editor);
+            if(text.OffsetY<1||Math.Abs(paths.OffsetY-offset)>1||body?.OffsetY>.001)
+                throw new Exception("Scrolling the message moved the conflict list or dialog");
+            using var image=Root!.CaptureElementSnapshot(Find("modal"),1.25f)!;
+            AwAUI.Imaging.PngCodec.Save(image,Path.Combine(output,size+"-mergeScroll.png"));
+            File.AppendAllText(Path.Combine(output,"dialogs.log"),$"{size}/mergeScroll {title} 文件 {offset:F1} 说明 {text.OffsetY:F1}\n");
+            Tap("cancelDialog");await Idle();
+        }
         async Task Compare(string key,string? path,bool zoom=false)
         {
             ShowComparison(path==null?comparison with{Changes=new("",[])}:comparison,"比较分支",path);
@@ -258,6 +300,18 @@ public sealed partial class MainPage
         await InspectDialog("afterResize","fileLogList");
         if(Find("fileLogList").BoundingRect.Height<=before+100)throw new Exception("List did not grow with its window");
         Tap("cancelDialog");await Idle();
+
+        const string longBranch="feature/merge-with-a-long-branch-name-and-several-conflicting-files-in-the-working-tree";
+        var paths=Enumerable.Range(1,12).Select(i=>$"page-{i:00}.txt").ToArray();
+        foreach(var name in paths)File.WriteAllText(Path.Combine(path,name),"incoming\n");
+        await Git(["add","--",..paths]);
+        await Git("branch",longBranch,await Git("commit-tree",await Git("write-tree"),"-p","HEAD","-m","传入修改"));
+        foreach(var name in paths)File.WriteAllText(Path.Combine(path,name),"local\n");
+        await Git(["commit","-m","本地修改","--",..paths]);
+        await Refresh();
+        size="normal";await CheckMergeScroll(longBranch);
+        size="compact";HostWindow!.Resize(new Size(1080,660));await Task.Delay(200);
+        await CheckMergeScroll(longBranch);
     }
 }
 #endif

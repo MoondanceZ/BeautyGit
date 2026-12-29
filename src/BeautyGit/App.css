@@ -80,7 +80,17 @@
 .edit:focus,.result:focus,.frame .find:focus-within {border-color:var(--accent)}
 .repoEditor .aliasHint {color:#8993a1}
 .repoEditor .choice.chosen {background-color:var(--tint)}
-.multi {height:107px;padding:10px;white-space:pre-wrap}
+.editorScroll {overflow-y:auto;scrollbar-width:thin}
+.editorScroll.edit {padding:0}
+.editorScroll.edit:focus-within {border-color:var(--accent)}
+.frame .editorContent {position:relative;min-height:100%}
+.frame .editorText {position:absolute;top:0;left:0;width:100%;height:100%;box-sizing:border-box;
+    white-space:pre-wrap;line-height:21px;background-color:transparent;outline:none;border:none}
+.multi .editorText {padding:10px;color:#232a34;font-size:var(--ui-small)}
+.frame .editorMeasure {position:relative;height:auto;flex-shrink:0;opacity:0;user-select:none;pointer-events:none;
+    overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.editorText:focus {outline:none;border:none;box-shadow:none}
+.multi {height:107px}
 .tableHead,.repoLine {padding:0 7px 0 10px;gap:6px;border-bottom:1px solid var(--line)}
 .tableHead {height:45px;font-size:var(--ui-tiny);color:var(--mute)}
 .projectCol {width:16%}
@@ -100,7 +110,9 @@
 .slimRail .projectActions .btn svg {display:none}
 .rail .find {background-color:var(--hover);border-color:var(--hover);width:100%;margin-bottom:11px}
 .groupList,.scroll,.doc,.picker,.sidebar,.modalBody {overflow-y:auto;scrollbar-width:thin}
-.groupList {flex:1;margin-bottom:10px}
+.groupList {flex:1;margin-bottom:10px;margin-right:-16px;padding-right:16px}
+/* Leave the window's 4px resize handle outside the scrollbar hit area. */
+.groupList.resizeInset {margin-right:-12px;padding-right:12px}
 .group {padding:8px 0 11px;border-bottom:1px solid var(--line)}
 .projectActions .addFolder {flex:1.15}
 .groupHead {height:43px;gap:1px}
@@ -227,6 +239,8 @@
 .dropIcon {align-items:center;justify-content:center;width:44px;height:44px;background-color:var(--tint);color:var(--green);border-radius:12px;margin-bottom:5px}
 @media (max-width:1250px){
     .rail {padding-left:11px;padding-right:11px}
+    .groupList {margin-right:-11px;padding-right:11px}
+    .groupList.resizeInset {margin-right:-7px;padding-right:7px}
     .home {padding:32px 24px 0}
     .repoRow {padding:0 5px;gap:5px}
     .bar .btn {padding:0 5px}

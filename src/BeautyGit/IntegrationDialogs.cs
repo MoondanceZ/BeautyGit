@@ -22,8 +22,10 @@ public sealed partial class MainPage
                 MergeMode.Squash=>"将所有变更合成一份放到暂存区，由你在工作区提交。不会记录合并关系。",
                 MergeMode.NoCommit=>"保留合并关系并停在提交前。可以在工作区检查、提交或中止合并。",
                 _=>"按仓库配置执行合并。通常在可快进时直接快进，分叉时创建合并提交。"};
-            return Box("form opForm",
-                Box("column planRefs",FlowRef("合并来源",branch,plan.Tip,remote),FlowRef("当前分支",s.Branch,plan.Head)),
+            bool showPaths=conflicts is {Length:>0};
+            return Box("form opForm mergeForm",
+                Box("column planRefs",FlowRef("合并来源",branch,plan.Tip,remote,singleLine:showPaths),
+                    FlowRef("当前分支",s.Branch,plan.Head,singleLine:showPaths)),
                 Box("line",T($"传入 {plan.Incoming} 个提交","strong small"),T($"当前独有 {plan.LocalCount} 个","small muted"),Gap(),
                     plan.Incoming==0?null:DialogTask("检测冲突",async()=>conflicts=await repo.CheckMerge(plan,lifetime.Token),L.Search,"flat accent testMerge")),
                 conflicts==null?null:conflicts.Length==0?T("未发现提交间的文件冲突。","small accent"):

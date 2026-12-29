@@ -1000,7 +1000,7 @@ public sealed partial class MainPage
                 {
                     var control=Walk(Root!.RootElement).Where(e=>e.HasClass(cls)).ElementAt(index);
                     var input=Walk(control).First(e=>e.Tag is "input" or "textarea");
-                    var field=control==input?input:input.Parent!;
+                    var field=control==input||control.HasClass("editorScroll")?control:input.Parent!;
                     var size=field.BoundingRect.Size;
                     input.Focus(new FocusOptions{Origin=origin});
                     await Capture(name);

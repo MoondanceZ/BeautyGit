@@ -60,7 +60,8 @@ public sealed partial class MainPage
         return Box(projectsWidth<260+12*ExtraFontSize?"rail slimRail":"rail",Box("railTitle",T("项目","headline"),Gap(),
                 canFold?Tool(anyOpen?CollapseProjectsIcon:L.ChevronsUpDown,anyOpen?"全部收起":"全部展开",ToggleAll):null),
             Search("搜索项目、仓库或语言",filter,s=>Update(()=>filter=s),"railSearch"),
-            ListBox("groupList",blocks.Count==0&&!string.IsNullOrWhiteSpace(filter)?[T("没有匹配的项目","muted")]:blocks),
+            ListBox(HostWindow?.IsMaximized==true?"groupList":"groupList resizeInset",
+                blocks.Count==0&&!string.IsNullOrWhiteSpace(filter)?[T("没有匹配的项目","muted")]:blocks),
             Box("line projectActions",Btn("从文件夹添加",AddProjectFolder,L.FolderPlus,"outline grow addFolder"),
                 Btn("新建项目",()=>GroupEditor(null),L.Plus,"outline grow")));
     }

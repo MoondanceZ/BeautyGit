@@ -8,8 +8,9 @@ public sealed partial class MainPage
             Icon(active?OptionChecked:L.Square,16,active?(danger?"error":"accent"):"muted"),
             T(label,"small grow wrap"+(danger&&active?" error":"")));
 
-    static Node FlowRef(string label,string name,string? tip=null,bool remote=false)=>Box("line planRef",
-        T(label,"tiny muted roleLabel"),Icon(remote?L.Cloud:Graphic("branch"),15),T(name,"strong small wrap grow"),
+    static Node FlowRef(string label,string name,string? tip=null,bool remote=false,bool singleLine=false)=>Box("line planRef",
+        T(label,"tiny muted roleLabel"),Icon(remote?L.Cloud:Graphic("branch"),15),
+        singleLine?Hint(name,T(name,"strong small grow")):T(name,"strong small wrap grow"),
         tip is {Length:>=8}?T(tip[..8],"mono tiny muted"):null);
 
     static Node Strategy(string key,string text,bool selected,Action click)=>

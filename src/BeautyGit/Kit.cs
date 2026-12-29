@@ -41,9 +41,35 @@ public sealed partial class MainPage
     }
     static Node Btn(string name,Action click,SvgDocument? icon=null,string css="outline")=>
         Hit("btn "+css,click,icon==null?null:Icon(icon,16),T(name));
-    static Node Txt(string placeholder,string value,Action<string> edit,string key,bool multi=false,bool secret=false)
+    // A full-height text area lets the surrounding viewport own both wheel and thumb scrolling.
+    static Div ScrollEditor(string css,TextArea input)
     {
-        if(multi)return new TextArea{Key=key,Class="edit multi",Value=value,Placeholder=placeholder,OnInput=e=>edit(e.Value)};
+        input.OnSelectionChange+=e=>{
+            if(e.Target is not InputElement field||field.Root is not {} root)return;
+            int position=field.SelectionFocus;
+            root.RequestAfterLayout(async ()=>{
+                // A paste can reflow the text. The input client updates the caret during paint.
+                await Task.Yield();
+                if(!field.IsFocused||field.Root!=root||field.SelectionFocus!=position||
+                    root.Input.TextInputTarget!=field||root.Input.TextInputMethod?.Client is not {} client)return;
+                var scroll=field.GetScrollContainer();
+                if(scroll?.Element is not {} view||!view.HasClass("editorScroll")||scroll.MaxOffset.Y<=0)return;
+                var caret=client.GetCaretRect();
+                var bounds=view.BoundingRect;
+                double delta=Math.Min(0,caret.Top-bounds.Top-5)+Math.Max(0,caret.Bottom-bounds.Bottom+5);
+                if(Math.Abs(delta)>.5)scroll.JumpTo(0,Math.Clamp(scroll.OffsetY+delta,0,scroll.MaxOffset.Y));
+            });
+        };
+        // TextArea auto height counts explicit line breaks only. Measure soft wraps at the
+        // same width and reserve the final empty line without changing the user's text.
+        var measure=T(input.Value+"\u200B","editorText editorMeasure");
+        measure.AriaHidden=true;
+        return Box("column editorScroll "+css,Box("column editorContent",measure,input));
+    }
+    Node Txt(string placeholder,string value,Action<string> edit,string key,bool multi=false,bool secret=false)
+    {
+        if(multi)return ScrollEditor("edit multi",new TextArea{Key=key,Class="editorText",Value=value,
+            Placeholder=placeholder,OnInput=e=>Update(()=>edit(e.Value))});
         return new Input{Key=key,Class="edit",InputType=secret?"password":"text",IsSensitive=secret,Value=value,Placeholder=placeholder,OnInput=e=>edit(e.Value)};
     }
     static Div Search(string label,string value,Action<string> edit,string key)=>

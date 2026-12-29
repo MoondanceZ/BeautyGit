@@ -191,10 +191,10 @@ public sealed partial class MainPage
             var current=draft.Current;
             bool isDefault=draft.Selected==draft.Default;
             void SetText(CommitTemplate value)=>Change(()=>draft.Current=value);
-            var prompt=new TextArea{Class="edit promptEditor",Key="prompt"+editVersion,Value=current.Prompt,
+            var prompt=ScrollEditor("edit promptEditor",new TextArea{Class="editorText",Key="prompt"+editVersion,Value=current.Prompt,
                 Placeholder="写下你的提交规范和格式要求…",
                 OnInput=e=>SetText(draft.Current with{Prompt=e.Value}),
-                OnSelectionChange=e=>{start=e.SelectionStart;end=e.SelectionEnd;}};
+                OnSelectionChange=e=>{start=e.SelectionStart;end=e.SelectionEnd;}});
             bool open=dropdown==Dropdown.Template;
             var fields=Box("column templateFields grow",
                 DropdownButton(Dropdown.Template,"templateSelect",current.Name,trailing:isDefault?T("默认","accent small"):null),

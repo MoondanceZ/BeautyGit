@@ -25,13 +25,14 @@
 .draftTool.aiDraft {color:var(--green);background-color:var(--tint);font-weight:500}
 .draftTool.aiDraft:hover {background-color:color-mix(in srgb,var(--accent) 16%,white)}
 .draftTool.mutedTool,.draftTool.mutedTool:hover {color:#86919d;background-color:var(--hover);cursor:default}
-.messageEditor {border:1px solid #d9dee5;border-radius:8px;background-color:white;padding:0 10px}
+.messageEditor {border:1px solid #d9dee5;border-radius:8px;background-color:white}
 .messageEditor:focus-within {border-color:var(--accent);box-shadow:0 0 0 2px var(--tint)}
-.draftHeading {height:35px;border-bottom:1px solid var(--line);gap:6px}
+.draftHeading {height:35px;margin:0 10px;border-bottom:1px solid var(--line);gap:6px}
 .summaryInput,.bodyInput {font-size:var(--ui-small);color:var(--ink);background-color:transparent;border:none;outline:none;border-radius:0;padding:0;line-height:21px;caret-color:var(--green)}
 .messageEditor .summaryInput:focus,.messageEditor .bodyInput:focus {outline:none;border:none;box-shadow:none}
 .summaryInput {flex:1;min-width:0;height:32px;font-weight:500}
-.bodyInput {width:100%;box-sizing:border-box;min-height:0;height:58px;white-space:pre-wrap;padding:6px 0;overflow-y:auto;color:#465061}
+.draftScroll {height:58px}
+.draftScroll .editorText {padding:6px 10px;color:#465061;font-size:var(--ui-small)}
 .summaryInput.draftHint,.bodyInput.draftHint {font-weight:400;color:#8793a2}
 .frame .lengthLabel {font-size:11px;line-height:18px;text-align:right}
 .draftOptions,.amendBox {font-size:var(--ui-tiny);gap:6px;height:22px}
@@ -48,7 +49,8 @@
     .workFiles {width:286px}
     .composer {padding:8px 10px 10px;gap:6px}
     .draftHeading {height:32px}
-    .bodyInput {height:50px;padding:4px 0}
+    .draftScroll {height:50px}
+    .draftScroll .editorText {padding:4px 10px}
     .summaryInput {height:30px}
     .currentRef {max-width:94px}
     .changeItem {gap:6px;padding:0 3px 0 7px;height:33px}
