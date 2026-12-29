@@ -1,6 +1,10 @@
 @keyframes toastAppear {from {opacity:0} to {opacity:1}}
+.toastStack {
+    position:absolute;top:56px;align-self:center;z-index:61;width:48%;
+    align-items:center;gap:8px;pointer-events:none;
+}
 .toast {
-    position:absolute;top:56px;align-self:center;z-index:61;max-width:48%;
+    max-width:100%;pointer-events:auto;
     padding:4px 5px 4px 12px;gap:8px;border-radius:7px;
     color:var(--toast-color);border:1px solid;
     border-color:color-mix(in srgb,var(--toast-color) 40%,white);

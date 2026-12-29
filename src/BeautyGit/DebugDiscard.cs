@@ -116,9 +116,11 @@ public sealed partial class MainPage
         edited=File.ReadAllText(file);
         await OpenReview();
         await CheckSize(true);
+        Notify(ToastKind.Info,"已复制仓库路径");
         Tap("applyDialog");await Idle();
         Check(dialog==null&&error==null&&Find("toastError")==null&&data!.Changes.Length==0&&picked==null&&patch==""&&
             File.ReadAllText(file)==original&&summaries[source.Root].Changes==0,"Retry restores index bytes, clears diff, file count and badge");
+        Check(Find("toastInfo")?.AriaLabel=="已复制仓库路径","Retry clears only the error from this dialog action");
         await capture("restored");
 
         File.WriteAllText(file,"// staged\r\n");

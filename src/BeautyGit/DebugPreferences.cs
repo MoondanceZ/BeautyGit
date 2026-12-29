@@ -39,6 +39,11 @@ public sealed partial class MainPage
         void Hover(string cls)=>Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,
             Find(cls).BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,
             TimeSpan.FromMilliseconds(Environment.TickCount64),0,0,0,false));
+        async Task HoverFor(string cls,int milliseconds)
+        {
+            // Keep the test pointer over its target even if the desktop mouse moves.
+            for(int elapsed=0;elapsed<milliseconds;elapsed+=100){Hover(cls);await Task.Delay(100);}
+        }
         void Type(string value,int index=0,string cls="edit")
         {
             var panel=walk(Find("prefsContent")).ToList();
@@ -65,6 +70,61 @@ public sealed partial class MainPage
                 toast?.Kind==ToastKind.Error&&toast.Message.Contains(reason)&&
                 !walk(Find("prefsActions")).Any(e=>e.HasClass("error"))&&walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged")),
                 "校验失败保留草稿并显示对应页面 · "+reason);
+        }
+        async Task CheckToastStack(bool compact)
+        {
+            Element[] Rows()=>walk(Root!.RootElement).Where(e=>e.HasClass("toast")).ToArray();
+            var before=Find("body").BoundingRect;
+            Notify(ToastKind.Success,"已复制仓库路径");
+            Run("更新仓库",()=>{Notify(ToastKind.Info,"已是最新版本");return Task.CompletedTask;});
+            RunTabRead(_=>Task.CompletedTask);
+            Notify(ToastKind.Warning,"推送已暂停，请先处理冲突");
+            string reason=compact?"确认期间文件或暂存内容已变化，未丢弃更改。请查看最新差异，确认要丢弃的文件后重新选择。":"Git 无法锁定暂存区，请稍后重试。";
+            NotifyError(reason);
+            NotifyError(reason);
+            Notify(ToastKind.Info,"已取消");
+            await capture(compact?"stack-compact":"stack");
+            var rows=Rows();
+            Check(rows.Length==4&&toasts.Count==5&&toasts[4].Timer==null&&
+                rows.Select(r=>r.AriaLabel).SequenceEqual(toasts.Take(4).Select(t=>t.Message)),
+                "连续相同提示只显示一次，第五条排队期间不计时");
+            var boxes=rows.Select(r=>r.BoundingRect).ToArray();
+            Check(CenteredBelowTabs()&&boxes.All(b=>Math.Abs(b.Center.X-before.Center.X)<1)&&
+                boxes.Zip(boxes.Skip(1)).All(pair=>Math.Abs(pair.Second.Top-pair.First.Bottom-8)<1),
+                "提示居中堆叠，间距保持一致");
+            if(compact)Check(boxes[^1].Height>boxes[0].Height,"长文字按窗口宽度换行");
+            Check(before==Find("body").BoundingRect,"显示多条提示不挤压页面");
+            var gap=new Point(boxes[0].Center.X,boxes[0].Bottom+4);
+            Check(Root!.Input.HitTester?.HitTest(gap) is {} hit&&!hit.HasClass("toastStack"),"提示间隙可操作下层内容");
+            var pending=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Run("刷新",()=>pending.Task);
+            var point=walk(rows[1]).Single(e=>e.HasClass("closeToast")).BoundingRect.Center;
+            foreach(var type in new[]{RawPointerEventType.Move,RawPointerEventType.Down,RawPointerEventType.Up})
+                Root.Input.DispatchPointer(new RawPointerEvent(type,PointerType.Mouse,1,point,
+                    type==RawPointerEventType.Move?PointerButtons.None:PointerButtons.Left,
+                    type==RawPointerEventType.Down?PointerButtons.Left:PointerButtons.None,KeyModifiers.None,
+                    TimeSpan.FromMilliseconds(Environment.TickCount64),0,0,0,false));
+            Hover("word");
+            pending.SetResult();
+            await AfterLayout();
+            var next=Rows();
+            Check(next.Length==4&&next[0]==rows[0]&&next[1]==rows[2]&&next[2]==rows[3]&&
+                next[3].AriaLabel=="已取消"&&toasts[3].Timer!=null,"操作中点击中间的 ×，其余提示保留并按顺序补位");
+            walk(next[1]).Single(e=>e.HasClass("closeToast")).Focus();
+            await Key(PhysicalKey.Enter);
+            Check(Rows().Length==3&&Rows()[1]==rows[3],"按 Enter 只关闭焦点所在提示");
+            await Tap("closeToast",1);
+            Hover("toastText");
+            Check(toasts is [{Timer:null},{Timer:not null}],"鼠标只暂停当前提示的倒计时");
+            if(!compact)
+            {
+                await HoverFor("toastText",3200);
+                Check(Rows() is [var held]&&held==rows[0],"悬停第一条时其他提示仍按时消失");
+            }
+            else await Tap("closeToast",1);
+            Hover("word");
+            await Tap("closeToast");
+            Check(toasts.Count==0&&Rows().Length==0,"关闭最后一条后移除提示层");
         }
         if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_AVATARS")=="1")
         {
@@ -152,6 +212,7 @@ public sealed partial class MainPage
             }
             return;
         }
+        await CheckToastStack(false);
         Settings();await Tap("prefsTab4");await Tap("pullMerge");
         await Tap("prefsTab0");await Tap("savePrefs");
         Check(SavedOn(0)&&home&&Disk().Sync.DefaultPull==PullMode.Merge&&Disk().RepositoryPullModes.Count==0,
@@ -159,8 +220,8 @@ public sealed partial class MainPage
         await capture("toast-success");
         Check(CenteredBelowTabs(),"常规窗口在标签栏下方居中显示提示文字和关闭按钮");
         await Task.Delay(380);
-        Hover("toastText");await Task.Delay(1700);
-        Hover("closeToast");await Task.Delay(1000);
+        await HoverFor("toastText",1700);
+        await HoverFor("closeToast",1000);
         Check(SavedOn(0)&&CenteredBelowTabs(),"鼠标停在提示文字或关闭按钮上时暂停计时");
         Hover("prefsTab4");await Task.Delay(300);
         Check(SavedOn(0),"移开鼠标后提示仍有剩余显示时间");
@@ -206,6 +267,8 @@ public sealed partial class MainPage
         Check(!InPreferences&&prefs.Templates.Count==3&&prefs.RepositoryPull(source.Root)==null&&
             File.ReadAllText(path)==originalFile&&(await source.ReadGitSettings()).Local==original,"取消丢弃所有页和仓库设置的修改");
         HostWindow!.Resize(new Size(1080,660));
+        await AfterLayout();
+        await CheckToastStack(true);
         Settings();await Task.Delay(230);
         await Tap("prefsTab5");await Tap("avatarCheck");
         Settings();await Task.Delay(160);

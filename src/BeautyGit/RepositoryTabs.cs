@@ -34,7 +34,6 @@ public sealed partial class MainPage
         if(remoteFetch!=null)_=remoteFetch.CancelAsync();
         if(branchLookup!=null)_=branchLookup.CancelAsync();
         notice="";error=null;
-        if(!restoringSession)toast=null;
         try{await read(request.Token);}
         catch(Exception ex)
         {

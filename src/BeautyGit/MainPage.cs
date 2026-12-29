@@ -120,7 +120,7 @@ public sealed partial class MainPage : Component
     {
         if(busy!="")return;
         CancelTabNavigation();
-        toast=null;
+        if(dialog!=null&&toasts.Find(t=>t.Retry==(dialog,message)) is {} failure)RemoveToast(failure);
         if(remoteFetch!=null)_=remoteFetch.CancelAsync();
         if(branchLookup!=null)_=branchLookup.CancelAsync();
         using var finished=new CancellationTokenSource();
@@ -324,7 +324,7 @@ public sealed partial class MainPage : Component
                 !home&&merge==null?Splitter(Panel.Branches):null,Box("prefsSurface grow",dialog!())):
                 restoringTabs&&home?Box("body"):Box("body",home?HomeView():merge!=null?MergeView():RepositoryView(),
                     RailVisible?Splitter(Panel.Projects):null,RailVisible?Rail():null),
-            Footer(),dialog!=null&&!InPreferences?Overlay():null,MenuVisible?ContextPopup():null,Notification());
+            Footer(),dialog!=null&&!InPreferences?Overlay():null,MenuVisible?ContextPopup():null,Notifications());
         if(HostWindow?.IsMaximized!=true)
         {
             foreach(var edge in Enum.GetValues<WindowResizeEdge>())
@@ -338,7 +338,8 @@ public sealed partial class MainPage : Component
             CloseOutsideDropdown(e);
             if(busy=="")return;
             for(var node=e.Target;node!=null;node=node.Parent)
-                if(node.Classes.Contains("windowBtn")||node.Classes.Contains("cancelScan")||node.Classes.Contains("cancelAi"))return;
+                if(node.Classes.Contains("windowBtn")||node.Classes.Contains("cancelScan")||node.Classes.Contains("cancelAi")||
+                    node.HasClass("closeToast"))return;
             e.PreventDefault();e.StopPropagation();
         };
         main.OnKeyDownCapture=e=>{
@@ -361,6 +362,7 @@ public sealed partial class MainPage : Component
             }
             if(busy!="")
             {
+                if(e.Target?.HasClass("closeToast")==true&&e.Key is "Enter" or " ")return;
                 if(e.Key=="Escape"){folderScan?.Cancel();aiRequest?.Cancel();}
                 e.PreventDefault();e.StopPropagation();
             }
