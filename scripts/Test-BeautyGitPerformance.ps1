@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 # Run from a new pwsh process so Git settings and debug switches stay isolated.
 [CmdletBinding()]
-param()
+param([switch]$NativeAot)
 
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -9,7 +9,14 @@ $run=Join-Path $root ('.work/performance-'+[guid]::NewGuid().ToString('N'))
 $out=Join-Path $run '.work/tabwarm22/lab'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 $build=Join-Path $run 'build'
-dotnet build (Join-Path $root 'src/BeautyGit') -c Debug --artifacts-path $build -p:NuGetAudit=false --nologo
+$project=Join-Path $root 'src/BeautyGit'
+if ($NativeAot) {
+    # Keep the isolated UI probes in this test binary only.
+    $publish=Join-Path $run 'native'
+    dotnet publish $project -c Debug -r win-x64 -p:PublishAot=true -p:Optimize=true -p:DebugType=None --artifacts-path $build -p:NuGetAudit=false --nologo -o $publish
+} else {
+    dotnet build $project -c Debug --artifacts-path $build -p:NuGetAudit=false --nologo
+}
 if ($LASTEXITCODE) { throw '性能测试构建失败。' }
 
 $environment=@{}
@@ -45,8 +52,12 @@ try {
     @{Avatars=$false;DetailAvatars=$false;Recent=$paths;Session=$session;Projects=@(@{Name='Test';Members=$paths})} |
         ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $env:BEAUTYGIT_SETTINGS -Encoding utf8
     New-Item -ItemType File -Path (Join-Path $out 'performance-fixture') | Out-Null
-    $dll=Join-Path $build 'bin/BeautyGit/debug/BeautyGit.dll'
-    $app=Start-Process -FilePath dotnet -ArgumentList @('"' + $dll + '"') -WorkingDirectory $run -WindowStyle Hidden -PassThru
+    if ($NativeAot) {
+        $app=Start-Process -FilePath (Join-Path $publish 'BeautyGit.exe') -WorkingDirectory $run -WindowStyle Hidden -PassThru
+    } else {
+        $dll=Join-Path $build 'bin/BeautyGit/debug/BeautyGit.dll'
+        $app=Start-Process -FilePath dotnet -ArgumentList @('"' + $dll + '"') -WorkingDirectory $run -WindowStyle Hidden -PassThru
+    }
     if (!$app.WaitForExit(120000)) { throw "性能测试超时，日志位于 $out" }
     $report=Join-Path $out 'performance.log'
     if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }

@@ -70,9 +70,11 @@ try {
         $flags = @('-c','Release','--artifacts-path',(Join-Path $run 'integrated'),'-p:NuGetAudit=false','-p:IncludeSourceRevisionInInformationalVersion=false')
     }
     Invoke-BeautyGitCommand dotnet (@('publish',(Join-Path $publishRoot 'src/BeautyGit')) + $flags + @(
-        '-r','win-x64','--self-contained','true','-p:PublishSingleFile=true',
-        '-p:IncludeNativeLibrariesForSelfExtract=true','-p:PublishReadyToRun=true',
-        '-p:EnableCompressionInSingleFile=false','-p:DebugType=None','-o',$publish))
+        '-r','win-x64','-p:PublishAot=true','-p:DebugType=None','-o',$publish))
+    # Only the executable is installed. Never silently drop a runtime dependency.
+    if (Get-ChildItem -LiteralPath $publish -File -Recurse | Where-Object { $_.Name -ne 'BeautyGit.exe' -and $_.Extension -ne '.pdb' }) {
+        throw 'Native AOT 发布包含额外运行文件，已停止替换单文件版本。'
+    }
     $candidate = Get-Item -LiteralPath (Join-Path $publish 'BeautyGit.exe')
     $version = $candidate.VersionInfo.ProductVersion
     if (!$candidate.Length -or $version -notmatch '^\d+(\.\d+){2,3}(-[\w.-]+)?$') { throw '无法验证发布文件或版本号。' }

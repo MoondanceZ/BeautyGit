@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>BeautyGit.ico</ApplicationIcon>
     <Version>0.20.0</Version>
+    <PublishAot>true</PublishAot>
     <AwAUIEnableGenerators>false</AwAUIEnableGenerators>
     <AwAUIUseMarkup>false</AwAUIUseMarkup>
   </PropertyGroup>

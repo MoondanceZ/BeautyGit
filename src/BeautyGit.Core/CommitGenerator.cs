@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace BeautyGit.Core;
@@ -8,6 +9,16 @@ namespace BeautyGit.Core;
 public sealed partial class CommitGenerator(HttpClient client)
 {
     public static readonly string[] Providers=["第三方 API","Codex CLI","agy"];
+
+    sealed record ChatMessage(string Role,string Content);
+    sealed record ChatRequest(string Model,ChatMessage[] Messages);
+    sealed record AgyMessage(string Content);
+    sealed record AgyRequest(string Event,AgyMessage Message);
+
+    [JsonSourceGenerationOptions(PropertyNamingPolicy=JsonKnownNamingPolicy.CamelCase)]
+    [JsonSerializable(typeof(ChatRequest))]
+    [JsonSerializable(typeof(AgyRequest))]
+    partial class RequestJson : JsonSerializerContext;
 
     public static void Validate(Preferences c)
     {
@@ -70,7 +81,8 @@ public sealed partial class CommitGenerator(HttpClient client)
     private async Task<string> ViaApi(Preferences c,string prompt,string key,CancellationToken token)
     {
         using var req=Request(HttpMethod.Post,Endpoint(c.ApiBase),key);
-        req.Content=JsonContent.Create(new {model=c.Model.Trim(),messages=new[]{new {role="user",content=prompt}}});
+        var request=new ChatRequest(c.Model.Trim(),[new("user",prompt)]);
+        req.Content=JsonContent.Create(request,RequestJson.Default.ChatRequest);
         using var res=await client.SendAsync(req,token);
         if(!res.IsSuccessStatusCode)throw new InvalidOperationException($"生成失败，HTTP {(int)res.StatusCode}。请核对服务地址、密钥和模型。");
         using var json=JsonDocument.Parse(await res.Content.ReadAsStringAsync(token));
@@ -126,7 +138,7 @@ public sealed partial class CommitGenerator(HttpClient client)
                 : ["--input-format","stream-json","--output-format","stream-json","--mode","plan","--disable-slash-commands"];
             args.AddRange(["--model",model]);
             if(codex)args.Add("-");
-            var input=codex?prompt:JsonSerializer.Serialize(new { @event="user",message=new{content=prompt}})+"\n";
+            var input=codex?prompt:JsonSerializer.Serialize(new AgyRequest("user",new(prompt)),RequestJson.Default.AgyRequest)+"\n";
             var result=await RunCli(work.FullName,exe,args,input,token,180);
             if(result.Code!=0)throw new InvalidOperationException($"{Providers[c.Provider]} 退出码 {result.Code}，请检查 CLI 登录、模型和版本。");
             if(!codex)return ReadAgy(result.Output);

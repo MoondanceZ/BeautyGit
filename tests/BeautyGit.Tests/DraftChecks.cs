@@ -13,6 +13,13 @@ static class DraftChecks
         var second=new CommitDraft("","只有正文");
         check(store.Read(a)==CommitDraft.Empty,"new repository has an empty draft");
         store.Write(a,first);
+        var path=Directory.GetFiles(settings+".drafts","*.json").Single();
+        using(var saved=System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path)))
+            check(saved.RootElement.GetProperty("Title").GetString()==first.Title&&
+                saved.RootElement.GetProperty("Body").GetString()==first.Body,"draft JSON keeps the existing property names");
+        File.WriteAllText(path,"""{"Title":"旧草稿","Body":"第一行\n第二行","Message":"旧版生成的预览"}""");
+        check(store.Read(a)==new CommitDraft("旧草稿","第一行\n第二行"),"read pre-AOT drafts without relying on the preview");
+        store.Write(a,first);
         new CommitDraftStore(settings).Write(b,second);
         var reopened=new CommitDraftStore(settings);
         check(reopened.Read(a+Path.DirectorySeparatorChar)==first&&reopened.Read(b)==second,"same-name repositories persist separate titles and bodies");

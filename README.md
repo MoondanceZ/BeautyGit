@@ -145,14 +145,16 @@ Windows x64 启动入口是 `artifacts/win-x64/BeautyGit.exe`，版本存档位�
 
 ## 构建和验证
 
-需要 .NET 10 SDK 和 Git。在解决方案根目录运行以下命令。
+需要 .NET 10 SDK 和 Git。发布 Windows x64 原生单文件版还需要 Visual Studio 或 Build Tools 中的「使用 C++ 的桌面开发」工作负载及 Windows SDK。在解决方案根目录运行以下命令。
 
 ```powershell
 dotnet build BeautyGit.slnx -c Release
 dotnet run --project tests/BeautyGit.Tests -c Release
 dotnet run --project src/BeautyGit
-dotnet publish src/BeautyGit -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o artifacts/BeautyGit-0.20.0-win-x64
+dotnet publish src/BeautyGit -c Release -r win-x64 -p:PublishAot=true -p:DebugType=None -o artifacts/BeautyGit-0.20.0-win-x64
 ```
+
+主程序默认采用 Native AOT 发布。运行发布的 `BeautyGit.exe` 无需安装 .NET。请使用独立的空目录存放发布结果。运行 `pwsh -File scripts/Test-BeautyGitPerformance.ps1 -NativeAot` 可在临时仓库中验证原生版本的窗口、标签和差异预览交互。
 
 `src/BeautyGit.Core` 提供 Git 操作、技术栈识别、项目分组、提交图、三方合并以及提交说明生成。`src/BeautyGit` 包含 AwAUI 桌面界面、样式和本地 SVG 资源。测试使用临时仓库和离线 HTTP 响应，不连接外部 AI 服务。
 

@@ -34,8 +34,10 @@ static class CommitGeneratorChecks
         }
         prefs.Provider=0;
         prefs.Model="  private/model:rc1  ";
-        var draft=await generator.Generate(prefs,"draft",key,default);
+        const string prompt="提交说明\n包含 \"引号\"、\\ 和 🚀";
+        var draft=await generator.Generate(prefs,prompt,key,default);
         test(api.Model=="private/model:rc1"&&draft=="done","Manual API model need not be in the fetched list");
+        test(api.Role=="user"&&api.Prompt==prompt,"chat request preserves role and multiline prompt without reflection");
         test(CommitGenerator.ReadModels(1,"""{"models":[{"slug":"hidden","visibility":"hide"},{"slug":"real","visibility":"list","display_name":"Label"},{"slug":"other"}]}""")
             .SequenceEqual(["real","other"]),"Codex catalog uses visible slugs");
         test(CommitGenerator.ReadModels(2,"Fetching available models...\r\none\tFirst model\r\ntwo\tSecond\r\none\tFirst model\r\n")
@@ -64,6 +66,7 @@ static class CommitGeneratorChecks
     {
         public int Requests;
         public string? Model;
+        public string? Role,Prompt;
         public string Response="""{"data":[{"id":"service/beta"},{"id":"  "},{"id":"alpha"},{"id":"alpha"},{"id":null},{}]}""";
         public HttpStatusCode Status=HttpStatusCode.OK;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token)
@@ -75,6 +78,9 @@ static class CommitGeneratorChecks
             if(req.Method!=HttpMethod.Post||req.RequestUri!.AbsolutePath!="/custom/v1/chat/completions")throw new Exception("Unexpected request");
             using var doc=JsonDocument.Parse(await req.Content!.ReadAsStringAsync(token));
             Model=doc.RootElement.GetProperty("model").GetString();
+            var message=doc.RootElement.GetProperty("messages").EnumerateArray().Single();
+            Role=message.GetProperty("role").GetString();
+            Prompt=message.GetProperty("content").GetString();
             return new(Status){Content=new StringContent("""{"choices":[{"message":{"content":"done"}}]}""")};
         }
     }

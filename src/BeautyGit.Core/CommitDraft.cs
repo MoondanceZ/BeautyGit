@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace BeautyGit.Core;
 
@@ -19,6 +20,9 @@ public sealed record CommitDraft(string Title,string Body)
         return new(text[..first],text[start..]);
     }
 }
+
+[JsonSerializable(typeof(CommitDraft))]
+internal partial class DraftJson : JsonSerializerContext;
 
 // Independent files prevent two running windows editing different repositories
 // from overwriting each other's drafts when they save their preferences.
@@ -39,7 +43,7 @@ public sealed class CommitDraftStore(string settingsPath)
         string path=DraftPath(root);
         try
         {
-            var draft=JsonSerializer.Deserialize<CommitDraft>(File.ReadAllText(path));
+            var draft=JsonSerializer.Deserialize(File.ReadAllText(path),DraftJson.Default.CommitDraft);
             return draft is {Title:not null,Body:not null}?draft:throw new InvalidDataException("草稿格式无效。");
         }
         catch(FileNotFoundException){return CommitDraft.Empty;}
@@ -58,7 +62,7 @@ public sealed class CommitDraftStore(string settingsPath)
         var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try
         {
-            File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(draft));
+            File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(draft,DraftJson.Default.CommitDraft));
             File.Move(temp,path,true);
         }
         finally{if(File.Exists(temp))File.Delete(temp);}
