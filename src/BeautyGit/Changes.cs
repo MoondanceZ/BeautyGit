@@ -79,11 +79,11 @@ public sealed partial class MainPage
             Box("line changeHead",Hit("line grow changeToggle",Toggle,Icon(folded?L.ChevronRight:L.ChevronDown,13),
                 T(title,conflict?"groupCaption error":"groupCaption"),T(files.Length.ToString(),"groupCountText")),
                 canStash?StashGroup(files,index):null,
-                !actions||index?null:GroupAction("放弃全部","放弃所有未暂存更改","groupDiscard",
+                !actions||index?null:GroupAction(L.Undo2,"放弃所有未暂存更改","groupDiscard",
                     ()=>ReviewFiles(files,WorkAction.Discard,true)),
-                !actions?null:GroupAction(index?"取消全部暂存":"暂存全部",index?"取消全部暂存":"暂存全部","groupStage",
+                !actions?null:GroupAction(index?L.Minus:L.Plus,index?"取消全部暂存":"暂存全部","groupStage",
                     ()=>StageTarget(new(files,index))),
-                index||conflict?null:Tool(L.Ellipsis,"管理已忽略的跟踪文件",ManageAssumed,"showAssumed")),
+                index||conflict?null:GroupAction(L.Ellipsis,"管理已忽略的跟踪文件","showAssumed",ManageAssumed)),
             folded||empty?null:ListBox("column",files.Select(Row)));
     }
 

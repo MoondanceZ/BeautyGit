@@ -8,8 +8,7 @@
 .changeToggle {height:28px;gap:5px}
 .frame .groupCaption {font-size:12px;line-height:19px;font-weight:600}
 .frame .groupCountText {font-size:11px;line-height:17px;color:var(--mute);background-color:var(--hover);border-radius:5px;padding:0 5px}
-.changeHead .groupButton {height:25px;padding:0 6px;font-size:12px;border-radius:5px;color:#617083}
-.changeHead .showAssumed {width:24px;height:25px}
+.changeHead .groupButton {width:25px;height:25px;border-radius:5px;color:#617083}
 .changeHead .groupButton:hover {color:var(--green);background-color:var(--tint)}
 .changeHead .groupDiscard:hover {color:#c23543;background-color:#fff1f3}
 .changeItem,.compareHead,.modes,.modeBtn,.chunkHead,.codePair,.codeCell {flex-direction:row;align-items:center}
@@ -47,7 +46,6 @@
 .inactive {background-color:#e6e9eb;color:#77808c}
 @media (max-width:1250px) {
     .workFiles {width:286px}
-    .changeHead .groupButton {padding:0 4px;font-size:11px}
     .composer {padding:8px 10px 10px;gap:6px}
     .draftHeading {height:32px}
     .bodyInput {height:50px;padding:4px 0}
