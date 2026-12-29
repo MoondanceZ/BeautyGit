@@ -13,7 +13,8 @@
 .navHere {background-color:var(--hover);color:var(--green)}
 .navMarker {position:absolute;left:0;top:9px;height:19px;width:3px;border-radius:2px;background-color:var(--accent)}
 .sidebar .divider {margin:13px 0 10px}
-.refTree {flex:1;overflow-y:auto;scrollbar-width:thin}
+/* Extend the scroll track to the divider while keeping the content inset. */
+.refTree {flex:1;overflow-y:auto;scrollbar-width:thin;margin-right:-12px;padding-right:12px}
 .navGroup {height:36px;padding-left:5px;gap:3px}
 .navGroup .line {gap:6px}
 .navGroup svg,.navGroup .groupLabel,.navGroup .groupCount,.branchBlock .tiny {flex-shrink:0}
@@ -92,7 +93,7 @@
 .detailHeader .vline {margin:0 3px}
 .messagePane {width:46%;border-right:1px solid var(--line);padding:15px 20px 8px;gap:10px}
 .person {gap:11px}
-.messageBody {gap:7px;user-select:text}
+.messageBody {gap:7px;user-select:text;margin-right:-20px;padding-right:20px}
 .frame .commitSubject {line-height:23px}
 .frame .commitBody {line-height:22px}
 .commitMeta {gap:7px;height:27px;overflow:hidden}
@@ -114,11 +115,13 @@
 .meterBit.ins {background-color:#42bb94}
 .meterBit.del {background-color:#f28489}
 .browserPane {width:34%;border-right:1px solid var(--line);padding:7px 9px}
+.browserPane .deltaFiles,.browserPane .treeEntries {margin-right:-9px;padding-right:9px}
 .fileCaption {padding:0 13px;height:36px;border-bottom:1px solid var(--line)}
 .treeTop {padding-bottom:5px}
 .treeTop .find {flex:1;height:31px}
 @media (max-width:1250px) {
     .sidebar {padding:12px 9px}
+    .refTree {margin-right:-9px;padding-right:9px}
     .navGroup {padding-left:2px;gap:0}
     .navGroup .line {gap:4px}
     .navGroup .groupLabel {font-size:var(--ui-small)}
@@ -132,6 +135,7 @@
     .hash {width:62px}
     .rev {padding:0 8px 0 5px;gap:4px}
     .messagePane {width:49%;padding:11px 12px 7px;gap:6px}
+    .messageBody {margin-right:-12px;padding-right:12px}
     .changePane {padding:7px 0}
     .changePane .deltaSummary,.changePane .deltaRow {margin:0 7px}
     .rev.listHead,.detailHeader {padding:0 8px 0 16px}

@@ -203,11 +203,11 @@
 .chosen .changeCount {background-color:white}
 .sidebar .flat {justify-content:flex-start;padding:0}
 .splitter {position:relative;z-index:2;width:8px;cursor:ew-resize}
-.splitBranches {margin-left:-6px;margin-right:-2px}
-.splitProjects {margin-left:-1px;margin-right:-7px}
+/* Start each resize handle at the divider, clear of the scrollbar to its left. */
+.splitBranches,.splitProjects {margin-left:-1px;margin-right:-7px}
 .splitDetails {width:100%;height:8px;margin-top:-3px;margin-bottom:-5px;cursor:ns-resize}
 .splitLine {position:absolute;top:0;bottom:0;width:2px}
-.splitBranches .splitLine {left:5px}
+.splitBranches .splitLine {left:0}
 .splitProjects .splitLine {left:1px}
 .splitDetails .splitLine {top:3px;left:0;right:0;width:auto;height:2px}
 .splitter:hover .splitLine,.splitter:focus-visible .splitLine,.splitter.resizing .splitLine {background-color:var(--accent)}
