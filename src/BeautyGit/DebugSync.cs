@@ -46,6 +46,19 @@ public sealed partial class MainPage
         await StageFile("app.cs","// Aurora");
         await client.Commit("初始化项目");
         await client.Push(new("main","origin","main",true));
+        if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_DROPDOWNS")=="1")
+        {
+            await client.SaveRemote(null,"upstream",bare);
+            await client.SaveRemote(null,"mirror",bare);
+            foreach(var branch in new[]{"develop","feature/search","release/stable"})
+            {
+                await Git("branch",branch);
+                await Git("update-ref","refs/remotes/origin/"+branch,"HEAD");
+            }
+            await Open(client.Root);
+            await CheckDropdowns(walk,capture,Check);
+            return;
+        }
         await Open(client.Root);
         PullDialog();await Idle();
         await Tap("remoteChoice");await Tap("planRefs");

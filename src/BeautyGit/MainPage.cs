@@ -18,8 +18,6 @@ public sealed partial class MainPage : Component
     Func<Node>? dialog;
     Func<Node>? dialogFooter;
     Action? onDismiss;
-    enum Dropdown { None, Template, Remote, Destination, LocalBranch }
-    Dropdown dropdown;
     Func<Task>? confirm;
     Func<bool>? canConfirm;
     Repository? repo;
@@ -125,14 +123,6 @@ public sealed partial class MainPage : Component
         try{await Task.Delay(450,ct);}
         catch(OperationCanceledException){return;}
         if(IsMounted&&!ct.IsCancellationRequested)Update(()=>showProgress=true);
-    }
-    void ToggleDropdown(Dropdown kind)=>Update(()=>dropdown=dropdown==kind?Dropdown.None:kind);
-    void CloseOutsideDropdown(PointerEvent e)
-    {
-        if(dropdown==Dropdown.None)return;
-        for(var node=e.Target;node!=null;node=node.Parent)
-            if(node.HasClass("dropdown"))return;
-        Update(()=>dropdown=Dropdown.None);
     }
     void Show(string heading,Func<Node> view,string caption="",Func<Task>? apply=null,Func<bool>? enabled=null,
         Func<Node>? footer=null,Action? returnTo=null)
@@ -267,11 +257,7 @@ public sealed partial class MainPage : Component
         }
         main.Style="--accent: "+AccentColor+";";
         BindFolderDrop(main);
-        // Inline branch lists change the dialog's layout. Close those on click
-        // so the pressed control stays under the pointer until release.
-        main.OnPointerDownCapture=e=>{
-            if(dropdown==Dropdown.Template)CloseOutsideDropdown(e);
-        };
+        main.OnPointerDownCapture=CloseOutsideDropdown;
         main.OnClickCapture=e=>{
             branchLookup?.Cancel();
             CloseOutsideDropdown(e);

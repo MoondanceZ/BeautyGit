@@ -36,20 +36,17 @@
 .modelPicker input,.modelPicker input:focus {flex:1;min-width:0;height:32px;color:#232a34;font-size:13px;padding:0 10px;border:none;outline:none;box-shadow:none}
 .modelPicker .aw-autocomplete-box-button {width:32px;height:31px;padding:0;color:var(--mute);cursor:pointer}
 .modelPicker .aw-autocomplete-box-button span {width:12px;height:8px}
-.aw-autocomplete-box-popup {border:1px solid #d8dce2;border-radius:7px;background-color:white;box-shadow:0 4px 18px #1b29471a}
-.aw-autocomplete-box-item {margin:2px 0;font-size:13px;border-radius:5px;color:#232a34}
+.aw-autocomplete-box-popup {border:1px solid #e7e9ed;border-radius:8px;background-color:white;box-shadow:0 4px 20px #1b294721}
+.aw-autocomplete-box-item {margin:2px 0;font-size:13px;border-radius:7px;color:#232a34}
 .aw-autocomplete-box-item:hover {background-color:#f5f7f9}
 .modelRow .btn {min-width:132px}
-.prefCheck,.templateSelect {cursor:pointer}
+.prefCheck {cursor:pointer}
 .templates,.templateFields {gap:15px}
 .templateHeader {align-items:stretch;gap:10px}
 .templateFields {position:relative}
 .templateActions {justify-content:space-between;align-items:flex-start}
-.templateSelect {height:35px;padding:0 12px;border:1px solid #d8dce2;border-radius:7px}
-.templateSelect:hover,.variable:hover {border-color:var(--accent)}
-.templateChoices {position:absolute;top:41px;left:0;width:100%;max-height:255px;background-color:white;z-index:6;border:1px solid var(--line);padding:5px;border-radius:8px;box-shadow:0 4px 20px #1b294721}
-.templateChoices .choice {padding:0 10px}
-.templateChoices .choice.on:hover {background-color:var(--tint)}
+.variable:hover {border-color:var(--accent)}
+.templateChoices {position:absolute;top:41px;left:0;width:100%;max-height:255px;z-index:6}
 .templateName .edit {width:100%;height:35px;flex:none}
 .defaultCheck {height:35px}
 .templates .promptEditor,.templates .promptDisplay {width:100%;flex:1;min-height:145px;white-space:pre-wrap;padding:15px;font-family:Consolas,"Microsoft YaHei UI";font-size:14px;line-height:24px;border:1px solid #d8dce2;border-radius:8px}

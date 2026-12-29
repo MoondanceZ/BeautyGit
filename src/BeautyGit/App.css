@@ -178,8 +178,15 @@
 .projectRepos .choice {height:34px}
 .projectRepos .choice.chosen:hover {background-color:color-mix(in srgb,var(--accent) 16%,white)}
 .projectOwner {max-width:32%}
-.picker {max-height:220px}
-.dropdown.picker,.dropdown .picker {gap:4px}
+.picker {max-height:220px;gap:4px}
+.dropdownControl {height:35px;padding:0 12px;cursor:pointer;border:1px solid #d8dce2;border-radius:7px;background-color:white}
+.dropdownControl:hover,.dropdownControl:focus-within {border-color:var(--accent)}
+.dropdownPanel {background-color:white;border:1px solid var(--line);padding:5px;border-radius:8px;box-shadow:0 4px 20px #1b294721;gap:4px}
+.dropdownPanel .choice,.picker .choice {height:auto;min-height:35px;padding:5px 10px}
+.picker .choice svg {flex-shrink:0}
+.picker .choice.chosen:hover,.picker .choice.on:hover {background-color:var(--tint)}
+.picker .btn {justify-content:flex-start;padding:5px 10px;gap:10px}
+.picker .wrap {white-space:pre-wrap;overflow-wrap:anywhere;line-height:20px}
 .choice {height:35px;padding:0 7px;gap:10px;border-radius:7px}
 .alert {padding:6px 15px;background-color:#fff5f5}
 .stackSummary,.langList {flex-direction:column;gap:12px}

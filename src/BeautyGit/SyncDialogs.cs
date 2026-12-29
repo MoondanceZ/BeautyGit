@@ -27,35 +27,34 @@ public sealed partial class MainPage
     {
         var s=data!;
         void SelectRemote(string name)=>Update(()=>{
-            target.Remote=name;dropdown=Dropdown.None;
+            target.Remote=name;
             if(pulling&&target.Known(s)==null)
                 target.Branch=s.RemoteTrees.FirstOrDefault(r=>r.Name==name)?.Nodes.SelectMany(n=>n.Leaves()).FirstOrDefault()??s.Branch;
             changed();
         });
         void SelectBranchName(string name)=>Update(()=>{
-            target.Branch=name;dropdown=Dropdown.None;changed();
+            target.Branch=name;changed();
         });
         var candidates=target.Remote=="."?s.OrderedBranches:
             s.RemoteTrees.FirstOrDefault(r=>r.Name==target.Remote)?.Nodes.SelectMany(n=>n.Leaves())??[];
-        bool remoteOpen=dropdown==Dropdown.Remote,branchOpen=dropdown==Dropdown.Destination;
+        bool branchOpen=dropdown==Dropdown.Destination;
         var matches=branchOpen?candidates.Where(b=>Match(b,target.Query)).ToArray():[];
         return Box("column opFields",
             Box("line opLabels",T("远程仓库","small medium remoteLabel"),T(pulling?"来源分支":"目标分支","small medium")),
             Box("line targetFields",
-                Hit("line remoteChoice dropdown",()=>ToggleDropdown(Dropdown.Remote),
-                    Icon(L.Cloud,15,"muted"),T(target.Remote=="."?"本地":target.Remote,"grow small wrap"),Icon(remoteOpen?L.ChevronUp:L.ChevronDown,13,"muted")),
-                Box("line grow destinationInput",
-                    Txt("分支名",target.Branch,v=>Update(()=>{target.Branch=v;changed();}),"destinationBranch"),
-                    Tool(branchOpen?L.ChevronUp:L.ChevronDown,"选择已有分支",()=>{
-                        target.Query="";ToggleDropdown(Dropdown.Destination);
-                    },"pickDestination dropdown"))),
-            remoteOpen?ListBox("picker opPicker dropdown",s.Remotes.Select(n=>
-                Hit("choice",()=>SelectRemote(n),Icon(L.Cloud,14,"muted"),T(n,"small grow wrap"),target.Remote==n?Icon(L.Check,14,"accent"):null))):null,
-            !branchOpen?null:Box("column opPicker dropdown",
-                Search("搜索已有分支",target.Query,v=>Update(()=>target.Query=v),"destinationSearch"),
-                matches.Length==0?T("没有匹配的分支，可直接输入分支名。","small muted"):
-                ListBox("picker branchPicker",matches.Select(n=>Hit("choice remoteChoiceRow",()=>SelectBranchName(n),
-                    Icon(Graphic("branch"),14,"muted"),T(n,"small grow wrap"),target.Branch==n?Icon(L.Check,14,"accent"):null)))));
+                RemoteField(Dropdown.Remote,s.Remotes,target.Remote,SelectRemote,"remoteField"),
+                DropdownField(Dropdown.Destination,
+                    Box("line dropdownControl destinationInput",
+                        Txt("分支名",target.Branch,v=>Update(()=>{target.Branch=v;changed();}),"destinationBranch"),
+                        Tool(branchOpen?L.ChevronUp:L.ChevronDown,"选择已有分支",()=>{
+                            target.Query="";ToggleDropdown(Dropdown.Destination);
+                        },"pickDestination dropdown")),
+                    ()=>Box("column opPicker",
+                        Search("搜索已有分支",target.Query,v=>Update(()=>target.Query=v),"destinationSearch"),
+                        matches.Length==0?T("没有匹配的分支，可直接输入分支名。","small muted wrap"):
+                        ListBox("picker branchPicker",matches.Select(n=>DropdownChoice(n,target.Branch==n,
+                            ()=>SelectBranchName(n),Icon(Graphic("branch"),14,"muted"),"remoteChoiceRow")))),
+                    "grow")));
     }
 
     string PreferredRemote(LocalRef? local)=>local?.TracksRemote==true&&data!.Remotes.Contains(local.Remote)?
@@ -126,11 +125,12 @@ public sealed partial class MainPage
             var known=target.Known(s);
             bool same=local.TracksRemote&&target.Name==local.TrackingName;
             return Box("form opForm",
-                Box("line planRefs",Box("column grow",FlowRef("本地分支",name,local.Tip)),
-                    chooseLocal?Tool(dropdown==Dropdown.LocalBranch?L.ChevronUp:L.ChevronDown,"选择本地分支",
-                        ()=>ToggleDropdown(Dropdown.LocalBranch),"localSource dropdown"):null),
-                dropdown==Dropdown.LocalBranch?ListBox("picker branchPicker dropdown",s.OrderedBranches.Select(b=>Btn(b,
-                    ()=>PushSelected(b,s.LocalRefs[b],true),Graphic("branch"),"flat"))):null,
+                chooseLocal?DropdownField(Dropdown.LocalBranch,
+                    DropdownButton(Dropdown.LocalBranch,"localSource planRefs",name,T("本地分支","tiny muted"),
+                        local.Tip.Length>=8?T(local.Tip[..8],"tiny mono muted"):null),
+                    ()=>ListBox("picker branchPicker",s.OrderedBranches.Select(b=>DropdownChoice(b,b==name,
+                        ()=>PushSelected(b,s.LocalRefs[b],true),Icon(Graphic("branch"),15,"muted"),"localOption")))):
+                    Box("line planRefs",FlowRef("本地分支",name,local.Tip)),
                 TargetFields(target,ChangeTarget,false),
                 Box("line targetInfo",Icon(L.Cloud,14,"muted"),T(target.Name,"small wrap grow"),
                     known==null?T("无本地跟踪记录","tiny muted"):T(known.Tip[..8],"tiny mono muted")),

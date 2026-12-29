@@ -108,8 +108,7 @@ public sealed partial class MainPage
                 string action=unlock?"解锁":"锁定";
                 Show("Git LFS "+action,()=>Box("form",WorkNames([file]),
                     T($"将向所选远程的 LFS 服务请求{action}。","small wrap"),
-                    ListBox("picker",remotes.Select(n=>Hit("choice",()=>Update(()=>remote=n),
-                        Icon(n==remote?L.CircleCheck:L.Circle,15),T(n,"small wrap grow"))))),
+                    Field("远程仓库",RemoteField(Dropdown.LfsRemote,remotes,remote,n=>Update(()=>remote=n)))),
                     action,()=>WithRefresh(()=>repo!.LockLfs(file,remote,unlock,lifetime.Token)));
             }
             add("lfsLock",L.Pin,"锁定文件",()=>Lock(false));

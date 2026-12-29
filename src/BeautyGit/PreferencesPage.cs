@@ -175,11 +175,10 @@ public sealed partial class MainPage
                 OnSelectionChange=e=>{start=e.SelectionStart;end=e.SelectionEnd;}};
             bool open=dropdown==Dropdown.Template;
             var fields=Box("column templateFields grow",
-                Hit("templateSelect line dropdown",()=>ToggleDropdown(Dropdown.Template),T(current.Name,"grow"),
-                    isDefault?T("默认","accent small"):null,Icon(open?L.ChevronUp:L.ChevronDown,14)),
+                DropdownButton(Dropdown.Template,"templateSelect",current.Name,trailing:isDefault?T("默认","accent small"):null),
                 Box("field templateName",T("模板名称","strong small"),
                     Txt("填写模板名称",current.Name,v=>SetText(draft.Current with{Name=v}),"tplName"+editVersion)),
-                open?ListBox("templateChoices picker dropdown",draft.Items.Select((t,i)=>
+                open?ListBox("templateChoices picker dropdown dropdownPanel",draft.Items.Select((t,i)=>
                     Hit("choice"+(draft.Selected==i?" on":""),()=>Edit(()=>draft.Select(i)),
                         T(t.Name,"grow"),i==draft.Default?T("默认","small muted"):null))):null);
             var actions=Box("column templateActions",

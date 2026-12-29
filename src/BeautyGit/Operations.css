@@ -22,14 +22,9 @@
 .opMethod:hover {color:var(--green)}
 .pullMethods .opMethod text,.syncGroup .opMethod text {width:100%;text-align:center}
 .opFields {gap:6px}
-.remoteLabel,.remoteChoice {width:158px}
-.remoteChoice,.destinationInput {min-height:35px;border:1px solid #d8dce2;border-radius:7px}
-.remoteChoice {cursor:pointer;padding:4px 9px}
-.destinationInput {gap:1px;padding-right:3px}
+.remoteLabel,.remoteField {width:158px}
+.destinationInput {gap:1px;padding:0 3px 0 0;cursor:text}
 .destinationInput .edit {height:32px;border:none;padding-right:2px}
-.remoteChoice:hover,.destinationInput:hover,.destinationInput:focus-within {border-color:var(--accent)}
-.opPicker {border:1px solid var(--line);padding:5px;gap:5px;border-radius:7px}
-.opPicker .choice {min-height:32px;height:auto}
 .opPicker .find {width:100%}
 .opPicker .picker {max-height:150px}
 .targetInfo {padding:0 1px;color:var(--green)}

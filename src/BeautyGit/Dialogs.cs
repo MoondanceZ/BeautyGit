@@ -78,8 +78,10 @@ public sealed partial class MainPage
             Field("显示名称",new Input{Key="repoAlias",Class=alias.Length==0?"edit aliasHint":"edit",AriaLabel="显示名称",
                 Placeholder=Path.GetFileName(path),Value=alias,OnInput=e=>Update(()=>alias=e.Value)}),
             editTab?null:TechnologyView(item),
-            Field("所属项目",ListBox("picker",prefs.Projects.Cast<ProjectGroup?>().Append(null).Select(g=>
-                Hit(g==target?"choice chosen":"choice",()=>Update(()=>target=g),Mark(g,true),T(g?.Name??"未分组"),Gap(),g==target?Icon(L.Check,16,"accent"):null)))),
+            Field("所属项目",DropdownField(Dropdown.Project,
+                DropdownButton(Dropdown.Project,"projectChoice",target?.Name??"未分组",Mark(target,true)),
+                ()=>ListBox("picker",prefs.Projects.Cast<ProjectGroup?>().Append(null).Select(g=>
+                    DropdownChoice(g?.Name??"未分组",g==target,()=>Update(()=>target=g),Mark(g,true),"projectOption"))))),
             editTab?null:Btn("从列表移除",()=>Show("移除仓库",()=>T("仅从 BeautyGit 列表中移除，保留本地文件。"),"移除",()=>{
                 projects.Forget(path);tabs.RemoveAll(x=>Projects.Paths.Equals(x,path));EvictSnapshot(path);Save();return Task.CompletedTask;
             }),L.Trash,"flat error")),"保存",()=>{

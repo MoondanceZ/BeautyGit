@@ -1,0 +1,30 @@
+# BeautyGit 项目协作约定
+
+在这个工作区修改 BeautyGit 时，使用中文向用户说明可见变化和验证结果。用户在当前任务中明确指定的交付方式优先。
+
+## 代码更新后的默认流程
+
+每次完成一批代码更新后，主动验证、提交到当前本地分支并重启 BeautyGit。无需再次询问是否提交或重启。仅阅读代码、回答问题时不执行此流程。用户明确要求推送时才向远程推送。
+
+1. 开工时检查 `git status --short --branch`、工作区差异和已暂存内容。多人或多个任务可能同时修改同一个文件。保留已有改动，按路径或按修改块暂存本次工作，不使用全量暂存、重置或清理命令。
+2. 先验证受影响的功能。界面修改要检查常规窗口和 1080 × 660 小窗口，覆盖鼠标点击、键盘操作和取消路径。测试使用独立的 `BEAUTYGIT_SETTINGS`、临时仓库和临时 Git 配置。涉及核心逻辑时运行 `dotnet run --project tests/BeautyGit.Tests -c Release`。
+3. 检查 `git diff --cached` 和 `git diff --cached --check`。提交只包含本次相关的源码、资源、测试、脚本和文档。不要提交用户的设置、密钥、仓库数据、构建产物或无关设计稿。若已有无关暂存项，保留它们，使用独立的临时 Git 索引处理本次提交。
+4. 用 PowerShell 7.2 或更高版本在项目根目录运行 `scripts/Update-BeautyGit.ps1`，传入简短的中文提交说明和逐一核对过的仓库相对路径。以下示例仅适用于恰好修改了这两个文件的情况。
+
+   ```powershell
+   ./scripts/Update-BeautyGit.ps1 -Message 'fix: 统一下拉框交互' -StagedFiles @('src/BeautyGit/Dropdowns.cs','src/BeautyGit/App.css')
+   ```
+
+5. 脚本从暂存区构建 Release 并发布 Windows x64 单文件版，构建通过后自动执行本地提交。先正常关闭本项目的旧预览版，再关闭常用入口启动的实例。确认旧进程都已退出后，备份并替换 `artifacts/win-x64/BeautyGit.exe`，只启动一个新版窗口。其他项目、编辑器和后台测试进程保持原样。
+6. 需要保留其他任务已经交付到本机的改动时，验证当前工作区后可加 `-PublishWorkspace` 发布集成版。这个选项仍单独编译暂存区，仍只提交经核对的内容。集成版会单独存档，并在交付时说明。
+7. 如果构建或提交失败，修复后再执行。旧窗口未响应时先检查是否有待处理的对话框，不强制结束进程。已提交后若仅重启失败，使用该提交的发布存档完成恢复，避免重复提交。最后核对提交哈希、运行版本、窗口响应和工作区状态，并告知用户。
+
+## 开发约定
+
+- 主程序在 `src/BeautyGit`，Git 操作和数据模型在 `src/BeautyGit.Core`，回归测试在 `tests/BeautyGit.Tests`。按现有职责组织代码。
+- 新的单选下拉优先复用 `Dropdowns.cs`。列表与控件等宽，选项之间留 4 像素间距。点击外部或按 Esc 先收起列表，选中后再由所在表单决定何时保存。多选列表保留连续选择能力。
+- 更新版本号时同步检查 `src/BeautyGit/BeautyGit.csproj` 和 `README.md`。临时构建和测试放在 `.work/`，发布存档放在 `artifacts/`。
+
+<!-- postman-cli:installation:start -->
+Postman CLI is installed on this device, and can be used for API Engineering work.
+<!-- postman-cli:installation:end -->
