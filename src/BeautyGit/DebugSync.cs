@@ -14,7 +14,7 @@ public sealed partial class MainPage
         Task Tap(string cls)=>click(cls,0);
         string LastPush()
         {
-            lock(commands)return commands.Last(line=>line.Contains("git push "));
+            lock(commands)return commands.Last(entry=>entry.Name=="push").Options;
         }
         async Task Idle()
         {

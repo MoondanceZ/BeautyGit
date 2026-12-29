@@ -111,6 +111,13 @@ public sealed partial class MainPage
                 await CheckChangeNavigation(Click,Capture,Walk);
                 return;
             }
+            if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_COMMAND_LOG")=="1"&&repo!=null&&
+                Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json"))&&
+                !Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Preferences.DataPath))
+            {
+                await CheckCommandLog(output,Walk);
+                return;
+            }
             if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_FULLFILE")=="1"&&repo!=null&&
                 Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json")))
             {

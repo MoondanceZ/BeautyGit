@@ -1,14 +1,18 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace BeautyGit.Core;
 
+public sealed record GitCommandEntry(string Root,DateTime CompletedAt,TimeSpan Duration,int ExitCode,string Name,string Options);
+
 public sealed partial class Repository
 {
     public string Root { get; }
     public string Name => Path.GetFileName(Root);
     public Action<string>? Record { get; set; }
+    public event Action<GitCommandEntry>? CommandLogged;
     public bool IgnoreCrAtEol {get;set;}
     // Only display commands use this option. Exports, staging and generated commit input require exact bytes.
     string[] PreviewFlags=>IgnoreCrAtEol?["--ignore-cr-at-eol"]:[];
@@ -47,11 +51,20 @@ public sealed partial class Repository
     internal async Task<CommandResult> Run(string[] args, string? stdin = null, CancellationToken ct = default,string? todo=null,string? indexFile=null,bool literalPaths=true,bool log=true,bool background=false)
     {
         string[] paths=literalPaths?["--literal-pathspecs"]:[];
+        long started=Stopwatch.GetTimestamp();
         var r = await Runner.Run(Root, GitInstallation.Executable, ["--no-pager",..paths,"-c","core.quotepath=false","-c","color.ui=false",..args],stdin,ct,300,
             keepCommitMessage:args is ["rebase","--continue"] or ["rebase","--skip"]||todo!=null,rebaseTodoFile:todo,indexFile:indexFile,
             invariantOutput:args is ["push","--porcelain",..],background:background,
             localOnly:background&&args[0]=="show");
-        if(log)Record?.Invoke($"{DateTime.Now:HH:mm:ss}   {r.Code,3}   git {args[0]} {string.Join(' ',args.Skip(1).Where(x=>x.StartsWith('-')))}");
+        if(log&&(CommandLogged!=null||Record!=null))
+        {
+            var elapsed=Stopwatch.GetElapsedTime(started);
+            var now=DateTime.Now;
+            // Keep positional values, pathspecs, stdin and command output out of the log.
+            var options=string.Join(' ',args.Skip(1).TakeWhile(x=>x!="--").Where(x=>x.StartsWith('-')));
+            CommandLogged?.Invoke(new(Root,now,elapsed,r.Code,args[0],options));
+            Record?.Invoke($"{now:HH:mm:ss}   {r.Code,3}   git {args[0]} {options}");
+        }
         return r;
     }
     internal async Task<string> Git(params string[] args) => (await Run(args)).Require();

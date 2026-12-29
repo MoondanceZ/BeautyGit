@@ -11,7 +11,6 @@ public sealed partial class MainPage : Component
     CancellationTokenSource? folderScan;
     readonly SemaphoreSlim scanners=new(3);
     readonly Dictionary<string,int> versions=new(Projects.Paths);
-    readonly List<string> commands=[];
     string? error;
     string notice="", busy="", title="", accept="";
     bool showProgress;
@@ -26,7 +25,7 @@ public sealed partial class MainPage : Component
     bool home=true,ungroupedOnly,failedSettings;
     string query="",filter="",page="history";
     int homeTab;
-    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css");
+    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css")+"\n"+Resource("BeautyGit.CommandLog.css");
     protected override string? GlobalStyleSheet=>Sheet;
 
     public MainPage()
@@ -221,7 +220,7 @@ public sealed partial class MainPage : Component
         !home&&data?.Upstream is {} upstream?Box("line",Box("vline"),Icon(L.Cloud,14),Hint(upstream,T(upstream,"tiny statusRef"))):null,
         T(showProgress?busy:notice,"tiny accent"),
         folderScan!=null?Btn("取消扫描",()=>folderScan?.Cancel(),L.X,"flat cancelScan"):null,Gap(),
-        !home?Hit("line",()=>{lock(commands){var lines=string.Join("\n",commands);Show("Git 命令日志",()=>Document(lines));}},Icon(L.Terminal,14),T("命令日志","tiny")):null,
+        !home?Hit("line openCommandLog",ShowCommandLog,Icon(L.Terminal,14),T("命令日志","tiny")):null,
         Icon(L.CircleCheck,14,"accent"),T("BeautyGit","tiny"));
     bool InPreferences=>dialog!=null&&title==PreferencesTitle;
     string AccentColor=>System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent,@"^#[0-9A-Fa-f]{6}$")?prefs.Accent:"#00A18B";
@@ -233,13 +232,15 @@ public sealed partial class MainPage : Component
             Box("btn inactive blockedAction",T(accept)):
             Btn(accept,Apply,null,destructive?"destructive applyDialog":"primary applyDialog");
         string css=title switch{
+            CommandLogTitle=>"modal commandDialog",
             "管理项目" or "新建项目"=>"modal projectDialog",
             "文件历史" or "逐行追溯 (HEAD)"=>"modal fileLogDialog",
             CatalogTitle=>"modal catalogDialog","交互式变基"=>"modal replayDialog",
             "合并分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库"=>"modal opDialog",
             _=>"modal"};
         return Box("veil",Box(css,
-            Box("line",T(title,"headline grow wrap"),Tool(L.X,"关闭",Dismiss,"modalClose")),Box("modalBody",dialog!()),
+            Box("line",title==CommandLogTitle?Box("logTitleIcon",Icon(L.Terminal,17)):null,
+                T(title,"headline grow wrap"),Tool(L.X,"关闭",Dismiss,"modalClose")),Box("modalBody",dialog!()),
             error!=null?Box("column scroll dialogError",T(error,"error wrap small")):null,
             Box("line",dialogFooter?.Invoke(),Gap(),Btn(confirm==null?"关闭":"取消",Dismiss),primary)));
     }

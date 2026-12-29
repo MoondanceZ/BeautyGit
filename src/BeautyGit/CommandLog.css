@@ -1,0 +1,28 @@
+.openCommandLog,.logFilter,.logSort {cursor:pointer}
+.openCommandLog:hover,.logSort:hover {color:var(--green)}
+.modal.commandDialog {width:860px;max-width:94%;gap:16px}
+.commandDialog .modalBody {height:61vh;max-height:560px;overflow:hidden}
+.logTitleIcon {width:30px;height:30px;border-radius:8px;align-items:center;justify-content:center;color:var(--green);background-color:var(--tint)}
+.logContent {gap:14px}
+.logToolbar .find {width:288px}
+.logFilters {padding:3px;border-radius:8px;background-color:var(--hover);gap:3px}
+.logFilter {height:29px;padding:0 12px;gap:7px;border-radius:6px;color:var(--mute)}
+.logFilter:hover {color:var(--ink)}
+.logFilterActive {background-color:white;box-shadow:0 1px 4px #1b29471a;color:var(--green);font-weight:600}
+.logTable {border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.logLine {gap:12px}
+.logHeading {height:36px;background-color:var(--hover);border-bottom:1px solid var(--line);color:var(--mute);padding:0 20px 0 14px;font-size:12px}
+.logEntry {padding:8px 12px 9px 14px;border-bottom:1px solid var(--line)}
+.logEntry:hover {background-color:#fafbfc}
+.logTime {width:82px;gap:4px}
+.logCommand {gap:6px;user-select:text;max-width:301px}
+.logCommand .mono {font-size:14px;font-weight:600}
+.logRepo {width:170px;gap:6px}
+.logDuration {width:74px;text-align:right}
+.logStatus {width:65px;text-align:center;justify-content:center;gap:5px}
+.logEntry .logStatus {height:23px;border-radius:12px}
+.logOk {color:var(--green);background-color:var(--tint)}
+.logNotice {color:#99550a;background-color:#fff3de}
+.logError {color:#b62e3d;background-color:#ffecee}
+.logAction,.logLine .tool {width:28px;height:28px}
+.frame .logOptions {margin:0 40px 0 94px;font-size:12px;line-height:19px;color:#596477;user-select:text}

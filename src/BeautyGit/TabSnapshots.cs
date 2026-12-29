@@ -84,7 +84,7 @@ public sealed partial class MainPage
             var next=await Repository.Open(path,token);
             if(exactRoot&&!Projects.Paths.Equals(next.Root,path))
                 throw new InvalidOperationException("目录已不再是独立的 Git 仓库。");
-            next.Record=line=>{lock(commands){commands.Add(line);if(commands.Count>200)commands.RemoveAt(0);}};
+            next.CommandLogged+=RecordCommand;
             var watch=next.WatchWorkspace();
             try
             {

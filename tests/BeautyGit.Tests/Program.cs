@@ -60,6 +60,17 @@ try
     await repo.SetIdentity("BeautyGit Tests","test@example.invalid");
     var fresh=await repo.Load();
     Test(fresh.History.Length==0&&fresh.Branch=="main","unborn branch");
+    var logEntries=new List<GitCommandEntry>();
+    repo.CommandLogged+=logEntries.Add;
+    await repo.ReadChanges(log:false);
+    Test(logEntries.Count==0,"silent status checks stay out of the command log");
+    await repo.ReadChanges();
+    Test(logEntries is [{Name:"status",ExitCode:0} logged]&&logged.Root==repo.Root&&
+        logged.Duration>=TimeSpan.Zero&&logged.Options.Contains("--porcelain"),"command log includes repository, duration and options");
+    try{await repo.Execute("switch","missing-private-branch");}catch(InvalidOperationException){}
+    Test(logEntries.Count==2&&logEntries[1] is {Name:"switch",Options:"--no-guess",ExitCode:not 0},
+        "nonzero exit logged without branch names or error output");
+    repo.CommandLogged-=logEntries.Add;
     void Write(string name,string text)=>File.WriteAllText(Path.Combine(repo.Root,name),text);
     Write(".gitignore","ignored.java\n");
     Write("ignored.java","dummy");
