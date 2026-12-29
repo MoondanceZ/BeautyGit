@@ -16,8 +16,8 @@ Windows x64 启动入口是 `artifacts/win-x64/BeautyGit.exe`，版本存档位�
 
 「作者头像」可以分别控制提交历史和提交详情中的头像。旧版已关闭头像的用户会保留原设置。头像来源和默认样式参考了 [Git Extensions 的作者头像设置](https://git-extensions-documentation.readthedocs.io/en/main/settings.html#author-images)。
 
-- **无（仅本地）** 是初始选项。只显示默认样式，不发起头像请求。
-- **默认** 会在保存后按作者邮箱查找头像。[GitHub 匿名提交邮箱](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference#your-noreply-email-address)使用账号 ID 或用户名查找 GitHub 头像。其他邮箱会向 [Gravatar](https://docs.gravatar.com/sdk/images/) 发送[邮箱的 SHA-256 哈希](https://docs.gravatar.com/rest/hash/)。
+- **默认（GitHub 和 Gravatar）** 是新用户和未配置头像来源的旧用户的初始选项。[GitHub 匿名提交邮箱](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference#your-noreply-email-address)使用账号 ID 或用户名查找 GitHub 头像。其他邮箱会向 [Gravatar](https://docs.gravatar.com/sdk/images/) 发送[邮箱的 SHA-256 哈希](https://docs.gravatar.com/rest/hash/)。
+- **无（仅本地）** 只显示默认样式，不发起头像请求。
 - **自定义** 支持多个 HTTPS 地址，用分号分隔。按填写顺序尝试，直到收到可用的图片。地址示例为 `https://example.com/avatar/{sha256}?s={imageSize}`。可用变量包括 `{md5}`、`{sha1}`、`{sha256}`、`{imageSize}`、`{name}` 和 `{email}`，不区分大小写。后两项会把作者的姓名或邮箱发送给自定义服务。请勿在地址中填写密码或访问令牌。
 
 默认样式可选姓名首字、MonsterID、Wavatar、Identicon、Retro 和 Robohash。预览、离线和仅本地模式使用本地生成的图案，与 Gravatar 返回的图案可能不同。图片缓存在配置文件旁的 `avatars` 目录，有效期默认 13 天，可设置为 1–365 天。「清除头像缓存」会立即清除内存与磁盘中的缓存，取消设置不会撤销清理。

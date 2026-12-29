@@ -29,7 +29,7 @@ public sealed class Preferences
     // Profiles predating the separate details switch used Avatars for both views.
     bool? detailAvatars;
     public bool DetailAvatars {get=>detailAvatars??Avatars;set=>detailAvatars=value;}
-    public AvatarSource AvatarSource {get;set;}
+    public AvatarSource AvatarSource {get;set;}=AvatarSource.Default;
     public AvatarStyle AvatarStyle {get;set;}
     public string AvatarUrls {get;set;}="";
     public int AvatarCacheDays {get;set;}=13;
@@ -86,7 +86,7 @@ public sealed class Preferences
         if(!File.Exists(path))return new();
         var p=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path))??new();
         p.AvatarUrls??="";
-        if(!Enum.IsDefined(p.AvatarSource))p.AvatarSource=AvatarSource.None;
+        if(!Enum.IsDefined(p.AvatarSource))p.AvatarSource=AvatarSource.Default;
         if(!Enum.IsDefined(p.AvatarStyle))p.AvatarStyle=AvatarStyle.Initials;
         p.AvatarCacheDays=Math.Clamp(p.AvatarCacheDays,1,365);
         p.Fonts=p.Fonts?.Normalize()??new();

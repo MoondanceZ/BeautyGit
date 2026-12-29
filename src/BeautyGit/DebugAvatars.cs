@@ -61,22 +61,25 @@ public sealed partial class MainPage
         await Task.Delay(350);await click("commitRow",0);
         for(int i=0;details==null&&i<60;i++)await Task.Delay(50);
         await capture("history");
-        check(Rows("avatar").Length==data!.History.Length+1&&images.Calls==0,"初始列表与提交详情仅使用本地头像");
+        int authors=data!.History.Select(r=>r.Mail).Distinct().Count();
+        check(prefs.AvatarSource==AvatarSource.Default&&images.Calls==authors&&Rows("authorPhoto").Length==3&&
+            Rows("avatar").Length==data.History.Length+1,"初始列表与提交详情默认从 GitHub 和 Gravatar 加载头像");
         await SettingsView();await capture("authors");
         await Tap("avatarStyle");await capture("styles");
         check(Math.Abs(Find("avatarStyle").BoundingRect.Width-Find("avatarStyles").BoundingRect.Width)<1,"样式菜单与输入框等宽");
         await Key("avatarStyle",PhysicalKey.Escape);
         check(InPreferences&&dropdown==Dropdown.None,"Esc 仅关闭下拉框");
         await Tap("avatarSource");await capture("sources");
-        check(Rows("sourceOption").Length==3,"默认、自定义和无三种头像来源");
+        check(Rows("sourceOption").Length==3&&Rows("sourceOption")[0].HasClass("chosen"),"初次打开已选中默认来源");
         await Tap("sourceOption",0);await capture("default");
         await Tap("avatarStyle");await capture("default-styles");
         check(Rows("styleOption").Last().BoundingRect.Bottom<=Find("avatarStyles").BoundingRect.Bottom,"六种样式完整显示");
         await Key("avatarStyle",PhysicalKey.Escape);
         await Tap("avatarStyle");await Tap("styleOption",2);
+        await Tap("avatarSource");await Tap("sourceOption",2);
         await Tap("avatarCheck");await Tap("cachePlus");await capture("draft");
         await Tap("cancelPrefs");
-        check(prefs.AvatarSource==AvatarSource.None&&prefs.AvatarCacheDays==13&&prefs.Avatars&&images.Calls==0,
+        check(prefs.AvatarSource==AvatarSource.Default&&prefs.AvatarCacheDays==13&&prefs.Avatars&&images.Calls==authors,
             "取消丢弃来源、显示位置、默认样式和天数，预览不联网");
         HostWindow!.Resize(new Size(1080,660));await Task.Delay(300);
         await SettingsView();await capture("compact");
@@ -93,12 +96,12 @@ public sealed partial class MainPage
         check(dropdown==Dropdown.None,"小窗口可直接选中最后一项 Robohash");
         await Tap("avatarStyle");await Tap("styleOption",1);
         await Tap("cachePlus");Days("0");await Tap("savePrefs");
-        check(InPreferences&&error?.Contains("365")==true&&images.Calls==0,"非法天数阻止保存和联网");
+        check(InPreferences&&error?.Contains("365")==true&&images.Calls==authors,"非法天数阻止保存和额外请求");
         Days("20");await Tap("savePrefs");
         await capture("online");
         var saved=Preferences.Load(SettingsPath);
         check(saved is {AvatarCacheDays:20,AvatarSource:AvatarSource.Default,AvatarStyle:AvatarStyle.MonsterId}&&
-            images.Calls==data.History.Select(r=>r.Mail).Distinct().Count(),"保存设置后仅按不同作者发起请求");
+            images.Calls==2*authors,"修改默认头像样式后每位作者只重新请求一次");
         var pictures=walk(Root!.RootElement).OfType<ImageElement>().ToArray();
         check(pictures.Length==3&&pictures.All(e=>e.LoadState==ImageLoadState.Ready)&&
             Rows("avatar").Length==data.History.Length+1,"列表与详情同时加载图片，离线作者使用本地样式");
@@ -109,8 +112,10 @@ public sealed partial class MainPage
         check(Rows("avatar").Length==data.History.Length&&Rows("largeAvatar").Length==0,"可只在列表显示");
         await SettingsView();await Tap("avatarSource");await Tap("sourceOption",2);await Tap("clearAvatars");
         check(photos.Count==0&&Directory.GetFiles(directory,"*.avatar").Length==0,"清除本机图片和内存缓存");
+        int before=images.Calls;
         await Tap("savePrefs");
-        check(Rows("authorPhoto").Length==0&&prefs.AvatarSource==AvatarSource.None,"切回本地后不再显示联网头像");
+        check(Rows("authorPhoto").Length==0&&images.Calls==before&&Preferences.Load(SettingsPath).AvatarSource==AvatarSource.None,
+            "手动选择仅本地后保存选择并停止请求");
     }
 }
 #endif

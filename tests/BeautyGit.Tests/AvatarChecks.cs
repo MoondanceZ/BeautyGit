@@ -23,10 +23,16 @@ static class AvatarChecks
     public static async Task Run(DirectoryInfo dir,Action<bool,string> test)
     {
         string profile=Path.Combine(dir.FullName,"avatar-settings.json");
+        test(Preferences.Load(profile).AvatarSource==AvatarSource.Default,"new profiles use GitHub and Gravatar");
+        File.WriteAllText(profile,"{\"AvatarSource\":0}");
+        test(Preferences.Load(profile).SettingsDraft().AvatarSource==AvatarSource.None,"explicit local-only choice is preserved");
+        File.WriteAllText(profile,"{\"AvatarSource\":2,\"AvatarUrls\":\"https://example.invalid/{sha256}\"}");
+        test(Preferences.Load(profile) is {AvatarSource:AvatarSource.Custom,AvatarUrls:"https://example.invalid/{sha256}"},
+            "explicit custom provider and URL are preserved");
         File.WriteAllText(profile,"{\"Avatars\":false}");
         var original=Preferences.Load(profile);
-        test(!original.Avatars&&!original.DetailAvatars&&original.AvatarSource==AvatarSource.None&&original.AvatarCacheDays==13,
-            "older profiles hide both avatars and never opt into network access");
+        test(!original.Avatars&&!original.DetailAvatars&&original.AvatarSource==AvatarSource.Default&&original.AvatarCacheDays==13,
+            "older profiles inherit the default provider without enabling hidden avatars");
         var edit=original.SettingsDraft();
         edit.DetailAvatars=true;edit.AvatarStyle=AvatarStyle.Identicon;edit.AvatarSource=AvatarSource.Default;edit.AvatarCacheDays=24;
         test(!original.DetailAvatars&&original.AvatarStyle==AvatarStyle.Initials,"editing avatars leaves live preferences unchanged");
@@ -34,8 +40,8 @@ static class AvatarChecks
         test(Preferences.Load(profile) is {Avatars:false,DetailAvatars:true,AvatarStyle:AvatarStyle.Identicon,
             AvatarSource:AvatarSource.Default,AvatarCacheDays:24},"list and details settings persist independently");
         File.WriteAllText(profile,"{\"AvatarSource\":99,\"AvatarStyle\":-1,\"AvatarCacheDays\":0}");
-        test(Preferences.Load(profile) is {AvatarSource:AvatarSource.None,AvatarStyle:AvatarStyle.Initials,AvatarCacheDays:1},
-            "invalid avatar options fall back to local rendering");
+        test(Preferences.Load(profile) is {AvatarSource:AvatarSource.Default,AvatarStyle:AvatarStyle.Initials,AvatarCacheDays:1},
+            "invalid avatar options fall back to the default provider and initials");
 
         string folder=Path.Combine(dir.FullName,"avatar-cache");
         var handler=new Images();
