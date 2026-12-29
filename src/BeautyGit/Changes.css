@@ -16,9 +16,11 @@
 .changeHead .groupDiscard:hover {color:#c23543;background-color:#fff1f3}
 .changeItem,.compareHead,.modes,.modeBtn,.chunkHead,.codePair,.codeCell {flex-direction:row;align-items:center}
 .changeToggle,.changeItem,.modeBtn,.foldChunk,.amendBox {cursor:pointer}
-.changeItem {height:35px;border-radius:6px;padding:0 6px 0 12px;gap:9px}
-.changeItem:hover,.pickedFile {background-color:var(--hover)}
-.pickedFile {color:var(--green)}
+.changeItem {position:relative;height:35px;border-radius:6px;padding:0 6px 0 12px;gap:9px}
+.changeItem:hover {background-color:var(--hover)}
+.frame .changeItem.pickedFile,.frame .changeItem.chosen,.frame .deltaRow.chosen,.frame .treeEntry.chosen {background-color:var(--tint);color:var(--green)}
+.changeItem .fileMarker {position:absolute;top:7px;bottom:7px;left:0;width:3px;border-radius:2px;background-color:var(--accent);pointer-events:none}
+.frame .changeItem:focus-visible,.frame .deltaRow:focus-visible,.frame .treeEntry:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
 .mergeBanner {padding:8px 15px}
 .composer {padding:10px 13px 13px;gap:8px}
 .draftToolbar {height:26px;gap:5px}
@@ -34,6 +36,8 @@
 .messageEditor .summaryInput:focus,.messageEditor .bodyInput:focus {outline:none;border:none;box-shadow:none}
 .summaryInput {flex:1;min-width:0;height:32px;font-weight:500}
 .draftScroll {height:58px}
+/* The native textarea minimum is taller than the two-line draft viewport. */
+.draftScroll .bodyInput {min-height:0}
 .draftScroll .editorText {padding:6px 10px;color:#465061;font-size:var(--ui-small)}
 .summaryInput.draftHint,.bodyInput.draftHint {font-weight:400;color:#8793a2}
 .frame .lengthLabel {font-size:11px;line-height:18px;text-align:right}
@@ -58,7 +62,8 @@
 }
 
 /* Shared workspace and revision diff */
-.compareHead {height:48px;padding:0 12px 0 18px;border-bottom:1px solid var(--line);gap:9px}
+.compareHead,.workToolbar {height:48px;border-bottom:1px solid var(--line)}
+.compareHead {padding:0 12px 0 18px;gap:9px}
 .diffHeading {gap:6px;overflow:hidden}
 .diffName {min-width:0;flex-shrink:1}
 .diffHeading .mono,.diffHeading svg {flex-shrink:0}
@@ -71,7 +76,7 @@
 .modeBtn {padding:0 10px;border-radius:5px;height:26px;gap:5px;font-size:12px;color:var(--mute)}
 .modeBtn:hover {color:var(--ink)}
 .modeOn {background-color:white;color:var(--ink);font-weight:600;box-shadow:0 1px 4px #1721321c}
-.chunkHead {height:34px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:0 10px 0 16px;color:#657489;background-color:#fafbfc}
+.chunkHead {height:30px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:0 10px 0 16px;color:#657489;background-color:#fafbfc}
 .stageChunk {height:28px;font-size:12px}
 .codeScroll {user-select:text}
 .codePair,.codeCell {align-items:stretch}
@@ -107,7 +112,8 @@
 .compactTools .modeBtn {padding:0 6px}
 .compactTools .modeBtn svg {display:none}
 .compactTools .changeJump {width:24px;height:26px}
-.frame .compareHead.stackedHead {flex-direction:column;align-items:stretch;gap:0;height:66px;padding:0 8px 4px}
+.frame .stackedHead {height:62px}
+.frame .compareHead.stackedHead {flex-direction:column;align-items:stretch;gap:0;padding:0 8px}
 .titleRow {height:30px;gap:3px}
 .titleRow .tool {width:27px;height:26px}
 .modeRow {gap:3px;height:31px}
@@ -117,6 +123,7 @@
 .frame .tightCode .sign {width:14px;font-size:12px}
 .frame .tightCode .codeCell {padding-right:2px}
 @media (max-width:1250px) {
+    .compareHead,.workToolbar {height:44px}
     .lineNo {padding-right:5px}
     .sign {width:17px}
 }

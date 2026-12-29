@@ -2,7 +2,11 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    static Node Field(string name,Node control)=>Box("field",T(name,"medium small"),control);
+    static Node Field(string name,Node control)
+    {
+        if(control is Input input)input.AriaLabel??=name;
+        return Box("field",T(name,"medium small"),control);
+    }
     void GroupEditor(ProjectGroup? group)
     {
         var draft=new ProjectGroup{Name=group?.Name??"",Color=group?.Color??(prefs.Projects.Count%Colors.Length),Mark=group?.Mark??(prefs.Projects.Count%Shapes.Length)};
@@ -33,7 +37,7 @@ public sealed partial class MainPage
         }
         Show(group==null?"新建项目":"管理项目",()=>Box("projectForm",
             Box("column projectDetails",
-                Field("项目名称",Box("line",Mark(draft),Txt("项目名称",draft.Name,v=>draft.Name=v,"name"))),
+                Field("项目名称",Box("line",Mark(draft),Txt("输入项目名称",draft.Name,v=>Update(()=>draft.Name=v),"name"))),
                 group?.Folder is {} folder?Field("项目文件夹",Box("line",Icon(L.Folder,15,"muted"),Hint(folder,T(folder,"small muted grow")))):null,
                 Field("项目图标",ListBox("line",Shapes.Select((svg,i)=>Hit("tool"+(draft.Mark==i?" on":""),()=>Update(()=>draft.Mark=i),Icon(svg,17))))),
                 Field("图标颜色",ListBox("line",Colors.Select((c,i)=>Hit("mark hue"+i,()=>Update(()=>draft.Color=i),Icon(draft.Color==i?L.Check:L.Circle,17))))),
@@ -42,7 +46,7 @@ public sealed partial class MainPage
             group==null?"创建项目":"保存",()=>{
                 projects.Set(group,draft.Name,draft.Mark,draft.Color,prefs.Recent.Where(members.Contains));Save();
                 if(home)Home(group??prefs.Projects.Last());return Task.CompletedTask;
-            },footer:group==null?null:()=>Btn("解散分组",()=>Show("解散项目",()=>T("仅移除分组，组内仓库将回到未分组。"),"解散",()=>{
+            },()=>!string.IsNullOrWhiteSpace(draft.Name),footer:group==null?null:()=>Btn("解散分组",()=>Show("解散项目",()=>T("仅移除分组，组内仓库将回到未分组。"),"解散",()=>{
                 prefs.Projects.Remove(group);Save();Home();return Task.CompletedTask;
             }),L.Trash,"flat error"));
     }
@@ -97,21 +101,19 @@ public sealed partial class MainPage
     {
         string url="",path="";
         Show(clone?"克隆仓库":"新建仓库",()=>Box("form",
-            clone?Field("仓库地址",Txt("https://…",url,s=>url=s,"url")):null,
-            Field("目标文件夹",Box("line",Txt("输入完整的本地目录",path,s=>path=s,"path"),
+            clone?Field("仓库地址",Txt("输入仓库 URL 或本地路径",url,s=>Update(()=>url=s),"url")):null,
+            Field("目标文件夹",Box("line",Txt("输入完整的本地路径",path,s=>Update(()=>path=s),"path"),
                 DialogTask("选择文件夹",async()=>{
                     var folder=await Platform.Files.OpenFolderAsync(new FilePickerOptions{Title="选择目标文件夹"});
                     if(folder?.Path!=null)path=folder.Path;
-                },L.FolderOpen,"outline browseDestination"))),T("请选择或输入目标仓库本身所在的目录。","muted small")),
+                },L.FolderOpen,"outline browseDestination"))),T("路径需包含仓库文件夹名，例如 D:\\Projects\\my-app。","muted small wrap")),
             clone?"克隆":"创建",async()=>{
-                if(string.IsNullOrWhiteSpace(path))throw new ArgumentException("请输入本地路径。");
                 if(clone)
                 {
-                    if(string.IsNullOrWhiteSpace(url))throw new ArgumentException("请输入仓库地址。");
                     CloneJob(url.Trim(),Path.GetFullPath(path.Trim()));return;
                 }
                 var r=await Repository.Init(path);
                 await Open(r.Root);
-            });
+            },()=>!string.IsNullOrWhiteSpace(path)&&(!clone||!string.IsNullOrWhiteSpace(url)));
     }
 }

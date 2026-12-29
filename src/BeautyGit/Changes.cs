@@ -114,8 +114,9 @@ public sealed partial class MainPage
             bool active=(pendingFile!=null?pendingFile==c.Path&&index==pendingIndex:picked?.Path==c.Path&&index==stagedSide)&&(!selectionConflict||workSelection.Count==0);
             bool many=(workSelection.Count>1||conflict)&&selectionIndex==index&&selectionConflict==conflict&&workSelection.Contains(c.Path);
             var row=Hit("changeItem"+(many?" chosen":active?" pickedFile":""),()=>{ClearFileSelection();ViewChange(c,index);},
-                Box("deltaKind kind"+kind,T(kind,"medium")),Hint(c.Path,FileIcon(c.Path)),
-                fileTree?Hint(c.Path,T(c.Name,"small grow")):FileLabel(c.Path,labels,FilesWidth(Panel.WorkFiles)-(NarrowWindow?117:136)),
+                active?Box("fileMarker"):null,
+                Box("deltaKind kind"+kind,T(kind,"medium")),FileIcon(c.Path),
+                fileTree?FileHint(c.Path,T(c.Name,"small grow"),54):FileLabel(c.Path,labels,FilesWidth(Panel.WorkFiles)-(NarrowWindow?117:136)),
                 c.Conflict?Icon(L.ChevronRight):Tool(index?L.Minus:L.Plus,index?"取消暂存":"暂存",()=>Stage(c,index),"stageFile"));
             row.Key=c.Path;row.AriaLabel=c.Path;
             EnableFileSelection(row,c,group.Visible,index);
@@ -150,15 +151,16 @@ public sealed partial class MainPage
         bool hidden=!string.IsNullOrWhiteSpace(fileQuery)&&(picked==null||
             !(stagedSide?workList.Index:workList.Changes).Files.Contains(picked));
         int width=FilesWidth(Panel.WorkFiles);
+        var toolbar=focusDiff?null:WorkToolbar();
         var files=focusDiff?null:Box(width<282+12*ExtraFontSize?"workFiles slimWork":"workFiles",
-            WorkToolbar(),FileGroups(s,workList),
+            toolbar,FileGroups(s,workList),
             s.Rebase==null&&s.Pending==null?Composer(s,workList):null);
         if(files!=null)files.Style=$"width:{width}px";
         return Box("body",files,focusDiff?null:Splitter(Panel.WorkFiles),
             pendingFile!=null?ReadingFile(pendingFile):
             hidden?Box("empty",Icon(L.Search,24,"muted"),T(workList.Empty?"没有匹配的文件":"选择文件查看差异","small muted"),
                 Btn("清除筛选",()=>FilterFiles("",fileTree),null,"outline")):
-            picked!=null?DiffView(FileVersion.At(picked,stagedSide,s.Head),patch,picked):
+            picked!=null?DiffView(FileVersion.At(picked,stagedSide,s.Head),patch,picked,workToolbar:toolbar):
             clean&&statusUnavailable?Box("empty",Icon(L.RefreshCw,26,"muted"),T("暂时无法读取工作区","headline"),
                 Btn("重新检查",()=>checkWorkspace=true,L.RefreshCw)):
             Box("empty",Icon(clean?L.CircleCheck:conflicts.Length>0?L.Share2:L.FileCode,32,clean?"accent":"muted"),
@@ -284,7 +286,8 @@ public sealed partial class MainPage
             editor,
             Box("line draftOptions",s.Head!=null&&!s.Merging?Hit("line amendBox",ToggleAmend,
                 Icon(amend?L.CircleCheck:L.Square,14,amend?"accent":"muted"),T("修补上次提交")):null,
-                Gap(),Icon(Graphic("branch"),13,"muted"),Hint(s.Branch,T(s.Branch,"muted currentRef"))),
+                Gap(),Icon(Graphic("branch"),13,"muted"),
+                Hint(s.Branch,T(BranchLabel(s.Branch,NarrowWindow?94:110,Math.Max(11,prefs.Fonts.UiSize-2)),"muted currentRef"))),
             list.HiddenStaged==0?null:Hit("line commitScope",()=>Show("本次提交的文件",()=>CommitContents(list)),
                 T($"将提交 {count} 个，含 {list.HiddenStaged} 个隐藏项","tiny grow scopeWarning wrap"),
                 T("查看全部","tiny medium accent")),

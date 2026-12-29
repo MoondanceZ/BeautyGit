@@ -70,10 +70,16 @@ public sealed partial class MainPage
     {
         if(multi)return ScrollEditor("edit multi",new TextArea{Key=key,Class="editorText",Value=value,
             Placeholder=placeholder,OnInput=e=>Update(()=>edit(e.Value))});
-        return new Input{Key=key,Class="edit",InputType=secret?"password":"text",IsSensitive=secret,Value=value,Placeholder=placeholder,OnInput=e=>edit(e.Value)};
+        bool empty=value.Length==0;
+        return new Input{Key=key,Class=empty?"edit emptyInput":"edit",InputType=secret?"password":"text",IsSensitive=secret,
+            Value=value,Placeholder=placeholder,OnInput=e=>{
+                edit(e.Value);
+                if(empty!=(e.Value.Length==0)&&dialog!=null)Invalidate();
+            }};
     }
     static Div Search(string label,string value,Action<string> edit,string key)=>
-        Box("find",Icon(L.Search,15),new Input{Class="searchInput",Key=key,Placeholder=label,Value=value,OnInput=e=>edit(e.Value)},
+        Box("find",Icon(L.Search,15),new Input{Class=value.Length==0?"searchInput emptyInput":"searchInput",
+            Key=key,AriaLabel=label,Placeholder=label,Value=value,OnInput=e=>edit(e.Value)},
             value.Length>0?Hit("clear",()=>edit(""),Icon(L.X,13)):null);
     static string Shorten(string s,int n)=>s.Length<=n?s:s[..(n-1)]+"…";
     static string Since(DateTime when)

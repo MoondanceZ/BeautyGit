@@ -26,6 +26,51 @@ public sealed partial class MainPage
         return labelWidths[key]=TextWidth(value,size,weight);
     }
 
+    // Branches often share their entire prefix. Prefer whole trailing words
+    // before falling back to a suffix that fits, even for a single long word.
+    string BranchLabel(string name,int width,int size,int weight=400,bool twoLines=false)
+    {
+        if(name.Length==0||LabelWidth(name,size,weight)<=width)return name;
+        var starts=StringInfo.ParseCombiningCharacters(name);
+        int FittingLength(bool fromEnd)
+        {
+            int lo=0,hi=starts.Length;
+            while(hi-lo>1)
+            {
+                int mid=(lo+hi)/2;
+                string part=fromEnd?"…"+name[starts[^mid]..]:name[..starts[mid]];
+                if(LabelWidth(part,size,weight)<=width)lo=mid;else hi=mid;
+            }
+            return lo;
+        }
+        string prefix="";
+        if(twoLines)
+        {
+            int first=FittingLength(false);
+            if(first==0)return "…";
+            int split=starts[first];
+            int boundary=name.LastIndexOfAny(['/', '-', '_'],split-1)+1;
+            if(boundary>0)split=boundary;
+            prefix=name[..split]+"\n";
+            if(LabelWidth(name[split..],size,weight)<=width)return prefix+name[split..];
+        }
+        else
+        {
+            int slash=name.LastIndexOf('/');
+            if(slash>=0&&LabelWidth(name[(slash+1)..],size,weight)<=width)
+                return LabelWidth("…"+name[slash..],size,weight)<=width?"…"+name[slash..]:name[(slash+1)..];
+            // Preserve the part that distinguishes "order-management" from "store-management".
+            var leaf=name[(slash+1)..];
+            if(leaf.Count(c=>c is '-' or '_')<2)return FitLabel(leaf,width,size,weight);
+        }
+        int count=FittingLength(true);
+        if(count==0)return prefix+"…";
+        int start=starts[^count];
+        for(int i=start;i<name.Length;i++)
+            if((name[i-1] is '/' or '-' or '_')&&name.Length-i>=count/2)return prefix+"…"+name[i..];
+        return prefix+"…"+name[start..];
+    }
+
     // Keep the extension or the last path component visible. Cut only at text element boundaries.
     string FitLabel(string value,int width,int size,int weight=400,bool path=false)
     {
@@ -64,11 +109,16 @@ public sealed partial class MainPage
         return Fit(lo);
     }
 
+    // Keep path popups away from the file immediately above the pointer.
+    static Node FileHint(string path,Node child,int offset=12)=>new AwAUI.Controls.ToolTip{
+        Content=path,Side=AwAUI.Controls.Primitives.Side.Right,SideOffset=offset,ShowDelay=700,
+        Children=[child is ElementNode?child:Box("line",child)]};
+
     Node FileLabel(string path,Dictionary<string,string> labels,int width)
     {
         var label=labels.TryGetValue(path,out var unique)?unique:Path.GetFileName(path);
         int size=prefs.Fonts.UiSize-1;
         if(label.Length*size>width)label=FitLabel(label,width,size);
-        return Hint(path,T(label,"small grow"));
+        return FileHint(path,T(label,"small grow"),54);
     }
 }

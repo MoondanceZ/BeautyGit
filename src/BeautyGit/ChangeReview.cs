@@ -193,7 +193,7 @@ public sealed partial class MainPage
             int room=slash>0?available-LabelWidth(unique[slash..],size,400):0;
             label=room>=size*2?FitLabel(unique[..slash],room,size,path:true)+unique[slash..]:unique;
         }
-        var name=Hint(path,T(FitLabel(label,available,size),"small grow"));
+        var name=FileHint(path,T(FitLabel(label,available,size),"small grow"));
         var node=Hit("deltaRow reviewFile"+((pendingDelta??detailPath)==path?" chosen":""),()=>SelectDelta(r,file),
             Box("deltaKind kind"+file.Status,T(file.Status.ToString(),"medium")),compact?null:FileIcon(path),name,
             prefs.ShowReviewMarks?ReviewMark(r,file):null);

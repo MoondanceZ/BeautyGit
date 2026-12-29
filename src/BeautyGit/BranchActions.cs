@@ -36,7 +36,7 @@ public sealed partial class MainPage
     static readonly SvgDocument CurrentIcon=SvgDocument.Parse("""
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.6 8 2.2 2.2 4.6-4.6" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/></svg>
         """);
-    Div BranchRow(BranchNode branch,bool pinned,RemoteRef? remote)
+    Div BranchRow(BranchNode branch,bool pinned,RemoteRef? remote,int width)
     {
         var target=new BranchTarget(remote?.FullName??branch.Path,remote);
         string name=target.Name;
@@ -47,8 +47,9 @@ public sealed partial class MainPage
         var symbol=Box("line localIcon",Icon(current?CurrentIcon:Graphic("branch"),15));
         symbol.Style="color:"+(current?"var(--accent)":Colors[hue])+";";
         void Locate()=>NavigateBranch(name,remote!=null);
+        var caption=BranchLabel(branch.Name,width-(pinned?18:0),prefs.Fonts.UiSize-1,current?600:400,true);
         var row=Hit("branchRow "+(remote==null?"localBranch":"remoteBranch")+(focus?" branchFocus":""),Locate,
-            symbol,T(branch.Name,"small branchName grow wrap"+(current?" strong":"")),pinned?Icon(L.Pin,12,"muted"):null);
+            symbol,T(caption,"small branchName grow wrap"+(current?" strong":"")),pinned?Icon(L.Pin,12,"muted"):null);
         row.Key=reference;
         row.OnClick=e=>{
             e.StopPropagation();
@@ -137,8 +138,9 @@ public sealed partial class MainPage
     void EditBranch(string branch,string action,string label,bool remote=false)
     {
         string value=action=="rename"?branch:"";
-        Show(label,()=>Box("form",T(branch,"strong wrap"),
-            Field(action=="tag"?"标签名":"新分支名",Txt("",value,s=>value=s,"branchName"))),
+        Show(label,()=>Box("form",Box("line",Icon(Graphic("branch"),15,"muted"),
+            T(action=="rename"?"原分支名":"起始分支","muted small"),T(branch,"medium small grow wrap")),
+            Field(action=="tag"?"标签名":"新分支名",Txt(action=="tag"?"例如 v1.0.0":"例如 feature/search",value,s=>Update(()=>value=s),"branchName"))),
             action=="rename"?"重命名":"创建",async()=>{
                 await repo!.EditBranch(action,branch,value,remote);
                 if(action=="rename"&&Pinned(branch))
@@ -150,7 +152,7 @@ public sealed partial class MainPage
                 }
                 if(action=="rename"||action=="new")RevealBranch(value.Trim());
                 await Refresh();
-            });
+            },()=>!string.IsNullOrWhiteSpace(value)&&(action!="rename"||value.Trim()!=branch));
     }
 
     void LocalBranchMenu(string branch,MenuItem Item,Action Divider)

@@ -94,7 +94,8 @@ public sealed partial class MainPage
     void GitInput(string name,string op,string label)
     {
         string arg="";
-        Show(name,()=>Field(label,Txt(label,arg,s=>arg=s,"gitArg")),name,()=>Execute(op,arg));
+        Show(name,()=>Field(label,Txt(op=="branch"?"例如 feature/search":"例如 v1.0.0",arg,s=>Update(()=>arg=s),"gitArg")),
+            name,()=>Execute(op,arg.Trim()),()=>!string.IsNullOrWhiteSpace(arg));
     }
     void SelectMergeBranch()
     {
@@ -153,7 +154,7 @@ public sealed partial class MainPage
             bool active=commitMenu!=null?commitMenu.Id==r.Id:selectedCommits.Count>0?selectedCommits.Contains(r.Id):selected==i;
             var row=Hit("rev commitRow"+(active?" activeRev":""),()=>PickCommit(r.Id,KeyModifiers.None,i),
                 filtered?null:DrawGraph(i,active),
-                Subject(r,active,filtered?0:LineHue(graph[i].Color),filtered?0:16+(graph[i].LaneCount-1)*pitch),
+                Subject(r,active,filtered?0:16+(graph[i].LaneCount-1)*pitch),
                 Box("line author",prefs.Avatars?Avatar(r,22):null,T(r.Author,"grow")),
                 T(Since(r.When.LocalDateTime),"date"),T(r.Short,"hash"));
             row.OnClick=e=>{

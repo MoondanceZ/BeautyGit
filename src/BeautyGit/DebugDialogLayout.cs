@@ -191,21 +191,45 @@ public sealed partial class MainPage
             Tap("closeComparison");await Idle();
             if(dialog!=null)throw new Exception("Close "+key);
         }
+        async Task Key(PhysicalKey key,KeyModifiers modifiers=KeyModifiers.None)
+        {
+            foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
+                Root!.Input.DispatchKey(new RawKeyEvent(type,key,modifiers,false,0,
+                    TimeSpan.FromMilliseconds(time+=45)),key.ToString());
+            await Idle();
+        }
+        async Task CheckKeyboard()
+        {
+            var trigger=walk(Root!.RootElement).First(e=>e.AriaLabel=="新建分支");
+            trigger.Focus(new FocusOptions{Origin=FocusOrigin.Keyboard});
+            await Key(PhysicalKey.Enter);
+            if(!Find("edit").IsFocused||canConfirm?.Invoke()!=false)throw new Exception("Missing initial name focus or validation");
+            await Key(PhysicalKey.Tab);
+            if(!Find("cancelDialog").IsFocused)throw new Exception("Disabled submit is in the tab order");
+            await Key(PhysicalKey.Tab);
+            if(!Find("modalClose").IsFocused)throw new Exception("Tab escaped into the background");
+            await Key(PhysicalKey.Tab,KeyModifiers.Shift);
+            await Key(PhysicalKey.Tab,KeyModifiers.Shift);
+            Root.Input.DispatchTextInput("test/preview");await Idle();
+            if(!Find("edit").IsFocused||canConfirm?.Invoke()!=true)throw new Exception("Branch name input");
+            await Key(PhysicalKey.Escape);
+            if(dialog!=null||!trigger.IsFocused)throw new Exception("Escape did not return focus");
+            File.AppendAllText(Path.Combine(output,"dialogs.log"),size+"/keyboard 分支输入与取消\n");
+        }
         async Task Check(string key,Action show,params string[] steps)
         {
             show();
             await InspectDialog(key);
+            if((key is "clone" or "init" or "rename" or "project")&&canConfirm?.Invoke()!=false)
+                throw new Exception("Invalid initial form enabled: "+key);
+            if(key=="discard"&&(!Find("cancelDialog").IsFocused||Find("modal").Role!=Role.AlertDialog))
+                throw new Exception("Discard must initially focus Cancel");
             foreach(var step in steps)
             {
                 Tap(step);
                 await InspectDialog(key+"-"+step);
             }
-            if(key=="rebase")
-            {
-                foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
-                    Root!.Input.DispatchKey(new RawKeyEvent(type,PhysicalKey.Escape,KeyModifiers.None,false,0,
-                        TimeSpan.FromMilliseconds(time+=45)),"Escape");
-            }
+            if(key=="rebase")await Key(PhysicalKey.Escape);
             else Tap("cancelDialog");
             await Idle();
             if(dialog!=null)throw new Exception("Cancel "+key);
@@ -214,6 +238,7 @@ public sealed partial class MainPage
         {
             size=compact?"compact":"normal";
             HostWindow!.Resize(compact?new Size(1080,660):new Size(1440,900));await Task.Delay(200);
+            await CheckKeyboard();
             await Check("merge",()=>PreviewMerge(topic),"mergeFastForward","mergeNoFastForward","mergeEdit","testMerge","mergeSquash","mergeNoCommit");
             await Check("conflict",()=>PreviewMerge("feat/conflict"),"mergeEdit","testMerge");
             await Check("mergePicker",SelectMergeBranch);

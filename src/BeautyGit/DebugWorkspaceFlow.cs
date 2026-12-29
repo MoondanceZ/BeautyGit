@@ -208,6 +208,14 @@ public sealed partial class MainPage
         Root.Input.DispatchClick(Find("changeItem",1));
         await Idle();
         Check(picked?.Name=="Small.cs"&&busy=="","superseded diff ignored");
+        void CheckWorkspaceLayout()
+        {
+            Check(Math.Abs(Find("workToolbar").BoundingRect.Bottom-Find("compareHead").BoundingRect.Bottom)<1,
+                "file and diff toolbars align");
+            Check(Find("draftScroll").ScrollController?.MaxOffset.Y<1,"empty commit body has no scrollbar");
+            Check(walk(Find("pickedFile")).Any(e=>e.HasClass("fileMarker")),"selected file has a marker");
+        }
+        CheckWorkspaceLayout();
         await Mouse(Find("changeItem"));
         Check(mainDiff.Layout is {Virtual:true}&&All("codePair").Length<220,"bounded 20k row diff");
         await Mouse(Find("selectableLine",0));
@@ -243,6 +251,7 @@ public sealed partial class MainPage
         await Key(PhysicalKey.Escape);
         Check(commit=="原有草稿"&&dialog==null,"AI preview cancel");
         HostWindow!.Resize(new Size(1080,660));await Task.Delay(350);
+        CheckWorkspaceLayout();
         await OfferDraft(data!,"AI 新草稿",lifetime.Token);await Idle();
         await capture("ai-preview");
         await Mouse(Find("applyDialog"));

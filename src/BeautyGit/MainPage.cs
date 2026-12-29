@@ -320,6 +320,7 @@ public sealed partial class MainPage : Component
             loading?null:Box("line buttonCaption",icon==null?null:Icon(icon,16),T(caption)));
         button.AriaLabel=loading?progress:caption;
         button.AriaDisabled=disabled||busy!="";
+        if(disabled)button.TabIndex=-1;
         return button;
     }
 
@@ -331,8 +332,9 @@ public sealed partial class MainPage : Component
 
     Node Overlay()
     {
-        if(title=="比较分支")return Box("veil",dialog!());
-        bool destructive=accept.StartsWith("删除")||accept.StartsWith("强制删除")||accept is "安全强推" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存";
+        if(title=="比较分支")return DialogScope(dialog!());
+        bool destructive=accept.StartsWith("删除")||accept.StartsWith("强制删除")||accept is "安全强推" or "确认推送" or "移除远程仓库" or
+            "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存" or "确认删除" or "解散" or "移除";
         bool blocked=busy!=""||canConfirm?.Invoke()==false;
         var primary=confirm==null?null:ActionButton(accept,Apply,
             blocked&&!Equals(busyButton,confirm)?"inactive blockedAction":
@@ -345,14 +347,32 @@ public sealed partial class MainPage : Component
             "合并分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库"=>"modal opDialog",
             _=>"modal"};
         var panel=Box(css,
-            Box("line",title==CommandLogTitle?Box("logTitleIcon",Icon(L.Terminal,17)):null,
+            Box("line modalHeader",title==CommandLogTitle?Box("logTitleIcon",Icon(L.Terminal,17)):
+                destructive?Box("warningMark",Icon(L.TriangleAlert,17)):null,
                 T(title,"headline grow wrap"),Tool(L.X,"关闭",Dismiss,"modalClose")),Box("modalBody",dialog!()),
             Box("line modalFooter",dialogFooter?.Invoke(),Gap(),
                 Btn(confirm==null?"关闭":"取消",Dismiss,null,"outline cancelDialog"),primary));
         panel.Ref=dialogFrame;
+        panel.Role=destructive?Role.AlertDialog:Role.Dialog;
+        panel.AriaLabel=title;
         panel.TabIndex=-1;
-        return Box("veil",panel);
+        return DialogScope(panel);
     }
+
+    // Loop through the modal, while still allowing a dropdown or a toast to take focus.
+    Node DialogScope(Node panel)=>new AwAUI.Controls.Primitives.FocusScope{
+        Key=dialog,Active=true,Loop=true,Children=[Box("veil",panel)],
+        OnMountAutoFocus=e=>{
+            e.PreventDefault();
+            var frame=e.Container;
+            Root!.RequestAfterLayout(()=>{
+                if(!IsMounted||frame.Root!=Root)return;
+                var controls=Root.FocusManager.GetTabOrder(frame);
+                var initial=controls.OfType<InputElement>().FirstOrDefault()??
+                    controls.FirstOrDefault(x=>x.HasClass("cancelDialog")||x.HasClass("closeComparison"));
+                initial?.Focus(new FocusOptions{PreventScroll=true});
+            });
+        }};
     protected override Node Build()
     {
         MeasurePanels();
@@ -419,7 +439,7 @@ public sealed partial class MainPage : Component
             else branchLookup?.Cancel();
         };
         main.OnKeyDown=e=>{
-            if(e.DefaultPrevented)return;
+            if(e.DefaultPrevented||e.IsComposing)return;
             if(e.Key=="Escape"&&dialog!=null)Dismiss();
             else if(e.Key=="Escape"&&!home&&page=="history"&&selectedCommits.Count>=2)EndSelection();
             else if(e.Key=="F5"&&dialog==null)RefreshCurrent();

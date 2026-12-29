@@ -1,4 +1,4 @@
-.workToolbar {height:45px;padding:7px 10px;gap:5px;border-bottom:1px solid var(--line)}
+.workToolbar {padding:0 10px;gap:5px}
 .workToolbar .find {flex:1;height:30px;background-color:var(--hover);border-color:var(--hover)}
 .workToolbar .find:focus-within {border-color:var(--accent);background-color:#fff}
 .workToolbar .tool,.draftToolbar .tool {width:26px;height:26px}
@@ -29,7 +29,7 @@
 .bindKey {width:134px;height:30px}
 .bindKey:focus {color:var(--green);border-color:var(--accent);background-color:var(--tint)}
 @media (max-width:1250px) {
-    .workToolbar {height:39px;padding:4px 8px}
+    .workToolbar {padding:0 8px}
     .draftTool {padding:0 5px}
     .compareHead .whitespaceMode {padding:0 3px}
     .refLogRows {height:255px}

@@ -1,5 +1,5 @@
 .frame {
-    --ink:#171b21; --mute:#6d7480; --line:#e7e9ed; --hover:#f5f7f9;
+    --ink:#171b21; --mute:#6d7480; --line:#e7e9ed; --hover:#f5f7f9; --pending:#d89029;
     --tint:color-mix(in srgb,var(--accent) 10%,white);
     --green:color-mix(in srgb,var(--accent) 73%,black);
     scrollbar-color:#c1c1c1 transparent;
@@ -102,7 +102,8 @@
 .glyph {height:37px;width:37px;border-radius:9px;background-color:var(--hover);margin-right:4px}
 .names {gap:4px;flex:1}
 .gold {color:#dca233}
-.dot,.node {width:7px;height:7px;border-radius:5px;background-color:#e89d3a}
+.dot,.node {width:7px;height:7px;border-radius:5px;background-color:var(--pending)}
+.cleanCheck {color:#138362}
 .empty {gap:15px;flex:1;color:var(--mute)}
 .rail {width:var(--projects-width);padding:0 16px 14px;border-left:1px solid var(--line)}
 .railTitle {height:61px;gap:4px}
@@ -182,8 +183,19 @@
 .middle,.result {background-color:#fffbf4}
 .result {min-height:86px}
 .veil {position:absolute;top:0;right:0;bottom:0;left:0;background-color:rgba(20,29,45,.22);z-index:10}
-.modal {background-color:#fff;border-radius:13px;padding:22px;box-shadow:0 8px 38px #1b294722}
-.modal {width:510px;max-width:94%;max-height:90%;gap:18px}
+.modal {background-color:#fff;border-radius:12px;padding:18px 22px 20px;box-shadow:0 8px 38px #1b294722;
+    width:510px;max-width:94%;max-height:90%;gap:16px}
+.modalHeader {gap:10px}
+.modalHeader .warningMark {width:29px;height:29px;align-items:center;justify-content:center;border-radius:8px;color:#ba3040;background-color:#ffedef}
+.modalFooter {padding-top:14px;border-top:1px solid var(--line);gap:9px}
+.modalFooter .cancelDialog {min-width:68px}
+.modal .emptyInput {color:#818c9b}
+.modal .btn:focus-visible,.modal .tool:focus-visible,.modal .choice:focus-visible,.modal .opOption:focus-visible {
+    outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-height:750px){
+    .modal {padding:15px 20px 16px;gap:13px}
+    .modalFooter {padding-top:12px}
+}
 /* Size to content first. Only the body and its lists may shrink at the window limit. */
 .frame .modalBody,.modalBody .form,.modalBody .listGroup,.modalBody .scroll {flex-shrink:1}
 .modalBody .doc {flex:0 1 auto}
@@ -217,7 +229,7 @@
 .langCount {width:55px;text-align:right;font-size:12px}
 .meter {height:6px;border-radius:3px;background-color:#edf0f4}
 .meterFill {height:6px;border-radius:3px}
-.chosen .changeCount {background-color:white}
+.repoRow .changeCount,.nav .changeCount {background-color:#fff4df;color:#925708}
 .sidebar .flat {justify-content:flex-start;padding:0}
 .splitter {position:relative;z-index:2;width:8px;cursor:ew-resize}
 /* Start each resize handle at the divider, clear of the scrollbar to its left. */
@@ -245,13 +257,17 @@
     .rail {padding-left:11px;padding-right:11px}
     .groupList {margin-right:-11px;padding-right:11px}
     .groupList.resizeInset {margin-right:-7px;padding-right:7px}
-    .home {padding:32px 24px 0}
+    .home {padding:20px 24px 0}
     .repoRow {padding:0 5px;gap:5px}
     .bar .btn {padding:0 5px}
     .bar .find {width:161px}
     .author,.date {width:73px}
-    .homeNav {gap:12px}
-    .projectCol {width:17%}
+    .homeNav {gap:12px;margin-top:16px;height:49px}
+    .homeTab {height:48px}
+    .tableHead {height:38px}
+    .repoLine {height:62px}
+    .projectCol {width:15%}
+    .branchCol {width:18%}
 }
 
 .branchMenuLayer {position:absolute;left:0;right:0;top:0;bottom:0;z-index:55;background-color:transparent}
@@ -267,7 +283,7 @@
 .dangerItem:hover svg {color:#b62c3f}
 .branchAction.unavailable,.branchAction.unavailable:hover,.branchAction.unavailable svg {color:#a9b1bc;background-color:transparent;cursor:default}
 
-.tabDirty {width:6px;height:6px;min-width:6px;border-radius:3px;background-color:var(--accent)}
+.tabDirty {width:6px;height:6px;min-width:6px;border-radius:3px;background-color:var(--pending)}
 .tabDirty.tabConflict {background-color:#d73b47}
 .quickList {height:264px;gap:2px}
 .quickItem {height:50px;padding:3px 10px;border-radius:6px}

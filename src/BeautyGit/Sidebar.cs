@@ -37,6 +37,8 @@ public sealed partial class MainPage
         Node Entry(BranchNode node,int depth,bool last)
         {
             int left=Math.Min(5,depth)*(narrow?12:15);
+            int offset=node.IsFolder?(narrow?6:10):(narrow?22:27);
+            int room=sidebarWidth-left-offset-(narrow?32:44);
             string name=remote==null?node.Path:remote.Name+"/"+node.Path;
             string key=remote==null?node.Path:"/folder/"+name;
             bool closed=foldedByDefault!=folded.Contains(key);
@@ -45,11 +47,11 @@ public sealed partial class MainPage
             var row=node.IsFolder?
                 Hit("branchRow branchFolder",Toggle,Icon(closed?L.ChevronRight:L.ChevronDown,12,"muted"),
                     Icon(closed?L.Folder:L.FolderOpen,15,containsCurrent?"accent":"folderInk"),
-                    T(node.Name,"branchName small wrap"+(containsCurrent?" strong accent":" medium")),T($"({node.Count})","tiny muted"),Gap(),
+                    T(BranchLabel(node.Name,room-(containsCurrent?86:68),prefs.Fonts.UiSize-1,containsCurrent?600:500,true),
+                        "branchName small wrap"+(containsCurrent?" strong accent":" medium")),T($"({node.Count})","tiny muted"),Gap(),
                     containsCurrent?Icon(L.Check,13,"accent"):null):
-                BranchRow(node,pinned.Contains(node.Path),remote?.Branches[node.Path]);
+                BranchRow(node,pinned.Contains(node.Path),remote?.Branches[node.Path],room-(narrow?19:21));
             row.AriaLabel=name;
-            int offset=node.IsFolder?(narrow?6:10):(narrow?22:27);
             row.Style=$"padding-left:{left+offset}px;";
             var block=Box("column branchBlock",Hint(name,row));
             block.Key=key;

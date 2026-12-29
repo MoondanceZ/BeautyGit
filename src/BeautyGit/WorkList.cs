@@ -64,7 +64,7 @@ public sealed partial class MainPage
         foldedPaths.Clear();ClearFileSelection();
         if(panelScrolls.TryGetValue("workFiles",out var panel))panel.Scroll.JumpTo(0,0);
     });
-    Node WorkToolbar()=>Box("line workToolbar",
+    Div WorkToolbar()=>Box("line workToolbar",
         Search("查找文件或路径",fileQuery,v=>FilterFiles(v,fileTree),"fileQuery"),
         Tool(fileTree?FileListIcon:L.Folder,fileTree?"切换到平铺列表":"按文件夹显示",()=>FilterFiles(fileQuery,!fileTree),"fileTree"),
         discardBackups.ContainsKey(repo!.Root)?Tool(L.Undo2,"撤销上次丢弃",OfferUndo,"undoDiscard"):null);

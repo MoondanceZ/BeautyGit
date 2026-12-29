@@ -1,7 +1,7 @@
 /* Repository navigation */
 .branchBtn {gap:9px}
 .currentName {align-items:center;overflow:hidden;max-height:48px}
-.frame .branchPart {font-size:12px;line-height:16px;height:16px}
+.frame .branchPart {font-size:var(--ui-tiny);line-height:18px}
 .refSearch.find {height:31px;width:100%;margin-bottom:8px;background-color:var(--hover);border-color:var(--hover)}
 .refSearch .searchInput {height:29px;font-size:var(--ui-tiny)}
 .refSearch.find:focus-within {border-color:var(--accent);background-color:#fff}
@@ -39,7 +39,7 @@
 .branchBlock .branchRow {width:100%;gap:6px;height:auto;min-height:32px;padding-top:4px;padding-bottom:4px}
 .branchBlock .remoteRoot {padding-left:10px;gap:5px}
 .branchBlock .emptyRemote {padding-left:43px}
-.frame .branchRow .branchName {line-height:18px;text-overflow:clip;flex-shrink:1}
+.frame .branchRow .branchName {line-height:18px;max-height:36px;white-space:pre;text-overflow:ellipsis;flex-shrink:1}
 .branchBlock .remoteRoot .branchName,.branchBlock .branchFolder .branchName {max-width:62%}
 .frame .actionLabel {text-overflow:clip;line-height:20px}
 .branchAction {padding-top:3px;padding-bottom:3px}
@@ -67,15 +67,9 @@
 .frame .refPill.headBadge {background-color:var(--tint);border-color:var(--accent);color:var(--green)}
 .refPill.headBadge text {color:var(--green)}
 .rev .author,.rev .date {margin-right:6px}
-.frame .refPill text {text-overflow:ellipsis;flex-shrink:1}
-.refPill {overflow:hidden;gap:4px;padding:0 5px;height:21px;border:1px solid #b8dfd8;border-radius:5px;font-size:var(--ui-tiny)}
-.refPill.hue0 {color:var(--green);border-color:color-mix(in srgb,var(--accent) 35%,white);background-color:#fff}
-.refPill.hue2 {border-color:#f3d3b3;background-color:#fffcf8}
-.refPill.hue1 {border-color:#d7cdf5;background-color:#fcfaff}
-.refPill.hue4 {border-color:#bfd4f5;background-color:#fbfcff}
-.refPill.hue3 {border-color:#cdd4de;background-color:#fbfcfd}
-.refPill.hue5 {border-color:#efc5d8;background-color:#fffafd}
-.refPill.hue6 {border-color:#d7e5ba;background-color:#fcfdf9}
+.frame .refPill text {line-height:19px;text-overflow:ellipsis;flex-shrink:1}
+.refPill {overflow:hidden;gap:4px;padding:0 5px;height:22px;border:1px solid transparent;border-radius:5px;
+    font-size:var(--ui-tiny);background-color:#f0f3f6;color:#566273}
 
 /* Text lines must never be compressed vertically to fit the scroll viewport. */
 .frame .wrap,.doc text,.messageBody text {flex-shrink:0}
@@ -83,6 +77,9 @@
 .inspector {height:34%;overflow:hidden}
 .frame .inspector {min-height:213px}
 .inspector.extended {height:46%}
+@media (max-height:750px) {
+    .inspector.codeInspector {height:62%}
+}
 .inspector.tall {height:73%}
 .detailHeader,.detailTab,.commitMeta,.deltaSummary,.deltaRow,.deltaMeter,.fileCaption,.treeEntry {flex-direction:row;align-items:center}
 .detailHeader {gap:7px;color:var(--mute)}
@@ -105,7 +102,7 @@
 .addedText {color:#138362}
 .deletedText {color:#d14654}
 .deltaRow,.treeEntry {height:29px;gap:8px;padding:0 6px;border-radius:5px}
-.deltaRow .fileBase {max-width:62%}
+.deltaRow .fileBase {min-width:0;flex-shrink:1}
 .deltaKind {width:18px;height:18px;align-items:center;justify-content:center;line-height:18px;font-size:11px;font-weight:600;border-radius:4px;background-color:#f2edff;color:#7956ba}
 .kindM {background-color:#eaf2ff;color:#3a71cc}
 .kindA {background-color:#e2f5ef;color:#128465}
@@ -114,6 +111,10 @@
 .meterBit {width:6px;height:12px;background-color:#e8ebee;border-radius:1px}
 .meterBit.ins {background-color:#42bb94}
 .meterBit.del {background-color:#f28489}
+.compactMeter .deltaMeter {gap:1px}
+.compactMeter .meterBit {width:4px}
+.deltaMeter .meterTotals,.deltaRow:focus-visible .meterBit,.comparedFile:focus-visible .meterBit {display:none}
+.deltaRow:focus-visible .meterTotals,.comparedFile:focus-visible .meterTotals {display:flex}
 .browserPane {width:34%;border-right:1px solid var(--line);padding:7px 9px}
 .browserPane .deltaFiles,.browserPane .treeEntries {margin-right:-9px;padding-right:9px}
 .fileCaption {gap:4px;padding:0 10px;height:36px;border-bottom:1px solid var(--line)}
@@ -141,7 +142,6 @@
     .rev.listHead,.detailHeader {padding:0 8px 0 16px}
     .detailTab {margin-right:10px}
     .deltaRow {gap:5px}
-    .deltaRow .fileBase {max-width:54%}
     .commitMeta {gap:4px}
 }
 

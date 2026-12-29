@@ -66,7 +66,7 @@ public sealed partial class MainPage
                     bool stack=LabelWidth(repoName,size-1,500)+LabelWidth(branch,Math.Max(11,size-2),400)
                         +52+(count>0?34:0)>content;
                     var label=Hint(repoName,T(repoName,"repoName"));
-                    var reference=Hint(branch,T(stack?FitLabel(branch,content-45,Math.Max(11,size-2),path:true):branch,"branchText"));
+                    var reference=Hint(branch,T(stack?BranchLabel(branch,content-45,Math.Max(11,size-2)):branch,"branchText"));
                     var row=Hit("repoRow"+(active?" chosen":""),()=>SelectTab(p),BadgeIcon(p,17),
                         stack?Box("column grow",Box("line",label,changes,status),
                             Box("line repoBranch",Icon(Graphic("branch"),12,"muted"),reference)):label,
@@ -154,15 +154,17 @@ public sealed partial class MainPage
         void Star()=>Update(()=>{if(starred)prefs.Favorites.RemoveAll(x=>Projects.Paths.Equals(x,p));else prefs.Favorites.Add(p);},true);
         void OpenHere()=>SelectTab(p);
         int table=(int)((panelWindowWidth-projectsWidth)*(NarrowWindow?1:.92))-(NarrowWindow?65:17);
-        int nameWidth=(int)(table*(NarrowWindow?0.45:0.46))-170;
+        int nameWidth=(int)(table*(NarrowWindow?0.43:0.46))-170;
+        int branchWidth=(int)(table*(NarrowWindow?.18:.14))-25;
         int size=prefs.Fonts.UiSize-1;
         var branch=item?.Branch??"…";
         var row=Hit("repoLine",OpenHere,
             Box("line grow",Box("glyph",BadgeIcon(p,23)),Box("names",T(projects.DisplayName(p),"strong"),Hint(p,T(FitLabel(DisplayPath(p),nameWidth,size,path:true),"small muted")))),
             group?T(Shorten(tech.Kind,16),"projectCol"):Hit("projectCol line",()=>Home(g,g==null),Mark(g,true),T(Shorten(g?.Name??"未分组",12),"small")),
-            Box("line branchCol",Icon(Graphic("branch"),14,"muted"),Hint(branch,T(FitLabel(branch,(int)(table*.14)-25,size,path:true),"grow small"))),
+            Box("line branchCol",Icon(Graphic("branch"),14,"muted"),Hint(branch,T(BranchLabel(branch,branchWidth,size),"grow small"))),
             Box("line stateCol",item==null?T("读取中","small muted"):item.Error!=null?T("不可用","error small"):
-                item.Changes>0?Box("line",Box("dot"),T(item.Changes+" 项更改","small")):Box("line",Icon(L.Check,14,"accent"),T("无更改","small muted"))),
+                item.Conflict?Box("line",Icon(L.CircleAlert,14,"error"),T("有冲突","small error")):
+                item.Changes>0?Box("line",Box("dot"),T(item.Changes+" 项更改","small")):Box("line",Icon(L.Check,14,"cleanCheck"),T("无更改","small muted"))),
             T(prefs.LastOpened.TryGetValue(p,out var time)?Since(time):"—","timeCol small muted"),
             Box("toolsCol line",Tool(L.Star,starred?"取消收藏":"收藏",Star,starred?"gold":""),
                 Tool(L.Ellipsis,"仓库信息与分组",()=>RepoEditor(p),"manageRepo")));

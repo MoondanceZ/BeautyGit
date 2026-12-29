@@ -91,7 +91,7 @@ public sealed partial class MainPage
             Hit("clear tabClose",()=>CloseTab(path),Icon(L.X,13));
         action.AriaLabel=(pinned?"取消固定 ":"关闭 ")+name;
         var state=active?data:snapshots.Find(t=>Projects.Paths.Equals(t.Source.Root,path))?.State;
-        bool conflict=state?.Changes.Any(c=>c.Conflict)==true;
+        bool conflict=state?.Changes.Any(c=>c.Conflict)??summaries.GetValueOrDefault(path)?.Conflict==true;
         int changes=state?.Changes.Length??summaries.GetValueOrDefault(path)?.Changes??0;
         var tab=Hit("tab repoTab"+(pinned?" pinnedTab":"")+(active?" current":"")+(Projects.Paths.Equals(tabMenuPath,path)?" menuAnchor":""),()=>SelectTab(path),
             Projects.Paths.Equals(openingTab,path)?Icon(L.LoaderCircle,16,"actionRing openingTab accent"):Logo(tech.Icon,16),

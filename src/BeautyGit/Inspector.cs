@@ -43,27 +43,13 @@ public sealed partial class MainPage
             if(s.Ahead>0)width-=TextWidth("↑"+s.Ahead,14)+9;
             if(s.Behind>0)width-=TextWidth("↓"+s.Behind,14)+9;
         }
-        if(TextWidth(name,14,600)<=width)
+        if(LabelWidth(name,prefs.Fonts.UiSize,600)<=width)
             return Box("grow currentName",Hint(hint??name,T(name,"strong grow")));
-
-        // Wrap at word boundaries and fit complete lines into the fixed-height toolbar.
-        var style=new AwAUI.Text.ParagraphStyle{
-            WhiteSpace=AwAUI.Text.WhiteSpace.PreWrap,OverflowWrap=AwAUI.Text.OverflowWrap.Anywhere,
-            TextWrapStyle=AwAUI.Text.TextWrapStyle.Balance,
-            TextStyle=new AwAUI.Text.TextStyle{
-                FontFamilies=["Segoe UI","Microsoft YaHei UI"],FontSize=12,FontWeight=new AwAUI.Graphics.Text.FontWeight(600)}};
-        var layout=Root!.TextEngine!.CreateLayout(name,style,Math.Max(30,width));
-        var label=Box("column grow");
-        for(int i=0;i<Math.Min(3,layout.LineCount);i++)
-        {
-            var line=layout.GetLine(i);
-            int end=i==2?name.Length:line.EndOffset;
-            label.Children.Add(T(name[line.StartOffset..end],"strong branchPart"));
-        }
-        return Box("grow currentName",Hint(hint??name,label));
+        var label=BranchLabel(name,width,Math.Max(11,prefs.Fonts.UiSize-2),600,true);
+        return Box("grow currentName",Hint(hint??name,T(label,"strong branchPart wrap")));
     }
 
-    Node Subject(Revision r,bool active,int laneHue,int graphWidth)
+    Node Subject(Revision r,bool active,int graphWidth)
     {
         var row=Box("line grow subject");
         var labels=r.Labels.OrderByDescending(label=>
@@ -71,17 +57,16 @@ public sealed partial class MainPage
         // Leave a readable start of the subject beside the refs, including at minimum window size.
         int available=HistoryWidth-graphWidth-(NarrowWindow?282:384);
         int size=Math.Max(11,prefs.Fonts.UiSize-2);
-        int budget=Math.Max(0,available-Math.Clamp(available/2,142+8*ExtraFontSize,270));
+        int budget=Math.Clamp(available-144-8*ExtraFontSize,0,Math.Max(160,available*2/5));
         int shown=0;
         foreach(var value in labels)
         {
-            int hue=value.Tag?2:laneHue;
             var icon=value.Reference=="HEAD"?DetachIcon:value.Tag?L.Tag:value.Current?L.Check:value.Remote?L.Cloud:Graphic("branch");
             int weight=value.Current?600:500;
-            int limit=budget-(shown+1<labels.Length?32:0);
+            int limit=Math.Min(NarrowWindow?142:204,budget-(shown+1<labels.Length?26:0));
             if(limit<62||shown>0&&LabelWidth(value.Name,size,weight)+34>limit)break;
-            string caption=FitLabel(value.Name,limit-34,size,weight,path:true);
-            var pill=Box("line refPill hue"+hue+(value.Current?" headBadge":""),Icon(icon,12),
+            string caption=BranchLabel(value.Name,limit-34,size,weight);
+            var pill=Box("line refPill"+(value.Current?" headBadge":""),Icon(icon,12),
                 T(caption,value.Current?"strong":"medium"));
             pill.AriaLabel=value.Name;
             if(value.Remote&&data!.RemoteByName(value.Name) is {} remote)
@@ -226,7 +211,7 @@ public sealed partial class MainPage
     {
         Node Tab(string label,int n)=>Hit("detailTab"+(detailTab==n?" under":"")+" inspect"+n,()=>InspectTab(n,r,d),
             T(label,detailTab==n?"accent strong":"medium"),n==1?T(d.Files.Length.ToString(),"count"):null);
-        return Box("inspector"+(expanded?" tall":detailTab!=0?" extended":""),
+        return Box("inspector"+(expanded?" tall":detailTab==1?" extended codeInspector":detailTab!=0?" extended":""),
             Box("detailHeader",Tab("提交详情",0),Tab("文件变更",1),Tab("文件树",2),Gap(),
                 detailTab!=1?Btn("查看差异",()=>{expanded=true;InspectTab(1,r,d,true);},L.FileCode,"flat viewDiff"):
                     Btn("完整补丁",()=>ReadView((source,ct)=>source.Patch(r.Id,ct:ct),text=>{
@@ -275,25 +260,38 @@ public sealed partial class MainPage
         int width=total==0?0:Math.Clamp((int)Math.Ceiling(6*Math.Sqrt((double)total/max)),1,6);
         if(f.Added>0&&f.Deleted>0)width=Math.Max(2,width);
         int plus=f.Added==0?0:f.Deleted==0?width:Math.Clamp((int)Math.Round((double)f.Added*width/total),1,width-1);
-        return Hint($"+{f.Added}   −{f.Deleted}",ListBox("deltaMeter",Enumerable.Range(0,6).Select(i=>Box("meterBit"+(i<plus?" ins":i<width?" del":"")))));
+        var meter=ListBox("deltaMeter",Enumerable.Range(0,6).Select(i=>Box("meterBit"+(i<plus?" ins":i<width?" del":""))));
+        var totals=$"+{f.Added} −{f.Deleted}";
+        meter.Children.Add(T(totals,"tiny muted meterTotals"));
+        return Hint(totals,meter);
     }
     Node DeltaPane(Revision r,CommitDetail d)
     {
         var review=Review(d);
         if(detailTab==1)return ReviewPane(r,review);
         int overview=HistoryWidth-MessageWidth;
+        bool compact=overview<410+16*ExtraFontSize;
+        var labels=HistoryLabels(d.Files);
+        int size=prefs.Fonts.UiSize-1,tiny=Math.Max(11,size-1);
+        // Exclude margins, scrollbar, file icons and row gaps. Give the
+        // filename (including a distinguishing directory) first choice.
+        int available=overview-(NarrowWindow?90:114);
         int max=review.Max;
         Node Row(FileDelta f)
         {
-            string folder=Path.GetDirectoryName(f.Path)?.Replace('\\','/')??"";
-            string directory=f.Previous!=null?"原 "+f.Previous:folder;
-            int nameWidth=(int)((overview-(NarrowWindow?36:46))*(NarrowWindow?0.54:0.62));
+            bool duplicate=labels.TryGetValue(f.Path,out var unique);
+            string name=unique??Path.GetFileName(f.Path);
+            int width=available-(f.Binary?3*tiny:Math.Max(compact?29:46,LabelWidth($"+{f.Added} −{f.Deleted}",tiny,400)));
+            string caption=FitLabel(name,width,size);
+            string path=f.Previous==null?f.Path:f.Path+"\n原 "+f.Previous;
+            string directory=f.Previous!=null?"原 "+f.Previous:duplicate?"":Path.GetDirectoryName(f.Path)?.Replace('\\','/')??"";
+            int room=width-LabelWidth(caption,size,400);
+            string extra=caption==name&&room>=tiny*4?FitLabel(directory,room,tiny,path:true):"";
             string status=f.Status.ToString();
-            var row=Hit("deltaRow"+(detailPath==f.Path?" chosen":""),()=>SelectDelta(r,f),
+            var row=Hit("deltaRow"+(compact?" compactMeter":"")+(detailPath==f.Path?" chosen":""),()=>SelectDelta(r,f),
                 Box("deltaKind kind"+status,T(status,"medium")),FileIcon(f.Path),
-                Hint(f.Path,T(FitLabel(Path.GetFileName(f.Path),nameWidth,prefs.Fonts.UiSize-1),"small fileBase")),
-                Hint(f.Path,T(FitLabel(directory,overview-156-Math.Min(nameWidth,
-                    LabelWidth(Path.GetFileName(f.Path),prefs.Fonts.UiSize-1,400)),Math.Max(11,prefs.Fonts.UiSize-2),path:true),"tiny muted grow")),
+                FileHint(path,T(caption,"small fileBase")),
+                extra is "" or "…"?Gap():FileHint(path,T(extra,"tiny muted grow")),
                 DeltaMeter(f,max));
             row.Key=f.Path;row.AriaLabel=f.Path;return row;
         }
@@ -374,7 +372,7 @@ public sealed partial class MainPage
             string label=labels!=null&&labels.TryGetValue(name,out var distinct)?
                 FitLabel(distinct,width,prefs.Fonts.UiSize-1):FitLabel(name.TrimEnd('/'),width,prefs.Fonts.UiSize-1,path:search);
             var row=Hit("treeEntry"+(detailPath==path?" chosen":""),Open,folder?Icon(L.Folder,15,"muted"):FileIcon(name),
-                Hint(path,T(label,"grow small")),folder?Icon(L.ChevronRight,12,"muted"):null);
+                FileHint(path,T(label,"grow small")),folder?Icon(L.ChevronRight,12,"muted"):null);
             row.Key=path;row.AriaLabel=path;return row;
         }
         var list=ListBox("scroll grow treeEntries",visible.Take(treeLimit).Select(Entry));

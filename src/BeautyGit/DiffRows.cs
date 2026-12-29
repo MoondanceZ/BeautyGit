@@ -91,7 +91,8 @@ public sealed partial class MainPage
             int digits=Digits=last.ToString().Length;
             NumberWidth=Math.Max(fonts.CodeSize*5/2+9,(int)Math.Ceiling(fonts.CodeSize*.66*digits)+13);
             var height=Math.Round(fonts.CodeSize*(fonts.Spacing switch{CodeSpacing.Compact=>1.45,CodeSpacing.Relaxed=>2,_=>1.7}));
-            for(int i=0;i<Rows.Count;i++)Top[i+1]=Top[i]+(Rows[i].Header?34:height);
+            // Keep virtual scroll offsets in sync with .chunkHead in Changes.css.
+            for(int i=0;i<Rows.Count;i++)Top[i+1]=Top[i]+(Rows[i].Header?30:height);
         }
 
         public (SourceHighlighter,SourceHighlighter) SyntaxAt(int first)

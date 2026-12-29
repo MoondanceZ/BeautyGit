@@ -104,7 +104,7 @@ public sealed partial class MainPage
         }
     });
 
-    Node DiffView(FileVersion version,string source,Change? file=null,DiffState? state=null,bool history=false)
+    Node DiffView(FileVersion version,string source,Change? file=null,DiffState? state=null,bool history=false,Div? workToolbar=null)
     {
         state??=mainDiff;
         visibleDiff=state;
@@ -174,6 +174,7 @@ public sealed partial class MainPage
         bool tight=available<244+navWidth+172;
         int tools=(tight?160:244)+navWidth;
         bool stacked=available<tools+148;
+        if(stacked&&workToolbar!=null)workToolbar.Class+=" stackedHead";
         int nameWidth=available-(stacked?44:tools+54);
         var labels=history&&details!=null?HistoryLabels(details.Files):
             file!=null&&data!=null?WorkLabels(data.Changes):null;
