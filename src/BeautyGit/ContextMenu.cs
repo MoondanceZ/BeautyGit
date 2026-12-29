@@ -25,6 +25,12 @@ public sealed partial class MainPage
 
     void StartMenu(Point point)
     {
+        if(!MenuVisible)
+        {
+            // Keep the command target bound to the repository the user clicked.
+            CancelTabNavigation();
+            toast=null;
+        }
         menuTarget=null;commitMenu=null;actionMenu=null;workMenu=null;tabMenuPath=null;menuPoint=point;
         openChild=hoveredItem=null;hoverVersion++;menuIndex=childIndex=-1;
         primaryMenu.Clear();secondaryMenu.Clear();

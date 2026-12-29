@@ -34,7 +34,7 @@ public sealed partial class MainPage
             foreach(var (path,_) in order)
             {
                 token.ThrowIfCancellationRequested();
-                while(busy!="")await Task.Delay(60,token);
+                while(busy!=""||tabRead!=null)await Task.Delay(60,token);
                 if(!tabs.Contains(path,Projects.Paths)||snapshots.Any(t=>Projects.Paths.Equals(t.Source.Root,path)))continue;
                 using var stop=CancellationTokenSource.CreateLinkedTokenSource(token);
                 stop.CancelAfter(TimeSpan.FromSeconds(12));

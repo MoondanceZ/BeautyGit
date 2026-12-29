@@ -34,7 +34,8 @@ public sealed partial class MainPage
             await Task.Delay(190);
         }
         Check(source.Root==Path.Combine(output,"Sample")&&data!.Changes is [{Path:path,Index:' ',Tree:'M'}],"Isolated tracked fixture");
-        Root!.Input.DispatchClick(Find("nav",1)!);await Idle();
+        for(int i=0;i<100&&Find("nav",1)==null;i++)await Task.Delay(30);
+        Root!.Input.DispatchClick(Find("nav",1)??throw new Exception("Workspace tab not rendered"));await Idle();
         for(int i=0;i<70&&picked==null;i++)await Task.Delay(50);
         Check(page=="work"&&picked?.Path==path,"Initial diff");
         var original=File.ReadAllText(Path.Combine(output,"..","baseline.txt"));
@@ -68,10 +69,18 @@ public sealed partial class MainPage
                 Tap("applyDialog");await Task.Delay(75);
                 if(busy!="")Stable("Processing");
                 await Idle();
-                Check(error?.Contains("index.lock")==true&&Find("dialogError")?.BoundingRect.Height>20&&File.ReadAllText(file)==edited,
-                    "Show Git failure without losing the edit");
+                Trace($"Toast {Find("toastError")?.AriaLabel} {Find("toastError")?.BoundingRect}");
+                Check(error?.Contains("index.lock")==true&&toast?.Details==error&&
+                    Find("toastError")?.AriaLabel=="Git 无法锁定暂存区，请稍后重试。"&&
+                    Find("toastError")!.BoundingRect.Bottom<rect.Top&&Find("alert")==null&&File.ReadAllText(file)==edited,
+                    "Show Git failure above the modal without losing the edit");
                 Stable("Error");
                 await capture(compact?"compact-error":"error");
+                if(!compact)
+                {
+                    Tap("closeToast");await Idle();
+                    Check(Find("toastError")==null&&Find("applyDialog")!=null,"Closing the toast leaves the dialog actionable");
+                }
             }
         }
 
@@ -91,7 +100,7 @@ public sealed partial class MainPage
         await OpenReview();
         await CheckSize(true);
         Tap("applyDialog");await Idle();
-        Check(dialog==null&&error==null&&data!.Changes.Length==0&&picked==null&&patch==""&&
+        Check(dialog==null&&error==null&&Find("toastError")==null&&data!.Changes.Length==0&&picked==null&&patch==""&&
             File.ReadAllText(file)==original&&summaries[source.Root].Changes==0,"Retry restores index bytes, clears diff, file count and badge");
         await capture("restored");
 
@@ -116,7 +125,7 @@ public sealed partial class MainPage
         await Idle();
         var form=Find("modal")!.BoundingRect;
         Tap("applyDialog");await Idle();
-        Check(error!=null&&Find("modal")!.BoundingRect==form&&Find("dialogError")!.BoundingRect.Height>20,"Short validation message keeps height");
+        Check(error!=null&&Find("modal")!.BoundingRect==form&&Find("toastError")?.AriaLabel=="请输入分支名称。","Short validation message keeps height");
         Update(()=>{error=null;expanded=true;});await Idle();
         var body=Find("modalBody")!;
         Check(Find("modal")!.BoundingRect==form&&(body.ScrollController??body.GetScrollContainer())!.MaxOffset.Y>0,"Growing content scrolls in the original frame");

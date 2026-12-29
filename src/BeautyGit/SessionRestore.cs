@@ -2,7 +2,8 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    bool restoringTabs;
+    bool restoringSession,restoringView;
+    bool restoringTabs=>restoringSession||restoringView;
     TabSession CurrentSession()=>new([..tabs],home?null:repo?.Root,home?"home":page){Pinned=tabs.Where(pinnedTabs.Contains).ToArray()};
 
     void SaveNavigation()
@@ -15,18 +16,25 @@ public sealed partial class MainPage
 
     async Task RestoreTabs()
     {
+        var previous=prefs.Session??TabSession.Empty;
+        TabSession available;
+        try{available=await Task.Run(previous.Available,lifetime.Token);}
+        catch{restoringSession=false;throw;}
+        lifetime.Token.ThrowIfCancellationRequested();
+        // Leave the global startup gate as soon as the tab strip is known.
+        RunTabRead(token=>RestoreActiveTab(previous,available,token));
+    }
+
+    async Task RestoreActiveTab(TabSession previous,TabSession available,CancellationToken token)
+    {
         try
         {
-            var token=lifetime.Token;
-            var previous=prefs.Session??TabSession.Empty;
-            var available=await Task.Run(previous.Available,token);
-            token.ThrowIfCancellationRequested();
             tabs.AddRange(available.Paths);
             pinnedTabs.UnionWith(available.Pinned);
             // An explicit launch path wins, while the previous strip is retained.
             if(Program.StartPath is {} requested)
             {
-                await Open(requested);
+                await Open(requested,token:token);
                 return;
             }
             if(available.Active!=null)
@@ -38,13 +46,13 @@ public sealed partial class MainPage
                     string path=tabs[index];
                     try
                     {
-                        await Open(path,Projects.Paths.Equals(path,available.Active)?available.Page:"history");
+                        await Open(path,Projects.Paths.Equals(path,available.Active)?available.Page:"history",token);
                         return;
                     }
-                    catch(Exception ex) when(home&&ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+                    catch(Exception ex) when(!token.IsCancellationRequested&&home&&ex is IOException or InvalidOperationException or UnauthorizedAccessException)
                     {
                         // A .git file may point at a worktree that is no longer registered.
-                        tabs.RemoveAt(index);
+                        tabs.RemoveAll(p=>Projects.Paths.Equals(p,path));
                         pinnedTabs.Remove(path);
                         index=Math.Min(index,tabs.Count-1);
                     }
@@ -54,7 +62,7 @@ public sealed partial class MainPage
         }
         finally
         {
-            restoringTabs=false;
+            restoringSession=false;
             if(IsMounted&&!lifetime.IsCancellationRequested)
                 Root!.RequestAfterLayout(ScanRecentRepositories);
         }

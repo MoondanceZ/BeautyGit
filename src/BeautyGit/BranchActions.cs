@@ -165,7 +165,7 @@ public sealed partial class MainPage
         string upstream=local.TrackingName;
         if(!current&&ready)
         {
-            if(checkedOut)Item("switch",L.FolderOpen,"打开工作树 "+branch,()=>Run("打开工作树",()=>Open(local.Worktree)));
+            if(checkedOut)Item("switch",L.FolderOpen,"打开工作树 "+branch,()=>SelectTab(local.Worktree));
             else
             {
                 Item("switch",L.Check,"检出 (checkout)  "+branch,()=>SwitchBranch(branch),"双击");

@@ -3,6 +3,7 @@
     padding:6px 8px 6px 14px;gap:9px;border:1px solid;border-radius:9px;
     box-shadow:0 3px 12px #16243c1a;
 }
+.toast.belowTabs {top:56px}
 .toastSuccess {color:#096951;background-color:#f0fcf7;border-color:#b7e6d7}
 .toastError {color:#b32b39;background-color:#fff3f4;border-color:#f3c4ca}
 .toastWarning {color:#93530e;background-color:#fff9eb;border-color:#f4d79d}

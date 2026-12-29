@@ -21,8 +21,7 @@ public sealed partial class MainPage
         public long MetadataVersion=>metadata;
         bool CanReuseHistory=>Watch.CoversRepository&&Watch.MetadataVersion==metadata&&
             git==GitInstallation.Executable&&
-            State is {Rebase:null,Pending:null,Merging:false}&&!State.Changes.Any(c=>c.Conflict)&&
-            Directory.Exists(Path.Combine(Source.Root,".git"));
+            State is {Rebase:null,Pending:null,Merging:false}&&!State.Changes.Any(c=>c.Conflict);
 
         // Use the counters sampled BEFORE Git started. A save during that read
         // must still invalidate the result when this tab is next activated.
@@ -42,6 +41,9 @@ public sealed partial class MainPage
 
         public async Task<bool> TryReuse(bool historyPage,CancellationToken token)
         {
+            // A disconnected drive may take seconds even for an existence check.
+            if(!await Task.Run(()=>Directory.Exists(Path.Combine(Source.Root,".git")),token))return false;
+            token.ThrowIfCancellationRequested();
             if(!CanReuseHistory)return false;
             var current=Watch.Version;
             // An editor save cannot move a ref. History can paint from the
@@ -89,15 +91,15 @@ public sealed partial class MainPage
         }
     }
 
-    async Task<TabSnapshot> LoadTab(string path,bool exactRoot)
+    async Task<TabSnapshot> LoadTab(string path,bool exactRoot,CancellationToken token)
     {
-        var token=lifetime.Token;
         if(preloading is {} pending&&Projects.Paths.Equals(path,pending.Path))
-            await pending.Ready;
+            await pending.Ready.WaitAsync(token);
         token.ThrowIfCancellationRequested();
         var hit=snapshots.Find(t=>Projects.Paths.Equals(t.Source.Root,path));
         bool history=!tabViews.TryGetValue(path,out var view)||view.Content?.HistoryPage==true;
         if(hit!=null&&await hit.TryReuse(history,token))return hit;
+        token.ThrowIfCancellationRequested();
         return await ReadSnapshot(path,exactRoot,false,token);
     }
 

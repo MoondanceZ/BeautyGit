@@ -29,7 +29,7 @@ public sealed partial class MainPage
         long seen=0,lastRead=0,nextPoll=0;
         bool active=false,work=false;
         int failures=0;
-        bool Ready()=>!ct.IsCancellationRequested&&IsMounted&&repo==source&&!home&&busy==""&&
+        bool Ready()=>!ct.IsCancellationRequested&&IsMounted&&repo==source&&!home&&busy==""&&tabRead==null&&
             dialog==null&&!MenuVisible&&merge==null&&branchLookup==null;
         try
         {

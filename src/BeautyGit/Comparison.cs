@@ -99,7 +99,6 @@ public sealed partial class MainPage
                     Tool(L.X,"关闭",Dismiss,"closeComparison")),
             Box("line compareDirection",Side(comparison.Left,comparison.LeftCount),LabeledTool(SwitchIcon,"交换方向",Swap,"swapRefs","交换比较方向"),
                     Side(comparison.Right,comparison.RightCount)),
-                error==null?null:Box("alert",T(error,"error grow wrap"),Tool(L.X,"关闭",()=>Update(()=>error=null))),
                 changes.Files.Length==0?Box("empty grow",Icon(L.CircleCheck,29,"accent"),T("两个版本的文件内容相同","medium")):
                 Box("body",hideFiles?null:Box("column compareFilesPane",
                     Box("line deltaSummary",T($"{visible.Length} 个文件","small strong grow"),T("+"+visible.Sum(f=>f.Added),"addedText mono"),T("−"+visible.Sum(f=>f.Deleted),"deletedText mono")),

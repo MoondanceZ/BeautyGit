@@ -5,10 +5,64 @@ public sealed partial class MainPage
     enum CloseScope { Single, Others, Right }
     readonly HashSet<string> pinnedTabs=new(Projects.Paths);
     string? tabMenuPath,openingTab;
+    CancellationTokenSource? tabRead;
     static readonly SvgDocument CloseOtherTabsIcon=BranchIcon("M4 8V5a2 2 0 0 1 2-2h11M2 12a2 2 0 0 1 2-2h5v11H4a2 2 0 0 1-2-2zM13 9l8 8m0-8-8 8");
     static readonly SvgDocument CloseRightTabsIcon=BranchIcon("M9 4v16M14 9l6 6m0-6-6 6M5 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1");
 
     bool IsActiveTab(string path)=>!home&&Projects.Paths.Equals(path,repo?.Root);
+
+    // Only the most recent navigation may activate a repository. Cancelling a
+    // foreground waiter does not cancel a shared read owned by the preload queue.
+    void CancelTabNavigation(bool replacing=false)
+    {
+        if(tabRead is not {} request)return;
+        tabRead=null;
+        openingTab=null;
+        restoringSession=false;
+        // Do not save a half-restored view over its last complete bookmark when
+        // the incoming read is itself interrupted by a newer tab selection.
+        if(!replacing)restoringView=false;
+        _=request.CancelAsync();
+        Invalidate();
+    }
+
+    async void RunTabRead(Func<CancellationToken,Task> read)
+    {
+        CancelTabNavigation(replacing:true);
+        using var request=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        tabRead=request;
+        if(remoteFetch!=null)_=remoteFetch.CancelAsync();
+        if(branchLookup!=null)_=branchLookup.CancelAsync();
+        notice="";error=null;toast=null;
+        try{await read(request.Token);}
+        catch(Exception ex)
+        {
+            if(!request.IsCancellationRequested&&tabRead==request)
+                NotifyError(ex.Message);
+        }
+        finally
+        {
+            if(tabRead==request)
+            {
+                tabRead=null;
+                openingTab=null;
+                restoringView=false;
+                if(IsMounted)Invalidate();
+            }
+        }
+    }
+
+    void SelectTab(string path)
+    {
+        if(busy!=""||Projects.Paths.Equals(openingTab,path))return;
+        if(IsActiveTab(path))
+        {
+            CancelTabNavigation();
+            if(InPreferences)Dismiss();
+            return;
+        }
+        RunTabRead(token=>Open(path,token:token));
+    }
 
     void ToggleTabPin(string path)
     {
@@ -31,20 +85,11 @@ public sealed partial class MainPage
         var tech=summaries.GetValueOrDefault(path)?.Technology??Technology.Empty;
         string name=projects.DisplayName(path);
         bool active=IsActiveTab(path);
-        void Select()
-        {
-            if(IsActiveTab(path)){if(InPreferences)Dismiss();return;}
-            Run("正在切换仓库",async()=>{
-                openingTab=path;
-                try{await Open(path);}
-                finally{openingTab=null;}
-            });
-        }
         bool pinned=pinnedTabs.Contains(path);
         var action=pinned?Hit("clear tabPin",()=>ToggleTabPin(path),Icon(L.Pin,13)):
             Hit("clear tabClose",()=>CloseTab(path),Icon(L.X,13));
         action.AriaLabel=(pinned?"取消固定 ":"关闭 ")+name;
-        var tab=Hit("tab repoTab"+(pinned?" pinnedTab":"")+(active?" current":"")+(Projects.Paths.Equals(tabMenuPath,path)?" menuAnchor":""),Select,
+        var tab=Hit("tab repoTab"+(pinned?" pinnedTab":"")+(active?" current":"")+(Projects.Paths.Equals(tabMenuPath,path)?" menuAnchor":""),()=>SelectTab(path),
             Projects.Paths.Equals(openingTab,path)?Icon(L.LoaderCircle,16,"actionRing openingTab accent"):Logo(tech.Icon,16),
             Hint(name+"\n"+path,T(name,"medium tabCaption")),action);
         tab.Key=path;
@@ -101,12 +146,15 @@ public sealed partial class MainPage
         return Task.CompletedTask;
     });
 
-    void RefreshTab(string path)=>Run("刷新仓库",async()=>{
-        if(IsActiveTab(path)){await Refresh();return;}
+    void RefreshTab(string path)=>RunTabRead(async token=>{
+        openingTab=path;
+        Invalidate();
+        if(IsActiveTab(path)){await Refresh(token);return;}
         EvictSnapshot(path);
         // Explicit refresh also forces a fresh snapshot when this tab is opened.
         await Scan(path);
-        if(summaries.GetValueOrDefault(path)?.Error is {} message)error=message;
+        token.ThrowIfCancellationRequested();
+        if(summaries.GetValueOrDefault(path)?.Error is {} message)NotifyError(message);
     });
 
     void CloseTab(string path,CloseScope scope=CloseScope.Single)
@@ -118,27 +166,32 @@ public sealed partial class MainPage
             CloseScope.Right=>tabs.Take(Math.Max(index+1,pinnedTabs.Count)).ToList(),
             _=>tabs.Where((_,i)=>i!=index).ToList()};
         if(remaining.Count==tabs.Count)return;
+        if(openingTab!=null&&tabs.Contains(openingTab,Projects.Paths)&&!remaining.Contains(openingTab,Projects.Paths))
+            CancelTabNavigation();
 
-        bool leave=!home&&repo!=null&&!remaining.Contains(repo.Root,Projects.Paths);
+        var closing=tabs.Except(remaining,Projects.Paths).ToHashSet(Projects.Paths);
+        bool leave=!home&&repo!=null&&closing.Contains(repo.Root);
         void KeepRemaining()
         {
-            tabs.Clear();
-            tabs.AddRange(remaining);
+            // Other tabs may have been pinned, reordered or closed during the read.
+            tabs.RemoveAll(p=>closing.Contains(p)&&!pinnedTabs.Contains(p));
             TrimSnapshots();
             Save();
             Invalidate();
         }
         if(!leave){KeepRemaining();return;}
 
-        async Task SwitchAndClose()
+        async Task SwitchAndClose(CancellationToken token)
         {
             // Load the replacement first, so a missing repository leaves the tabs usable.
             if(remaining.Count==0){merge=null;Home();}
-            else await Open(scope==CloseScope.Single?remaining[Math.Min(index,remaining.Count-1)]:path);
+            else await Open(scope==CloseScope.Single?remaining[Math.Min(index,remaining.Count-1)]:path,token:token);
+            token.ThrowIfCancellationRequested();
             KeepRemaining();
         }
         if(merge!=null)
-            Show("退出冲突编辑",()=>T("关闭标签页会丢弃未应用的冲突编辑，工作区文件保持不变。","wrap"),"退出并关闭",SwitchAndClose);
-        else Run("关闭标签页",SwitchAndClose);
+            Show("退出冲突编辑",()=>T("关闭标签页会丢弃未应用的冲突编辑，工作区文件保持不变。","wrap"),"退出并关闭",()=>SwitchAndClose(default));
+        else if(remaining.Count==0){Home();KeepRemaining();}
+        else RunTabRead(SwitchAndClose);
     }
 }

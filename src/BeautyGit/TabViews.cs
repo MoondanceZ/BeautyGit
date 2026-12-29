@@ -71,11 +71,11 @@ public sealed partial class MainPage
 
     void RememberTab()
     {
-        if(home||repo==null||data==null||!tabs.Contains(repo.Root,Projects.Paths))return;
+        if(restoringView||home||repo==null||data==null||!tabs.Contains(repo.Root,Projects.Paths))return;
         tabViews[repo.Root]=new TabView(this);
     }
 
-    async Task RestoreTab(TabSnapshot tab,string? startupPage)
+    async Task RestoreTab(TabSnapshot tab,string? startupPage,CancellationToken token)
     {
         tabViews.Remove(tab.Source.Root,out var view);
         var state=tab.State;
@@ -115,12 +115,17 @@ public sealed partial class MainPage
                         {
                             picked=file;patch=cache.Patch;
                         }
-                        else if(page=="work")await PreviewChange(file,stagedSide);
+                        else if(page=="work")
+                        {
+                            await PreviewChange(file,stagedSide,token);
+                            token.ThrowIfCancellationRequested();
+                        }
                         focusDiff=page=="work"&&view.Work.Focus&&picked!=null;
                     }
                 }
             }
-            await RestoreHistory(view,cache);
+            await RestoreHistory(view,cache,token);
+            token.ThrowIfCancellationRequested();
         }
         if(page=="stash")
         {
@@ -132,7 +137,11 @@ public sealed partial class MainPage
             }
             else SelectStash(entry,view!.Stash.Index,view.Stash.File);
         }
-        if(page=="work"&&state.Rebase!=null&&merge==null)await PreviewChange();
+        if(page=="work"&&state.Rebase!=null&&merge==null)
+        {
+            await PreviewChange(token:token);
+            token.ThrowIfCancellationRequested();
+        }
         if(page=="history"&&selected<0&&view==null&&state.History.Length>0)
         {
             selected=0;
@@ -156,7 +165,7 @@ public sealed partial class MainPage
         });
     }
 
-    async Task RestoreHistory(TabView view,TabContent? cache)
+    async Task RestoreHistory(TabView view,TabContent? cache,CancellationToken token)
     {
         var rows=data!.History;
         if(cache?.Rows is {} cached)
@@ -175,7 +184,6 @@ public sealed partial class MainPage
             // A ref changed or the heavy cache was evicted. Recover the old range
             // from Git, then resolve both the selection and the top row by hash.
             var source=repo!;
-            var token=lifetime.Token;
             bool Missing(string? id)=>id!=null&&!rows.Any(r=>r.Id==id);
             if(view.Range.Offset>0||view.Range.Count>rows.Length||Missing(view.Selected)||Missing(view.Top.Id)||
                 view.Selection.Length>1&&view.Selection.Any(Missing))
@@ -183,13 +191,16 @@ public sealed partial class MainPage
                 int start=Math.Max(0,view.Range.Offset-Repository.HistoryPageSize);
                 int count=Math.Min(5000,view.Range.Count+2*Repository.HistoryPageSize);
                 var part=await Task.Run(()=>source.History(start,count:count,ct:token),token);
+                token.ThrowIfCancellationRequested();
                 if(part.Length>0){rows=part;historyOffset=start;hasOlder=part.Length==count;}
                 // A large fetch can move the commit outside even the extended range.
                 if(view.Selected is {} id&&Missing(id))
                 {
                     try
                     {
-                        var target=await Task.Run(()=>source.LocateCommit(id,rows,historyOffset,token),token);
+                        int offset=historyOffset;
+                        var target=await Task.Run(()=>source.LocateCommit(id,rows,offset,token),token);
+                        token.ThrowIfCancellationRequested();
                         rows=target.Items;historyOffset=target.Offset;hasOlder=rows.Length==Repository.HistoryPageSize;
                     }
                     catch(InvalidOperationException) when(!token.IsCancellationRequested)
@@ -240,21 +251,29 @@ public sealed partial class MainPage
             ReadSingle(row.Id);
             return;
         }
-        details=cache?.Detail??await ReadDetail(repo!,row.Id,lifetime.Token);
+        var restored=cache?.Detail??await ReadDetail(repo!,row.Id,token);
+        token.ThrowIfCancellationRequested();
+        details=restored;
         changeLimit=view.Detail.Limit;
         if(view.Detail.Tab==1&&view.Detail.Path is {} path&&details.Files.FirstOrDefault(f=>f.Path==path) is {} file)
         {
             detailVersion=FileVersion.At(row,file);
-            preview=cache?.Preview??(file.Binary?"二进制文件":await repo!.Patch(row.Id,file));
+            var text=cache?.Preview??(file.Binary?"二进制文件":await repo!.Patch(row.Id,file));
+            token.ThrowIfCancellationRequested();
+            preview=text;
             if(preview.Length==0&&!prefs.IgnoreCrAtEol)preview="仅文件属性发生变化";
             detailPath=path;detailTab=1;
         }
         else if(view.Detail.Tab==2)
         {
-            treePaths=cache?.Paths??await repo!.Files(row.Id);
+            var paths=cache?.Paths??await repo!.Files(row.Id);
+            token.ThrowIfCancellationRequested();
+            treePaths=paths;
             (treeDir,treeQuery,treeLimit)=view.Tree;
             detailPath=view.Detail.Path;
-            preview=cache?.Preview??(detailPath!=null?await repo!.PreviewFile(row.Id,detailPath):"");
+            var text=cache?.Preview??(detailPath!=null?await repo!.PreviewFile(row.Id,detailPath):"");
+            token.ThrowIfCancellationRequested();
+            preview=text;
             detailTab=2;
         }
         _=WarmNeighbors(row.Id);

@@ -97,7 +97,7 @@ public sealed partial class MainPage
     {
         if(readingHistory||revisions.Length==0||failedPage==revisions||data?.History!=revisions||
             home||page!="history"||!string.IsNullOrWhiteSpace(historyFilter)||branchLookup!=null||
-            busy!=""||dialog!=null||historyScroll.ViewportSize.Height<=0)return;
+            busy!=""||tabRead!=null||dialog!=null||historyScroll.ViewportSize.Height<=0)return;
         const int threshold=RowHeight*7;
         bool newer=historyOffset>0&&historyScroll.OffsetY<=threshold;
         if(!newer&&(!hasOlder||historyScroll.MaxOffset.Y-historyScroll.OffsetY>threshold))return;

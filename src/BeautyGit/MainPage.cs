@@ -11,7 +11,15 @@ public sealed partial class MainPage : Component
     CancellationTokenSource? folderScan;
     readonly SemaphoreSlim scanners=new(3);
     readonly Dictionary<string,int> versions=new(Projects.Paths);
-    string? error;
+    string? error
+    {
+        get;
+        set
+        {
+            field=value;
+            if(value!=null&&dialog!=null&&!InPreferences)NotifyError(value);
+        }
+    }
     string notice="", busy="", title="", accept="";
     bool showProgress;
     Func<Node>? dialog;
@@ -43,8 +51,8 @@ public sealed partial class MainPage : Component
         Root.LayoutCompleted+=MeasureDialog;
         if(Program.StartPath!=null||prefs.Session?.Paths is {Length:>0})
         {
-            restoringTabs=true;
-            Run("正在打开仓库",RestoreTabs);
+            restoringSession=true;
+            Run("正在恢复标签页",RestoreTabs);
         }
         else ScanRecentRepositories();
 #if DEBUG
@@ -108,6 +116,7 @@ public sealed partial class MainPage : Component
     async void Run(string message,Func<Task> action,object? button=null)
     {
         if(busy!="")return;
+        CancelTabNavigation();
         toast=null;
         if(remoteFetch!=null)_=remoteFetch.CancelAsync();
         if(branchLookup!=null)_=branchLookup.CancelAsync();
@@ -132,6 +141,7 @@ public sealed partial class MainPage : Component
     void Show(string heading,Func<Node> view,string caption="",Func<Task>? apply=null,Func<bool>? enabled=null,
         Func<Node>? footer=null,Action? returnTo=null)
     {
+        CancelTabNavigation();
         dropdown=Dropdown.None;
         dialogHeight=0;
         title=heading;dialog=view;dialogFooter=footer;onDismiss=returnTo;
@@ -154,13 +164,22 @@ public sealed partial class MainPage : Component
     {
         if(InPreferences)Dismiss();
         RememberTab();
+        CancelTabNavigation();
         StopWorkspaceWatch();
         home=true;selectedGroup=group;ungroupedOnly=other;query="";homeTab=0;
         notice="";error=null;FlushDrafts();SaveNavigation();Invalidate();
     }
-    async Task Open(string path,string? restorePage=null)
+    async Task Open(string path,string? restorePage=null,CancellationToken token=default)
     {
-        var tab=await LoadTab(path,restorePage!=null||prefs.Recent.Contains(path,Projects.Paths));
+        if(!token.CanBeCanceled)token=lifetime.Token;
+        else
+        {
+            openingTab=path;
+            Invalidate();
+        }
+        var tab=await LoadTab(path,restorePage!=null||prefs.Recent.Contains(path,Projects.Paths),token);
+        if(token.IsCancellationRequested&&!snapshots.Contains(tab))tab.Watch.Dispose();
+        token.ThrowIfCancellationRequested();
         RememberTab();
         var next=tab.Source;
         next.IgnoreCrAtEol=prefs.IgnoreCrAtEol;
@@ -179,31 +198,42 @@ public sealed partial class MainPage : Component
         if(restorePage==null&&projects.For(next.Root) is {} group)group.Folded=false;
         ActivateSnapshot(tab);
         revealTab=next.Root;
-        await RestoreTab(tab,restorePage);
+        restoringView=tabRead!=null;
+        await RestoreTab(tab,restorePage,token);
+        token.ThrowIfCancellationRequested();
         Save();UpdateSummary(next,fresh);
     }
-    async Task Refresh()
+    void RefreshCurrent()
     {
+        if(home)RunTabRead(Refresh);
+        else RefreshTab(repo!.Root);
+    }
+    async Task Refresh(CancellationToken token=default)
+    {
+        if(!token.CanBeCanceled)token=lifetime.Token;
         if(home){await Task.WhenAll(prefs.Recent.ToArray().Select(Scan));return;}
         var source=repo!;
         var active=snapshots.Find(t=>t.Source==source);
         long version=active?.Watch.Version??0,metadata=active?.Watch.MetadataVersion??0;
-        data=await Task.Run(()=>source.Load(lifetime.Token),lifetime.Token);
+        var fresh=await Task.Run(()=>source.Load(token),token);
+        token.ThrowIfCancellationRequested();
+        data=fresh;
         if(active!=null&&snapshots.Count>0&&snapshots[0]==active)
             snapshots[0]=new(source,active.Watch,data,version,metadata);
         statusUnavailable=false;
         if(amend&&(data.Head!=amendHead||data.Merging||data.Rebase!=null))ClearAmend();
         ResetHistory();
         ResetStorage(true);
-        if(page=="work"&&merge==null)await PreviewChange();
+        if(page=="work"&&merge==null)await PreviewChange(token:token);
         else {picked=null;patch="";}
+        token.ThrowIfCancellationRequested();
         UpdateSummary(source,data,true);
-        if(page=="history"&&data.History.Length>0)await Inspect(0);
+        if(page=="history"&&data.History.Length>0)await Inspect(0,token);
     }
     async Task Pick()
     {
         var folder=await Platform.Files.OpenFolderAsync(new FilePickerOptions{Title="打开 Git 仓库"});
-        if(folder?.Path is {Length:>0} path)await Open(path);
+        if(folder?.Path is {Length:>0} path)RunTabRead(token=>Open(path,token:token));
     }
     void AddProjectFolder()=>Run("选择项目文件夹",async()=>{
         var folder=await Platform.Files.OpenFolderAsync(new FilePickerOptions{Title="选择包含 Git 仓库的项目主文件夹"});
@@ -216,7 +246,7 @@ public sealed partial class MainPage : Component
         return Box("top", Hit("word",()=>Home(),Logo("brand",30),T("BeautyGit","brand")),
             Box("vline"),Tool(L.House,"仓库中心",()=>Home(),home?"on":""),
             TabStrip(),Tool(L.Plus,"打开仓库",()=>Run("选择仓库",Pick)),drag,
-            Tool(L.RefreshCw,"刷新",()=>Run("刷新中",Refresh)),
+            Tool(L.RefreshCw,"刷新",RefreshCurrent),
             Tool(L.PanelRight,RailVisible?"收起项目栏":"显示项目栏",ToggleRail),
             Tool(L.Settings,"偏好设置",Settings),Box("vline"),
             Hit("windowBtn",()=>HostWindow!.WindowState=WindowState.Minimized,Icon(L.Minus,15)),
@@ -225,7 +255,7 @@ public sealed partial class MainPage : Component
     }
     Node Footer()=>Box("foot",Icon(home?L.Folder:Graphic("branch"),14),T(home?$"{prefs.Projects.Count} 个项目    ·    {prefs.Recent.Count} 个仓库":data!.Branch,"tiny"),
         !home&&data?.Upstream is {} upstream?Box("line",Box("vline"),Icon(L.Cloud,14),Hint(upstream,T(upstream,"tiny statusRef"))):null,
-        T(showProgress?busy:notice,"tiny accent"),
+        T(showProgress?busy:openingTab!=null&&!tabs.Contains(openingTab,Projects.Paths)?"正在打开仓库":notice,"tiny accent"),
         folderScan!=null?Btn("取消扫描",()=>folderScan?.Cancel(),L.X,"flat cancelScan"):null,Gap(),
         !home?Hit("line openCommandLog",ShowCommandLog,Icon(L.Terminal,14),T("命令日志","tiny")):null,
         Icon(L.CircleCheck,14,"accent"),T("BeautyGit","tiny"));
@@ -259,17 +289,6 @@ public sealed partial class MainPage : Component
         }
         dialogHeight=Math.Ceiling(height)+1;
         Invalidate();
-    }
-
-    static Node DialogError(string message)
-    {
-        if(string.IsNullOrWhiteSpace(message))message="操作失败，请检查命令日志。";
-        string caption=message.Contains("index.lock",StringComparison.OrdinalIgnoreCase)
-            ?"Git 无法锁定暂存区，请稍后重试。":message;
-        var status=Box("line grow dialogStatus",Hint(message,Icon(L.CircleAlert,15,"error")),
-            Box("column scroll grow dialogError",T(caption,"error small wrap")));
-        status.AriaLabel=message;
-        return status;
     }
 
     static string PendingCaption(string caption)=>caption switch
@@ -321,9 +340,10 @@ public sealed partial class MainPage : Component
         var panel=Box(css+(dialogHeight>0?" sizedDialog":""),
             Box("line",title==CommandLogTitle?Box("logTitleIcon",Icon(L.Terminal,17)):null,
                 T(title,"headline grow wrap"),Tool(L.X,"关闭",Dismiss,"modalClose")),Box("modalBody",dialog!()),
-            Box("line modalFooter",dialogFooter?.Invoke(),error==null?Gap():DialogError(error),
+            Box("line modalFooter",dialogFooter?.Invoke(),Gap(),
                 Btn(confirm==null?"关闭":"取消",Dismiss,null,"outline cancelDialog"),primary));
         panel.Ref=dialogFrame;
+        panel.TabIndex=-1;
         if(dialogHeight>0)panel.Style=FormattableString.Invariant($"height:{dialogHeight}px");
         return Box("veil",panel);
     }
@@ -375,7 +395,7 @@ public sealed partial class MainPage : Component
             if(e.Key=="Escape"&&dialog!=null)Dismiss();
             else if(e.Key=="Escape"&&focusDiff)Update(()=>focusDiff=false);
             else if(e.Key=="Escape"&&!home&&page=="history"&&selectedCommits.Count>=2)EndSelection();
-            else if(e.Key=="F5"&&dialog==null)Run("刷新中",Refresh);
+            else if(e.Key=="F5"&&dialog==null)RefreshCurrent();
         };
         return main;
     }

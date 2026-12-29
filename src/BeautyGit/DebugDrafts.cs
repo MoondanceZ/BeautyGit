@@ -20,7 +20,7 @@ public sealed partial class MainPage
         {
             var target=walk(Root!.RootElement).Where(e=>e.Classes.Contains("repoTab")).ElementAt(index);
             Root.Input.DispatchClick(target);
-            while(busy!=""||singleRequest!=null)await Task.Delay(1);
+            while(busy!=""||tabRead!=null||singleRequest!=null)await Task.Delay(1);
             var frame=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Root.RequestAfterLayout(()=>frame.TrySetResult());
             Invalidate();
@@ -35,7 +35,7 @@ public sealed partial class MainPage
                 var sw=Stopwatch.StartNew();
                 var target=walk(Root!.RootElement).Where(e=>e.Classes.Contains("repoTab")).ElementAt(index);
                 Root.Input.DispatchClick(target);
-                for(int i=0;(!IsActiveTab(tabs[index])||busy!="")&&i<3000;i++)await Task.Delay(3);
+                for(int i=0;(!IsActiveTab(tabs[index])||busy!=""||tabRead!=null)&&i<3000;i++)await Task.Delay(3);
                 var frame=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 Root.RequestAfterLayout(()=>frame.TrySetResult());
                 Invalidate();
@@ -81,7 +81,7 @@ public sealed partial class MainPage
         var disk=new CommitDraftStore(SettingsPath);
         async Task WaitIdle()
         {
-            while(busy!=""||singleRequest!=null)await Task.Delay(30);
+            while(busy!=""||tabRead!=null||singleRequest!=null)await Task.Delay(30);
             await Task.Delay(120);
         }
         void InputText(string css,string text)

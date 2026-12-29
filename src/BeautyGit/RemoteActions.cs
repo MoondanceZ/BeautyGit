@@ -84,7 +84,7 @@ public sealed partial class MainPage
         {
             if(local==data.Branch){NavigateBranch(branch.FullName,true);return;}
             var worktree=data.LocalRefs[local].Worktree;
-            if(worktree.Length>0)Run("打开工作树",()=>Open(worktree));
+            if(worktree.Length>0)SelectTab(worktree);
             else SwitchBranch(local);
             return;
         }

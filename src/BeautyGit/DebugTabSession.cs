@@ -29,7 +29,7 @@ public sealed partial class MainPage
         async Task Settle()
         {
             await Task.Delay(160);
-            for(int i=0;busy!=""&&i<400;i++)await Task.Delay(40);
+            for(int i=0;(busy!=""||tabRead!=null)&&i<400;i++)await Task.Delay(40);
             await Task.Delay(180);
             if(error!=null)throw new Exception(error);
         }

@@ -18,7 +18,7 @@ public sealed partial class MainPage
         void Click(string name,int index=0)=>Root!.Input.DispatchClick(Find(name,index));
         async Task Settle()
         {
-            for(int i=0;i<300&&(busy!=""||readingHistory||singleRequest!=null||stashBrowser is {Ready:false}||revisionBrowser is {Ready:false});i++)
+            for(int i=0;i<300&&(busy!=""||tabRead!=null||readingHistory||singleRequest!=null||stashBrowser is {Ready:false}||revisionBrowser is {Ready:false});i++)
                 await Task.Delay(20);
             await Task.Delay(140);
         }
@@ -27,7 +27,7 @@ public sealed partial class MainPage
             var target=Find("repoTab",i);
             var watch=Stopwatch.StartNew();
             Root!.Input.DispatchClick(target);
-            for(int k=0;k<1000&&busy!="";k++)await Task.Delay(5);
+            for(int k=0;k<1000&&(busy!=""||tabRead!=null);k++)await Task.Delay(5);
             var frame=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Root.RequestAfterLayout(()=>frame.TrySetResult());
             Invalidate();

@@ -61,10 +61,12 @@ public sealed partial class MainPage
         centerCommit=tip.Id;
         ReadSingle(tip.Id);
     }
-    async Task Inspect(int i)
+    async Task Inspect(int i,CancellationToken token=default)
     {
+        if(!token.CanBeCanceled)token=lifetime.Token;
         var id=data!.History[i].Id;
-        var d=await ReadDetail(repo!,id,lifetime.Token);
+        var d=await ReadDetail(repo!,id,token);
+        token.ThrowIfCancellationRequested();
         i=Array.FindIndex(data.History,r=>r.Id==id);
         if(i<0)return;
         ClearInspector();

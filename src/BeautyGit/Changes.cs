@@ -34,12 +34,19 @@ public sealed partial class MainPage
             return "无法预览此文件。"+ex.Message;
         }
     }
-    async Task PreviewChange(Change? change=null,bool index=false)
+    async Task PreviewChange(Change? change=null,bool index=false,CancellationToken token=default)
     {
         if(change==null)(change,index)=DefaultPreview(data!.Changes,picked,stagedSide);
         if(change==null){picked=null;patch="";focusDiff=false;return;}
-        if(change.Conflict){merge=await MergeSession.Open(repo!,change);return;}
-        string diff=await ReadPreview(repo!,change,index);
+        if(change.Conflict)
+        {
+            var session=await MergeSession.Open(repo!,change);
+            token.ThrowIfCancellationRequested();
+            merge=session;
+            return;
+        }
+        string diff=await ReadPreview(repo!,change,index,token);
+        token.ThrowIfCancellationRequested();
         picked=change;patch=diff;stagedSide=index;
         closedGroups.Remove(index?"已暂存":"未暂存");
     }

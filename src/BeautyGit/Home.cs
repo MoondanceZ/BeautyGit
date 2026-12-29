@@ -47,7 +47,7 @@ public sealed partial class MainPage
                     string branch=active?data!.Branch:item?.Branch??"…";
                     var repoName=projects.DisplayName(p);
                     var changes=count>0?T(count.ToString(),"count changeCount"):null;
-                    var row=Hit("repoRow"+(active?" chosen":""),()=>Run("正在打开仓库",()=>Open(p)),
+                    var row=Hit("repoRow"+(active?" chosen":""),()=>SelectTab(p),
                         BadgeIcon(p,17),Hint(repoName,T(repoName,"repoName")),changes,Gap(),
                         Icon(Graphic("branch"),12,"muted"),Hint(branch,T(branch,"branchText")));
                     var tree=Box("twig",Box("elbow"),p!=shown.Last()?Box("stem"):null,row);
@@ -77,10 +77,11 @@ public sealed partial class MainPage
         Node heading=group?Box("line",RootBtn(),Icon(L.ChevronRight),Mark(selectedGroup),T(selectedGroup?.Name??"未分组","title grow"),
             selectedGroup?.Folder is {} folder?Btn("扫描新仓库",()=>Rescan(folder),L.RefreshCw,"outline rescan"):null,
             selectedGroup!=null?Btn("管理项目",()=>GroupEditor(selectedGroup),L.Settings):null,
-            visible.Length>0?Btn("打开全部",()=>Run("正在打开项目",async()=>{
+            visible.Length>0?Btn("打开全部",()=>{
                 foreach(var p in visible)if(!tabs.Contains(p,Projects.Paths))tabs.Add(p);
-                await Open(visible[0]);
-            }),L.LayoutGrid,"primary"):null):
+                SelectTab(visible[0]);
+                Invalidate();
+            },L.LayoutGrid,"primary"):null):
             Box("line",T("仓库中心","title"),Gap(),prefs.HideProjects&&prefs.Recent.Count>0?Btn("从文件夹添加项目",AddProjectFolder,L.FolderPlus):null,
                 Btn("新建仓库",()=>LocationDialog(false),L.Plus),
                 Btn("克隆仓库",()=>LocationDialog(true),L.Download),Btn("打开仓库",()=>Run("选择仓库",Pick),L.FolderOpen,"primary"));
@@ -127,7 +128,7 @@ public sealed partial class MainPage
         var g=projects.For(p);
         bool starred=prefs.Favorites.Contains(p,Projects.Paths);
         void Star()=>Update(()=>{if(starred)prefs.Favorites.RemoveAll(x=>Projects.Paths.Equals(x,p));else prefs.Favorites.Add(p);},true);
-        void OpenHere()=>Run("正在打开仓库",()=>Open(p));
+        void OpenHere()=>SelectTab(p);
         var row=Hit("repoLine",OpenHere,
             Box("line grow",Box("glyph",BadgeIcon(p,23)),Box("names",T(projects.DisplayName(p),"strong"),T(DisplayPath(p),"small muted"))),
             group?T(Shorten(tech.Kind,16),"projectCol"):Hit("projectCol line",()=>Home(g,g==null),Mark(g,true),T(Shorten(g?.Name??"未分组",12),"small")),

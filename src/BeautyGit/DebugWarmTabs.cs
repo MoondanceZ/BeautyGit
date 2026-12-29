@@ -20,9 +20,9 @@ public sealed partial class MainPage
             var target=Find("repoTab",i)!;
             var clock=Stopwatch.StartNew();
             Root!.Input.DispatchClick(target);
-            if(step is "click" or "queue"&&busy!="")
+            if(step is "click" or "queue"&&tabRead!=null)
                 Check(Projects.Paths.Equals(openingTab,tabs[i]),"Pending indicator belongs to clicked tab");
-            while(busy!=""&&clock.ElapsedMilliseconds<10000)await Task.Delay(4);
+            while((busy!=""||tabRead!=null)&&clock.ElapsedMilliseconds<10000)await Task.Delay(4);
             var frame=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Root.RequestAfterLayout(()=>frame.TrySetResult());
             Invalidate();
@@ -36,7 +36,76 @@ public sealed partial class MainPage
             for(int i=0;i<1000&&!ready();i++)await Task.Delay(20);
             if(!ready())throw new TimeoutException($"Only {snapshots.Count} of {tabs.Count} loaded. {busy} {error}");
         }
-        await WaitFor(()=>busy==""&&!restoringTabs&&preloading!=null);
+        if(step=="interrupt")
+        {
+            // Keep a shared snapshot pending even on a very fast machine. The
+            // second click must complete before that read is allowed to finish.
+            using var stop=new CancellationTokenSource();
+            var startup=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            preloading=new(prefs.Session!.Active!,stop,startup.Task);
+            await WaitFor(()=>busy==""&&Find("openingTab")!=null&&Find("repoTab",2)!=null);
+            Check(restoringTabs&&repo==null,"Startup exposes the tab strip before Git returns");
+            preloading=null;
+            await Switch(2);
+            startup.SetResult();
+            await WaitFor(()=>!restoringTabs&&preloading==null&&snapshots.Count==tabs.Count);
+            Check(IsActiveTab(tabs[2])&&toast==null&&Projects.Paths.Equals(prefs.Session.Active,tabs[2]),
+                "Cancelled startup never takes back focus or saves its old session");
+            RefreshCurrent();
+            Check(tabRead!=null&&busy==""&&openingTab==tabs[2],"Refresh is local to the active tab");
+            await Switch(0);
+            await Switch(2);
+            Check(toast==null&&data==ActiveSnapshot!.State,"An interrupted refresh cannot overwrite the latest tab");
+            foreach(var compact in new[]{false,true})
+            {
+                if(compact){HostWindow!.Resize(new Size(1080,660));await Task.Delay(240);}
+                var pending=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                preloading=new(tabs[1],stop,pending.Task);
+                void Begin()=>Root!.Input.DispatchClick(Find("repoTab",1)!);
+                Begin();
+                await WaitFor(()=>Find("openingTab")!=null);
+                Check(busy==""&&openingTab==tabs[1],"Only the requested tab shows progress");
+                var target=Find("repoTab",compact?2:0)!;
+                if(compact)
+                {
+                    target.Focus();
+                    foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
+                        Root!.Input.DispatchKey(new RawKeyEvent(type,PhysicalKey.Enter,KeyModifiers.None,false,0,
+                            TimeSpan.FromMilliseconds(Environment.TickCount64)),"Enter");
+                }
+                else Root!.Input.DispatchClick(target);
+                await WaitFor(()=>tabRead==null&&Find("openingTab")==null);
+                string current=tabs[compact?2:0];
+                Check(IsActiveTab(current)&&!pending.Task.IsCompleted,compact?"Enter bypasses a stalled tab":"Click bypasses a stalled tab");
+                Begin();
+                Root!.Input.DispatchClick(Find("repoTab",tabs.IndexOf(current))!);
+                Check(tabRead==null&&IsActiveTab(current),"Reselecting the active tab cancels the pending switch");
+                Begin();
+                Root!.Input.DispatchClick(Find("word")!);
+                Check(tabRead==null&&home,"Home cancels the pending switch");
+                await Switch(tabs.IndexOf(current));
+                if(!compact)
+                {
+                    CloseTab(current);
+                    Check(openingTab==tabs[1]&&busy=="","A slow replacement leaves other tabs responsive");
+                    await Switch(2);
+                    Check(tabs.Contains(current),"Cancelled close preserves the original tab");
+                    await Switch(0);
+                }
+                Begin();
+                if(compact)CloseTab(tabs[1]);
+                else Show("新建分支",()=>T("main"));
+                pending.SetResult();
+                preloading=null;
+                await Task.Delay(250);
+                Check(IsActiveTab(current)&&openingTab==null&&toast==null&&
+                    (compact?tabs.Count==10&&snapshots.Count==10:dialog!=null),
+                    compact?"A closed tab stays closed":"A pending switch cannot dismiss a dialog");
+                if(!compact)Dismiss();
+            }
+            return;
+        }
+        await WaitFor(()=>busy==""&&tabRead==null&&!restoringTabs&&preloading!=null);
         var first=preloading!;
         var active=repo;
         Check(snapshots.Count<tabs.Count&&busy=="","Foreground usable before queue completes");

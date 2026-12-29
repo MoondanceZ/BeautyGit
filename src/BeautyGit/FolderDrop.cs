@@ -96,25 +96,35 @@ public sealed partial class MainPage
         }
         else
         {
-            // Open validates and registers the active tab. Don't persist it if loading fails.
-            busy="正在打开仓库";Invalidate();
-            await Open(drop.Repositories[0]);
+            // Discovery is complete. Opening a dropped repository is cancellable
+            // just like selecting it from the project rail.
+            RunTabRead(async token=>{
+                await Open(drop.Repositories[0],token:token);
+                token.ThrowIfCancellationRequested();
+                FinishImport();
+            });
+            return;
         }
-        if(drop.Repositories.Length>0)
+        FinishImport();
+
+        void FinishImport()
         {
-            foreach(var path in drop.Repositories.Skip(imported.Count==0?1:0))
+            if(drop.Repositories.Length>0)
             {
-                if(!tabs.Contains(path,Projects.Paths))tabs.Add(path);
-                projects.Register(path);
-                refresh.Add(path);
+                foreach(var path in drop.Repositories.Skip(imported.Count==0?1:0))
+                {
+                    if(!tabs.Contains(path,Projects.Paths))tabs.Add(path);
+                    projects.Register(path);
+                    refresh.Add(path);
+                }
+                messages.Add($"已打开 {drop.Repositories.Length} 个仓库");
             }
-            messages.Add($"已打开 {drop.Repositories.Length} 个仓库");
+            if(taken>0)messages.Add($"{taken} 个已归入其他项目");
+            if(unreadable>0)messages.Add($"{unreadable} 个目录无法读取");
+            if(ignored>0)messages.Add($"已跳过 {ignored} 项");
+            if(imported.Count>0||drop.Repositories.Length>1)Save();
+            foreach(var path in refresh)_=Scan(path);
+            notice=string.Join(" · ",messages);
         }
-        if(taken>0)messages.Add($"{taken} 个已归入其他项目");
-        if(unreadable>0)messages.Add($"{unreadable} 个目录无法读取");
-        if(ignored>0)messages.Add($"已跳过 {ignored} 项");
-        if(imported.Count>0||drop.Repositories.Length>1)Save();
-        foreach(var path in refresh)_=Scan(path);
-        notice=string.Join(" · ",messages);
     }
 }

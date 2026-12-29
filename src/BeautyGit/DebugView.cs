@@ -17,7 +17,7 @@ public sealed partial class MainPage
         try
         {
             if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_WARM_TABS") is string warmTest&&
-                warmTest is "click" or "close" or "queue" or "many" or "loading" or "after" or "profile" or "bad"&&
+                warmTest is "click" or "close" or "queue" or "many" or "loading" or "after" or "profile" or "bad" or "interrupt"&&
                 Projects.Paths.Equals(Path.GetFullPath(output),Path.GetFullPath(".work/tabwarm22/lab"))&&
                 Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json")))
             {
@@ -25,7 +25,7 @@ public sealed partial class MainPage
                 return;
             }
             await Task.Delay(1400);
-            for(int i=0;i<120 && (busy!=""||summaries.Count<prefs.Recent.Count);i++)await Task.Delay(75);
+            for(int i=0;i<120 && (busy!=""||tabRead!=null||summaries.Count<prefs.Recent.Count);i++)await Task.Delay(75);
             async Task Capture(string name)
             {
                 Invalidate();await Task.Delay(500);
@@ -47,7 +47,7 @@ public sealed partial class MainPage
                 if(target==null)throw new InvalidOperationException($"Missing control {cls}[{index}] in {title}");
                 Root!.Input.DispatchClick(target);
                 await Task.Delay(120);
-                while(busy!=""||branchLookup!=null||singleRequest!=null)await Task.Delay(50);
+                while(busy!=""||tabRead!=null||branchLookup!=null||singleRequest!=null)await Task.Delay(50);
                 if(error!=null)throw new Exception(error);
             }
             if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_RAIL")=="1"&&repo==null&&prefs.Recent.Count==0&&
@@ -267,7 +267,7 @@ public sealed partial class MainPage
                 async Task Idle()
                 {
                     await Task.Delay(200);
-                    for(int i=0;i<600&&(busy!=""||branchLookup!=null||readingHistory||singleRequest!=null);i++)await Task.Delay(40);
+                    for(int i=0;i<600&&(busy!=""||tabRead!=null||branchLookup!=null||readingHistory||singleRequest!=null);i++)await Task.Delay(40);
                     await Task.Delay(120);
                     if(error!=null)throw new Exception(error);
                 }
@@ -383,8 +383,8 @@ public sealed partial class MainPage
                         Check(error?.Contains(missing)==true&&!MenuVisible&&IsActiveTab(second),"Ctrl+E checks target folder");
                         error=null;Invalidate();await Idle();
                         await Menu(1);Tap("cmd-closeOthers");await Task.Delay(250);
-                        while(busy!="")await Task.Delay(50);
-                        Check(error!=null&&IsActiveTab(second)&&tabs.Count==2,"Missing replacement keeps current tab open");
+                        while(busy!=""||tabRead!=null)await Task.Delay(50);
+                        Check(toast?.Kind==ToastKind.Error&&IsActiveTab(second)&&tabs.Count==2,"Missing replacement keeps current tab open");
                         error=null;tabs.Remove(missing);Invalidate();await Idle();
                         Find("repoTab").Focus();Key(PhysicalKey.KeyW,KeyModifiers.Control);await Idle();
                         Check(home&&tabs.Count==0&&prefs.Recent.Count==4&&prefs.Projects.Single().Members.Count==4,"Closing final tab returns home, keeps repositories");
@@ -1139,7 +1139,7 @@ public sealed partial class MainPage
                             throw new Exception("Folder drag not accepted");
                         await Task.Delay(150);
                         if(host.OnDrop(input)!=DragDropEffects.Copy||draggingFolders)throw new Exception("Drop not accepted");
-                        while(busy!="")await Task.Delay(50);
+                        while(busy!=""||tabRead!=null)await Task.Delay(50);
                         if(error!=null)throw new Exception(error);
                     }
                     await Capture("empty");
