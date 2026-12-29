@@ -51,7 +51,8 @@
 .branchStem {top:0;border-left:1px solid #dce2e9}
 .branchElbow {top:50%;width:5px;border-bottom:1px solid #dce2e9}
 .rev {height:32px;padding:0 14px 0 6px;gap:4px;border-left:3px solid transparent}
-.rev.listHead {padding-left:13px;height:35px;cursor:default;color:#677282}
+.rev.listHead,.detailHeader {height:35px;padding:0 14px 0 16px;font-size:var(--ui-tiny);border-bottom:1px solid var(--line)}
+.rev.listHead {border-left:0;cursor:default;color:#677282}
 .rev.activeRev {border-left-color:var(--accent);background-color:color-mix(in srgb,var(--accent) 7%,white)}
 .author {width:125px;gap:7px}
 .date {width:104px;gap:5px}
@@ -83,8 +84,9 @@
 .inspector.extended {height:46%}
 .inspector.tall {height:73%}
 .detailHeader,.detailTab,.commitMeta,.deltaSummary,.deltaRow,.deltaMeter,.fileCaption,.treeEntry {flex-direction:row;align-items:center}
-.detailHeader {height:45px;padding:0 15px 0 21px;border-bottom:1px solid var(--line);gap:7px;color:var(--mute)}
-.detailTab {height:45px;gap:6px;margin-right:17px;border-bottom:2px solid transparent}
+.detailHeader {gap:7px;color:var(--mute)}
+.detailHeader .btn {height:30px;font-size:var(--ui-tiny)}
+.detailTab {height:100%;gap:6px;margin-right:17px;border-bottom:2px solid transparent}
 .detailTab:hover {color:var(--green)}
 .detailTab.under {border-bottom-color:var(--accent)}
 .detailHeader .vline {margin:0 3px}
@@ -131,7 +133,7 @@
     .rev {padding:0 8px 0 5px;gap:4px}
     .messagePane {width:49%;padding:11px 12px 7px;gap:6px}
     .changePane {padding:7px}
-    .detailHeader {padding:0 9px 0 12px}
+    .rev.listHead,.detailHeader {padding:0 8px 0 16px}
     .detailTab {margin-right:10px}
     .deltaRow {gap:5px}
     .deltaRow .fileBase {max-width:54%}

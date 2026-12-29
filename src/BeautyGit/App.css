@@ -81,7 +81,7 @@
 .repoEditor .choice.chosen {background-color:var(--tint)}
 .multi {height:107px;padding:10px;white-space:pre-wrap}
 .tableHead,.repoLine {padding:0 7px 0 10px;gap:6px;border-bottom:1px solid var(--line)}
-.tableHead,.listHead {height:45px;font-size:var(--ui-tiny);color:var(--mute)}
+.tableHead {height:45px;font-size:var(--ui-tiny);color:var(--mute)}
 .projectCol {width:16%}
 .branchCol {width:14%}
 .stateCol {width:14%}
@@ -139,7 +139,6 @@
 .green,.node,.wire {background-color:var(--accent)}
 .blue {background-color:#5387e8}
 .rev {height:36px;font-size:var(--ui-small);padding:0 12px;gap:9px}
-.rev.listHead {font-size:var(--ui-tiny);border-bottom:1px solid var(--line)}
 .rev svg {flex-shrink:0}
 .ref {font-size:var(--ui-tiny);padding:2px 6px;border-radius:4px}
 .author,.date,.hash {color:var(--mute);width:94px;font-size:var(--ui-tiny)}
