@@ -10,8 +10,9 @@ public sealed partial class MainPage
     string preview="",treeDir="",treeQuery="";
     string[]? treePaths;
     int treeLimit=150,changeLimit=24;
-    void ClearInspector()
+    void ClearInspector(bool cancelPreview=true)
     {
+        if(cancelPreview)CancelPreview();
         ResetSelection();
         selected=-1;details=null;detailTab=0;detailPath=null;detailVersion=null;preview=treeDir=treeQuery="";
         treePaths=null;treeLimit=150;
@@ -111,18 +112,24 @@ public sealed partial class MainPage
         return id=="repo"?Icon(L.FileText,14,"muted"):Logo(id,14);
     }
 
-    void SelectDelta(Revision r,FileDelta f)=>Run("读取文件变更",async()=>{
-        var text=f.Binary?"二进制文件":await repo!.Patch(r.Id,f);
+    void SelectDelta(Revision r,FileDelta f)=>ReadView(async (source,ct)=>{
+        var text=f.Binary?"二进制文件":await source.Patch(r.Id,f,ct);
+        ct.ThrowIfCancellationRequested();
+        return (text,parsed:PatchView.Parse(text));
+    },result=>{
+        var text=result.text;
+        mainDiff.Prepared=(text,result.parsed);
         detailVersion=FileVersion.At(r,f);
         detailTab=1;detailPath=f.Path;preview=text.Length==0&&!prefs.IgnoreCrAtEol?"仅文件属性发生变化":text;
-    });
+    },()=>pendingDelta=f.Path);
     void InspectTab(int tab,Revision r,CommitDetail detail)
     {
-        if(detailTab==tab)return;
+        CancelPreview();
+        if(detailTab==tab){Invalidate();return;}
         if(tab==1&&detail.Files.Length>0){SelectDelta(r,detail.Files[0]);return;}
         if(tab==2&&treePaths==null)
         {
-            Run("读取文件树",async()=>{treePaths=await repo!.Files(r.Id);detailTab=2;detailPath=null;preview="";});
+            ReadView((source,ct)=>source.Files(r.Id,ct),paths=>{treePaths=paths;detailTab=2;detailPath=null;preview="";});
             return;
         }
         Update(()=>{detailTab=tab;detailPath=null;preview="";});
@@ -142,14 +149,13 @@ public sealed partial class MainPage
         return Box("inspector"+(expanded?" tall":detailTab!=0?" extended":""),
             Box("detailHeader",Tab("提交详情",0),Tab("文件变更",1),Tab("文件树",2),Gap(),
                 detailTab!=1?Btn("查看差异",()=>{expanded=true;InspectTab(1,r,d);},L.FileCode,"flat"):
-                    Btn("完整补丁",()=>Run("读取补丁",async()=>{
-                        var text=await repo!.Patch(r.Id);
+                    Btn("完整补丁",()=>ReadView((source,ct)=>source.Patch(r.Id,ct:ct),text=>{
                         Show("文件变更 · "+r.Short,()=>Document(text.Length>0?text:"本次提交没有可显示的差异。"));
                     }),L.FileText,"flat"),
                 Box("vline"),Tool(expanded?L.Minimize2:L.Maximize2,expanded?"还原高度":"展开面板",()=>Update(()=>expanded=!expanded))),
             detailTab==0?CommitOverview(r,d):
             Box("body",detailTab==1?DeltaPane(r,d):TreePane(r),
-                Box("column grow",detailPath==null?Box("empty",Icon(L.FileText,22),T(detailTab==2?"选择文件预览内容":"没有文件变更","muted")):
+                Box("column grow",pendingDelta!=null?ReadingFile(pendingDelta):detailPath==null?Box("empty",Icon(L.FileText,22),T(detailTab==2?"选择文件预览内容":"没有文件变更","muted")):
                     detailTab==1?DiffView(detailVersion!,preview):
                     Box("column grow",Box("fileCaption",T(detailPath,"grow small medium"),CopyButton(detailPath,"复制文件路径")),Document(preview,false,detailPath)))));
     }
@@ -165,11 +171,11 @@ public sealed partial class MainPage
             meta.Children.Add(Box("vline"));meta.Children.Add(T("父提交","tiny muted"));
             foreach(var hash in r.Parents.Take(2))
             {
-                int index=Array.FindIndex(data!.History,x=>x.Id==hash);
+                int index=Array.FindIndex(HistoryRows,x=>x.Id==hash);
                 meta.Children.Add(Hint(index>=0?"查看父提交":"复制父提交哈希",Hit("line parentLink",()=>{
                     if(index>=0)
                     {
-                        if(VisibleHistory(data!.History).BinarySearch(index)<0)historyFilter="";
+                        if(VisibleHistory(HistoryRows).BinarySearch(index)<0){NavigateCommit(hash);return;}
                         PickCommit(hash,KeyModifiers.None,index);
                     }
                     else Run("复制父提交哈希",()=>CopyToClipboard(hash,"已复制父提交哈希"));
@@ -218,7 +224,7 @@ public sealed partial class MainPage
     }
     Node TreePane(Revision r)
     {
-        void Go(string dir)=>Update(()=>{treeDir=dir;treeQuery="";treeLimit=150;detailPath=null;preview="";});
+        void Go(string dir)=>Update(()=>{CancelPreview();treeDir=dir;treeQuery="";treeLimit=150;detailPath=null;preview="";});
         var names=treePaths!.Where(p=>p.StartsWith(treeDir,StringComparison.Ordinal)).Select(p=>p[treeDir.Length..]);
         bool search=!string.IsNullOrWhiteSpace(treeQuery);
         static string ChildName(string name)
@@ -236,7 +242,7 @@ public sealed partial class MainPage
             void Open()
             {
                 if(folder){Go(path);return;}
-                Run("读取文件",async()=>{preview=await repo!.PreviewFile(r.Id,path);detailPath=path;});
+                ReadView((source,ct)=>source.PreviewFile(r.Id,path,ct),text=>{preview=text;detailPath=path;},()=>pendingDelta=path);
             }
             var row=Hit("treeEntry"+(detailPath==path?" chosen":""),Open,folder?Icon(L.Folder,15,"muted"):FileIcon(name),
                 T(name.TrimEnd('/'),"grow small"),folder?Icon(L.ChevronRight,12,"muted"):null);

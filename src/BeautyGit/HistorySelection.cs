@@ -39,13 +39,13 @@ public sealed partial class MainPage
         page="history";
         SaveNavigation();
         if(selected>=0||data==null)return;
-        var visible=VisibleHistory(data.History);
-        if(visible.Count>0)PickCommit(data.History[visible[0]].Id,KeyModifiers.None,visible[0]);
+        var visible=VisibleHistory(HistoryRows);
+        if(visible.Count>0)PickCommit(HistoryRows[visible[0]].Id,KeyModifiers.None,visible[0]);
     }
     void PickCommit(string id,KeyModifiers modifiers,int index=-1)
     {
         if(MenuVisible||busy!=""||dialog!=null)return;
-        var rows=data!.History;
+        var rows=HistoryRows;
         if(index<0||index>=rows.Length||rows[index].Id!=id)index=Array.FindIndex(rows,row=>row.Id==id);
         if(index<0||VisibleHistory(rows).BinarySearch(index)<0)return;
         // A pending branch jump or context menu must not override a newer click.
@@ -53,6 +53,7 @@ public sealed partial class MainPage
         if((modifiers&(KeyModifiers.Control|KeyModifiers.Shift))==0)
         {
             if(selectedCommits.Count==0&&selected==index&&(details!=null||singleRequest!=null))return;
+            RecordCommit(id);
             bool rapid=singleRequest!=null;
             ClearInspector();locatedBranch=null;error=null;
             selected=index;
@@ -93,7 +94,7 @@ public sealed partial class MainPage
         singleRequest=request;Invalidate();
         var source=repo!;
         bool Current()=>singleRequest==request&&!request.IsCancellationRequested&&repo==source&&
-            selected>=0&&selected<data!.History.Length&&data.History[selected].Id==id&&selectedCommits.Count==0;
+            selected>=0&&selected<HistoryRows.Length&&HistoryRows[selected].Id==id&&selectedCommits.Count==0;
         try
         {
             // Coalesce a burst only if it interrupted another unfinished click.
@@ -115,7 +116,7 @@ public sealed partial class MainPage
             }
         }
     }
-    Revision[] SelectedRows()=>data!.History.Where(r=>selectedCommits.Contains(r.Id)).ToArray();
+    Revision[] SelectedRows()=>HistoryRows.Where(r=>selectedCommits.Contains(r.Id)).ToArray();
     (Revision Left,Revision Right) ComparisonOrder()
     {
         var rows=SelectedRows();
@@ -146,11 +147,11 @@ public sealed partial class MainPage
     {
         var rows=SelectedRows();
         selectedCommits=[rows[0].Id,rows[^1].Id];historyAnchor=rows[0].Id;
-        selected=Array.FindIndex(data!.History,r=>r.Id==rows[0].Id);
+        selected=Array.FindIndex(HistoryRows,r=>r.Id==rows[0].Id);
         revealCommit=rows[0].Id;
         LoadRevisionPair();
     }
-    void EndSelection()=>PickCommit(data!.History[selected].Id,KeyModifiers.None);
+    void EndSelection()=>PickCommit(HistoryRows[selected].Id,KeyModifiers.None);
     void CopySelection(bool subjects=false)
     {
         var lines=string.Join(Environment.NewLine,SelectedRows().Select(r=>subjects?r.Subject:r.Id));

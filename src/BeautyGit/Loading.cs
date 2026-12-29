@@ -31,7 +31,7 @@ public sealed partial class MainPage
         for(int i=0;i<revisions.Length;i++)
         {
             var r=revisions[i];
-            if(all||Match(r.Subject+" "+r.Author+" "+r.Id,historyFilter))indices.Add(i);
+            if(all||Repository.Matches(r,historyFilter.Trim()))indices.Add(i);
         }
         return visibleIndices=indices;
     }
@@ -76,7 +76,7 @@ public sealed partial class MainPage
         };
         if(visible.Count==0)return;
         Root!.RequestAfterLayout(()=>{
-            if(!IsMounted||data?.History!=revisions||home||page!="history")return;
+            if(!IsMounted||home||page!="history"||HistoryRows!=revisions)return;
             if(target>=0||restore!=null)
             {
                 double to=target>=0?(target+.5)*RowHeight-historyScroll.ViewportSize.Height/2:restore!.Value;

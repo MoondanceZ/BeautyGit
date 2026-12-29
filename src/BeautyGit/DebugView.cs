@@ -47,7 +47,7 @@ public sealed partial class MainPage
                 if(target==null)throw new InvalidOperationException($"Missing control {cls}[{index}] in {title}");
                 Root!.Input.DispatchClick(target);
                 await Task.Delay(120);
-                while(busy!=""||tabRead!=null||branchLookup!=null||singleRequest!=null)await Task.Delay(50);
+                while(busy!=""||tabRead!=null||branchLookup!=null||singleRequest!=null||previewRead!=null)await Task.Delay(50);
                 if(error!=null)throw new Exception(error);
             }
             if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_RAIL")=="1"&&repo==null&&prefs.Recent.Count==0&&
@@ -181,6 +181,13 @@ public sealed partial class MainPage
                 if(!RailVisible)ToggleRail();
                 await Capture("compact-work");
                 Check(Find("zoomDiff").BoundingRect.Right<=Find("compareHead").BoundingRect.Right,"Clipped toolbar");
+                return;
+            }
+            if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_NEXT")=="1"&&repo==null&&prefs.Recent.Count==0&&
+                Projects.Paths.Equals(Path.GetDirectoryName(Path.GetFullPath(output)),Path.GetFullPath(".work/prefs-ui"))&&
+                Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json")))
+            {
+                await CheckWorkspaceFlow(output,Click,Capture,Walk);
                 return;
             }
             if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_PREFS")=="1"&&repo==null&&prefs.Recent.Count==0&&

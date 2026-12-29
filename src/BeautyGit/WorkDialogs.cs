@@ -53,15 +53,7 @@ public sealed partial class MainPage
         Dismiss();
         try
         {
-            var tab=ActiveSnapshot;
-            long version=tab?.Watch.Version??0;
-            var changes=await source.ReadChanges(lifetime.Token);
-            tab?.AcceptChanges(changes,version);
-            data=data! with{Changes=changes};
-            UpdateSummary(source,data);
-            ReconcileSelection(changes);
-            statusUnavailable=false;
-            await PreviewChange();
+            var changes=await RefreshFiles();
             if(stale)error="文件或暂存内容已变化，未丢弃更改。请检查最新差异。";
             else if(changes.Length>0)
             {

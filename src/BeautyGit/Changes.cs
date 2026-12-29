@@ -50,14 +50,48 @@ public sealed partial class MainPage
         picked=change;patch=diff;stagedSide=index;
         closedGroups.Remove(index?"已暂存":"未暂存");
     }
+    async Task<Change[]> RefreshFiles()
+    {
+        var source=repo!;
+        var position=mainDiff.Scroll.OffsetY;
+        var previous=picked?.Path;
+        bool index=stagedSide;
+        var tab=ActiveSnapshot;
+        long version=tab?.Watch.Version??0;
+        var status=await source.ReadWorkspace(lifetime.Token);
+        if(status.Head!=data!.Head||(status.Branch??data.Rebase?.Branch??"HEAD")!=data.Branch)
+        {
+            await Refresh();
+            return data!.Changes;
+        }
+        tab?.AcceptChanges(status,version);
+        data=data with{Changes=status.Changes,StagedVersion=status.StagedVersion};
+        UpdateSummary(source,data);
+        ReconcileSelection(status.Changes);
+        statusUnavailable=false;
+        if(InWork)
+        {
+            await PreviewChange();
+            if(position>0&&picked!=null&&picked.Path==previous&&index==stagedSide)
+            {
+                var diff=mainDiff;
+                var selectedFile=picked;
+                Root!.RequestAfterLayout(()=>{
+                    if(IsMounted&&InWork&&mainDiff==diff&&picked==selectedFile&&diff.Scroll.Element!=null)
+                        diff.Scroll.JumpTo(0,Math.Min(position,diff.Scroll.MaxOffset.Y));
+                });
+            }
+        }
+        return status.Changes;
+    }
     void Stage(Change? change,bool reverse)=>Run(reverse?"取消暂存":"暂存更改",async()=>{
         if(reverse)await repo!.Unstage(change);else await repo!.Stage(change);
-        await Refresh();
+        await RefreshFiles();
     });
     void StageChunk(Change change,int number)=>Run(stagedSide?"取消暂存此块":"暂存此块",async()=>{
         bool reverse=stagedSide;
         await repo!.StageHunk(change,reverse,patch,number);
-        await Refresh();
+        await RefreshFiles();
         Notify(ToastKind.Success,reverse?"已取消暂存此块":"已暂存此块");
     });
 
@@ -69,9 +103,9 @@ public sealed partial class MainPage
         Node Row(Change c)
         {
             string kind=c.Conflict?"!":c.Index=='?'?"A":(index?c.Index:c.Tree).ToString();
-            bool active=picked?.Path==c.Path&&index==stagedSide&&(!selectionConflict||workSelection.Count==0);
+            bool active=(pendingFile!=null?pendingFile==c.Path&&index==pendingIndex:picked?.Path==c.Path&&index==stagedSide)&&(!selectionConflict||workSelection.Count==0);
             bool many=(workSelection.Count>1||conflict)&&selectionIndex==index&&selectionConflict==conflict&&workSelection.Contains(c.Path);
-            var row=Hit("changeItem"+(many?" chosen":active?" pickedFile":""),()=>Run("读取差异",()=>{ClearFileSelection();return PreviewChange(c,index);}),
+            var row=Hit("changeItem"+(many?" chosen":active?" pickedFile":""),()=>{ClearFileSelection();ViewChange(c,index);},
                 Box("deltaKind kind"+kind,T(kind,"medium")),Hint(c.Path,FileIcon(c.Path)),T(c.Name,"small grow"),
                 duplicateNames.Contains(c.Name)?T(Path.GetDirectoryName(c.Path) is {Length:>0} dir?dir:"/","tiny muted fileDir"):null,
                 c.Conflict?Icon(L.ChevronRight):Tool(index?L.Minus:L.Plus,index?"取消暂存":"暂存",()=>Stage(c,index),"stageFile"));
@@ -112,6 +146,7 @@ public sealed partial class MainPage
                     conflicts.Length>0?ChangeGroup(ConflictGroup(s),conflicts,false,true):null,
                     ChangeGroup("未暂存",unstaged,false),ChangeGroup("已暂存",staged,true))),
                 s.Rebase==null&&s.Pending==null?Composer(s,staged.Length):null),
+            pendingFile!=null?ReadingFile(pendingFile):
             picked!=null?DiffView(FileVersion.At(picked,stagedSide,s.Head),patch,picked):
             clean&&statusUnavailable?Box("empty",Icon(L.RefreshCw,26,"muted"),T("暂时无法读取工作区","headline"),
                 Btn("重新检查",()=>checkWorkspace=true,L.RefreshCw)):
@@ -153,6 +188,8 @@ public sealed partial class MainPage
                 if(current.Head!=s.Head||current.Branch!=s.Branch||push&&current.CurrentPush()!=destination)
                     throw new InvalidOperationException("当前分支、提交或推送目标已变化，请刷新后重试。");
             }
+            try{await repo!.CheckCommitSnapshot(s,lifetime.Token);}
+            catch(InvalidOperationException){if(push||replace)Dismiss();checkWorkspace=true;throw;}
             await repo!.Commit(commit,replace);
             commit="";ClearAmend();
             if(push||replace)Dismiss();

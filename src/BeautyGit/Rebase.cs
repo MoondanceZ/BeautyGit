@@ -133,7 +133,7 @@ public sealed partial class MainPage
             state.Stopped.Length>=8?T(state.Stopped[..8],"tiny mono"):null,Box("vline"),
             T(conflicts>0?$"剩余 {conflicts} 个冲突":state.Editing?"暂停编辑":"确认暂存结果后继续","small muted grow"),
             state.Editing?Btn("修补提交",()=>EditStoppedCommit(state),L.Pencil,"outline amendStopped"):null,
-            InWork?null:Btn("查看工作区",()=>Run("读取工作区",async()=>{page="work";await PreviewChange();}),L.FileCode,"flat"),
+            InWork?null:Btn("查看工作区",OpenWorkView,L.FileCode,"flat"),
             Btn("中止",()=>Confirm(RebaseAction.Abort),null,"flat abortRebase"),
             Btn("跳过此提交",()=>Confirm(RebaseAction.Skip),null,"outline skipCommit"),
             conflicts>0?Box("btn inactive",T("继续变基")):

@@ -18,7 +18,7 @@ public sealed partial class MainPage
     sealed class TabView(MainPage p)
     {
         public readonly string Page=p.page;
-        public readonly string? Selected=p.selected>=0?p.data!.History[p.selected].Id:null;
+        public readonly string? Selected=p.ViewedCommit;
         public readonly string[] Selection=[..p.selectedCommits];
         public readonly (string? Anchor,bool Reversed,string? File) Pair=(p.historyAnchor,p.reversed,p.revisionBrowser?.File?.Path);
         public readonly (string Filter,string? Branch,bool Remote) History=(p.historyFilter,p.locatedBranch,p.locatedRemote);
@@ -62,7 +62,7 @@ public sealed partial class MainPage
 
     (double Y,string? Id) HistoryPosition()
     {
-        var rows=data!.History;
+        var rows=HistoryRows;
         var visible=VisibleHistory(rows);
         double y=restoreHistoryY??historyScroll.OffsetY;
         int top=(int)(y/RowHeight);
@@ -148,6 +148,7 @@ public sealed partial class MainPage
             ReadSingle(state.History[0].Id);
         }
         if(view!=null)RestorePanelScrolls(view,tab);
+        if(!string.IsNullOrWhiteSpace(historyFilter))SearchAll(view?.Selected==ViewedCommit?null:view?.Selected);
     }
 
     void RestorePanelScrolls(TabView view,TabSnapshot tab)

@@ -33,9 +33,10 @@ public sealed partial class MainPage
             readAt=Environment.TickCount64;
         }
 
-        public void AcceptChanges(Change[] files,long start)
+        public void AcceptChanges(WorkspaceStatus status,long start)
         {
-            if(!State.Changes.SequenceEqual(files))State=State with{Changes=files};
+            if(State.StagedVersion!=status.StagedVersion||!State.Changes.SequenceEqual(status.Changes))
+                State=State with{Changes=status.Changes,StagedVersion=status.StagedVersion};
             version=start;
         }
 
@@ -50,9 +51,9 @@ public sealed partial class MainPage
             // verified graph while StartWorkspaceWatch checks the file badge.
             // Work and conflict views still require an up-to-date file list.
             if(current==version||historyPage)return true;
-            var files=await Task.Run(()=>Source.ReadChanges(token),token);
+            var files=await Task.Run(()=>Source.ReadWorkspace(token),token);
             token.ThrowIfCancellationRequested();
-            if(!CanReuseHistory||files.Any(c=>c.Conflict))return false;
+            if(!CanReuseHistory||files.Changes.Any(c=>c.Conflict)||files.Head!=State.Head||(files.Branch??"HEAD")!=State.Branch)return false;
             AcceptChanges(files,current);
             return true;
         }
@@ -78,6 +79,8 @@ public sealed partial class MainPage
         var open=new HashSet<string>(tabs,Projects.Paths);
         foreach(var key in tabViews.Keys.ToArray())
             if(!open.Contains(key))tabViews.Remove(key);
+        foreach(var key in trails.Keys.ToArray())
+            if(!open.Contains(key))trails.Remove(key);
         foreach(var item in snapshots.ToArray())
             if(!open.Contains(item.Source.Root))EvictSnapshot(item.Source.Root);
         if(preloading is {} pending&&!open.Contains(pending.Path))CancelTabRead(pending.Path);

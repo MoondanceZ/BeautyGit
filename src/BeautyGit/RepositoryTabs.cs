@@ -28,6 +28,7 @@ public sealed partial class MainPage
 
     async void RunTabRead(Func<CancellationToken,Task> read)
     {
+        CancelPreview();
         CancelTabNavigation(replacing:true);
         using var request=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         tabRead=request;
@@ -38,7 +39,7 @@ public sealed partial class MainPage
         catch(Exception ex)
         {
             if(!request.IsCancellationRequested&&tabRead==request)
-                NotifyError(ex.Message);
+                NotifyError(ex.Message,openingTab);
         }
         finally
         {
@@ -89,9 +90,13 @@ public sealed partial class MainPage
         var action=pinned?Hit("clear tabPin",()=>ToggleTabPin(path),Icon(L.Pin,13)):
             Hit("clear tabClose",()=>CloseTab(path),Icon(L.X,13));
         action.AriaLabel=(pinned?"取消固定 ":"关闭 ")+name;
+        var state=active?data:snapshots.Find(t=>Projects.Paths.Equals(t.Source.Root,path))?.State;
+        bool conflict=state?.Changes.Any(c=>c.Conflict)==true;
+        int changes=state?.Changes.Length??summaries.GetValueOrDefault(path)?.Changes??0;
         var tab=Hit("tab repoTab"+(pinned?" pinnedTab":"")+(active?" current":"")+(Projects.Paths.Equals(tabMenuPath,path)?" menuAnchor":""),()=>SelectTab(path),
             Projects.Paths.Equals(openingTab,path)?Icon(L.LoaderCircle,16,"actionRing openingTab accent"):Logo(tech.Icon,16),
-            Hint(name+"\n"+path,T(name,"medium tabCaption")),action);
+            Hint(name+"\n"+path,T(name,"medium tabCaption")),
+            changes>0?Hint(conflict?"有未解决的冲突":$"{changes} 个文件有更改",Box("tabDirty"+(conflict?" tabConflict":""))):null,action);
         tab.Key=path;
         tab.AriaLabel=path;
         AttachActions(tab,items=>TabActions(items,path));
@@ -154,7 +159,7 @@ public sealed partial class MainPage
         // Explicit refresh also forces a fresh snapshot when this tab is opened.
         await Scan(path);
         token.ThrowIfCancellationRequested();
-        if(summaries.GetValueOrDefault(path)?.Error is {} message)NotifyError(message);
+        if(summaries.GetValueOrDefault(path)?.Error is {} message)NotifyError(message,path);
     });
 
     void CloseTab(string path,CloseScope scope=CloseScope.Single)

@@ -11,7 +11,7 @@ public sealed partial class MainPage
     Revision[] ReconcileHistory(Snapshot fresh,out bool refreshed)
     {
         var history=data!.History;
-        int index=selected<0?-1:Array.FindIndex(fresh.History,r=>r.Id==history[selected].Id);
+        int index=selected<0?-1:Array.FindIndex(fresh.History,r=>r.Id==ViewedCommit);
         refreshed=historyOffset==0&&history.Length<=Repository.HistoryPageSize&&!readingHistory&&
             historyFilter.Length==0&&selectedCommits.Count==0&&(selected<0||index>=0);
         if(!refreshed)return history;

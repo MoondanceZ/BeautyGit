@@ -1,0 +1,234 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    readonly record struct CodeRow(int Hunk,DiffLine? Left=null,DiffLine? Right=null,string? File=null)
+    {
+        public bool Header=>Left==null&&Right==null&&File==null;
+        public int Change=>(Left??Right)?.ChangeIndex??-1;
+    }
+
+    // Separate logical lines from visual elements. A row can grow after wrapping.
+    // Its measured height replaces the estimate without moving the visible anchor.
+    sealed class DiffRows
+    {
+        public readonly List<CodeRow> Rows=[];
+        public readonly List<int> Changes=[];
+        public readonly bool Split;
+        public readonly FullFile? File;
+        public readonly string Path;
+        public readonly FontPreferences Fonts;
+        public readonly int NumberWidth;
+        public readonly Dictionary<int,(SourceHighlighter Old,SourceHighlighter New)> Syntax=[];
+        public readonly double[] Top;
+        public int Start,End;
+        public bool Virtual=>Rows.Count>1000;
+        public int ElementIndex(int row)=>row-Start+(Start==0?0:1);
+        public int RowAt(double y)
+        {
+            int index=Array.BinarySearch(Top,y);
+            return Math.Clamp(index<0?~index-1:index,0,Rows.Count-1);
+        }
+        public DiffRows(DiffState state,bool parallel,FontPreferences fonts)
+        {
+            Path=state.Version!.Path;
+            Fonts=fonts;
+            File=state.Full;Split=parallel&&File==null;
+            var patch=state.Patch!;
+            if(File!=null)
+            {
+                foreach(string text in File.Lines)Rows.Add(new(-1,File:text));
+                if(Rows.Count>0)foreach(var change in patch.Changes)
+                    Changes.Add(FileRow(change,state.Version.Deleted,Rows.Count));
+            }
+            else for(int i=0;i<patch.Hunks.Length;i++)
+            {
+                var hunk=patch.Hunks[i];
+                int header=Rows.Count;
+                Rows.Add(new(i));
+                if(state.Collapsed.Contains(i))
+                {
+                    while(Changes.Count<patch.Changes.Length&&patch.Changes[Changes.Count].Hunk==i)Changes.Add(header);
+                    continue;
+                }
+                void Add(CodeRow row)
+                {
+                    if(row.Change==Changes.Count)Changes.Add(Rows.Count);
+                    Rows.Add(row);
+                }
+                if(Split)foreach(var pair in hunk.SideBySide())Add(new(i,pair.Left,pair.Right));
+                else foreach(var line in hunk.Lines)Add(new(i,line));
+            }
+            Top=new double[Rows.Count+1];
+            int last=File?.Lines.Length??patch.Hunks.SelectMany(h=>h.Lines.TakeLast(3))
+                .Select(l=>Math.Max(l.After??0,l.Before??0)).DefaultIfEmpty(0).Max();
+            int digits=last.ToString().Length;
+            NumberWidth=Math.Max(fonts.CodeSize*5/2+9,(int)Math.Ceiling(fonts.CodeSize*.66*digits)+13);
+            var height=Math.Round(fonts.CodeSize*(fonts.Spacing switch{CodeSpacing.Compact=>1.45,CodeSpacing.Relaxed=>2,_=>1.7}));
+            for(int i=0;i<Rows.Count;i++)Top[i+1]=Top[i]+(Rows[i].Header?34:height);
+        }
+
+        public (SourceHighlighter,SourceHighlighter) SyntaxAt(int first)
+        {
+            // Retain lexical state, never the generated controls or token lists.
+            int i=first/128*128;
+            while(i>0&&!Syntax.ContainsKey(i))i-=128;
+            var old=Syntax.TryGetValue(i,out var saved)?saved.Old.Copy():new SourceHighlighter(Path);
+            var next=saved.New?.Copy()??new SourceHighlighter(Path);
+            for(;i<first;i++)
+            {
+                var row=Rows[i];
+                if(row.Header){old=new(Path);next=new(Path);}
+                else if(row.File!=null)next.Highlight(row.File);
+                else
+                {
+                    if(row.Left is {Kind:'-' or ' '} left)old.Highlight(left.Text);
+                    if((Split?row.Right:row.Left) is {Kind:'+' or ' '} right)next.Highlight(right.Text);
+                }
+                if((i+1)%128==0)Syntax[i+1]=(old.Copy(),next.Copy());
+            }
+            return (old,next);
+        }
+    }
+
+    Node CodeBody(DiffState state,Change? file)
+    {
+        var full=state.Full;
+        if(full?.Message is {} message)return Box("empty",Icon(L.File,28),T(message,"muted"));
+        if(state.Layout==null||state.Layout.File!=full||state.Layout.Split!=(sideBySide&&full==null)||state.Layout.Fonts!=prefs.Fonts)
+            state.Layout=new(state,sideBySide,prefs.Fonts);
+        var layout=state.Layout;
+        var rows=layout.Rows;
+        var scroll=state.ActiveScroll;
+        var diff=state.Patch!;
+        var body=Box("column grow scroll codeScroll"+(full!=null?" fullFileBody":""));
+        body.Key=full==null?layout.Path+"|"+stagedSide:"fullFile";
+        body.Style=$"--number-width:{layout.NumberWidth}px;--file-number-width:{Math.Max(layout.NumberWidth,prefs.Fonts.CodeSize*4+6)}px";
+        body.ScrollController=scroll;
+        int jump=state.FindJump??(state.JumpPending&&state.Current>=0&&state.Current<layout.Changes.Count?layout.Changes[state.Current]:-1);
+        int start=0,end=rows.Count;
+        void Space(double height,string key)
+        {
+            if(height>0)body.Children.Add(new Div{Key=key,Style=FormattableString.Invariant($"height:{height}px;flex-shrink:0")});
+        }
+        if(layout.Virtual)
+        {
+            double y=jump>=0&&jump<rows.Count?layout.Top[jump]:scroll.OffsetY;
+            int first=layout.RowAt(y);
+            start=Math.Max(0,first-36);
+            end=Math.Min(rows.Count,layout.RowAt(y+Math.Max(scroll.ViewportSize.Height,800))+40);
+            Space(layout.Top[start],"above");
+            state.Limit=rows.Count;
+            body.OnScroll=e=>{
+                if(e.Target!=e.CurrentTarget||layout!=state.Layout)return;
+                if(start>0&&e.Offset.Y<layout.Top[start+10]||
+                    end<rows.Count&&e.Offset.Y+scroll.ViewportSize.Height>layout.Top[end-10])Invalidate();
+            };
+        }
+        else
+        {
+            if(jump>=0)
+            {
+                if(full!=null)full.Limit=Math.Max(full.Limit,jump+100);
+                else state.Limit=Math.Max(state.Limit,jump+100);
+            }
+            end=Math.Min(end,Math.Max(full?.Limit??state.Limit,jump+100));
+            if(end<rows.Count)GrowAtEnd(body,()=>{if(full!=null)full.Limit=end+400;else state.Limit=end+400;});
+        }
+        layout.Start=start;layout.End=end;
+        state.ChangeRows.Clear();
+        foreach(int index in layout.Changes)
+        {
+            if(!layout.Virtual&&index>=end)break;
+            state.ChangeRows.Add(index);
+        }
+        int current=state.Current<0||state.Current>=layout.Changes.Count?-1:layout.Changes[state.Current];
+        var target=state.Current<0?default:diff.Changes[state.Current];
+        bool deleted=state.Version!.Deleted;
+        int length=deleted?target.Deleted:target.Added;
+        var (before,after)=layout.SyntaxAt(start);
+        bool partial=file!=null&&diff.SupportsPartial&&(stagedSide?file.Index:file.Tree)=='M';
+        for(int i=start;i<end;i++)
+        {
+            var row=rows[i];
+            Div view;
+            if(row.File is {} text)
+            {
+                bool active=current>=0&&i>=current&&i<current+Math.Max(1,length);
+                string style=!active?"":length==0?(target.After>rows.Count?" deletedBelow":" deletedAbove"):
+                    deleted?" minusCell":" selectedFileLine";
+                view=Box("codePair"+(active?" currentChange":"")+style,
+                    Box("codeCell fileLine",T((i+1).ToString(),"lineNo"),MarkedLine(state,text,after,i,0)));
+            }
+            else if(row.Header)
+            {
+                int h=row.Hunk;
+                bool folded=state.Collapsed.Contains(h);
+                view=Box("chunkHead",
+                    Hit("line grow foldChunk",()=>Update(()=>{
+                        if(!state.Collapsed.Add(h))state.Collapsed.Remove(h);
+                        state.Layout=null;state.FindOpen=false;state.Hits.Clear();state.FindJump=null;
+                    }),Icon(folded?L.ChevronRight:L.ChevronDown,13),T(diff.Hunks[h].Label,"mono grow")),
+                    partial?Btn(stagedSide?"取消暂存此块":"暂存此块",()=>StageChunk(file!,h),stagedSide?L.Minus:L.Plus,"flat accent stageChunk"):null);
+                before=new(layout.Path);after=new(layout.Path);
+            }
+            else
+            {
+                var style=row.Change>=0&&row.Change==state.Current?"codePair currentChange":"codePair";
+                if(layout.Split)view=Box(style,Cell(row.Left,false,before),Cell(row.Right,true,after));
+                else
+                {
+                    if(row.Left!.Kind==' ')before.Highlight(row.Left.Text);
+                    view=Box(style,Cell(row.Left,null,row.Left.Kind=='-'?before:after));
+                }
+                Node Cell(DiffLine? line,bool? right,SourceHighlighter syntax)=>
+                    CodeCell(state,line,right,syntax,i,partial);
+            }
+            if((i+1)%128==0)layout.Syntax[i+1]=(before.Copy(),after.Copy());
+            view.Key=i;
+            body.Children.Add(view);
+        }
+        if(layout.Virtual)
+        {
+            Space(layout.Top[^1]-layout.Top[end],"below");
+            Root!.RequestAfterLayout(()=>{
+                if(!IsMounted||state.Layout!=layout||layout.Start!=start||layout.End!=end||scroll.Element is not {} panel||
+                    panel.Children.Count<=layout.ElementIndex(end-1))return;
+                int anchor=layout.RowAt(scroll.OffsetY);
+                double shift=0,above=0;
+                for(int i=start;i<end;i++)
+                {
+                    double height=panel.Children[layout.ElementIndex(i)].BoundingRect.Height;
+                    if(height<=0)return;
+                    shift=layout.Top[i]+height-layout.Top[i+1];
+                    layout.Top[i+1]+=shift;
+                    if(i<anchor)above=shift;
+                }
+                if(Math.Abs(shift)>.5)
+                {
+                    for(int i=end+1;i<layout.Top.Length;i++)layout.Top[i]+=shift;
+                    Invalidate();
+                }
+                if(jump<0&&Math.Abs(above)>.5)scroll.JumpTo(0,Math.Clamp(scroll.OffsetY+above,0,Math.Max(0,scroll.MaxOffset.Y)));
+            });
+        }
+        if(state.FindJump is {} result)
+        {
+            state.FindJump=null;
+            ScrollToRow(state,layout,result);
+        }
+        return body;
+    }
+
+    void ScrollToRow(DiffState state,DiffRows layout,int row)
+    {
+        var scroll=state.ActiveScroll;
+        Root!.RequestAfterLayout(()=>{
+            if(!IsMounted||state.Layout!=layout||scroll.Element is not {} panel||row<layout.Start||row>=layout.End)return;
+            int index=layout.ElementIndex(row);
+            if(index>=panel.Children.Count)return;
+            double top=scroll.OffsetY+panel.Children[index].BoundingRect.Top-panel.BoundingRect.Top;
+            scroll.JumpTo(0,Math.Clamp(top-Math.Min(66,panel.BoundingRect.Height/4),0,Math.Max(0,scroll.MaxOffset.Y)));
+        });
+    }
+}

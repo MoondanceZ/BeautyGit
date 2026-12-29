@@ -30,6 +30,7 @@ public sealed partial class MainPage
     string? locatedReference=>locatedBranch==null?null:Repository.BranchReference(locatedBranch,locatedRemote);
     void ResetHistory()
     {
+        StopSearch();
         visibleSource=null;visibleIndices=[];
         historyOffset=0;failedPage=null;restoreHistoryY=null;
         hasOlder=data?.History.Length==Repository.HistoryPageSize;
@@ -53,10 +54,12 @@ public sealed partial class MainPage
         if(dialog!=null)Dismiss();
     }
     void RevealCommit((Revision[] Items,int Offset,int Index) target,CancellationToken ct,
-        string? branch=null,bool remote=false)
+        string? branch=null,bool remote=false,bool record=true)
     {
         ct.ThrowIfCancellationRequested();
         var tip=target.Items[target.Index];
+        if(record)RecordCommit(tip.Id);
+        StopSearch();
         if(InPreferences)Dismiss();
         if(!ReferenceEquals(data!.History,target.Items))hasOlder=target.Items.Length==Repository.HistoryPageSize;
         data=data with{History=target.Items};
@@ -127,11 +130,7 @@ public sealed partial class MainPage
         Box("vline"),Btn("分支",()=>GitInput("新建并切换","branch","新分支名"),Graphic("branch"),"flat"),
         Btn("合并",SelectMergeBranch,L.Share2,"flat"),
         Btn("储藏",()=>StashDialog(),L.Archive,"flat stashAction"),Gap(),
-        Search("搜索提交",historyFilter,s=>Update(()=>{
-            if(InPreferences)Dismiss();
-            if(selectedCommits.Count>0)ClearInspector();
-            historyFilter=s;page="history";
-        }),"history"),
+        Search(NarrowWindow?"搜索提交":"搜索提交、作者或哈希",historyFilter,FilterHistory,"history"),
         InPreferences?null:Tool(L.User,"提交身份 · 设置全局和当前仓库的用户名、邮箱",()=>PreferencesPage(1),"openIdentity"));
     Node RepositoryView()
     {
@@ -142,8 +141,8 @@ public sealed partial class MainPage
 
     Node HistoryView()
     {
-        var revisions=data!.History;
-        PrepareGraph(revisions);
+        var revisions=HistoryRows;
+        PrepareGraph(data!.History);
         bool filtered=!string.IsNullOrWhiteSpace(historyFilter);
         var visible=VisibleHistory(revisions);
         Node Row(int i)
@@ -152,7 +151,7 @@ public sealed partial class MainPage
             bool active=commitMenu!=null?commitMenu.Id==r.Id:selectedCommits.Count>0?selectedCommits.Contains(r.Id):selected==i;
             var row=Hit("rev commitRow"+(active?" activeRev":""),()=>PickCommit(r.Id,KeyModifiers.None,i),
                 filtered?null:DrawGraph(i,active),
-                Subject(r,active,LineHue(graph[i].Color),filtered?0:16+(graph[i].LaneCount-1)*pitch),
+                Subject(r,active,filtered?0:LineHue(graph[i].Color),filtered?0:16+(graph[i].LaneCount-1)*pitch),
                 Box("line author",prefs.Avatars?Avatar(r,22):null,T(r.Author,"grow")),
                 T(Since(r.When.LocalDateTime),"date"),T(r.Short,"hash"));
             row.OnClick=e=>{
@@ -169,8 +168,9 @@ public sealed partial class MainPage
         bool resizable=inspector!=null&&selectedCommits.Count<=2;
         if(resizable&&inspector is Div pane)SizeInspector(pane);
         return Box("column grow",
-            Box("rev listHead",T(filtered?"提交说明":"提交图与说明","grow"),T("作者","author"),Box("line date",T("提交时间"),Icon(L.ArrowDown,13)),T("哈希","hash")),
-            visible.Count==0?Box("empty",Icon(L.Clock,25),T(revisions.Length==0?"还没有提交":"没有匹配的提交"),Btn("查看工作区",()=>Run("读取工作区",async()=>{page="work";await PreviewChange();}))):
+            Box("rev listHead",T(filtered?historySearch!=null?"正在搜索全部提交":$"搜索结果 · {visible.Count}":"提交图与说明","grow"),T("作者","author"),Box("line date",T("提交时间"),Icon(L.ArrowDown,13)),T("哈希","hash")),
+            visible.Count==0?Box("empty",Icon(L.Clock,25),T(filtered?historySearch!=null?"正在搜索全部提交":"没有匹配的提交":"还没有提交"),
+                filtered?Btn("清除搜索",()=>FilterHistory("")):Btn("查看工作区",OpenWorkView)):
             list,resizable?Splitter(Panel.Details):null,inspector);
     }
 }

@@ -5,6 +5,7 @@ namespace BeautyGit.Core;
 public sealed record DiffLine(char Kind,string Text,int? Before,int? After)
 {
     public int ChangeIndex {get;init;}=-1;
+    public int Number {get;init;}=-1;
 }
 public readonly record struct LinePair(DiffLine? Left,DiffLine? Right);
 public readonly record struct DiffChange(int Hunk,int LineIndex,int Before,int After,int Deleted,int Added);
@@ -80,8 +81,8 @@ public sealed record PatchView(string Header,DiffHunk[] Hunks,int Added,int Dele
             switch(row[0])
             {
                 case ' ':FinishChange();content.Add(new(' ',text,old++,next++));break;
-                case '-':content.Add(new('-',text,old++,null){ChangeIndex=changes.Count});deleted++;break;
-                case '+':content.Add(new('+',text,null,next++){ChangeIndex=changes.Count});added++;break;
+                case '-':content.Add(new('-',text,old++,null){ChangeIndex=changes.Count,Number=deleted+added});deleted++;break;
+                case '+':content.Add(new('+',text,null,next++){ChangeIndex=changes.Count,Number=deleted+added});added++;break;
                 case '\\':content.Add(new('\\',row,null,null));break;
             }
         }

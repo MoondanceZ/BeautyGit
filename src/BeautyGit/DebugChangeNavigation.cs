@@ -20,14 +20,15 @@ public sealed partial class MainPage
         var file=detailPath;
         var changes=mainDiff.Patch!.Changes;
         int last=changes.Length-1;
+        int ElementAt(int change)=>mainDiff.Layout!.ElementIndex(mainDiff.ChangeRows[change]);
         Check(changes[0].Hunk==changes[1].Hunk&&changes[2].Hunk==1&&changes[2].Added==0&&
-            changes[last].After>800&&mainDiff.ChangeRows.Count<changes.Length,"Missing large diff fixture");
+            changes[last].After>800&&(mainDiff.Layout!.Virtual||mainDiff.ChangeRows.Count<changes.Length),"Missing large diff fixture");
         async Task Jump(string control,int expected)
         {
             await Press(control);
             Check(detailPath==file&&mainDiff.Current==expected,"Wrong file or change after "+control+" at "+mainDiff.Current);
             var panel=mainDiff.ActiveScroll.Element!;
-            var row=panel.Children[mainDiff.ChangeRows[expected]];
+            var row=panel.Children[ElementAt(expected)];
             Check(row.HasClass("currentChange")&&row.BoundingRect.Top>=panel.BoundingRect.Top-1&&
                 row.BoundingRect.Top<panel.BoundingRect.Bottom,$"Change {expected} outside viewport at {row.BoundingRect} in {panel.BoundingRect}");
         }
@@ -43,12 +44,12 @@ public sealed partial class MainPage
         await capture("changes-parallel");
         await Jump("fullMode",1);
         await Jump("nextChange",2);
-        Check(mainDiff.ActiveScroll.Element!.Children[mainDiff.ChangeRows[2]].HasClass("deletedAbove"),"Deletion gap");
+        Check(mainDiff.ActiveScroll.Element!.Children[ElementAt(2)].HasClass("deletedAbove"),"Deletion gap");
         await capture("changes-deletion");
         await Jump("prevChange",1);
         await Jump("prevChange",0);
         await Jump("prevChange",last);
-        Check(mainDiff.ActiveScroll.Element!.Children[mainDiff.ChangeRows[last]].HasClass("deletedBelow"),"End deletion");
+        Check(mainDiff.ActiveScroll.Element!.Children[ElementAt(last)].HasClass("deletedBelow"),"End deletion");
         await Jump("inlineMode",last);
         await Jump("nextChange",0);
         await Jump("prevChange",last);
@@ -56,9 +57,11 @@ public sealed partial class MainPage
         await Jump("nextChange",0);
         await Jump("fullMode",0);
         var scroll=mainDiff.ActiveScroll;
-        int visible=mainDiff.ChangeRows[8];
+        int visible=ElementAt(8);
         var list=scroll.Element!;
-        scroll.JumpTo(0,list.Children[visible].BoundingRect.Top-list.BoundingRect.Top+scroll.OffsetY-20);
+        double y=mainDiff.Layout!.Virtual?mainDiff.Layout.Top[mainDiff.ChangeRows[8]]:
+            list.Children[visible].BoundingRect.Top-list.BoundingRect.Top+scroll.OffsetY;
+        scroll.JumpTo(0,y-20);
         await Task.Delay(200);
         await Jump("nextChange",8);
         await capture("changes-full");

@@ -76,9 +76,9 @@ public sealed partial class MainPage
         {
             await Task.Delay(120,ct);
             if(home||page!="history"||busy!=""||dialog!=null||MenuVisible||singleRequest!=null||
-                cache!=CurrentDetails||selected<0||data!.History[selected].Id!=id||selectedCommits.Count!=0||
+                cache!=CurrentDetails||selected<0||ViewedCommit!=id||selectedCommits.Count!=0||
                 !string.IsNullOrWhiteSpace(historyFilter))return;
-            var rows=data.History;
+            var rows=HistoryRows;
             string? Missing(int offset)
             {
                 int i=selected+offset;

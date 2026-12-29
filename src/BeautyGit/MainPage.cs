@@ -48,6 +48,7 @@ public sealed partial class MainPage : Component
     {
         HostWindow!.Host!.EnableSynchronizationContext();
         Root!.LayoutCompleted+=CheckPanelWidth;
+        Root.Input.PreviewKeyDown+=PreviewShortcuts;
         Root!.LayoutCompleted+=LayoutTabs;
         // The constructor can fail to read settings before notifications can render.
         var startupError=error;
@@ -58,6 +59,7 @@ public sealed partial class MainPage : Component
         }
         else ScanRecentRepositories();
         if(startupError!=null)NotifyError(startupError);
+        _=WatchInactiveTabs(lifetime.Token);
 #if DEBUG
         _=Preview();
 #endif
@@ -65,6 +67,7 @@ public sealed partial class MainPage : Component
     protected override void OnUnmount()
     {
         Root!.LayoutCompleted-=CheckPanelWidth;
+        Root.Input.PreviewKeyDown-=PreviewShortcuts;
         Root!.LayoutCompleted-=LayoutTabs;
         FlushDrafts();
         SaveNavigation();
@@ -119,6 +122,7 @@ public sealed partial class MainPage : Component
     async void Run(string message,Func<Task> action,object? button=null)
     {
         if(busy!="")return;
+        CancelPreview();
         CancelTabNavigation();
         if(dialog!=null&&toasts.Find(t=>t.Retry==(dialog,message)) is {} failure)RemoveToast(failure);
         if(remoteFetch!=null)_=remoteFetch.CancelAsync();
@@ -141,6 +145,7 @@ public sealed partial class MainPage : Component
         Func<Node>? footer=null,Action? returnTo=null)
     {
         CancelTabNavigation();
+        CancelPreview();
         dropdown=Dropdown.None;
         title=heading;dialog=view;dialogFooter=footer;onDismiss=returnTo;
         accept=caption;confirm=apply;canConfirm=enabled;error=null;Invalidate();
@@ -162,6 +167,8 @@ public sealed partial class MainPage : Component
     {
         if(InPreferences)Dismiss();
         RememberTab();
+        CancelPreview();
+        StopSearch();
         CancelTabNavigation();
         StopWorkspaceWatch();
         home=true;selectedGroup=group;ungroupedOnly=other;query="";homeTab=0;
@@ -215,11 +222,27 @@ public sealed partial class MainPage : Component
         long version=active?.Watch.Version??0,metadata=active?.Watch.MetadataVersion??0;
         var fresh=await Task.Run(()=>source.Load(token),token);
         token.ThrowIfCancellationRequested();
+        bool preserve=active!=null&&data?.Branch==fresh.Branch&&data.Head==fresh.Head&&merge==null&&
+            fresh.Rebase==null&&fresh.Pending==null&&!fresh.Changes.Any(c=>c.Conflict)&&!restoringView;
+        if(preserve)
+        {
+            RememberTab();
+            if(tabViews.TryGetValue(source.Root,out var view))view.Content=null;
+        }
         data=fresh;
         if(active!=null&&snapshots.Count>0&&snapshots[0]==active)
-            snapshots[0]=new(source,active.Watch,data,version,metadata);
+            active.AcceptSnapshot(data,version,metadata);
         statusUnavailable=false;
         if(amend&&(data.Head!=amendHead||data.Merging||data.Rebase!=null))ClearAmend();
+        if(preserve)
+        {
+            UpdateSummary(source,data);
+            restoringView=tabRead!=null;
+            await RestoreTab(active!,page,token);
+            token.ThrowIfCancellationRequested();
+            if(InWork&&picked==null)await PreviewChange(token:token);
+            return;
+        }
         ResetHistory();
         ResetStorage(true);
         if(page=="work"&&merge==null)await PreviewChange(token:token);
@@ -319,6 +342,7 @@ public sealed partial class MainPage : Component
     protected override Node Build()
     {
         MeasurePanels();
+        visibleDiff=null;
         var main=Box("frame",Header(),!home&&merge==null?data!.Rebase is {} rebase?RebaseBar(rebase):Bar():null,
             InPreferences?Box("body",!home&&merge==null?RepositorySidebar():null,
                 !home&&merge==null?Splitter(Panel.Branches):null,Box("prefsSurface grow",dialog!())):
@@ -332,7 +356,15 @@ public sealed partial class MainPage : Component
         }
         main.Style=FrameStyle+$"--sidebar-width:{sidebarWidth}px;--projects-width:{projectsWidth}px;";
         BindFolderDrop(main);
-        main.OnPointerDownCapture=CloseOutsideDropdown;
+        main.OnPointerDownCapture=e=>{
+            CloseOutsideDropdown(e);
+            if(e.Button is PointerButtons.X1 or PointerButtons.X2&&dialog==null&&!home&&page=="history")
+            {
+                e.StopPropagation();e.PreventDefault();
+                Travel(e.Button==PointerButtons.X1?-1:1);
+            }
+        };
+        main.OnKeyUpCapture=e=>{if(e.Key=="Control"||!e.HasPrimaryModifier)cycle=null;};
         main.OnClickCapture=e=>{
             branchLookup?.Cancel();
             CloseOutsideDropdown(e);
@@ -366,10 +398,12 @@ public sealed partial class MainPage : Component
                 if(e.Key=="Escape"){folderScan?.Cancel();aiRequest?.Cancel();}
                 e.PreventDefault();e.StopPropagation();
             }
+            else if(e.DefaultPrevented)return;
             else if(dialog==null&&!home&&repo!=null&&TabShortcut(e,repo.Root))return;
             else branchLookup?.Cancel();
         };
         main.OnKeyDown=e=>{
+            if(e.DefaultPrevented)return;
             if(e.Key=="Escape"&&dialog!=null)Dismiss();
             else if(e.Key=="Escape"&&focusDiff)Update(()=>focusDiff=false);
             else if(e.Key=="Escape"&&!home&&page=="history"&&selectedCommits.Count>=2)EndSelection();

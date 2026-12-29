@@ -8,7 +8,8 @@ public static class Runner
 {
     public static async Task<CommandResult> Run(string cwd, string exe, IEnumerable<string> args,
         string? input = null, CancellationToken ct = default, int timeoutSeconds = 90, int maxChars = 8_000_000,
-        bool keepCommitMessage = false,string? rebaseTodoFile=null,string? indexFile=null,bool invariantOutput=false,bool background=false,bool localOnly=false)
+        bool keepCommitMessage = false,string? rebaseTodoFile=null,string? indexFile=null,bool invariantOutput=false,bool background=false,bool localOnly=false,
+        Action<string>? stdoutLine=null)
     {
         var utf8 = new UTF8Encoding(false);
         var info = new ProcessStartInfo(exe) {
@@ -66,7 +67,7 @@ public static class Runner
             try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
             catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
-        var stdout = Read(proc.StandardOutput, maxChars);
+        var stdout = stdoutLine==null?Read(proc.StandardOutput,maxChars):ReadLines(proc.StandardOutput,maxChars,stdoutLine);
         var stderr = Read(proc.StandardError, 64_000);
         try
         {
@@ -85,6 +86,37 @@ public static class Runner
         {
             throw new TimeoutException($"运行 {Path.GetFileName(exe)} 超时");
         }
+    }
+
+    // Bound a single record instead of buffering a repository's entire log.
+    // Drain stdout on a parser error so the child cannot block on a full pipe.
+    static async Task<string> ReadLines(StreamReader stream,int limit,Action<string> accept)
+    {
+        var line=new StringBuilder();
+        var buffer=new char[8192];
+        Exception? failure=null;
+        int count;
+        while((count=await stream.ReadAsync(buffer))>0)
+        {
+            if(failure!=null)continue;
+            try
+            {
+                for(int start=0;start<count;)
+                {
+                    int stop=Array.IndexOf(buffer,'\n',start,count-start);
+                    int length=(stop<0?count:stop)-start;
+                    if(line.Length+length>limit)throw new InvalidOperationException("单条记录超过读取上限。");
+                    line.Append(buffer,start,length);
+                    if(stop<0)break;
+                    accept(line.ToString().TrimEnd('\r'));
+                    line.Clear();start=stop+1;
+                }
+            }
+            catch(Exception ex){failure=ex;}
+        }
+        if(failure!=null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        if(line.Length>0)accept(line.ToString());
+        return "";
     }
 
     private static async Task<string> Read(StreamReader stream, int limit)

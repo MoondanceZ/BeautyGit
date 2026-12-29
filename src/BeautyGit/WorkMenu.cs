@@ -36,7 +36,7 @@ public sealed partial class MainPage
             workSelection=ExtendSelection(group.Select(c=>c.Path).ToArray(),workSelection,file.Path,ref workAnchor,e.Modifiers);
             var focus=workSelection.Contains(file.Path)?file:group.FirstOrDefault(c=>workSelection.Contains(c.Path));
             if(focus==null||file.Conflict){Invalidate();return;}
-            Run("读取差异",()=>PreviewChange(focus,index));
+            ViewChange(focus,index);
         };
         row.OnKeyDown=e=>{
             if(dialog!=null||busy!=""||MenuVisible)return;
@@ -68,23 +68,11 @@ public sealed partial class MainPage
         if(inMenu)CloseBranchMenu();
         run();return true;
     }
-    void StageTarget(FileTarget target)=>Run(target.Staged?"取消暂存":"暂存文件",()=>
-        WithRefresh(()=>repo!.StageFiles(target.Files,target.Staged,lifetime.Token)));
+    void StageTarget(FileTarget target)=>Run(target.Staged?"取消暂存":"暂存文件",async()=>{
+        try{await repo!.StageFiles(target.Files,target.Staged,lifetime.Token);}
+        finally{await RefreshFiles();}
+    });
 
-    async void PreviewMenuTarget(Change file,bool staged)
-    {
-        picked=file;stagedSide=staged;patch="";
-        try
-        {
-            var diff=await repo!.Diff(file,staged);
-            if(ReferenceEquals(picked,file)&&stagedSide==staged)patch=diff;
-        }
-        catch(Exception ex)
-        {
-            if(ReferenceEquals(picked,file)&&stagedSide==staged)patch="无法预览此文件。"+ex.Message;
-        }
-        if(IsMounted)Invalidate();
-    }
     void BuildFileMenu(MenuItems menu,FileTarget target)
     {
         workMenu=target;
@@ -97,14 +85,12 @@ public sealed partial class MainPage
         {
             ClearFileSelection();workSelection.Add(file.Path);workAnchor=file.Path;
             selectionIndex=staged;selectionConflict=conflict;
-            if(!conflict&&(file!=picked||stagedSide!=staged))PreviewMenuTarget(file,staged);
+            if(!conflict&&(file!=picked||stagedSide!=staged))ViewChange(file,staged);
         }
         string Count(string verb)=>single?verb:$"{verb} {files.Length} 个文件";
         if(single)
         {
-            if(!conflict)menu.Add("viewDiff",L.FileCode,"放大查看差异",()=>Run("读取差异",async()=>{
-                await PreviewChange(file,staged);focusDiff=true;
-            }));
+            if(!conflict)menu.Add("viewDiff",L.FileCode,"放大查看差异",()=>ViewChange(file,staged,true));
             if(exists)menu.Add("editFile",L.SquarePen,"用记事本打开",()=>OpenWorkFile(file,false));
             menu.Add("revealFile",L.FolderOpen,"在文件资源管理器中显示",()=>OpenWorkFile(file,true));
             string? tool=conflict?s.Tools.Merge:s.Tools.Diff;

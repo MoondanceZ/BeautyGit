@@ -9,6 +9,16 @@ public sealed partial class MainPage
         public FileVersion? Version;
         public string? Source;
         public PatchView? Patch;
+        public (string Source,PatchView Patch)? Prepared;
+        public DiffRows? Layout;
+        public readonly HashSet<int> Selected=[];
+        public int Anchor=-1;
+        public readonly Ref<Element> Input=new();
+        public bool FindOpen;
+        public string Query="";
+        public int MatchAt;
+        public int? FindJump;
+        public readonly List<CodeMatch> Hits=[];
         public ScrollController Scroll=new(){ScrollAnchoring=false};
         public FullFile? Full;
         public ScrollController ActiveScroll=>Full?.Scroll??Scroll;
@@ -54,63 +64,29 @@ public sealed partial class MainPage
         return line;
     }
 
-    static Node CodeCell(DiffLine? line,bool? right,SourceHighlighter syntax)
-    {
-        string style=line?.Kind switch{'+'=>" plusCell",'-'=>" minusCell",'\\'=>" noteCell",_=>line==null?" blankCell":""};
-        Node Number(int? n)=>T(n?.ToString()??"","lineNo");
-        return Box("codeCell"+style+(right==false?" leftCell":""),
-            right!=true?Number(line?.Before):null,right!=false?Number(line?.After):null,
-            T(line?.Kind switch{'-'=>"−",'+'=>"+",_=>""},"sign"),
-            line==null?null:line.Kind=='\\'?T(line.Text,"sourceLine"):SourceLine(line.Text,syntax));
-    }
-
-    Node FullFileBody(DiffState state,FullFile full)
-    {
-        if(full.Message!=null)return Box("empty",Icon(L.File,28),T(full.Message,"muted"));
-        var body=Box("column grow scroll codeScroll fullFileBody");
-        body.Key="fullFile";
-        body.ScrollController=full.Scroll;
-        int count=Math.Min(full.Limit,full.Lines.Length);
-        bool deleted=state.Version!.Deleted;
-        var syntax=new SourceHighlighter(state.Version.Path);
-        foreach(var change in state.Patch!.Changes)
-        {
-            int row=FileRow(change,deleted,full.Lines.Length);
-            if(row>=count)break;
-            state.ChangeRows.Add(row);
-        }
-        var target=state.Current<0?default:state.Patch.Changes[state.Current];
-        int first=state.Current<0?-1:state.ChangeRows[state.Current];
-        int length=deleted?target.Deleted:target.Added;
-        for(int i=0;i<count;i++)
-        {
-            bool active=first>=0&&i>=first&&i<first+Math.Max(1,length);
-            string style=!active?"":length==0?(target.After>full.Lines.Length?" deletedBelow":" deletedAbove"):
-                deleted?" minusCell":" selectedFileLine";
-            body.Children.Add(Box("codePair"+(active?" currentChange":"")+style,
-                Box("codeCell fileLine",T((i+1).ToString(),"lineNo"),SourceLine(full.Lines[i],syntax))));
-        }
-        if(full.Lines.Length>full.Limit)GrowAtEnd(body,()=>full.Limit+=400);
-        return body;
-    }
-
     Node DiffView(FileVersion version,string source,Change? file=null,DiffState? state=null)
     {
         state??=mainDiff;
+        visibleDiff=state;
         string path=version.Path;
         var collapsedHunks=state.Collapsed;
         if(state.Repository!=repo||state.Version!=version||state.Source!=source||state.Patch==null)
         {
             state.Repository=repo;state.Version=version;state.Full=null;state.Current=-1;state.JumpPending=false;
             state.Scroll=new(){ScrollAnchoring=false};
-            state.Patch=PatchView.Parse(source);state.Source=source;
+            state.Patch=state.Prepared is {} ready&&ready.Source==source?ready.Patch:PatchView.Parse(source);
+            state.Prepared=null;state.Source=source;
+            state.Layout=null;state.Selected.Clear();state.Anchor=-1;
+            state.FindOpen=false;state.Hits.Clear();state.FindJump=null;state.Query="";
             collapsedHunks.Clear();state.Limit=400;
         }
         var diff=state.Patch;
         var full=state.Full;
         state.ChangeRows.Clear();
         void ShowDiff(bool side)=>Update(()=>{
+            CancelPreview();
             bool switched=sideBySide!=side;
+            if(switched||state.Full!=null){state.FindOpen=false;state.Hits.Clear();state.FindJump=null;}
             sideBySide=side;
             var previous=state.Full;
             state.Full=null;
@@ -124,8 +100,8 @@ public sealed partial class MainPage
             if(state.Full!=null){ShowDiff(sideBySide);return;}
             var repository=repo!;
             var offset=state.Scroll.OffsetY;
-            Run("读取完整文件",async()=>{
-                var result=await repository.ReadFile(version,lifetime.Token);
+            ReadView((source,ct)=>source.ReadFile(version,ct),result=>{
+                state.FindOpen=false;state.Hits.Clear();state.FindJump=null;
                 if(repo!=repository||!ReferenceEquals(state.Patch,diff))return;
                 state.Full=new(result,offset);
                 if(state.Current>=0&&result.Message==null)RevealChange(state,state.Current);
@@ -147,60 +123,15 @@ public sealed partial class MainPage
             Box("modes",Hint(read.AriaLabel,read),Toggle(false),Toggle(true)),
             file!=null?Tool(focusDiff?L.Minimize2:L.Maximize2,focusDiff?"退出专注模式":"放大差异",()=>Update(()=>focusDiff=!focusDiff),"zoomDiff"):
                 CopyButton(path,"复制文件路径"));
-        if(full!=null)return Box("column grow",head,FullFileBody(state,full));
-        if(diff.Hunks.Length==0)
+        if(full==null&&diff.Hunks.Length==0)
         {
             bool binary=source.Contains("Binary files")||source.StartsWith("二进制");
             return Box("column grow",head,binary||source.Length==0?
                 Box("empty",Icon(L.File,28),T(binary?"二进制文件，无法显示文本差异":
                     prefs.IgnoreCrAtEol?"忽略 CRLF 与 LF 后没有文本差异":"文件没有文本差异","muted")):Document(source,false,path));
         }
-        bool partial=file!=null&&diff.SupportsPartial&&(stagedSide?file.Index:file.Tree)=='M';
-        var body=Box("column grow scroll codeScroll");
-        body.ScrollController=state.Scroll;
-        body.Key=path+"|"+stagedSide;
-        void Row(int changeIndex,Node left,Node? right=null)
-        {
-            if(changeIndex==state.ChangeRows.Count)state.ChangeRows.Add(body.Children.Count);
-            bool active=changeIndex>=0&&changeIndex==state.Current;
-            body.Children.Add(Box(active?"codePair currentChange":"codePair",left,right));
-        }
-        int remaining=state.Limit;
-        for(int i=0;i<diff.Hunks.Length&&remaining>0;i++)
-        {
-            int n=i;
-            var hunk=diff.Hunks[i];
-            bool folded=collapsedHunks.Contains(i);
-            body.Children.Add(Box("chunkHead",
-                Hit("line grow foldChunk",()=>Update(()=>{if(!collapsedHunks.Add(n))collapsedHunks.Remove(n);}),
-                    Icon(folded?L.ChevronRight:L.ChevronDown,13),T(hunk.Label,"mono grow")),
-                partial?Btn(stagedSide?"取消暂存此块":"暂存此块",()=>StageChunk(file!,n),stagedSide?L.Minus:L.Plus,"flat accent stageChunk"):null));
-            if(folded)
-            {
-                while(state.ChangeRows.Count<diff.Changes.Length&&diff.Changes[state.ChangeRows.Count].Hunk==i)
-                    state.ChangeRows.Add(body.Children.Count-1);
-                continue;
-            }
-            // A deleted comment or tag must not affect the new file. Hunks can omit arbitrary lines.
-            var before=new SourceHighlighter(path);
-            var after=new SourceHighlighter(path);
-            if(sideBySide)
-            {
-                foreach(var pair in hunk.SideBySide())
-                {
-                    if(remaining--<=0)break;
-                    Row((pair.Left??pair.Right)!.ChangeIndex,CodeCell(pair.Left,false,before),CodeCell(pair.Right,true,after));
-                }
-            }
-            else foreach(var line in hunk.Lines)
-            {
-                if(remaining--<=0)break;
-                if(line.Kind==' ')before.Highlight(line.Text);
-                Row(line.ChangeIndex,CodeCell(line,null,line.Kind=='-'?before:after));
-            }
-            if(remaining<=0&&(remaining<0||i+1<diff.Hunks.Length))
-                GrowAtEnd(body,()=>state.Limit+=400);
-        }
-        return Box("column grow",head,body);
+        return Box("column grow",head,state.FindOpen?FindBar(state):null,
+            full==null&&file!=null&&state.Selected.Count>0?LineActions(state,file):null,
+            CodeBody(state,file));
     }
 }

@@ -262,3 +262,14 @@
 .dangerItem:hover,.dangerItem.keyboardChoice {background-color:#fff0f1;color:#b62c3f}
 .dangerItem:hover svg {color:#b62c3f}
 .branchAction.unavailable,.branchAction.unavailable:hover,.branchAction.unavailable svg {color:#a9b1bc;background-color:transparent;cursor:default}
+
+.tabDirty {width:6px;height:6px;min-width:6px;border-radius:3px;background-color:var(--accent)}
+.tabDirty.tabConflict {background-color:#d73b47}
+.quickList {height:264px;gap:2px}
+.quickItem {height:50px;padding:3px 10px;border-radius:6px}
+.quickItem:hover {background-color:#f4f6f9}
+.quickItem.quickActive {background-color:var(--tint);color:var(--green)}
+.linkedRow {padding:10px 2px;gap:6px;border-bottom:1px solid var(--line)}
+.linkedRow .btn {height:29px;font-size:var(--ui-small)}
+.linkedEmpty {height:126px;gap:10px}
+.linkedRow .removeTree:hover {color:#b43844;background-color:#fff0f1}

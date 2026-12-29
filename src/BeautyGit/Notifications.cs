@@ -9,6 +9,9 @@ public sealed partial class MainPage
         public readonly ToastKind Kind=kind;
         public readonly string Message=message;
         public readonly string? Details=details;
+        public string? Repository;
+        public readonly Ref<Element> Element=new();
+        public double Shift;
         public (Func<Node> Dialog,string Action)? Retry;
         public int Remaining;
         public long Started;
@@ -16,24 +19,26 @@ public sealed partial class MainPage
         public bool Fading;
     }
     readonly List<Toast> toasts=[];
-    Toast? toast=>toasts.LastOrDefault();
+    Toast? latestToast;
+    Toast? toast=>latestToast!=null&&toasts.Contains(latestToast)?latestToast:toasts.LastOrDefault();
 
-    void NotifyError(string message)
+    void NotifyError(string message,string? path=null)
     {
         string caption=message.Contains("index.lock",StringComparison.OrdinalIgnoreCase)
             ?"Git 无法锁定暂存区，请稍后重试。":message.Trim().Split(['\r','\n'],2)[0];
         caption=caption.Length==0?"操作失败，请检查命令日志。":Shorten(caption,80);
-        Notify(ToastKind.Error,caption,caption==message?null:message);
+        Notify(ToastKind.Error,caption,caption==message?null:message,path);
     }
 
-    void Notify(ToastKind kind,string message,string? details=null)
+    void Notify(ToastKind kind,string message,string? details=null,string? path=null)
     {
         if(!IsMounted)return;
+        path??=!home&&tabs.Count>1?repo?.Root:null;
         (Func<Node>,string)? retry=kind==ToastKind.Error&&dialog!=null&&busy!=""?(dialog,busy):null;
         int duration=kind switch{
             ToastKind.Success=>2400,ToastKind.Info=>3000,ToastKind.Warning=>4200,_=>5000};
         // A repeated action refreshes its last message without disturbing a hover or a queued item.
-        if(toast is {} last&&last.Kind==kind&&last.Message==message&&last.Details==details&&last.Retry==retry)
+        if(toast is {} last&&last.Kind==kind&&last.Message==message&&last.Details==details&&last.Retry==retry&&last.Repository==path)
         {
             bool running=last.Timer!=null;
             PauseToast(last);
@@ -41,7 +46,27 @@ public sealed partial class MainPage
             if(running)_=ExpireToast(last);
             return;
         }
-        var item=new Toast(kind,message,details){Remaining=duration,Retry=retry};
+        var item=latestToast=new Toast(kind,message,details){Remaining=duration,Retry=retry,Repository=path};
+        if(kind==ToastKind.Error&&toasts.Count>=VisibleToastLimit)
+        {
+            // Never evict a hovered message. Pause and requeue a low-priority one.
+            int index=toasts.FindLastIndex(VisibleToastLimit-1,VisibleToastLimit,
+                t=>t.Timer!=null&&t.Kind is ToastKind.Success or ToastKind.Info);
+            if(index>=0)
+            {
+                var displaced=toasts[index];
+                PauseToast(displaced);
+                toasts[index]=item;
+                toasts.Insert(VisibleToastLimit,displaced);
+                _=ExpireToast(item);
+                Invalidate();
+                return;
+            }
+            int waiting=VisibleToastLimit;
+            while(waiting<toasts.Count&&toasts[waiting].Kind==ToastKind.Error)waiting++;
+            toasts.Insert(waiting,item);
+            return;
+        }
         toasts.Add(item);
         if(toasts.Count>VisibleToastLimit)return;
         _=ExpireToast(item);
@@ -52,13 +77,33 @@ public sealed partial class MainPage
     {
         int index=toasts.IndexOf(item);
         if(index<0)return;
+        double distance=(item.Element.Current?.BoundingRect.Height??0)+8+item.Shift;
         item.Timer?.Cancel();
         item.Timer=null;
         toasts.RemoveAt(index);
+        if(latestToast==item)latestToast=null;
         // Only visible messages consume their display time.
         if(index>=VisibleToastLimit)return;
+        if(index<Math.Min(toasts.Count,VisibleToastLimit-1)&&distance>8)
+            _=SlideToast(toasts[index],distance);
         if(toasts.Count>=VisibleToastLimit)_=ExpireToast(toasts[VisibleToastLimit-1]);
         Invalidate();
+    }
+
+    async Task SlideToast(Toast next,double distance)
+    {
+        long start=Environment.TickCount64;
+        double previous=distance;
+        next.Shift+=distance;
+        while(previous>0)
+        {
+            await Task.Delay(16);
+            if(!IsMounted||!toasts.Contains(next))return;
+            double current=distance*Math.Pow(Math.Max(0,1-(Environment.TickCount64-start)/155.0),3);
+            next.Shift=Math.Max(0,next.Shift+current-previous);
+            previous=current;
+            Invalidate();
+        }
     }
 
     void PauseToast(Toast item)
@@ -103,7 +148,8 @@ public sealed partial class MainPage
             node.OnPointerEnter=_=>PauseToast(item);
             node.OnPointerLeave=e=>_=ExpireToast(item);
         }
-        Node message=T(item.Message,"medium toastText wrap");
+        string prefix=item.Repository is {} path?projects.DisplayName(path)+" · ":"";
+        Node message=T(prefix+item.Message,"medium toastText wrap");
         if(item.Details is {} details)
         {
             var content=T(details,"toastDetails");
@@ -114,6 +160,16 @@ public sealed partial class MainPage
         }
         var view=Box("line toast toast"+item.Kind+(item.Fading?" fading":""),message,close);
         view.Key=item;
+        view.Ref=item.Element;
+        if(item.Shift>.1)view.Style=FormattableString.Invariant($"margin-top:{item.Shift:F2}px");
+        if(item.Kind==ToastKind.Error)view.OnPointerDownCapture=e=>{
+            if(e.Button!=PointerButtons.Right)return;
+            e.PreventDefault();e.StopPropagation();
+#if DEBUG
+            if(testErrorCopy!=null){testErrorCopy(item.Details??item.Message);return;}
+#endif
+            _=CopyToClipboard(item.Details??item.Message,"已复制完整错误信息");
+        };
         PauseOnHover(view);
         view.Role=item.Kind is ToastKind.Error or ToastKind.Warning?Role.Alert:Role.Status;
         view.AriaLabel=item.Message;

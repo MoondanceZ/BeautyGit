@@ -53,6 +53,13 @@ public sealed class SourceHighlighter
     string? fence;
     SourceHighlighter? fencedCode;
 
+    public SourceHighlighter Copy()
+    {
+        var copy=(SourceHighlighter)MemberwiseClone();
+        copy.fencedCode=fencedCode?.Copy();
+        return copy;
+    }
+
     public SourceHighlighter(string path)
     {
         var name=Path.GetFileName(path).ToLowerInvariant();

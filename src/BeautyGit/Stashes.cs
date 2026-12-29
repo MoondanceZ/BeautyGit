@@ -129,7 +129,7 @@ public sealed partial class MainPage
                 }),"stashSearch"),
                 s.Changes.Length==0?null:Btn("新建储藏",()=>StashDialog(),L.Plus,"outline newStash")),
             entries.Length==0?Box("empty",Icon(L.Archive,28),T(s.Stashes.Length==0?"暂无储藏":"没有匹配的储藏","medium"),
-                s.Stashes.Length==0?Btn("查看工作区",()=>Run("读取工作区",async()=>{page="work";await PreviewChange();}),L.FileCode):null):
+                s.Stashes.Length==0?Btn("查看工作区",OpenWorkView,L.FileCode):null):
             top,
             entry==null||stashBrowser==null?null:Box("column grow stashDetail",
                 Box("line storageActions",T(entry.Reference,"mono strong"),

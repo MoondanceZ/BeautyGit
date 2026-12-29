@@ -50,14 +50,14 @@ public sealed partial class Repository
         return await Open(dir);
     }
 
-    internal async Task<CommandResult> Run(string[] args, string? stdin = null, CancellationToken ct = default,string? todo=null,string? indexFile=null,bool literalPaths=true,bool log=true,bool background=false)
+    internal async Task<CommandResult> Run(string[] args, string? stdin = null, CancellationToken ct = default,string? todo=null,string? indexFile=null,bool literalPaths=true,bool log=true,bool background=false,Action<string>? stdoutLine=null)
     {
         string[] paths=literalPaths?["--literal-pathspecs"]:[];
         long started=Stopwatch.GetTimestamp();
         var r = await Runner.Run(Root, GitInstallation.Executable, ["--no-pager",..paths,"-c","core.quotepath=false","-c","color.ui=false",..args],stdin,ct,300,
             keepCommitMessage:args is ["rebase","--continue"] or ["rebase","--skip"]||todo!=null,rebaseTodoFile:todo,indexFile:indexFile,
             invariantOutput:args is ["push","--porcelain",..],background:preload||background,
-            localOnly:preload||background&&args[0]=="show");
+            localOnly:preload||background&&args[0] is "show" or "log",stdoutLine:stdoutLine);
         if(log&&(CommandLogged!=null||Record!=null))
         {
             var elapsed=Stopwatch.GetElapsedTime(started);
@@ -92,7 +92,7 @@ public sealed partial class Repository
     public async Task<Snapshot> Load(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var status = ReadBranchStatus(ct);
+        var status = ReadWorkspace(ct,lightweight:false);
         var remote = Run(["remote"],ct:ct);
         var refs = Run(["for-each-ref","--format=%(refname)%09%(symref)%09%(objectname)%09%(upstream)%09%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream:trackshort)%09%(worktreepath)","refs/heads","refs/tags","refs/remotes"],ct:ct);
         var stashes = ReadStashes(ct);
@@ -122,7 +122,7 @@ public sealed partial class Repository
             state.Changes,[..locals.Keys],remotes,[..tags],await stashes,await history,
             File.Exists(Path.Combine(gitDirectory,"MERGE_HEAD")),effective.UserName??"",effective.Email??"",rebase){
                 LocalConfig=localConfig,InheritedConfig=inherited,EffectiveConfig=effective,
-                Tools=tools,LocalRefs=locals,RemoteTrees=RemoteTree.Build(remotes,remoteRefs),Pending=ReadPendingCommit()};
+                StagedVersion=state.StagedVersion,Tools=tools,LocalRefs=locals,RemoteTrees=RemoteTree.Build(remotes,remoteRefs),Pending=ReadPendingCommit()};
     }
 
     public static Change[] ParseStatus(string raw)
@@ -139,18 +139,20 @@ public sealed partial class Repository
     }
 
     public const int HistoryPageSize=75;
+    static readonly string[] HistoryArgs=["log","--exclude=refs/stash","--all","--date-order","--decorate=full",
+        "--decorate-refs-exclude=refs/remotes/*/HEAD","--no-show-signature","--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%D%x00%s"];
+    static Revision ReadRevision(string[] fields,int i)=>new(fields[i],fields[i+1].Split(' ',StringSplitOptions.RemoveEmptyEntries),
+        fields[i+2],fields[i+3],DateTimeOffset.FromUnixTimeSeconds(long.Parse(fields[i+4],CultureInfo.InvariantCulture)).ToLocalTime(),fields[i+5],fields[i+6]);
     public async Task<Revision[]> History(int skip=0, string? path=null, string? query=null,int count=HistoryPageSize,CancellationToken ct=default)
     {
-        List<string> args=["log","--exclude=refs/stash","--all","--date-order","--decorate=full","--decorate-refs-exclude=refs/remotes/*/HEAD",
-            "-z","-n",count.ToString(),$"--skip={skip}","--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%D%x00%s"];
+        List<string> args=[..HistoryArgs,"-z","-n",count.ToString(),$"--skip={skip}"];
         if (!string.IsNullOrEmpty(query)) args.AddRange(["--fixed-strings","-i","--grep="+query]);
         if (path!=null) args.AddRange(["--follow","--",path]);
         var fields=(await Run([..args],ct:ct)).Require().Split('\0');
         List<Revision> log=[];
         for(int i=0;i+6<fields.Length;i+=7)
         {
-            log.Add(new(fields[i],fields[i+1].Split(' ',StringSplitOptions.RemoveEmptyEntries),
-                fields[i+2],fields[i+3],DateTimeOffset.FromUnixTimeSeconds(long.Parse(fields[i+4],CultureInfo.InvariantCulture)).ToLocalTime(),fields[i+5],fields[i+6]));
+            log.Add(ReadRevision(fields,i));
         }
         return log.ToArray();
     }
@@ -222,21 +224,22 @@ public sealed partial class Repository
         }
         return result;
     }
-    public async Task<string> Patch(string hash,FileDelta? file=null)
+    public async Task<string> Patch(string hash,FileDelta? file=null,CancellationToken ct=default)
     {
         List<string> args=["show","--no-ext-diff","--no-textconv","--no-show-signature","--format=","--diff-merges=first-parent","-M",hash,"--"];
         if(file!=null)args.InsertRange(1,PreviewFlags);
         if(file?.Previous!=null)args.Add(file.Previous);
         if(file!=null)args.Add(file.Path);
-        return await Git([..args]);
+        return (await Run([..args],ct:ct)).Require();
     }
     public Task<string> TagInfo(string tag)=>Git("show","-s","--no-show-signature","--format=%h  %an  %as%n%s","refs/tags/"+tag,"--");
-    public async Task<string> PreviewFile(string hash,string file)
+    public async Task<string> PreviewFile(string hash,string file,CancellationToken ct=default)
     {
-        var preview=await ReadFile(new(file,hash));
+        var preview=await ReadFile(new(file,hash),ct);
         return preview.Message??preview.Text;
     }
-    public async Task<string[]> Files(string hash) => (await Git("ls-tree","-r","--name-only","-z",hash)).Split('\0',StringSplitOptions.RemoveEmptyEntries);
+    public async Task<string[]> Files(string hash,CancellationToken ct=default) =>
+        (await Run(["ls-tree","-r","--name-only","-z",hash],ct:ct)).Require().Split('\0',StringSplitOptions.RemoveEmptyEntries);
     public Task<string> FileAt(string hash,string file) => Git("cat-file","blob",hash+":"+file);
     public Task<string> Blame(string file) => Git("blame","--date=short","--",file);
     public Task<string> Compare(string name) => Git(["diff",..PreviewFlags,"--no-ext-diff","--no-textconv","HEAD","refs/heads/"+name,"--"]);

@@ -99,6 +99,7 @@ public sealed partial class MainPage
         PrepareGraph(s.History);
         Node Nav(string label,string id,SvgDocument icon,int n=0)=>Hit("nav"+(!InPreferences&&page==id?" navHere":""),()=>Update(()=>{
             if(InPreferences)Dismiss();
+            CancelPreview();
             if(id=="history"){ShowHistory();return;}
             StopWarmup();
             page=id;
@@ -109,10 +110,6 @@ public sealed partial class MainPage
         Node HeaderRow(string label,SvgDocument icon,bool expanded,Action click,Node? action=null,int count=0)=>
             Box("line navGroup",Hit("line grow",click,Icon(expanded?L.ChevronDown:L.ChevronRight,13,"muted"),Icon(icon,15),
                 T(label,"medium groupLabel"),count>0?T($"({count})","tiny muted groupCount"):null),action);
-        void ReadInfo(string op,string title)=>Run("读取"+title,async()=>{
-            var result=await repo!.Execute(op,ct:lifetime.Token);
-            Show(title,()=>Document(result.Length==0?"暂无"+title:result,false));
-        });
         bool filtering=FilteringRefs;
         bool Expanded(string id,bool original)=>filtering?!searchFolders.Contains("/group/"+id):original;
         void Toggle(string id,Action normal)=>Update(()=>{
@@ -148,8 +145,8 @@ public sealed partial class MainPage
                 Tool(L.Plus,"新建标签",()=>GitInput("创建标签","tag","标签名称")),tags.Length),
             tagsOpen&&tags.Length>0?ListBox("stack",tags.Take(tagLimit).Select(Tag)):
                 tagsOpen&&!filtering?T("暂无标签","tiny muted navHint"):null,
-            filtering?null:HeaderRow("子模块",L.Package,false,()=>ReadInfo("modules","子模块")),
-            filtering?null:HeaderRow("工作树",L.Share2,false,()=>ReadInfo("worktrees","工作树")));
+            filtering?null:HeaderRow("子模块",L.Package,false,()=>LinkedList(true)),
+            filtering?null:HeaderRow("工作树",L.Share2,false,()=>LinkedList(false)));
         if(tagsOpen&&tags.Length>tagLimit)GrowAtEnd(tree,()=>tagLimit+=60);
         TrackPanel("refs",tree);
         var search=Search("查找分支或标签",refQuery,v=>Update(()=>FilterRefs(v)),"refQuery");

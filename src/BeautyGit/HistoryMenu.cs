@@ -67,7 +67,7 @@ public sealed partial class MainPage
                 local.TracksRemote&&s.RemoteByName(local.TrackingName) is {} tracked&&tracked.Tip!=revision.Id&&
                 await repo!.IsAncestor(tracked.Tip,revision.Id,request.Token))upstream=tracked;
             if(request.IsCancellationRequested||data!=s||home||page!="history"||dialog!=null)return;
-            int index=Array.FindIndex(s.History,r=>r.Id==revision.Id);
+            int index=Array.FindIndex(HistoryRows,r=>r.Id==revision.Id);
             if(index<0)return;
             StartMenu(point);
             commitMenu=new(revision,s.Branch,s.Head);

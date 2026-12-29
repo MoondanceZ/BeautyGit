@@ -5,6 +5,7 @@ public sealed record Snapshot(string Branch, string? Head, string? Upstream, int
     StashEntry[] Stashes, Revision[] History, bool Merging, string UserName, string Email,RebaseState? Rebase=null)
 {
     public FileTools Tools {get;init;}=new(false,null,null);
+    public string StagedVersion {get;init;}="";
     public PendingCommit? Pending {get;init;}
     public GitSettings LocalConfig {get;init;}=new();
     public GitSettings InheritedConfig {get;init;}=new();

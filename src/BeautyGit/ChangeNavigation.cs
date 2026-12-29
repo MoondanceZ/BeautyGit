@@ -29,6 +29,17 @@ public sealed partial class MainPage
         // After manual scrolling, resume at the viewport instead of a previous off-screen selection.
         if(!state.JumpPending&&state.ActiveScroll.Element is {} panel)
         {
+            if(state.Layout is {Virtual:true} layout)
+            {
+                double top=state.ActiveScroll.OffsetY,bottom=top+panel.BoundingRect.Height;
+                if(current<0||current>=rows.Count||layout.Top[rows[current]+1]<=top||layout.Top[rows[current]]>=bottom)
+                {
+                    int at=rows.FindIndex(i=>layout.Top[i+1]>top);
+                    if(at<0)at=0;
+                    return next?at:(at+count-1)%count;
+                }
+                return next?(current+1)%count:(current+count-1)%count;
+            }
             var view=panel.BoundingRect;
             bool Visible(int row)
             {
@@ -60,7 +71,7 @@ public sealed partial class MainPage
         }
         else
         {
-            state.Collapsed.Remove(target.Hunk);
+            if(state.Collapsed.Remove(target.Hunk))state.Layout=null;
             // An inline row count also bounds the shorter parallel layout.
             int row=target.LineIndex;
             for(int i=0;i<target.Hunk;i++)
@@ -74,9 +85,11 @@ public sealed partial class MainPage
             if(state.Current!=index)return;
             state.JumpPending=false;
             if(!IsMounted||scroll!=state.ActiveScroll||scroll.Element is not {} panel||
-                index>=state.ChangeRows.Count||state.ChangeRows[index]>=panel.Children.Count)return;
+                index>=state.ChangeRows.Count||state.Layout==null)return;
+            int visual=state.Layout.ElementIndex(state.ChangeRows[index]);
+            if(visual<0||visual>=panel.Children.Count)return;
             // Use the measured position: wrapped source lines and hunk headers vary in height.
-            var targetRow=panel.Children[state.ChangeRows[index]].BoundingRect;
+            var targetRow=panel.Children[visual].BoundingRect;
             var view=panel.BoundingRect;
             double y=scroll.OffsetY+targetRow.Top-view.Top-Math.Min(66,view.Height/4);
             scroll.JumpTo(0,Math.Clamp(y,0,Math.Max(0,scroll.MaxOffset.Y)));
