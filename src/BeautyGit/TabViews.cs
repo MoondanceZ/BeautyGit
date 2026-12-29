@@ -249,6 +249,11 @@ public sealed partial class MainPage
         }
         var row=rows[selected];
         if(top<0&&visible.BinarySearch(selected)>=0)centerCommit=row.Id;
+        if(row.Id==view.Selected)
+        {
+            (treeDir,treeQuery,treeLimit)=view.Tree;
+            if(view.Detail.Tab==0)detailPath=view.Detail.Path;
+        }
         if(row.Id!=view.Selected||cache?.Detail==null&&view.Detail.Tab==0)
         {
             ReadSingle(row.Id);
@@ -267,14 +272,17 @@ public sealed partial class MainPage
             if(preview.Length==0&&!prefs.IgnoreCrAtEol)preview="仅文件属性发生变化";
             detailPath=path;detailTab=1;
         }
+        else if(view.Detail.Tab==1)
+        {
+            detailPath=view.Detail.Path;detailTab=1;
+        }
         else if(view.Detail.Tab==2)
         {
             var paths=cache?.Paths??await repo!.Files(row.Id);
             token.ThrowIfCancellationRequested();
             treePaths=paths;
-            (treeDir,treeQuery,treeLimit)=view.Tree;
             detailPath=view.Detail.Path;
-            var text=cache?.Preview??(detailPath!=null?await repo!.PreviewFile(row.Id,detailPath):"");
+            var text=cache?.Preview??(detailPath!=null&&paths.Contains(detailPath)?await repo!.PreviewFile(row.Id,detailPath):"");
             token.ThrowIfCancellationRequested();
             preview=text;
             detailTab=2;

@@ -76,17 +76,53 @@ public sealed partial class MainPage
             Tool(L.X,"关闭查找",()=>CloseFind(state),"closeFind"));
     }
 
-    static Text MarkedLine(DiffState state,string source,SourceHighlighter syntax,int row,int side)
+    static readonly Color AddedEdit=Color.Parse("#a7ead0"),RemovedEdit=Color.Parse("#ffc2cc");
+    static readonly Color FindHit=Color.Parse("#ffe79b"),FindCurrent=Color.Parse("#ffb761"),FindInk=Color.Parse("#342412");
+
+    static Text MarkedLine(DiffState state,string source,SourceHighlighter syntax,int row,int side,DiffLine? line=null)
     {
-        var text=SourceLine(source,syntax);
-        if(!state.FindOpen||state.Hits.Count==0)return text;
-        var value=source.Replace("\t","    ");
+        var edits=line is {Number:>=0}?state.Layout!.Replacements.GetValueOrDefault(line.Number)?.Edits:null;
+        bool find=state.FindOpen&&state.Hits.Count>0&&state.Query.Length>0;
+        if(!find&&edits is not {Length:>0})return SourceLine(source,syntax);
+
+        string value=source.Replace("\t","    ");
+        var text=T(value.Length==0?" ":value,"sourceLine");
+        var tokens=syntax.Highlight(value);
         var marks=new List<TextHighlightSpan>();
-        var current=state.Hits[state.MatchAt];
-        for(int at=0;(at=value.IndexOf(state.Query,at,StringComparison.OrdinalIgnoreCase))>=0;at+=state.Query.Length)
+        bool deletion=line?.Kind=='-';
+        int token=0,edit=0,pos=0;
+        int Hit(int from)=>find?value.IndexOf(state.Query,from,StringComparison.OrdinalIgnoreCase):-1;
+        int hit=Hit(0);
+        // The renderer accepts non-overlapping spans. Search wins only inside a match.
+        while(pos<value.Length)
         {
-            bool focus=current.Row==row&&current.Offset==at&&current.Side==side;
-            marks.Add(new(at,at+state.Query.Length,Color.Parse(focus?"#ffb761":"#ffe79b"),Color.Parse("#342412")));
+            if(hit==pos)
+            {
+                int end=pos+state.Query.Length;
+                bool current=state.Hits[state.MatchAt]==new CodeMatch(row,side,pos);
+                marks.Add(new(pos,end,current?FindCurrent:FindHit,FindInk));
+                pos=end;hit=Hit(pos);continue;
+            }
+            int next=hit<0?value.Length:hit;
+            Color? ink=null,background=null;
+            while(token<tokens.Count&&tokens[token].End<=pos)token++;
+            if(token<tokens.Count)
+            {
+                var t=tokens[token];
+                if(t.Start<=pos)ink=TokenColors[t.Kind];
+                next=Math.Min(next,t.Start>pos?t.Start:t.End);
+            }
+            while(edits!=null&&edit<edits.Length)
+            {
+                var e=edits[edit];
+                int a=deletion?e.OldStart:e.NewStart,b=deletion?e.OldEnd:e.NewEnd;
+                if(b<=pos||a==b){edit++;continue;}
+                if(a<=pos)background=deletion?RemovedEdit:AddedEdit;
+                next=Math.Min(next,a>pos?a:b);
+                break;
+            }
+            if(ink!=null||background!=null)marks.Add(new(pos,next,background,ink));
+            pos=next;
         }
         if(marks.Count>0)text.HighlightSpans=marks;
         return text;
@@ -121,10 +157,11 @@ public sealed partial class MainPage
             return item;
         }
         Node Number(int? value)=>Gutter(value?.ToString()??"","lineNo");
-        string sign=selected?"✓":line?.Kind switch{'-'=>"−",'+'=>"+",_=>""};
+        string sign=line?.Kind switch{'-'=>"−",'+'=>"+",_=>""};
         var cell=Box("codeCell"+style+(right==false?" leftCell":"")+(selected?" pickedLine":""),
+            selected?Gutter("✓","lineCheck"):null,
             right!=true?Number(line?.Before):null,right!=false?Number(line?.After):null,Gutter(sign,"sign"),
-            line==null?null:line.Kind=='\\'?T(line.Text,"sourceLine"):MarkedLine(state,line.Text,syntax,row,right==true?1:0));
+            line==null?null:line.Kind=='\\'?T(line.Text,"sourceLine"):MarkedLine(state,line.Text,syntax,row,right==true?1:0,line));
         return cell;
     }
 

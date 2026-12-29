@@ -24,6 +24,7 @@ public sealed partial class MainPage
         bool pair=selectedCommits.Count>0;
         if(pair)ClearInspector();
         selected=id==null?-1:Array.FindIndex(data!.History,r=>r.Id==id);
+        focusHistory=false;
         historyFilter=text;page="history";
         restoreHistoryY=0;
         if(pair&&selected>=0)ReadSingle(id!);

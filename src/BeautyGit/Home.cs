@@ -47,10 +47,18 @@ public sealed partial class MainPage
                     string branch=active?data!.Branch:item?.Branch??"…";
                     var repoName=projects.DisplayName(p);
                     var changes=count>0?T(count.ToString(),"count changeCount"):null;
-                    var row=Hit("repoRow"+(active?" chosen":""),()=>SelectTab(p),
-                        BadgeIcon(p,17),Hint(repoName,T(repoName,"repoName")),changes,Gap(),
-                        Icon(Graphic("branch"),12,"muted"),Hint(branch,T(branch,"branchText")));
-                    var tree=Box("twig",Box("elbow"),p!=shown.Last()?Box("stem"):null,row);
+                    int content=projectsWidth-(NarrowWindow?66:78);
+                    int size=prefs.Fonts.UiSize;
+                    bool stack=LabelWidth(repoName,size-1,500)+LabelWidth(branch,Math.Max(11,size-2),400)
+                        +52+(count>0?34:0)>content;
+                    var label=Hint(repoName,T(repoName,"repoName"));
+                    var reference=Hint(branch,T(stack?FitLabel(branch,content-45,Math.Max(11,size-2),path:true):branch,"branchText"));
+                    var row=Hit("repoRow"+(active?" chosen":""),()=>SelectTab(p),BadgeIcon(p,17),
+                        stack?Box("column grow",Box("line",label,changes),
+                            Box("line repoBranch",Icon(Graphic("branch"),12,"muted"),reference)):label,
+                        stack?null:changes,stack?null:Gap(),stack?null:Icon(Graphic("branch"),12,"muted"),stack?null:reference);
+                    row.AriaLabel=repoName+" · "+branch;
+                    var tree=Box(stack?"twig stackedRepo":"twig",Box("elbow"),p!=shown.Last()?Box("stem"):null,row);
                     tree.Key=p;block.Children.Add(tree);
                 }
             }
@@ -93,7 +101,7 @@ public sealed partial class MainPage
         }
         else nav.Children.Add(T($"项目仓库    {visible.Length}","strong"));
         if(selectedGroup?.Folder is {} root)
-            nav.Children.Add(Box("line grow",Icon(L.Folder,14,"muted"),T(root,"small muted grow")));
+            nav.Children.Add(Box("line grow",Icon(L.Folder,14,"muted"),Hint(root,T(FitLabel(root,264,prefs.Fonts.UiSize-1,path:true),"small muted grow"))));
         else nav.Children.Add(Gap());
         nav.Children.Add(Search("搜索名称、路径或语言",query,s=>Update(()=>query=s),"homeSearch"));
         return Box("home",heading,nav,Box("tableHead",T("仓库名称","grow"),T(group?"项目类型":"所属项目","projectCol"),T("当前分支","branchCol"),
@@ -130,10 +138,14 @@ public sealed partial class MainPage
         bool starred=prefs.Favorites.Contains(p,Projects.Paths);
         void Star()=>Update(()=>{if(starred)prefs.Favorites.RemoveAll(x=>Projects.Paths.Equals(x,p));else prefs.Favorites.Add(p);},true);
         void OpenHere()=>SelectTab(p);
+        int table=(int)((panelWindowWidth-projectsWidth)*(NarrowWindow?1:.92))-(NarrowWindow?65:17);
+        int nameWidth=(int)(table*(NarrowWindow?0.45:0.46))-170;
+        int size=prefs.Fonts.UiSize-1;
+        var branch=item?.Branch??"…";
         var row=Hit("repoLine",OpenHere,
-            Box("line grow",Box("glyph",BadgeIcon(p,23)),Box("names",T(projects.DisplayName(p),"strong"),T(DisplayPath(p),"small muted"))),
+            Box("line grow",Box("glyph",BadgeIcon(p,23)),Box("names",T(projects.DisplayName(p),"strong"),Hint(p,T(FitLabel(DisplayPath(p),nameWidth,size,path:true),"small muted")))),
             group?T(Shorten(tech.Kind,16),"projectCol"):Hit("projectCol line",()=>Home(g,g==null),Mark(g,true),T(Shorten(g?.Name??"未分组",12),"small")),
-            Box("line branchCol",Icon(Graphic("branch"),14,"muted"),T(item?.Branch??"…","grow small wrap")),
+            Box("line branchCol",Icon(Graphic("branch"),14,"muted"),Hint(branch,T(FitLabel(branch,(int)(table*.14)-25,size,path:true),"grow small"))),
             Box("line stateCol",item==null?T("读取中","small muted"):item.Error!=null?T("不可用","error small"):
                 item.Changes>0?Box("line",Box("dot"),T(item.Changes+" 项更改","small")):Box("line",Icon(L.Check,14,"accent"),T("无更改","small muted"))),
             T(prefs.LastOpened.TryGetValue(p,out var time)?Since(time):"—","timeCol small muted"),

@@ -13,9 +13,10 @@ public sealed partial class MainPage
     readonly HashSet<string> closedGroups=[];
     bool InWork=>!home&&page=="work";
     bool InFileView=>!home&&page is "work" or "stash";
-    bool RailVisible=>(home||merge==null)&&(InFileView?workRail&&!focusDiff:!prefs.HideProjects);
+    bool RailVisible=>!InFocusedHistory&&(home||merge==null)&&(InFileView?workRail&&!focusDiff:!prefs.HideProjects);
     void ToggleRail()
     {
+        if(InFocusedHistory){Update(()=>{focusHistory=false;prefs.HideProjects=false;},true);return;}
         if(InFileView)Update(()=>{workRail=!RailVisible;focusDiff=false;});
         else Update(()=>prefs.HideProjects=!prefs.HideProjects,true);
     }
@@ -95,10 +96,9 @@ public sealed partial class MainPage
         Notify(ToastKind.Success,reverse?"已取消暂存此块":"已暂存此块");
     });
 
-    Node ChangeGroup(string title,Change[] files,bool index,bool conflict=false)
+    Node ChangeGroup(string title,Change[] files,bool index,Dictionary<string,string> labels,bool conflict=false)
     {
         bool folded=closedGroups.Contains(title);
-        var duplicateNames=files.GroupBy(f=>f.Name).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
         void Toggle()=>Update(()=>{if(!closedGroups.Add(title))closedGroups.Remove(title);});
         Node Row(Change c)
         {
@@ -106,10 +106,10 @@ public sealed partial class MainPage
             bool active=(pendingFile!=null?pendingFile==c.Path&&index==pendingIndex:picked?.Path==c.Path&&index==stagedSide)&&(!selectionConflict||workSelection.Count==0);
             bool many=(workSelection.Count>1||conflict)&&selectionIndex==index&&selectionConflict==conflict&&workSelection.Contains(c.Path);
             var row=Hit("changeItem"+(many?" chosen":active?" pickedFile":""),()=>{ClearFileSelection();ViewChange(c,index);},
-                Box("deltaKind kind"+kind,T(kind,"medium")),Hint(c.Path,FileIcon(c.Path)),T(c.Name,"small grow"),
-                duplicateNames.Contains(c.Name)?T(Path.GetDirectoryName(c.Path) is {Length:>0} dir?dir:"/","tiny muted fileDir"):null,
+                Box("deltaKind kind"+kind,T(kind,"medium")),Hint(c.Path,FileIcon(c.Path)),
+                FileLabel(c.Path,labels,FilesWidth(Panel.WorkFiles)-(NarrowWindow?117:136)),
                 c.Conflict?Icon(L.ChevronRight):Tool(index?L.Minus:L.Plus,index?"取消暂存":"暂存",()=>Stage(c,index),"stageFile"));
-            row.Key=c.Path;
+            row.Key=c.Path;row.AriaLabel=c.Path;
             EnableFileSelection(row,c,files,index);
             return row;
         }
@@ -138,14 +138,17 @@ public sealed partial class MainPage
         var staged=s.Changes.Where(c=>c.Staged).ToArray();
         var unstaged=s.Changes.Where(c=>c.Unstaged).ToArray();
         bool clean=s.Changes.Length==0;
-        return Box("body",
-            focusDiff?null:Box("workFiles",
+        var labels=WorkLabels(s.Changes);
+        int width=FilesWidth(Panel.WorkFiles);
+        var files=focusDiff?null:Box(width<282+12*ExtraFontSize?"workFiles slimWork":"workFiles",
                 TrackPanel("workFiles",Box("fileGroups grow scroll",
                     s.Pending is {} pending?PendingBanner(pending):null,
                     s.Merging&&s.Rebase==null?Box("line mergeBanner",T("正在合并","accent grow"),Btn("中止",()=>ConfirmGit("中止合并","放弃本次合并中的冲突编辑。","abort"))):null,
-                    conflicts.Length>0?ChangeGroup(ConflictGroup(s),conflicts,false,true):null,
-                    ChangeGroup("未暂存",unstaged,false),ChangeGroup("已暂存",staged,true))),
-                s.Rebase==null&&s.Pending==null?Composer(s,staged.Length):null),
+                    conflicts.Length>0?ChangeGroup(ConflictGroup(s),conflicts,false,labels,true):null,
+                    ChangeGroup("未暂存",unstaged,false,labels),ChangeGroup("已暂存",staged,true,labels))),
+                s.Rebase==null&&s.Pending==null?Composer(s,staged.Length):null);
+        if(files!=null)files.Style=$"width:{width}px";
+        return Box("body",files,focusDiff?null:Splitter(Panel.WorkFiles),
             pendingFile!=null?ReadingFile(pendingFile):
             picked!=null?DiffView(FileVersion.At(picked,stagedSide,s.Head),patch,picked):
             clean&&statusUnavailable?Box("empty",Icon(L.RefreshCw,26,"muted"),T("暂时无法读取工作区","headline"),

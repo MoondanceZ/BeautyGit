@@ -1,5 +1,8 @@
 /* File list and commit form */
-.workFiles {width:330px}
+.slimWork .draftActions svg,.slimWork .draftTool svg {display:none}
+.slimWork .composer {padding-left:9px;padding-right:9px}
+.slimWork .draftTool {padding:0 5px}
+.slimWork .draftActions .btn {padding:0 3px;font-size:var(--ui-small)}
 .fileGroups,.fileGroup,.messageEditor {flex-direction:column}
 .fileGroup {padding:2px 10px;border-bottom:1px solid var(--line)}
 .fileGroup.groupOpen {padding-bottom:5px}
@@ -16,7 +19,6 @@
 .changeItem {height:35px;border-radius:6px;padding:0 6px 0 12px;gap:9px}
 .changeItem:hover,.pickedFile {background-color:var(--hover)}
 .pickedFile {color:var(--green)}
-.fileDir {max-width:40%}
 .mergeBanner {padding:8px 15px}
 .composer {padding:10px 13px 13px;gap:8px}
 .draftToolbar {height:26px;gap:5px}
@@ -46,7 +48,6 @@
 .pushBtn.unavailable,.pushBtn.unavailable:hover {background-color:white;border-color:var(--line);color:#919aa8;cursor:default}
 .inactive {background-color:#e6e9eb;color:#77808c}
 @media (max-width:1250px) {
-    .workFiles {width:286px}
     .composer {padding:8px 10px 10px;gap:6px}
     .draftHeading {height:32px}
     .draftScroll {height:50px}
@@ -59,7 +60,8 @@
 /* Shared workspace and revision diff */
 .compareHead {height:48px;padding:0 12px 0 18px;border-bottom:1px solid var(--line);gap:9px}
 .diffHeading {gap:6px;overflow:hidden}
-.diffName {max-width:240px;min-width:0;flex-shrink:1}
+.diffName {min-width:0;flex-shrink:1}
+.diffHeading .mono,.diffHeading svg {flex-shrink:0}
 .deletedOrigin {flex-shrink:0}
 .changeNav {gap:1px}
 .changePosition {margin-right:5px}
@@ -74,6 +76,12 @@
 .codeScroll {user-select:text}
 .codePair,.codeCell {align-items:stretch}
 .codePair {width:100%}
+.codeCell {position:relative}
+.codePair:hover,.doc .code:hover {background-color:#f4f7fa}
+.codePair:hover .plusCell {background-color:#dff4ea}
+.codePair:hover .minusCell {background-color:#ffe7ea}
+.codePair:hover .lineNo {color:#455970}
+.codePair.selectedFileLine:hover {background-color:color-mix(in srgb,var(--accent) 16%,white)}
 .frame .codeCell {flex:1;min-width:0;min-height:var(--code-row);padding-right:6px;color:#193358}
 .frame .sourceLine,.frame .lineNo,.frame .sign {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row)}
 .frame .sourceLine {flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
@@ -95,21 +103,20 @@
 .noteCell {color:var(--mute)}
 .browserPane .changeItem {gap:4px}
 .inspector .compareHead {height:41px;padding:0 8px;gap:6px}
-.inspector .diffName {max-width:125px}
-.inspector .modeBtn {padding:0 6px}
-@media (max-width:1400px) {
-    .compareHead.workWithRail {gap:4px;padding:0 7px}
-    .workWithRail .modeBtn {padding:0 6px}
-    .workWithRail .modeBtn svg,.workWithRail .mono,.workWithRail .changePosition {display:none}
-    .inspector .compareHead .mono {display:none}
-}
+.compareHead.compactTools {gap:4px;padding:0 7px}
+.compactTools .modeBtn {padding:0 6px}
+.compactTools .modeBtn svg {display:none}
+.compactTools .changeJump {width:24px;height:26px}
+.frame .compareHead.stackedHead {flex-direction:column;align-items:stretch;gap:0;height:66px;padding:0 8px 4px}
+.titleRow {height:30px;gap:3px}
+.titleRow .tool {width:27px;height:26px}
+.modeRow {gap:3px;height:31px}
+.modeRow .modes {height:29px;padding:2px}
+.modeRow .modeBtn {height:23px}
+.frame .tightCode .lineNo {padding-right:3px;font-size:var(--ui-tiny)}
+.frame .tightCode .sign {width:14px;font-size:12px}
+.frame .tightCode .codeCell {padding-right:2px}
 @media (max-width:1250px) {
-    .compareHead {padding:0 7px 0 10px;gap:6px}
-    .diffName {max-width:132px}
-    .inspector .diffName {max-width:80px}
-    .compareHead .modeBtn {padding:0 4px}
-    .compareHead .mono,.changePosition {display:none}
-    .changeNav .changeJump {width:24px;height:26px}
     .lineNo {padding-right:5px}
     .sign {width:17px}
 }
@@ -134,5 +141,7 @@
 .diffTools .codeFindInput {min-width:38px;height:30px;border:0;padding:0 4px;font-size:var(--ui-small)}
 .diffTools .tool {height:25px;width:25px}
 .selectableLine {cursor:pointer}
-.selectableLine:hover,.pickedLine .sign,.pickedLine .lineNo {color:var(--green);background-color:var(--tint)}
-.pickedLine .sign {font-weight:700;border-left:2px solid var(--accent)}
+.selectableLine:hover,.pickedLine .lineNo {background-color:var(--tint)}
+.pickedLine .lineNo {color:var(--green)}
+.frame .lineCheck {position:absolute;top:0;left:1px;width:14px;line-height:var(--code-row);text-align:center;
+    font-size:12px;font-weight:700;color:var(--green);user-select:none}

@@ -281,7 +281,7 @@ public sealed partial class MainPage : Component
         !home?Hit("line openCommandLog",ShowCommandLog,Icon(L.Terminal,14),T("命令日志","tiny")):null,
         Icon(L.CircleCheck,14,"accent"),T("BeautyGit","tiny"));
     bool InPreferences=>dialog!=null&&title==PreferencesTitle;
-    string AccentColor=>System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent,@"^#[0-9A-Fa-f]{6}$")?prefs.Accent:"#00A18B";
+    string AccentColor=>System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent,@"^#[0-9A-Fa-f]{6}$")?prefs.Accent:Preferences.DefaultAccent;
     readonly Ref<Element> dialogFrame=new();
 
     static string PendingCaption(string caption)=>caption switch
@@ -405,7 +405,6 @@ public sealed partial class MainPage : Component
         main.OnKeyDown=e=>{
             if(e.DefaultPrevented)return;
             if(e.Key=="Escape"&&dialog!=null)Dismiss();
-            else if(e.Key=="Escape"&&focusDiff)Update(()=>focusDiff=false);
             else if(e.Key=="Escape"&&!home&&page=="history"&&selectedCommits.Count>=2)EndSelection();
             else if(e.Key=="F5"&&dialog==null)RefreshCurrent();
         };

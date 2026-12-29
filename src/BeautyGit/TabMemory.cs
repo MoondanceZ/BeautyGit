@@ -79,7 +79,7 @@ public sealed partial class MainPage
             foreach(var hunk in patch.Hunks)bytes+=96+2*Text(hunk.Raw)+88L*hunk.Lines.Length;
         }
         bytes+=Strings(diff.Full?.Lines)+12L*diff.Hits.Capacity;
-        if(diff.Layout is {} layout)bytes+=32L*layout.Rows.Capacity+8L*layout.Top.Length;
+        if(diff.Layout is {} layout)bytes+=32L*layout.Rows.Capacity+8L*layout.Top.Length+80L*layout.Replacements.Count;
         return bytes;
     }
 }

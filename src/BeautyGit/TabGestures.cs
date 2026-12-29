@@ -7,7 +7,7 @@ public sealed partial class MainPage
         public readonly ScrollController Scroll=new(){ScrollAnchoring=false};
         public bool Left,Right;
         public bool Overflow=>Left||Right;
-        public double Viewport;
+        public double Viewport,ActiveStart,ActiveWidth;
         public int Minimum;
     }
 
@@ -110,17 +110,23 @@ public sealed partial class MainPage
         UpdateTabArrows(group);
         if(group.Scroll.Element is not {} panel||hadArrows!=group.Overflow)return;
         var view=panel.BoundingRect;
-        bool narrower=view.Width<group.Viewport-.5;
+        bool resized=Math.Abs(view.Width-group.Viewport)>.5;
         group.Viewport=view.Width;
         if(tabPress!=null||view.Width<=0)return;
         bool requested=revealTab!=null&&pinnedTabs.Contains(revealTab)==(group==pinnedRail);
-        var path=requested?revealTab:narrower&&!home?repo?.Root:null;
+        var path=requested?revealTab:!home?repo?.Root:null;
         if(path==null)return;
         if(requested)revealTab=null;
         int index=tabs.FindIndex(p=>Projects.Paths.Equals(p,path))-start;
         if(index<0||index>=panel.Children.Count)return;
         var item=panel.Children[index].BoundingRect;
-        double delta=item.Left<view.Left?item.Left-view.Left:Math.Max(0,item.Right-view.Right);
+        // Changes to earlier captions and status badges can clip the active tab too.
+        // A manual scroll must still be free to move it out of view.
+        double first=item.Left-view.Left+group.Scroll.OffsetX;
+        bool moved=Math.Abs(first-group.ActiveStart)>1||Math.Abs(item.Width-group.ActiveWidth)>1;
+        group.ActiveStart=first;group.ActiveWidth=item.Width;
+        if(!requested&&!resized&&!moved)return;
+        double delta=item.Left<view.Left||item.Width>view.Width?item.Left-view.Left:Math.Max(0,item.Right-view.Right);
         if(Math.Abs(delta)>.5)ScrollTabsBy(group.Scroll,delta);
     }
 

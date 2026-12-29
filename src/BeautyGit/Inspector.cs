@@ -4,7 +4,10 @@ public sealed partial class MainPage
 {
     CommitDetail? details;
     int detailTab;
-    bool expanded;
+    bool expanded,focusHistory;
+    bool InFocusedHistory=>focusHistory&&!home&&page=="history"&&selected>=0&&details!=null&&detailPath!=null&&detailTab!=0;
+    DiffState? treeDiff;
+    bool revealFile;
     string? detailPath;
     FileVersion? detailVersion;
     string preview="",treeDir="",treeQuery="";
@@ -15,7 +18,7 @@ public sealed partial class MainPage
         if(cancelPreview)CancelPreview();
         ResetSelection();
         selected=-1;details=null;detailTab=0;detailPath=null;detailVersion=null;preview=treeDir=treeQuery="";
-        treePaths=null;treeLimit=150;
+        treePaths=null;treeLimit=150;treeDiff=null;focusHistory=revealFile=false;
         changeLimit=Math.Max(24,(int)((HostWindow?.ClientSize.Height??900)*.73/29)+6);
     }
     // Use the same fonts as the view. Code-unit counts cannot predict how much
@@ -25,7 +28,7 @@ public sealed partial class MainPage
         var style=new AwAUI.Text.ParagraphStyle{
             WhiteSpace=AwAUI.Text.WhiteSpace.Pre,
             TextStyle=new AwAUI.Text.TextStyle{
-                FontFamilies=["Segoe UI","Microsoft YaHei UI"],
+                FontFamilies=Family(prefs.Fonts.UiFamily,false) is {Length:>0} face?[face,"Segoe UI","Microsoft YaHei UI"]:["Segoe UI","Microsoft YaHei UI"],
                 FontSize=size,FontWeight=new AwAUI.Graphics.Text.FontWeight(weight)}};
         return (int)Math.Ceiling(Root!.TextEngine!.CreateLayout(text,style,float.PositiveInfinity).MaxIntrinsicWidth);
     }
@@ -65,37 +68,37 @@ public sealed partial class MainPage
             active&&label.Reference==locatedReference?4:label.Current?3:label.Tag?0:label.Remote?1:2).ToArray();
         // Leave a readable start of the subject beside the refs, including at minimum window size.
         int available=HistoryWidth-graphWidth-(NarrowWindow?282:384);
-        int budget=Math.Max(80,available-Math.Clamp(available/4,76,165));
+        int size=Math.Max(11,prefs.Fonts.UiSize-2);
+        int budget=Math.Max(0,available-Math.Clamp(available/2,142+8*ExtraFontSize,270));
         int shown=0;
         foreach(var value in labels)
         {
             int hue=value.Tag?2:laneHue;
             var icon=value.Reference=="HEAD"?DetachIcon:value.Tag?L.Tag:value.Current?L.Check:value.Remote?L.Cloud:Graphic("branch");
-            int needed=TextWidth(value.Name,12,value.Current?600:500)+34;
-            int limit=budget-(shown+1<labels.Length?30:0);
-            if(shown>0&&needed>limit)break;
-            if(shown==0&&needed>limit)limit+=Math.Min(24,Math.Max(0,available-budget-56));
+            int weight=value.Current?600:500;
+            int limit=budget-(shown+1<labels.Length?32:0);
+            if(limit<62||shown>0&&LabelWidth(value.Name,size,weight)+34>limit)break;
+            string caption=FitLabel(value.Name,limit-34,size,weight,path:true);
             var pill=Box("line refPill hue"+hue+(value.Current?" headBadge":""),Icon(icon,12),
-                T(value.Name,value.Current?"strong":"medium"));
+                T(caption,value.Current?"strong":"medium"));
             pill.AriaLabel=value.Name;
             if(value.Remote&&data!.RemoteByName(value.Name) is {} remote)
                 AttachBranchMenu(pill,new(value.Name,remote));
             else if(value.Reference.StartsWith("refs/heads/",StringComparison.Ordinal)&&data!.LocalRefs.ContainsKey(value.Name))
                 AttachBranchMenu(pill,new(value.Name));
-            if(needed>limit)pill.Style=$"max-width:{Math.Max(68,limit)}px;";
             row.Children.Add(Hint(value.Display,pill));
-            budget-=needed;
+            budget-=LabelWidth(caption,size,weight)+34;
             shown++;
         }
         if(labels.Length>shown)row.Children.Add(Hint(string.Join("\n",labels.Skip(shown).Select(x=>x.Display)),
             T("+"+(labels.Length-shown),"tiny muted")));
         int prefix=r.Subject.IndexOfAny([':','：']);
-        if(prefix>0&&prefix<24&&!active)
+        if(prefix>0&&prefix<24&&!active&&available>320)
         {
             row.Children.Add(T(r.Subject[..(prefix+1)],"strong prefix"));
             row.Children.Add(T(r.Subject[(prefix+1)..].TrimStart(),"grow"));
         }
-        else row.Children.Add(T(r.Subject,"grow"+(active?" strong":"")));
+        else row.Children.Add(Hint(r.Subject,T(r.Subject,"grow"+(active?" strong":""))));
         return row;
     }
     Node CopyButton(string text,string label)=>Tool(L.Copy,label,()=>Run(label,()=>CopyToClipboard(text)));
@@ -112,28 +115,101 @@ public sealed partial class MainPage
         return id=="repo"?Icon(L.FileText,14,"muted"):Logo(id,14);
     }
 
-    void SelectDelta(Revision r,FileDelta f)=>ReadView(async (source,ct)=>{
+    void SelectDelta(Revision r,FileDelta f,bool showDiff=false)=>ReadView(async (source,ct)=>{
         var text=f.Binary?"二进制文件":await source.Patch(r.Id,f,ct);
         ct.ThrowIfCancellationRequested();
         return (text,parsed:PatchView.Parse(text));
     },result=>{
         var text=result.text;
+        if(showDiff&&mainDiff.Full!=null)
+        {
+            mainDiff.Full=null;
+            mainDiff.FindOpen=false;mainDiff.FindJump=null;mainDiff.Hits.Clear();
+        }
+        if(detailTab!=1)
+        {
+            revealFile=true;
+            changeLimit=Math.Max(changeLimit,Array.IndexOf(details!.Files,f)+1);
+        }
         mainDiff.Prepared=(text,result.parsed);
         detailVersion=FileVersion.At(r,f);
         detailTab=1;detailPath=f.Path;preview=text.Length==0&&!prefs.IgnoreCrAtEol?"仅文件属性发生变化":text;
     },()=>pendingDelta=f.Path);
-    void InspectTab(int tab,Revision r,CommitDetail detail)
+    void InspectTab(int tab,Revision r,CommitDetail detail,bool showDiff=false)
     {
         CancelPreview();
         if(detailTab==tab){Invalidate();return;}
-        if(tab==1&&detail.Files.Length>0){SelectDelta(r,detail.Files[0]);return;}
-        if(tab==2&&treePaths==null)
+        if(tab==1)
         {
-            ReadView((source,ct)=>source.Files(r.Id,ct),paths=>{treePaths=paths;detailTab=2;detailPath=null;preview="";});
+            var file=detailPath==null?detail.Files.FirstOrDefault():detail.Files.FirstOrDefault(f=>f.Path==detailPath);
+            if(file!=null){SelectDelta(r,file,showDiff);return;}
+            // Keep an unchanged file selected. The list still exposes every changed file.
+            Update(()=>{detailVersion=null;detailTab=1;preview="";});
             return;
         }
-        Update(()=>{detailTab=tab;detailPath=null;preview="";});
+        if(tab==2)
+        {
+            string? path=detailPath;
+            var paths=treePaths;
+            ReadView(async (source,ct)=>{
+                var files=paths??await source.Files(r.Id,ct);
+                if(path==null||!files.Contains(path,StringComparer.Ordinal))return (files,text:"");
+                return (files,text:await source.PreviewFile(r.Id,path,ct));
+            },result=>{
+                treePaths=result.files;
+                if(path!=null&&result.text.Length>0)
+                {
+                    bool visible=path.StartsWith(treeDir,StringComparison.Ordinal)&&
+                        (string.IsNullOrWhiteSpace(treeQuery)?!path[treeDir.Length..].Contains('/'):Match(path[treeDir.Length..],treeQuery));
+                    if(!visible)
+                    {
+                        treeDir=path[..(path.LastIndexOf('/')+1)];treeQuery="";treeLimit=150;
+                    }
+                    revealFile=true;
+                }
+                detailTab=2;preview=result.text;
+            });
+            return;
+        }
+        Update(()=>detailTab=tab);
     }
+
+    void ToggleHistoryFocus()=>Update(()=>{
+        if(!focusHistory)restoreHistoryY=historyScroll.OffsetY;
+        focusHistory=!focusHistory;
+    });
+
+    Node HistoryFile(Revision r)
+    {
+        if(pendingDelta!=null)return ReadingFile(pendingDelta);
+        if(detailPath==null)return Box("empty",Icon(L.FileText,22),T(detailTab==2?"选择文件预览内容":"没有文件变更","muted"));
+        if(detailTab==1&&detailVersion!=null)return DiffView(detailVersion,preview,history:true);
+        bool missing=detailTab==1||preview.Length==0;
+        int width=InFocusedHistory?panelWindowWidth:HistoryWidth-FilesWidth(detailTab==1?Panel.HistoryFiles:Panel.Tree);
+        return Box("column grow",
+            Box("fileCaption",Hint(detailPath,T(FitLabel(detailPath,width-102,prefs.Fonts.UiSize-1,500,true),"grow small medium")),
+                CopyButton(detailPath,"复制文件路径"),missing?null:HistoryZoom()),
+            missing?Box("empty",Icon(L.FileText,22),T(detailTab==1?"本次提交未修改此文件":"此文件已从该版本删除","muted small")):
+                TreeDocument(r));
+    }
+
+    static readonly SvgDocument FocusCodeIcon=BranchIcon("M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6");
+    static readonly SvgDocument RestoreCodeIcon=BranchIcon("M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3");
+    Node HistoryZoom()=>Tool(InFocusedHistory?RestoreCodeIcon:FocusCodeIcon,
+        InFocusedHistory?"退出专注模式":detailTab==1?"放大差异":"放大预览",ToggleHistoryFocus,"zoomHistory");
+
+    Node TreeDocument(Revision r)
+    {
+        var version=new FileVersion(detailPath!,r.Id);
+        if(treeDiff?.Version!=version||treeDiff.Source!=preview)
+        {
+            treeDiff=new DiffState{Version=version,Source=preview,Patch=new("",[],0,0),Full=new(new(preview),0)};
+            panelScrolls["treeDocument"]=(version,treeDiff.ActiveScroll);
+        }
+        visibleDiff=treeDiff;
+        return Box("column grow",treeDiff.FindOpen?FindBar(treeDiff):null,CodeBody(treeDiff,null));
+    }
+
     // Keep the lower pane mounted while Git reads the file statistics. Showing
     // only metadata from the selected row avoids displaying the previous commit.
     Node PendingInspector(Revision r)=>Box("inspector"+(expanded?" tall":""),
@@ -148,16 +224,14 @@ public sealed partial class MainPage
             T(label,detailTab==n?"accent strong":"medium"),n==1?T(d.Files.Length.ToString(),"count"):null);
         return Box("inspector"+(expanded?" tall":detailTab!=0?" extended":""),
             Box("detailHeader",Tab("提交详情",0),Tab("文件变更",1),Tab("文件树",2),Gap(),
-                detailTab!=1?Btn("查看差异",()=>{expanded=true;InspectTab(1,r,d);},L.FileCode,"flat"):
+                detailTab!=1?Btn("查看差异",()=>{expanded=true;InspectTab(1,r,d,true);},L.FileCode,"flat viewDiff"):
                     Btn("完整补丁",()=>ReadView((source,ct)=>source.Patch(r.Id,ct:ct),text=>{
                         Show("文件变更 · "+r.Short,()=>Document(text.Length>0?text:"本次提交没有可显示的差异。"));
                     }),L.FileText,"flat"),
                 Box("vline"),Tool(expanded?L.Minimize2:L.Maximize2,expanded?"还原高度":"展开面板",()=>Update(()=>expanded=!expanded))),
             detailTab==0?CommitOverview(r,d):
             Box("body",detailTab==1?DeltaPane(r,d):TreePane(r),
-                Box("column grow",pendingDelta!=null?ReadingFile(pendingDelta):detailPath==null?Box("empty",Icon(L.FileText,22),T(detailTab==2?"选择文件预览内容":"没有文件变更","muted")):
-                    detailTab==1?DiffView(detailVersion!,preview):
-                    Box("column grow",Box("fileCaption",T(detailPath,"grow small medium"),CopyButton(detailPath,"复制文件路径")),Document(preview,false,detailPath)))));
+                Splitter(detailTab==1?Panel.HistoryFiles:Panel.Tree),HistoryFile(r)));
     }
     Node CommitOverview(Revision r,CommitDetail? d)
     {
@@ -202,25 +276,48 @@ public sealed partial class MainPage
     Node DeltaPane(Revision r,CommitDetail d)
     {
         bool compact=detailTab!=0;
+        var labels=HistoryLabels(d.Files);
+        int overview=HistoryWidth-MessageWidth;
         int max=d.Files.Select(f=>f.Added+f.Deleted).DefaultIfEmpty(1).Max();
         Node Row(FileDelta f)
         {
-            var folder=Path.GetDirectoryName(f.Path)?.Replace('\\','/');
+            string folder=Path.GetDirectoryName(f.Path)?.Replace('\\','/')??"";
+            string directory=f.Previous!=null?"原 "+f.Previous:folder;
+            int nameWidth=(int)((overview-(NarrowWindow?36:46))*(NarrowWindow?0.54:0.62));
             string status=f.Status.ToString();
             var row=Hit("deltaRow"+(detailPath==f.Path?" chosen":""),()=>SelectDelta(r,f),
                 Box("deltaKind kind"+status,T(status,"medium")),FileIcon(f.Path),
-                T(Path.GetFileName(f.Path),"small"+(compact?" grow":" fileBase")),
-                compact?null:T(f.Previous!=null?"原 "+f.Previous:folder??"","tiny muted grow"),
+                compact?FileLabel(f.Path,labels,FilesWidth(Panel.HistoryFiles)-75):
+                    Hint(f.Path,T(FitLabel(Path.GetFileName(f.Path),nameWidth,prefs.Fonts.UiSize-1),"small fileBase")),
+                compact?null:Hint(f.Path,T(FitLabel(directory,overview-156-Math.Min(nameWidth,
+                    LabelWidth(Path.GetFileName(f.Path),prefs.Fonts.UiSize-1,400)),Math.Max(11,prefs.Fonts.UiSize-2),path:true),"tiny muted grow")),
                 compact?null:DeltaMeter(f,max));
-            row.Key=f.Path;return row;
+            row.Key=f.Path;row.AriaLabel=f.Path;return row;
         }
         var files=ListBox("scroll deltaFiles grow",d.Files.Take(changeLimit).Select(Row));
         files.Key=r.Id;
         TrackPanel("changes",files);
         if(d.Files.Length>changeLimit)GrowAtEnd(files,()=>changeLimit+=100);
-        return Box(compact?"browserPane":"changePane grow",
+        if(compact)RevealFileRow(files);
+        var pane=Box(compact?"browserPane":"changePane grow",
             Box("deltaSummary",T($"{d.Files.Length} 个文件变更","strong small grow"),T("+"+d.Added,"addedText mono"),T("−"+d.Deleted,"deletedText mono")),
             files);
+        if(compact)pane.Style=$"width:{FilesWidth(Panel.HistoryFiles)}px";
+        return pane;
+    }
+    void RevealFileRow(Div list)
+    {
+        if(!revealFile)return;
+        revealFile=false;
+        var scroll=list.ScrollController!;
+        var path=detailPath;
+        Root!.RequestAfterLayout(()=>{
+            if(!IsMounted||detailPath!=path||scroll.Element is not {} panel||
+                panel.Children.FirstOrDefault(x=>x.AriaLabel==path) is not {} item)return;
+            var area=panel.BoundingRect;var rect=item.BoundingRect;
+            double delta=rect.Top<area.Top?rect.Top-area.Top:Math.Max(0,rect.Bottom-area.Bottom);
+            if(Math.Abs(delta)>.5)scroll.JumpTo(0,Math.Clamp(scroll.OffsetY+delta,0,scroll.MaxOffset.Y));
+        });
     }
     Node TreePane(Revision r)
     {
@@ -234,7 +331,14 @@ public sealed partial class MainPage
         }
         var children=search?names.Where(n=>Match(n,treeQuery)):
             names.Select(ChildName).Distinct().OrderByDescending(n=>n.EndsWith('/'));
+        if(revealFile&&detailPath!=null&&detailPath.StartsWith(treeDir,StringComparison.Ordinal))
+        {
+            string selectedName=detailPath[treeDir.Length..];
+            int index=children.Index().FirstOrDefault(item=>item.Item==selectedName).Index;
+            treeLimit=Math.Max(treeLimit,index+1);
+        }
         var visible=children.Take(treeLimit+1).ToArray();
+        var labels=search?FileLabels.Disambiguate(visible):null;
         Node Entry(string name)
         {
             var path=treeDir+name;
@@ -244,16 +348,22 @@ public sealed partial class MainPage
                 if(folder){Go(path);return;}
                 ReadView((source,ct)=>source.PreviewFile(r.Id,path,ct),text=>{preview=text;detailPath=path;},()=>pendingDelta=path);
             }
+            int width=FilesWidth(Panel.Tree)-(folder?78:58);
+            string label=labels!=null&&labels.TryGetValue(name,out var distinct)?
+                FitLabel(distinct,width,prefs.Fonts.UiSize-1):FitLabel(name.TrimEnd('/'),width,prefs.Fonts.UiSize-1,path:search);
             var row=Hit("treeEntry"+(detailPath==path?" chosen":""),Open,folder?Icon(L.Folder,15,"muted"):FileIcon(name),
-                T(name.TrimEnd('/'),"grow small"),folder?Icon(L.ChevronRight,12,"muted"):null);
-            row.Key=path;return row;
+                Hint(path,T(label,"grow small")),folder?Icon(L.ChevronRight,12,"muted"):null);
+            row.Key=path;row.AriaLabel=path;return row;
         }
         var list=ListBox("scroll grow treeEntries",visible.Take(treeLimit).Select(Entry));
         list.Key=treeDir+"#"+treeQuery;
         TrackPanel("files",list);
         if(visible.Length>treeLimit)GrowAtEnd(list,()=>treeLimit+=150);
         if(visible.Length==0)list.Children.Add(T("暂无文件","muted small"));
-        return Box("browserPane",Box("line treeTop",treeDir==""?null:Tool(L.ArrowLeft,"上级目录",()=>Go(treeDir[..(treeDir.TrimEnd('/').LastIndexOf('/')+1)])),
+        RevealFileRow(list);
+        var pane=Box("browserPane",Box("line treeTop",treeDir==""?null:Tool(L.ArrowLeft,"上级目录",()=>Go(treeDir[..(treeDir.TrimEnd('/').LastIndexOf('/')+1)])),
                 Search(treeDir==""?"搜索版本文件":treeDir,treeQuery,q=>Update(()=>{treeLimit=150;treeQuery=q;}),"treeSearch")),list);
+        pane.Style=$"width:{FilesWidth(Panel.Tree)}px";
+        return pane;
     }
 }

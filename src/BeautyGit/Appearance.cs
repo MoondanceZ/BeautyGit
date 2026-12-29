@@ -100,6 +100,17 @@ public sealed partial class MainPage
     Node Appearance(Preferences form,Action<Action> change)
     {
         var fonts=form.Fonts;
+        string[] presets=[Preferences.DefaultAccent,..Colors.Skip(1)];
+        bool custom=!presets.Contains(form.Accent,StringComparer.OrdinalIgnoreCase);
+        Node Swatch(string color,int index)
+        {
+            bool active=form.Accent.Equals(color,StringComparison.OrdinalIgnoreCase);
+            var tile=Hit("mark hue"+index,()=>{if(!active)change(()=>form.Accent=color);},
+                Icon(active?L.Check:L.Circle,17));
+            tile.Style="color:"+color;
+            tile.AriaLabel=(index==0?"默认主题色 ":"主题色 ")+color+(active?"，已选中":"");
+            return Hint(tile.AriaLabel,tile);
+        }
         void Set(FontPreferences value)=>change(()=>form.Fonts=value);
         Node Spacing(CodeSpacing value,string text)=>Strategy("spacing"+value,text,fonts.Spacing==value,
             ()=>Set(fonts with{Spacing=value}));
@@ -111,9 +122,10 @@ public sealed partial class MainPage
                 Box("line",T("2","sampleNumber"),SourceLine("return items.slice(0, pageSize);"))));
         sample.Style=FontStyle(fonts);
         return Box("column scroll grow appearance",
-            Field("主题色",Box("line",ListBox("line",Colors.Select((c,i)=>Hit("mark hue"+i,
-                ()=>change(()=>form.Accent=c),Icon(form.Accent.Equals(c,StringComparison.OrdinalIgnoreCase)?L.Check:L.Circle,17)))),
-                Txt("#00A18B",form.Accent,s=>change(()=>form.Accent=s),"color"))),
+            Field("主题色",Box("line",ListBox("line",presets.Select(Swatch)),
+                custom?T("自定义","tiny muted"):null,
+                Txt(Preferences.DefaultAccent,form.Accent,s=>change(()=>form.Accent=s),"color"),
+                Btn("恢复默认色",()=>change(()=>form.Accent=Preferences.DefaultAccent),L.RotateCcw,"flat resetAccent"))),
             Box("column fontSection",
                 Box("line",T("字体与行距","strong"),Gap(),Btn("恢复默认字体",()=>Set(new()),L.RotateCcw,"flat resetFonts")),
                 Box("line fontFields",FontField(false,fonts,Set),FontField(true,fonts,Set)),

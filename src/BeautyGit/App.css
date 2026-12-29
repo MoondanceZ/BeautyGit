@@ -136,9 +136,13 @@
 .elbow {height:20px;width:13px;border-bottom:1px solid #dce1e7;border-bottom-left-radius:8px}
 .repoRow {height:37px;padding:0 7px;border-radius:7px;flex:1;gap:6px}
 .repoName {font-size:var(--ui-small);min-width:0;flex-shrink:1}
-.repoRow .branchText {max-width:40%}
-.frame .branchCol text {line-height:18px;max-height:54px;text-overflow:clip}
-.branchCol .wrap {flex-shrink:1}
+.stackedRepo {height:54px}
+.stackedRepo .repoRow {height:51px}
+.stackedRepo .elbow {height:27px}
+.stackedRepo .stem {height:54px}
+.stackedRepo .repoBranch {gap:4px}
+.frame .repoBranch .branchText {line-height:18px;flex-shrink:1}
+.frame .branchCol text {line-height:18px}
 .frame .statusRef {max-width:32vw;text-overflow:clip}
 .branchPicker .btn {height:auto;min-height:35px;padding-top:5px;padding-bottom:5px}
 .branchPicker .btn text {white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip;line-height:19px}
@@ -164,7 +168,7 @@
 .plus {background-color:#e8f8ef;color:#197347}
 .minus {background-color:#ffefef;color:#ac2e37}
 .hunk {color:#527cc3;background-color:#f3f7fc}
-.workFiles {width:37%;border-right:1px solid var(--line)}
+.workFiles {border-right:1px solid var(--line)}
 .file {padding:0 11px;height:34px}
 .composer {padding:13px;gap:10px;border-top:1px solid var(--line)}
 .blank {height:0}
@@ -217,10 +221,10 @@
 .sidebar .flat {justify-content:flex-start;padding:0}
 .splitter {position:relative;z-index:2;width:8px;cursor:ew-resize}
 /* Start each resize handle at the divider, clear of the scrollbar to its left. */
-.splitBranches,.splitProjects,.splitMessage {margin-left:-1px;margin-right:-7px}
+.splitBranches,.splitProjects,.splitMessage,.splitWorkFiles,.splitHistoryFiles,.splitTree {margin-left:-1px;margin-right:-7px}
 .splitDetails {width:100%;height:8px;margin-top:-3px;margin-bottom:-5px;cursor:ns-resize}
 .splitLine {position:absolute;top:0;bottom:0;width:2px}
-.splitBranches .splitLine,.splitMessage .splitLine {left:0}
+.splitBranches .splitLine,.splitMessage .splitLine,.splitWorkFiles .splitLine,.splitHistoryFiles .splitLine,.splitTree .splitLine {left:0}
 .splitProjects .splitLine {left:1px}
 .splitDetails .splitLine {top:3px;left:0;right:0;width:auto;height:2px}
 .splitter:hover .splitLine,.splitter:focus-visible .splitLine,.splitter.resizing .splitLine {background-color:var(--accent)}

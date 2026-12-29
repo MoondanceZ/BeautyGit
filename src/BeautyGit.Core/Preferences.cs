@@ -5,7 +5,8 @@ namespace BeautyGit.Core;
 public sealed class Preferences
 {
     public string Theme {get;set;}="纯白";
-    public string Accent {get;set;}="#00A18B";
+    public const string DefaultAccent="#00A18B";
+    public string Accent {get;set;}=DefaultAccent;
     public List<string> Recent {get;set;}=[];
     public TabSession? Session {get;set;}
     public List<ProjectGroup> Projects {get;set;}=[];
@@ -16,6 +17,9 @@ public sealed class Preferences
     public bool HideProjects {get;set;}
     public int? SidebarWidth {get;set;}
     public int? ProjectsWidth {get;set;}
+    public int? WorkFilesWidth {get;set;}
+    public int? HistoryFilesWidth {get;set;}
+    public int? TreeWidth {get;set;}
     public int? InspectorHeight {get;set;}
     public double? CommitMessageRatio {get;set;}
     public List<CommitTemplate> Templates {get;set;}=CommitTemplate.Defaults();

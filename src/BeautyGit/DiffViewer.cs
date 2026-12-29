@@ -22,6 +22,7 @@ public sealed partial class MainPage
         public ScrollController Scroll=new(){ScrollAnchoring=false};
         public FullFile? Full;
         public ScrollController ActiveScroll=>Full?.Scroll??Scroll;
+        public int Width;
         public int Current=-1;
         public bool JumpPending;
         public readonly List<int> ChangeRows=[];
@@ -64,7 +65,7 @@ public sealed partial class MainPage
         return line;
     }
 
-    Node DiffView(FileVersion version,string source,Change? file=null,DiffState? state=null)
+    Node DiffView(FileVersion version,string source,Change? file=null,DiffState? state=null,bool history=false)
     {
         state??=mainDiff;
         visibleDiff=state;
@@ -114,15 +115,42 @@ public sealed partial class MainPage
         var read=Hit("modeBtn fullMode"+(full!=null?" modeOn":""),ShowFile,Icon(L.FileText,14),T("完整文件"));
         read.AriaLabel=full==null?"查看完整文件 · "+origin:"返回差异";
         bool counts=full==null&&diff.Hunks.Length>0;
-        var head=Box("compareHead"+(file!=null&&RailVisible?" workWithRail":""),
-            Box("line grow diffHeading",FileIcon(path),Hint(path,T(Path.GetFileName(path),"small strong diffName")),
-                full!=null&&version.Deleted?T("删除前","tiny muted deletedOrigin"):null,
-                full!=null?T(location,"tiny muted mono"):null,
-                counts?T("+"+diff.Added,"addedText mono"):null,counts?T("−"+diff.Deleted,"deletedText mono"):null),
-            diff.Changes.Length>0&&full?.Message==null?ChangeNavigation(state):null,
-            Box("modes",Hint(read.AriaLabel,read),Toggle(false),Toggle(true)),
-            file!=null?Tool(focusDiff?L.Minimize2:L.Maximize2,focusDiff?"退出专注模式":"放大差异",()=>Update(()=>focusDiff=!focusDiff),"zoomDiff"):
-                CopyButton(path,"复制文件路径"));
+        var navigation=diff.Changes.Length>0&&full?.Message==null?ChangeNavigation(state):null;
+        var modes=Box("modes",Hint(read.AriaLabel,read),Toggle(false),Toggle(true));
+        var zoom=file!=null?Tool(focusDiff?RestoreCodeIcon:FocusCodeIcon,focusDiff?"退出专注模式":"放大差异",
+            ()=>Update(()=>focusDiff=!focusDiff),"zoomDiff"):history?HistoryZoom():null;
+        var copy=file==null?CopyButton(path,"复制文件路径"):null;
+        // The actual viewport also covers sidebars, dialogs, zoom and custom list widths.
+        int width=state.Width>0?state.Width:600;
+        int meta=counts?44+8*(diff.Added.ToString().Length+diff.Deleted.ToString().Length):
+            full!=null?75+(version.Deleted?54:0):0;
+        int icons=(zoom!=null?36:0)+(copy!=null?36:0);
+        int available=width-icons-meta;
+        int navWidth=navigation==null?0:100+15*(diff.Changes.Length.ToString().Length-1);
+        bool tight=available<244+navWidth+172;
+        int tools=(tight?160:244)+navWidth;
+        bool stacked=available<tools+148;
+        int nameWidth=available-(stacked?44:tools+54);
+        var labels=history&&details!=null?HistoryLabels(details.Files):
+            file!=null&&data!=null?WorkLabels(data.Changes):null;
+        string caption=labels!=null&&labels.TryGetValue(path,out var unique)?unique:Path.GetFileName(path);
+        if((history&&InFocusedHistory||file!=null&&focusDiff)&&LabelWidth(path,prefs.Fonts.UiSize-1,600)<=nameWidth)
+            caption=path;
+        string name=FitLabel(caption,nameWidth,prefs.Fonts.UiSize-1,600);
+        var heading=Box("line grow diffHeading",FileIcon(path),Hint(path,T(name,"small strong diffName")),
+            full!=null&&version.Deleted?T("删除前","tiny muted deletedOrigin"):null,
+            full!=null?T(location,"tiny muted mono"):null,
+            counts?T("+"+diff.Added,"addedText mono"):null,counts?T("−"+diff.Deleted,"deletedText mono"):null);
+        var head=stacked?Box("compareHead stackedHead compactTools",
+            Box("line titleRow",heading,copy,zoom),Box("line modeRow",navigation,Gap(),modes)):
+            Box("compareHead"+(tight?" compactTools":""),heading,navigation,modes,copy,zoom);
+        var headRef=new Ref<Element>();
+        head.Ref=headRef;
+        Root!.RequestAfterLayout(()=>{
+            if(!IsMounted||headRef.Current is not {} bar)return;
+            int measured=(int)bar.BoundingRect.Width;
+            if(measured>0&&state.Width!=measured){state.Width=measured;Invalidate();}
+        });
         if(full==null&&diff.Hunks.Length==0)
         {
             bool binary=source.Contains("Binary files")||source.StartsWith("二进制");

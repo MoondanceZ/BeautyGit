@@ -8,17 +8,25 @@ public sealed partial class MainPage
         public int Change=>(Left??Right)?.ChangeIndex??-1;
     }
 
+    // Both layouts use the same pairing. Compare only lines actually displayed.
+    sealed class Replacement(DiffLine old,DiffLine next)
+    {
+        LineEdit[]? edits;
+        public LineEdit[] Edits=>edits??=LineEdit.Between(old.Text.Replace("\t","    "),next.Text.Replace("\t","    "));
+    }
+
     // Separate logical lines from visual elements. A row can grow after wrapping.
     // Its measured height replaces the estimate without moving the visible anchor.
     sealed class DiffRows
     {
         public readonly List<CodeRow> Rows=[];
         public readonly List<int> Changes=[];
+        public readonly Dictionary<int,Replacement> Replacements=[];
         public readonly bool Split;
         public readonly FullFile? File;
         public readonly string Path;
         public readonly FontPreferences Fonts;
-        public readonly int NumberWidth;
+        public readonly int NumberWidth,Digits;
         public readonly Dictionary<int,(SourceHighlighter Old,SourceHighlighter New)> Syntax=[];
         public readonly double[] Top;
         public int Start,End;
@@ -56,13 +64,19 @@ public sealed partial class MainPage
                     if(row.Change==Changes.Count)Changes.Add(Rows.Count);
                     Rows.Add(row);
                 }
-                if(Split)foreach(var pair in hunk.SideBySide())Add(new(i,pair.Left,pair.Right));
-                else foreach(var line in hunk.Lines)Add(new(i,line));
+                if(Split||patch.Added>0&&patch.Deleted>0)
+                    foreach(var pair in hunk.SideBySide())
+                    {
+                        if(pair is {Left.Kind:'-',Right.Kind:'+'})
+                            Replacements[pair.Left.Number]=Replacements[pair.Right.Number]=new(pair.Left,pair.Right);
+                        if(Split)Add(new(i,pair.Left,pair.Right));
+                    }
+                if(!Split)foreach(var line in hunk.Lines)Add(new(i,line));
             }
             Top=new double[Rows.Count+1];
             int last=File?.Lines.Length??patch.Hunks.SelectMany(h=>h.Lines.TakeLast(3))
                 .Select(l=>Math.Max(l.After??0,l.Before??0)).DefaultIfEmpty(0).Max();
-            int digits=last.ToString().Length;
+            int digits=Digits=last.ToString().Length;
             NumberWidth=Math.Max(fonts.CodeSize*5/2+9,(int)Math.Ceiling(fonts.CodeSize*.66*digits)+13);
             var height=Math.Round(fonts.CodeSize*(fonts.Spacing switch{CodeSpacing.Compact=>1.45,CodeSpacing.Relaxed=>2,_=>1.7}));
             for(int i=0;i<Rows.Count;i++)Top[i+1]=Top[i]+(Rows[i].Header?34:height);
@@ -103,7 +117,15 @@ public sealed partial class MainPage
         var diff=state.Patch!;
         var body=Box("column grow scroll codeScroll"+(full!=null?" fullFileBody":""));
         body.Key=full==null?layout.Path+"|"+stagedSide:"fullFile";
-        body.Style=$"--number-width:{layout.NumberWidth}px;--file-number-width:{Math.Max(layout.NumberWidth,prefs.Fonts.CodeSize*4+6)}px";
+        bool compact=sideBySide&&full==null&&state.Width is >0 and <650;
+        if(compact)body.Class+=" tightCode";
+        int gutter=compact?Math.Max(28,layout.NumberWidth-13):layout.NumberWidth;
+        if(file!=null&&full==null)
+        {
+            int numberSize=compact?Math.Max(11,prefs.Fonts.UiSize-2):prefs.Fonts.CodeSize;
+            gutter=Math.Max(gutter,(int)Math.Ceiling(numberSize*.63*layout.Digits)+(compact?17:24));
+        }
+        body.Style=$"--number-width:{gutter}px;--file-number-width:{Math.Max(layout.NumberWidth,prefs.Fonts.CodeSize*4+6)}px";
         body.ScrollController=scroll;
         int jump=state.FindJump??(state.JumpPending&&state.Current>=0&&state.Current<layout.Changes.Count?layout.Changes[state.Current]:-1);
         int start=0,end=rows.Count;
@@ -175,7 +197,10 @@ public sealed partial class MainPage
             else
             {
                 var style=row.Change>=0&&row.Change==state.Current?"codePair currentChange":"codePair";
-                if(layout.Split)view=Box(style,Cell(row.Left,false,before),Cell(row.Right,true,after));
+                // In a narrow split, print identical context once across both columns.
+                // Keep the two versions side by side for every actual change.
+                if(layout.Split&&!(compact&&row.Left==row.Right))
+                    view=Box(style,Cell(row.Left,false,before),Cell(row.Right,true,after));
                 else
                 {
                     if(row.Left!.Kind==' ')before.Highlight(row.Left.Text);

@@ -134,6 +134,7 @@ public sealed partial class MainPage
         InPreferences?null:Tool(L.User,"提交身份 · 设置全局和当前仓库的用户名、邮箱",()=>PreferencesPage(1),"openIdentity"));
     Node RepositoryView()
     {
+        if(InFocusedHistory)return HistoryFile(HistoryRows[selected]);
         bool sidebar=page!="work"||!focusDiff;
         return Box("body",sidebar?RepositorySidebar():null,sidebar?Splitter(Panel.Branches):null,
             page switch{"work"=>Work(),"stash"=>Stashes(),_=>HistoryView()});

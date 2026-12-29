@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    enum Panel { Branches,Projects,Details,Message }
+    enum Panel { Branches,Projects,Details,Message,WorkFiles,HistoryFiles,Tree }
     const int MinInspector=174;
     int panelWindowWidth,sidebarWidth,projectsWidth;
     PanelDrag? panelDrag;
@@ -77,20 +77,47 @@ public sealed partial class MainPage
         }
     }
 
-    void SizeMessage(Div pane)
+    int MessageWidth
     {
-        int? width=panelDrag is {Panel:Panel.Message} drag?drag.Size:
-            prefs.CommitMessageRatio is {} ratio?(int)Math.Round(HistoryWidth*ratio):null;
-        if(width==null)return;
-        var (min,max)=MessageRange;
-        pane.Style=$"width:{Math.Clamp(width.Value,min,max)}px;";
+        get
+        {
+            int width=panelDrag is {Panel:Panel.Message} drag?drag.Size:
+                (int)Math.Round(HistoryWidth*(prefs.CommitMessageRatio??(NarrowWindow?0.49:0.46)));
+            var (min,max)=MessageRange;
+            return Math.Clamp(width,min,max);
+        }
+    }
+
+    void SizeMessage(Div pane)=>pane.Style=$"width:{MessageWidth}px;";
+
+    (int Min,int Max) FilesRange(Panel panel)
+    {
+        bool work=panel==Panel.WorkFiles;
+        int min=work?232+10*ExtraFontSize:164+6*ExtraFontSize;
+        int code=sideBySide?Math.Clamp(HistoryWidth/2,338,520):330;
+        return (min,Math.Max(min,Math.Min(work?620:760,HistoryWidth-code)));
+    }
+
+    int FilesWidth(Panel panel)
+    {
+        int preferred=panel switch{
+            Panel.WorkFiles=>prefs.WorkFilesWidth??(NarrowWindow?286:330),
+            Panel.HistoryFiles=>prefs.HistoryFilesWidth??HistoryWidth*34/100,
+            _=>prefs.TreeWidth??HistoryWidth*34/100
+        };
+        if(panelDrag is {} drag&&drag.Panel==panel)preferred=drag.Size;
+        var (min,max)=FilesRange(panel);
+        // Reduce the initial list width before squeezing two columns of code.
+        if(panelDrag?.Panel!=panel&&sideBySide&&panel==Panel.WorkFiles&&prefs.WorkFilesWidth==null)
+            preferred=Math.Min(preferred,HistoryWidth-520);
+        return Math.Clamp(preferred,min,max);
     }
 
     int PanelSize(Panel panel,Element handle)=>panel switch
     {
         Panel.Branches=>sidebarWidth,
         Panel.Projects=>projectsWidth,
-        Panel.Message=>(int)Math.Round(handle.PreviousSibling!.BoundingRect.Width),
+        Panel.Message or Panel.WorkFiles or Panel.HistoryFiles or Panel.Tree=>(int)Math.Round(handle.PreviousSibling!.BoundingRect.Width),
         _=>(int)Math.Round(handle.NextSibling!.BoundingRect.Height)
     };
 
@@ -99,6 +126,7 @@ public sealed partial class MainPage
         Panel.Branches=>(MinSidebar,SidebarLimit),
         Panel.Projects=>(MinProjects,ProjectsLimit(sidebarWidth)),
         Panel.Message=>MessageRange,
+        Panel.WorkFiles or Panel.HistoryFiles or Panel.Tree=>FilesRange(panel),
         _=>(MinInspector,Math.Max(MinInspector,(int)(handle.Parent!.BoundingRect.Height*.73)))
     };
 
@@ -109,6 +137,9 @@ public sealed partial class MainPage
             case Panel.Branches:prefs.SidebarWidth=size;break;
             case Panel.Projects:prefs.ProjectsWidth=size;break;
             case Panel.Details:prefs.InspectorHeight=size;expanded=false;break;
+            case Panel.WorkFiles:prefs.WorkFilesWidth=size;break;
+            case Panel.HistoryFiles:prefs.HistoryFilesWidth=size;break;
+            case Panel.Tree:prefs.TreeWidth=size;break;
             case Panel.Message:prefs.CommitMessageRatio=size/(double)HistoryWidth;break;
         }
         Save();Invalidate();
@@ -130,7 +161,8 @@ public sealed partial class MainPage
         handle.TabIndex=0;
         handle.AriaLabel=(panel switch{
             Panel.Branches=>"调整分支栏宽度",Panel.Projects=>"调整项目栏宽度",
-            Panel.Message=>"调整提交说明和文件变更列表的宽度",_=>"调整提交详情高度"
+            Panel.WorkFiles=>"调整工作区文件列表宽度",Panel.HistoryFiles=>"调整文件变更列表宽度",
+            Panel.Tree=>"调整文件树宽度",Panel.Message=>"调整提交说明和文件变更列表的宽度",_=>"调整提交详情高度"
         })+"，方向键调整，双击或按 Home 恢复默认";
         handle.OnPointerDown=e=>{
             if(e.Button!=PointerButtons.Left||busy!=""||panelDrag!=null||tabPress!=null)return;
@@ -144,9 +176,9 @@ public sealed partial class MainPage
         {
             if(panelDrag is not {} drag||drag.Pointer!=e.PointerId||drag.Panel!=panel)return;
             double delta=panel switch{
-                Panel.Branches or Panel.Message=>e.Position.X-drag.Start.X,
+                Panel.Details=>drag.Start.Y-e.Position.Y,
                 Panel.Projects=>drag.Start.X-e.Position.X,
-                _=>drag.Start.Y-e.Position.Y
+                _=>e.Position.X-drag.Start.X
             };
             int move=(int)Math.Round(delta);
             int next=move==0?drag.Initial:Math.Clamp(drag.Initial+move,drag.Range.Min,drag.Range.Max);

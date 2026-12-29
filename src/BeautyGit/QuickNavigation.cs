@@ -65,6 +65,13 @@ public sealed partial class MainPage
         if(!e.HasPrimaryModifier||e.Key=="Control")cycle=null;
         if(e.IsComposing||busy!=""||MenuVisible||dropdown!=Dropdown.None||tabPress!=null||panelDrag!=null)return;
         if(QuickKey(e))return;
+        // When a zoom button unmounts there may no longer be a focused control.
+        if(dialog==null&&e.Key=="Escape"&&(InFocusedHistory||InWork&&focusDiff))
+        {
+            e.PreventDefault();e.StopPropagation();
+            if(InFocusedHistory)ToggleHistoryFocus();else Update(()=>focusDiff=false);
+            return;
+        }
         if(dialog!=null&&e.Key=="Escape")
         {
             e.PreventDefault();e.StopPropagation();Dismiss();return;
@@ -111,7 +118,7 @@ public sealed partial class MainPage
                 var path=results[i];
                 var tech=summaries.GetValueOrDefault(path)?.Technology??Technology.Empty;
                 var row=Hit("line quickItem"+(cursor==i?" quickActive":""),()=>OpenPath(path),
-                    Logo(tech.Icon,16),Box("column grow",T(projects.DisplayName(path),"medium small"),Hint(path,T(path,"tiny muted"))),
+                    Logo(tech.Icon,16),Box("column grow",T(projects.DisplayName(path),"medium small"),Hint(path,T(FitLabel(path,372,Math.Max(11,prefs.Fonts.UiSize-2),path:true),"tiny muted"))),
                     IsActiveTab(path)?Icon(L.Check,14,"accent"):null);
                 row.Key=path;
                 list.Children.Add(row);

@@ -67,8 +67,8 @@
 .frame .refPill.headBadge {background-color:var(--tint);border-color:var(--accent);color:var(--green)}
 .refPill.headBadge text {color:var(--green)}
 .rev .author,.rev .date {margin-right:6px}
-.frame .refPill text {text-overflow:clip;flex-shrink:0}
-.refPill {overflow-x:auto;scrollbar-width:none;gap:4px;padding:0 5px;height:21px;border:1px solid #b8dfd8;border-radius:5px;font-size:var(--ui-tiny)}
+.frame .refPill text {text-overflow:ellipsis;flex-shrink:1}
+.refPill {overflow:hidden;gap:4px;padding:0 5px;height:21px;border:1px solid #b8dfd8;border-radius:5px;font-size:var(--ui-tiny)}
 .refPill.hue0 {color:var(--green);border-color:color-mix(in srgb,var(--accent) 35%,white);background-color:#fff}
 .refPill.hue2 {border-color:#f3d3b3;background-color:#fffcf8}
 .refPill.hue1 {border-color:#d7cdf5;background-color:#fcfaff}
@@ -116,7 +116,7 @@
 .meterBit.del {background-color:#f28489}
 .browserPane {width:34%;border-right:1px solid var(--line);padding:7px 9px}
 .browserPane .deltaFiles,.browserPane .treeEntries {margin-right:-9px;padding-right:9px}
-.fileCaption {padding:0 13px;height:36px;border-bottom:1px solid var(--line)}
+.fileCaption {gap:4px;padding:0 10px;height:36px;border-bottom:1px solid var(--line)}
 .treeTop {padding-bottom:5px}
 .treeTop .find {flex:1;height:31px}
 @media (max-width:1250px) {
