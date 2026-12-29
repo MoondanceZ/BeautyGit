@@ -144,7 +144,12 @@ public sealed partial class MainPage
         Check(error!=null&&Find("modal")!.BoundingRect==form&&Find("toastError")?.AriaLabel=="请输入分支名称。","Short validation message keeps height");
         Update(()=>{error=null;expanded=true;});await Idle();
         var body=Find("modalBody")!;
-        Check(Find("modal")!.BoundingRect==form&&(body.ScrollController??body.GetScrollContainer())!.MaxOffset.Y>0,"Growing content scrolls in the original frame");
+        var expandedForm=Find("modal")!.BoundingRect;
+        Check(expandedForm.Height>form.Height&&expandedForm.Height<=HostWindow.ClientSize.Height*.9+1&&
+            (body.ScrollController??body.GetScrollContainer())!.MaxOffset.Y>0&&
+            Find("cancelDialog")!.BoundingRect.Top>=body.BoundingRect.Bottom,"Growing content fills the available space before scrolling");
+        Update(()=>expanded=false);await Idle();
+        Check(Find("modal")!.BoundingRect==form,"Collapsed form returns to its original height");
         Tap("cancelDialog");await Idle();
         Check(dialog==null,"Cancel expanded form");
         Show("新窗口",()=>ListBox("form",Enumerable.Range(0,20).Select(i=>T(i.ToString()))));await Idle();

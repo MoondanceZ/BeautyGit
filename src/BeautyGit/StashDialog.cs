@@ -71,7 +71,7 @@ public sealed partial class MainPage
             return Box("form opForm",
                 Box("line",Logo("branch",16),T(s.Branch,"grow strong wrap"),T($"{Scope().Length} 个文件","count")),
                 Txt("储藏说明（可选）",message,v=>message=v,"stashMessage"),methods,
-                custom?Box("column",Box("line",T("文件","small strong grow"),
+                custom?Box("column listGroup",Box("line",T("文件","small strong grow"),
                     Btn(chosen.Count==s.Changes.Length?"取消全选":"全选",()=>Update(()=>chosen=chosen.Count==s.Changes.Length?[]:s.Changes.Select(c=>c.Path).ToHashSet()),null,"flat stashCheckAll")),
                     FileList()):
                 mode!=StashMode.Staged&&HasUntracked()?Option("storeUntracked","包含未跟踪的文件",untracked,()=>Update(()=>untracked=!untracked)):null,

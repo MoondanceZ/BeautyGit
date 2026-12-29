@@ -37,7 +37,7 @@ public sealed partial class MainPage
         {
             var list=ListBox("column scroll fileLogList",entries.Select(Row));
             if(more&&!reading)GrowAtEnd(list,Next);
-            return Box("column",FileContext(path,"单击定位到提交"),
+            return Box("column listGroup",FileContext(path,"单击定位到提交"),
                 entries.Count==0?T("暂无文件历史","muted small"):list);
         }
         Show("文件历史",Content);
@@ -60,7 +60,7 @@ public sealed partial class MainPage
             var list=ListBox("column scroll fileLogList",visible.Take(limit).Select(Row));
             list.Key=filter;
             if(visible.Length>limit)GrowAtEnd(list,()=>limit+=120);
-            return Box("column",FileContext(path,"HEAD · "+head[..8]),
+            return Box("column listGroup",FileContext(path,"HEAD · "+head[..8]),
                 Box("line blameFilter",Search("搜索代码、作者或哈希",filter,s=>Update(()=>{filter=s;limit=120;}),"blameQuery"),
                     Gap(),T("单击定位到提交","tiny muted")),
                 visible.Length==0?T(lines.Length==0?"空文件":"没有匹配的行","small muted"):list);

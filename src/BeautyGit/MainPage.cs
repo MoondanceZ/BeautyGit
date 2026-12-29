@@ -48,7 +48,6 @@ public sealed partial class MainPage : Component
     {
         HostWindow!.Host!.EnableSynchronizationContext();
         Root!.LayoutCompleted+=LayoutTabs;
-        Root.LayoutCompleted+=MeasureDialog;
         // The constructor can fail to read settings before notifications can render.
         var startupError=error;
         if(Program.StartPath!=null||prefs.Session?.Paths is {Length:>0})
@@ -65,7 +64,6 @@ public sealed partial class MainPage : Component
     protected override void OnUnmount()
     {
         Root!.LayoutCompleted-=LayoutTabs;
-        Root.LayoutCompleted-=MeasureDialog;
         FlushDrafts();
         SaveNavigation();
         StopWorkspaceWatch();
@@ -142,7 +140,6 @@ public sealed partial class MainPage : Component
     {
         CancelTabNavigation();
         dropdown=Dropdown.None;
-        dialogHeight=0;
         title=heading;dialog=view;dialogFooter=footer;onDismiss=returnTo;
         accept=caption;confirm=apply;canConfirm=enabled;error=null;Invalidate();
     }
@@ -261,34 +258,6 @@ public sealed partial class MainPage : Component
     bool InPreferences=>dialog!=null&&title==PreferencesTitle;
     string AccentColor=>System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent,@"^#[0-9A-Fa-f]{6}$")?prefs.Accent:"#00A18B";
     readonly Ref<Element> dialogFrame=new();
-    double dialogHeight;
-
-    // Allow a pixel for rounding at fractional display scales. Keep the
-    // buttons stable during an operation, but let short options expand.
-    void MeasureDialog(UIRoot root)
-    {
-        if(dialog==null||dialogFrame.Current is not {} frame||frame.BoundingRect.Height<=0)return;
-        double height=frame.BoundingRect.Height;
-        if(dialogHeight>0)
-        {
-            if(busy!=""||error!=null||frame.Children.FirstOrDefault(e=>e.HasClass("modalBody")) is not {} body)return;
-            var scroll=body.ScrollController??body.GetScrollContainer();
-            if(scroll?.MaxOffset.Y>0)
-            {
-                height+=scroll.MaxOffset.Y;
-                if(height>HostWindow!.ClientSize.Height*.9||height<=dialogHeight)return;
-            }
-            else
-            {
-                if(body.Children.FirstOrDefault() is not {} content||!content.HasClass("form"))return;
-                double spare=body.BoundingRect.Height-content.BoundingRect.Height;
-                if(spare<5)return;
-                height-=spare;
-            }
-        }
-        dialogHeight=Math.Ceiling(height)+1;
-        Invalidate();
-    }
 
     static string PendingCaption(string caption)=>caption switch
     {
@@ -336,14 +305,13 @@ public sealed partial class MainPage : Component
             "交互式变基"=>"modal replayDialog",
             "合并分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库"=>"modal opDialog",
             _=>"modal"};
-        var panel=Box(css+(dialogHeight>0?" sizedDialog":""),
+        var panel=Box(css,
             Box("line",title==CommandLogTitle?Box("logTitleIcon",Icon(L.Terminal,17)):null,
                 T(title,"headline grow wrap"),Tool(L.X,"关闭",Dismiss,"modalClose")),Box("modalBody",dialog!()),
             Box("line modalFooter",dialogFooter?.Invoke(),Gap(),
                 Btn(confirm==null?"关闭":"取消",Dismiss,null,"outline cancelDialog"),primary));
         panel.Ref=dialogFrame;
         panel.TabIndex=-1;
-        if(dialogHeight>0)panel.Style=FormattableString.Invariant($"height:{dialogHeight}px");
         return Box("veil",panel);
     }
     protected override Node Build()

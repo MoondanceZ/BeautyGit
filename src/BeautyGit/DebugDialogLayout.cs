@@ -18,9 +18,18 @@ public sealed partial class MainPage
         await Git("add","file.txt");
         await Git("commit","-m","初始化项目");
         await Git("branch",topic,await Git("commit-tree","HEAD^{tree}","-p","HEAD","-m","更新客户服务入口"));
+        File.AppendAllText(file,"Other edit\n");
+        await Git("add","file.txt");
+        await Git("branch","feat/conflict",await Git("commit-tree",await Git("write-tree"),"-p","HEAD","-m","其他修改"));
+        File.WriteAllText(file,"Initial\n");
         for(int i=1;i<=6;i++)
         {
             File.AppendAllText(file,$"Line {i}\n");
+            if(i==6)
+            {
+                File.WriteAllLines(Path.Combine(path,"notes.txt"),Enumerable.Range(1,90).Select(i=>$"Note {i}"));
+                await Git("add","notes.txt");
+            }
             await Git("commit","-am",$"调整启动页内容 {i}");
         }
         await Git("remote","add","origin",Path.Combine(output,"local.git"));
@@ -33,20 +42,27 @@ public sealed partial class MainPage
         StopWorkspaceWatch();
         var commit=new HistoryTarget(data!.History[1],data.Branch,data.Head);
         var remote=data.RemoteByName("origin/topic")!;
+        var comparison=await source.CompareBranches(topic,topic,"main","main");
+        var stash=new StashEntry(0,data.Head!,[commit.Id],DateTimeOffset.Now,"On main: 测试储藏");
         string size="normal";
         long time=Environment.TickCount64;
-        Element Find(string name)=>walk(Root!.RootElement).First(e=>e.HasClass(name));
+        Element Find(string name)
+        {
+            var overlay=walk(Root!.RootElement).First(e=>e.HasClass("veil"));
+            return walk(overlay).First(e=>e.HasClass(name));
+        }
         async Task Idle()
         {
             for(int i=0;i<400&&busy!="";i++)await Task.Delay(30);
             if(busy!=""||error!=null)throw new Exception(title+" "+busy+" "+error);
-            for(int i=0;i<2;i++)
+            var frame=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Root!.RequestAfterLayout(()=>frame.TrySetResult());
+            for(int i=0;i<20&&!frame.Task.IsCompleted;i++)
             {
-                var frame=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                Root!.RequestAfterLayout(()=>frame.TrySetResult());
                 Invalidate();
-                await frame.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await Task.WhenAny(frame.Task,Task.Delay(250));
             }
+            if(!frame.Task.IsCompleted)throw new TimeoutException("Layout "+title);
         }
         void Tap(string key)
         {
@@ -57,7 +73,7 @@ public sealed partial class MainPage
                     type==RawPointerEventType.Down?PointerButtons.Left:PointerButtons.None,KeyModifiers.None,
                     TimeSpan.FromMilliseconds(time+=45),0,0,0,false));
         }
-        async Task InspectDialog(string key)
+        async Task InspectDialog(string key,string? longArea=null)
         {
             await Idle();
             var panel=Find("modal");
@@ -68,19 +84,70 @@ public sealed partial class MainPage
             using var image=Root!.CaptureElementSnapshot(panel,1.25f)!;
             AwAUI.Imaging.PngCodec.Save(image,Path.Combine(output,size+"-"+key+".png"));
             var child=body.Children.First().BoundingRect;
-            if(offset.X>0||offset.Y>0||child.Right>body.BoundingRect.Right+1||child.Bottom>body.BoundingRect.Bottom+1||
-                panel.BoundingRect.Top<0||panel.BoundingRect.Bottom>HostWindow!.ClientSize.Height+1||
+            if(key=="shortText"&&child.Height>80)throw new Exception("Short document reserved unused space");
+            if(key=="conflict-testMerge"&&(Find("conflictPaths").BoundingRect.Height<21||Find("multi").BoundingRect.Height<61))
+                throw new Exception("Conflict file or merge message was clipped");
+            // Subtracting two fractional device coordinates can leave a float rounding residue.
+            const double epsilon=.001;
+            if(offset.X>epsilon||offset.Y>epsilon||child.Right>body.BoundingRect.Right+1||child.Bottom>body.BoundingRect.Bottom+1||
+                panel.BoundingRect.Top<0||panel.BoundingRect.Height>HostWindow!.ClientSize.Height*.9+1||
                 Find("cancelDialog").BoundingRect.Top<body.BoundingRect.Bottom)
                 throw new Exception($"{label} overflow {offset}, content {child}, viewport {body.BoundingRect}");
             foreach(var item in walk(body).Skip(1))
             {
                 var area=item.ScrollController??item.GetScrollContainer();
                 if(area==null)continue;
-                bool longList=item.HasClass("logList")||item.HasClass("replayList")&&key=="interactive-replayReword"&&size=="compact";
-                if(area.MaxOffset.X>0||area.MaxOffset.Y>0&&!longList)
+                bool longList=longArea!=null&&item.HasClass(longArea)||item.HasClass("logList")&&key=="commands"||
+                    item.HasClass("replayList")&&key=="interactive-replayReword"&&size=="compact";
+                if(area.MaxOffset.X>epsilon||area.MaxOffset.Y>epsilon&&!longList)
                     throw new Exception($"{label} {string.Join('.',item.Classes)} overflow {area.MaxOffset}");
             }
+            if(longArea!=null)
+            {
+                var list=Find(longArea);
+                var area=list.ScrollController??list.GetScrollContainer();
+                if(area==null||area.MaxOffset.Y<1||list.BoundingRect.Height<60||list.BoundingRect.Bottom>body.BoundingRect.Bottom+1)
+                    throw new Exception($"{label} missing scroll area {longArea} {list.BoundingRect}");
+            }
             File.AppendAllText(Path.Combine(output,"dialogs.log"),$"{label} {offset.X:F2} {offset.Y:F2}\n");
+        }
+        async Task FilterList(string key,string list,string search)
+        {
+            await InspectDialog(key,list);
+            var height=Find("modal").BoundingRect.Height;
+            var input=walk(Find("modal")).OfType<InputElement>().Single(e=>e.HasClass("searchInput"));
+            input.Focus();Root!.Input.DispatchTextInput(search);
+            await InspectDialog(key+"-filtered");
+            if(Find("modal").BoundingRect.Height>=height-10)throw new Exception(key+" did not shrink");
+            Tap("clear");
+            await InspectDialog(key+"-cleared",list);
+            if(Math.Abs(Find("modal").BoundingRect.Height-height)>1)throw new Exception(key+" did not grow back");
+            Tap("cancelDialog");await Idle();
+        }
+        async Task Compare(string key,string? path,bool zoom=false)
+        {
+            ShowComparison(path==null?comparison with{Changes=new("",[])}:comparison,"比较分支",path);
+            await Idle();
+            for(int i=0;path!=null&&i<100&&!walk(Find("compareSheet")).Any(e=>e.HasClass("codeScroll"));i++)await Task.Delay(40);
+            if(zoom){Tap("zoomComparison");await Idle();}
+            var panel=Find("compareSheet");
+            using var image=Root!.CaptureElementSnapshot(panel,1.25f)!;
+            AwAUI.Imaging.PngCodec.Save(image,Path.Combine(output,size+"-"+key+".png"));
+            if(panel.BoundingRect.Height>HostWindow!.ClientSize.Height*.9+1||panel.BoundingRect.Top<0)
+                throw new Exception(key+" outside window");
+            if(path!=null)
+            {
+                var code=Find("codeScroll");
+                var scroll=code.ScrollController??code.GetScrollContainer();
+                if(code.BoundingRect.Height<80||code.BoundingRect.Bottom>panel.BoundingRect.Bottom+1||
+                    scroll==null||scroll.MaxOffset.X>.001||(scroll.MaxOffset.Y>.001)!=(path=="notes.txt"))
+                    throw new Exception($"{key} code {code.BoundingRect} in {panel.BoundingRect}, offset {scroll?.MaxOffset}");
+            }
+            if(zoom&&panel.BoundingRect.Height<HostWindow.ClientSize.Height*.9-1)
+                throw new Exception("Zoom did not use the available height");
+            File.AppendAllText(Path.Combine(output,"dialogs.log"),$"{size}/{key} {title} {panel.BoundingRect.Height:F2}px\n");
+            Tap("closeComparison");await Idle();
+            if(dialog!=null)throw new Exception("Close "+key);
         }
         async Task Check(string key,Action show,params string[] steps)
         {
@@ -106,6 +173,7 @@ public sealed partial class MainPage
             size=compact?"compact":"normal";
             HostWindow!.Resize(compact?new Size(1080,660):new Size(1440,900));await Task.Delay(200);
             await Check("merge",()=>PreviewMerge(topic),"mergeFastForward","mergeNoFastForward","mergeEdit","testMerge","mergeSquash","mergeNoCommit");
+            await Check("conflict",()=>PreviewMerge("feat/conflict"),"mergeEdit","testMerge");
             await Check("mergePicker",SelectMergeBranch);
             await Check("rebasePicker",ChooseRebaseTarget);
             await Check("rebase",()=>PreviewRebase(topic,false),"rebaseStash");
@@ -143,7 +211,53 @@ public sealed partial class MainPage
             await Check("editRepo",()=>RepoEditor(repo!.Root,true));
             await Check("init",()=>LocationDialog(false));
             await Check("clone",()=>LocationDialog(true));
+            await Check("branchInput",()=>GitInput("新建并切换","branch","新分支名"));
+            await Check("applyStash",()=>ApplyStored(stash,false),"restoreIndex");
+            await Check("popStash",()=>ApplyStored(stash,true));
+            await Check("branchStash",()=>BranchStored(stash));
+            await Check("deleteStash",()=>RemoveStored(stash));
+            await Check("shortText",()=>Show("子模块",()=>Document("暂无子模块",false)));
+            Show("文件变更",()=>Document(string.Join('\n',Enumerable.Range(1,80).Select(i=>"+ 第 "+i+" 行"))));
+            await InspectDialog("longText","doc");
+            Tap("cancelDialog");await Idle();
+            var files=Enumerable.Range(1,40).Select(i=>new Change($"src/Page{i}.cs",' ','M')).ToArray();
+            await Check("eightFiles",()=>AssumeFiles(files[..8]));
+            AssumeFiles(files);await InspectDialog("manyFiles","workNames");
+            Tap("cancelDialog");await Idle();
+            var current=data;
+            data=current with{Changes=files,Tags=Enumerable.Range(1,4).Select(i=>$"release-{i:00}").ToArray()};
+            await Check("eightRefs",()=>ChooseReference(topic,false));
+            data=data with{Tags=Enumerable.Range(1,36).Select(i=>$"release-{i:00}").ToArray()};
+            ChooseReference(topic,false);await FilterList("manyRefs","branchPicker","release-32");
+            StashDialog(files);await InspectDialog("stashFiles","stashChoices");
+            Tap("storeAll");await InspectDialog("stashAll");
+            Tap("cancelDialog");await Idle();
+            data=current;
+            var summary=summaries[path];
+            summaries[path]=summary with{Technology=Technology.Empty with{Languages=TechnologyCatalog.All.Take(30).ToDictionary(t=>t.Name,t=>1)}};
+            RepoEditor(path);await InspectDialog("manyLanguages","stackSummary");
+            Tap("cancelDialog");await Idle();
+            summaries[path]=summary;
+            BlameView(data.Head!,"notes.txt");
+            await FilterList("manyLines","fileLogList","Note 85");
+            var recent=prefs.Recent;
+            prefs.Recent=[..recent,..Enumerable.Range(1,30).Select(i=>Path.Combine(output,$"Repo{i:00}"))];
+            GroupEditor(new(){Name="示例项目",Folder=output});
+            await FilterList("manyRepos","projectRepos","Repo18");
+            prefs.Recent=recent;
+            ShowCommandLog();await FilterList("manyLogs","logList","no-such-log");
+            await Compare("equal",null);
+            await Compare("shortComparison","file.txt");
+            await Compare("longComparison","notes.txt");
+            await Compare("expandedComparison","file.txt",true);
         }
+        BlameView(data.Head!,"notes.txt");
+        await InspectDialog("beforeResize","fileLogList");
+        var before=Find("fileLogList").BoundingRect.Height;
+        HostWindow!.Resize(new Size(1440,900));await Task.Delay(200);
+        await InspectDialog("afterResize","fileLogList");
+        if(Find("fileLogList").BoundingRect.Height<=before+100)throw new Exception("List did not grow with its window");
+        Tap("cancelDialog");await Idle();
     }
 }
 #endif

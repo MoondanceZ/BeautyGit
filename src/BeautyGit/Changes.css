@@ -119,7 +119,7 @@
 .planRef+.planRef {border-top:1px solid var(--line)}
 .planRef svg {color:var(--green)}
 .modal.replayDialog {width:720px}
-.replayList {max-height:40vh;border:1px solid var(--line);border-radius:7px}
+.replayList {border:1px solid var(--line);border-radius:7px}
 .replayRow {padding:5px 8px;gap:5px;min-height:43px;border-bottom:1px solid var(--line)}
 .replayRow .tool {width:24px;height:26px}
 .replayMode {padding:2px 7px;border-radius:5px;cursor:pointer}

@@ -7,11 +7,10 @@ public sealed partial class MainPage
     {
         var draft=new ProjectGroup{Name=group?.Name??"",Color=group?.Color??(prefs.Projects.Count%Colors.Length),Mark=group?.Mark??(prefs.Projects.Count%Shapes.Length)};
         var members=new HashSet<string>(group?.Members??[],Projects.Paths);
-        bool compact=group?.Folder==null&&prefs.Recent.Count<=6;
         string search="";
         Node Repositories()
         {
-            var list=Box("column scroll grow projectRepos");
+            var list=Box("column scroll projectRepos");
             list.Key=search;
             foreach(var path in prefs.Recent)
             {
@@ -32,7 +31,7 @@ public sealed partial class MainPage
                 prefs.Recent.Count==0?null:Search("搜索仓库或项目",search,s=>Update(()=>search=s),"projectSearch"),
                 list);
         }
-        Show(group==null?"新建项目":"管理项目",()=>Box(compact?"projectForm compact":"projectForm",
+        Show(group==null?"新建项目":"管理项目",()=>Box("projectForm",
             Box("column projectDetails",
                 Field("项目名称",Box("line",Mark(draft),Txt("项目名称",draft.Name,v=>draft.Name=v,"name"))),
                 group?.Folder is {} folder?Field("项目文件夹",Box("line",Icon(L.Folder,15,"muted"),Hint(folder,T(folder,"small muted grow")))):null,
@@ -62,7 +61,7 @@ public sealed partial class MainPage
             return Box("line",Logo(id,17),T(pair.Key,"langName"),Box("meter grow",fill),
                 T($"{pair.Value} 个","langCount"),T($"{percent:F1}%","small muted langCount"));
         }
-        return Box("stackSummary",
+        return Box("stackSummary scroll",
             Box("line",tech.Kind.Contains("解决方案")?Logo("sln",18):Icon(L.Code,16),T(tech.Kind,"medium"),Gap(),
                 total>0?T($"按源码文件数统计 · 共 {total} 个","tiny muted"):null),
             total>0?ListBox("langList",tech.Languages.Select(Part)):null,

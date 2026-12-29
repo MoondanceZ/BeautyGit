@@ -165,20 +165,20 @@
 .result {min-height:86px}
 .veil {position:absolute;top:0;right:0;bottom:0;left:0;background-color:rgba(20,29,45,.22);z-index:10}
 .modal {background-color:#fff;border-radius:13px;padding:22px;box-shadow:0 8px 38px #1b294722}
-.modal {width:510px;max-height:90%;gap:18px}
-.modalBody {max-height:63vh;flex-shrink:1}
-.modalBody .doc {height:320px;flex:none}
+.modal {width:510px;max-width:94%;max-height:90%;gap:18px}
+/* Size to content first. Only the body and its lists may shrink at the window limit. */
+.frame .modalBody,.modalBody .form,.modalBody .listGroup,.modalBody .scroll {flex-shrink:1}
+.modalBody .doc {flex:0 1 auto}
+.modalBody .picker {max-height:none;flex-shrink:1}
 .field {gap:7px}
 .form {gap:15px}
-.modal.projectDialog {width:768px;max-width:94%}
-.projectDialog .modalBody {overflow:hidden}
-/* Leave room for eight full repository rows, or six in the compact form. */
-.projectForm {flex-direction:row;gap:22px;height:358px;flex-shrink:1}
-.projectForm.compact {height:286px}
+.modal.projectDialog {width:768px}
+.modalBody .projectForm {flex-direction:row;gap:22px;flex-shrink:1}
 .projectDetails {width:281px;padding-right:22px;border-right:1px solid var(--line);gap:18px}
 .projectSelection {gap:7px}
 .projectSelection .find {width:100%}
 .projectRepos {gap:2px;padding-right:4px}
+.projectRepos .empty {min-height:120px}
 .projectRepos .choice {height:34px}
 .projectRepos .choice.chosen:hover {background-color:color-mix(in srgb,var(--accent) 16%,white)}
 .projectOwner {max-width:32%}
@@ -194,7 +194,7 @@
 .choice {height:35px;padding:0 7px;gap:10px;border-radius:7px}
 .stackSummary,.langList {flex-direction:column;gap:12px}
 .stackSummary {border:1px solid var(--line);border-radius:9px;padding:14px}
-.langList {max-height:152px;overflow-y:auto}
+.stackSummary.scroll {min-height:60px}
 .langName {width:98px;font-size:13px}
 .langCount {width:55px;text-align:right;font-size:12px}
 .meter {height:6px;border-radius:3px;background-color:#edf0f4}

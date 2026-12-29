@@ -92,7 +92,8 @@ public sealed partial class MainPage
             var files=ListBox("column scroll grow comparedFiles",visible.Take(limit).Select(f=>FileRow(f,max)));
             files.Key=comparison.Left.Id+search;
             if(visible.Length>limit)GrowAtEnd(files,()=>limit+=150);
-            return Box("column compareSheet",
+            string layout=changes.Files.Length==0?" emptySheet":hideFiles?" expandedSheet":"";
+            return Box("column compareSheet"+layout,
                 Box("line compareTitle",Icon(SwitchIcon,19,"accent"),T(heading,"headline"),Gap(),
                     changes.Files.Length==0?null:Btn("导出补丁",Export,L.Download,"outline exportPatch"),
                 selectedFile==null?null:Box("vline"),selectedFile==null?null:Tool(hideFiles?L.Minimize2:L.Maximize2,hideFiles?"显示文件列表":"放大差异",()=>Update(()=>hideFiles=!hideFiles),"zoomComparison"),

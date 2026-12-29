@@ -1,7 +1,7 @@
 .openCommandLog,.logFilter,.logSort {cursor:pointer}
 .openCommandLog:hover,.logSort:hover {color:var(--green)}
-.modal.commandDialog {width:860px;max-width:94%;gap:16px}
-.commandDialog .modalBody {height:61vh;max-height:560px;overflow:hidden}
+.modal.commandDialog {width:860px;gap:16px}
+.logList .empty {min-height:120px}
 .logTitleIcon {width:30px;height:30px;border-radius:8px;align-items:center;justify-content:center;color:var(--green);background-color:var(--tint)}
 .logContent {gap:14px}
 .logToolbar .find {width:288px}

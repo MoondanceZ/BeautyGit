@@ -62,18 +62,18 @@ public sealed partial class MainPage
         }
         Node Content()
         {
-            var list=ListBox("column scroll grow logList",matches.Take(limit).Select(Entry));
+            var list=ListBox("column scroll logList",matches.Take(limit).Select(Entry));
             list.Key=$"{onlyNonzero}-{newestFirst}-{search}";
             if(matches.Length>limit)GrowAtEnd(list,()=>limit+=50);
             if(matches.Length==0)list.Children.Add(Box("empty grow",Icon(L.Terminal,27),
                 T(rows.Length==0?"本次会话还没有命令日志":onlyNonzero&&nonzero==0?"没有非零退出记录":"没有找到匹配的日志","small")));
-            return Box("column grow logContent",
+            return Box("column listGroup logContent",
                 Box("line logToolbar",
                     Box("line logFilters",FilterButton(false,"全部",rows.Length),FilterButton(true,"非零退出码",nonzero)),
                     Gap(),Search("搜索命令、选项或仓库",search,v=>Filter(()=>search=v),"commandSearch"),
                     matches.Length==0?Box("btn blockedAction",Icon(L.Copy,15),T("复制日志")):
                     Btn(matches.Length==rows.Length?"复制日志":"复制结果",()=>Copy(string.Join(Environment.NewLine,matches.Select(r=>r.Text)),matches.Length),L.Copy,"outline copyLogs")),
-                Box("column grow logTable",
+                Box("column listGroup logTable",
                     Box("line logLine logHeading",
                         Hit("line logTime logSort",()=>Filter(()=>newestFirst=!newestFirst),T("完成时间"),Icon(newestFirst?L.ArrowDown:L.ArrowUp,13)),
                         T("命令与选项","grow"),T("仓库","logRepo"),T("耗时","logDuration"),T("退出码","logStatus"),Box("logAction")),

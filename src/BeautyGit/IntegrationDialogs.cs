@@ -27,7 +27,7 @@ public sealed partial class MainPage
                 Box("line",T($"传入 {plan.Incoming} 个提交","strong small"),T($"当前独有 {plan.LocalCount} 个","small muted"),Gap(),
                     plan.Incoming==0?null:DialogTask("检测冲突",async()=>conflicts=await repo.CheckMerge(plan,lifetime.Token),L.Search,"flat accent testMerge")),
                 conflicts==null?null:conflicts.Length==0?T("未发现提交间的文件冲突。","small accent"):
-                    Box("column conflictForecast",T($"预计有 {conflicts.Length} 个冲突文件","small error"),
+                    Box("column listGroup conflictForecast",T($"预计有 {conflicts.Length} 个冲突文件","small error"),
                         ListBox("column scroll conflictPaths",conflicts.Select(n=>T(n,"small wrap")))),
                 plan.Incoming==0?T("当前分支已包含全部来源提交。","small muted"):
                 Field("合并方式",Box("line opMethods",

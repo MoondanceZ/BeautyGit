@@ -12,7 +12,7 @@ public sealed partial class MainPage
             remote.PushUrl==""?null:Box("line",T("推送","tiny muted"),T(remote.PushUrl,"small wrap grow"),CopyButton(remote.PushUrl,"复制推送地址")),
             remote.Multiple?T("已配置多个地址，当前列出首个地址。","tiny muted wrap"):null);
         Show("远程仓库",()=>Box("form opForm",
-            list.Length==0?T("尚未添加远程仓库。","muted small"):ListBox("column remoteCards",list.Select(RemoteRow)),
+            list.Length==0?T("尚未添加远程仓库。","muted small"):ListBox("column scroll remoteCards",list.Select(RemoteRow)),
             Btn("添加远程仓库",()=>RemoteEditor(null),L.Plus,"outline addRemote")));
     });
 
