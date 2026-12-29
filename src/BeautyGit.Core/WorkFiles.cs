@@ -4,6 +4,7 @@ using System.Text;
 namespace BeautyGit.Core;
 
 public enum WorkAction { Discard, MarkResolved, Ours, Theirs }
+public sealed class WorkReviewChangedException(string message):InvalidOperationException(message);
 public sealed record WorkReview(WorkAction Action,Change[] Files,string Index,string[] Fingerprints,string[] Removed);
 
 public sealed partial class Repository
@@ -54,7 +55,7 @@ public sealed partial class Repository
         }
         var status=(await Run(["status","--porcelain=v1","-z","--untracked-files=all"],ct:ct)).Require();
         var current=ParseStatus(status).ToHashSet();
-        if(files.Any(c=>!current.Contains(c)))throw new InvalidOperationException("所选文件的状态已变化，请按 F5 刷新后再试。");
+        if(files.Any(c=>!current.Contains(c)))throw new WorkReviewChangedException("所选文件的状态已变化，请刷新后再试。");
     }
     public async Task StageFiles(Change[] files,bool unstage,CancellationToken ct=default)
     {
@@ -140,14 +141,22 @@ public sealed partial class Repository
     {
         var fresh=await ReviewWork(review.Files,review.Action,ct);
         if(review.Index!=fresh.Index||!review.Fingerprints.SequenceEqual(fresh.Fingerprints)||!review.Removed.SequenceEqual(fresh.Removed))
-            throw new InvalidOperationException("确认期间文件内容或暂存状态已变化，操作已停止。");
+            throw new WorkReviewChangedException("确认期间文件内容或暂存状态已变化，操作已停止。");
         string[] scope=["--pathspec-from-file=-","--pathspec-file-nul"];
         var names=review.Files.Select(x=>x.Path).ToArray();
         string kept=PathsInput(names.Except(fresh.Removed));
         if(review.Action==WorkAction.Discard)
         {
             if(fresh.Removed.Length>0&&!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("回收站操作需要 Windows。");
-            if(kept.Length>0)(await Run(["restore","--worktree",..scope],kept,ct)).Require();
+            // One literal path can go straight to Git. Keep multi-file restores
+            // in a single command even when the path list exceeds the OS limit.
+            if(kept.Length>0)
+            {
+                var result=names.Length==1
+                    ?await Run(["restore","--worktree","--",names[0]],ct:ct)
+                    :await Run(["restore","--worktree",..scope],kept,ct);
+                result.Require();
+            }
             foreach(var name in fresh.Removed)
             {
                 ct.ThrowIfCancellationRequested();

@@ -196,6 +196,14 @@ public sealed partial class MainPage
                 await CheckDraftUi(output,phase,Walk);
                 return;
             }
+            if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_DISCARD")=="1"&&
+                Projects.Paths.Equals(Path.GetFullPath(output),Path.GetFullPath(".work/discard21/ui"))&&
+                Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json"))&&
+                Projects.Paths.Equals(repo?.Root,Path.Combine(output,"Sample")))
+            {
+                await CheckDiscard(output,Walk,Capture);
+                return;
+            }
             if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_SESSION") is {Length:>0} step&&
                 Projects.Paths.Equals(Path.GetFullPath(output),Path.GetFullPath(".work/session-ui-01"))&&
                 Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json")))

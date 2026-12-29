@@ -55,6 +55,18 @@ static class FileMenuChecks
         var old=await repo.ReviewWork([picked],WorkAction.Discard);
         Write(a,"newer edit");
         test(await Refused(()=>repo.ApplyWork(old))&&File.ReadAllText(repo.WorkPath(a)).Contains("newer edit"),"discard rejects modified file after review");
+        var retry=await repo.ReviewWork([picked],WorkAction.Discard);
+        await repo.ApplyWork(retry);
+        test(File.ReadAllText(repo.WorkPath(a))=="a-index\ntwo\n"&&File.ReadAllText(repo.WorkPath(b))=="b-secret\n"&&
+            File.ReadAllText(repo.WorkPath(c))=="c-local\n","single restore uses literal path and keeps staged and unrelated files");
+        Write(a,"third edit");
+        var beforeStage=await repo.ReviewWork([picked],WorkAction.Discard);
+        await Git("add","--",a);
+        bool invalidated=false;
+        try{await repo.ApplyWork(beforeStage);}
+        catch(WorkReviewChangedException){invalidated=true;}
+        test(invalidated&&File.ReadAllText(repo.WorkPath(a))=="third edit\n","re-staging invalidates the old discard action");
+        Write(a,"a-index\ntwo");await Git("add","--",a);Write(a,"working");
         await repo.ApplyWork(await repo.ReviewWork(group.Where(x=>x.Index!='?').ToArray(),WorkAction.Discard));
         test(File.ReadAllText(repo.WorkPath(c))=="document\n"&&File.Exists(repo.WorkPath("new [2].bin")),"discard multiple tracked paths leaves other files untouched");
         test(File.ReadAllText(repo.WorkPath(a))=="a-index\ntwo\n"&&await Git("show",":"+b)=="b-secret","discard restores from index without affecting another path");

@@ -13,7 +13,8 @@ public sealed partial class MainPage
         ours?"采用当前版本 (ours)":"采用传入版本 (theirs)";
 
     void ReviewFiles(Change[] files,WorkAction action,bool wholeGroup=false)=>Run("检查所选文件",async()=>{
-        var review=await repo!.ReviewWork(files,action,lifetime.Token);
+        var source=repo!;
+        var review=await source.ReviewWork(files,action,lifetime.Token);
         bool trash=action==WorkAction.Discard&&review.Removed.Length>0;
         bool onlyTrash=trash&&review.Removed.Length==files.Length;
         string heading=action switch{
@@ -31,8 +32,50 @@ public sealed partial class MainPage
         Show(heading,()=>Box("form",
             Box("line",Logo("branch",15),T(data!.Branch,"small strong grow wrap"),T($"{files.Length} 个文件","count")),
             WorkNames(files,review.Removed),T(detail,"small wrap")),accept,
-            ()=>WithRefresh(()=>repo.ApplyWork(review,lifetime.Token)));
+            ()=>action==WorkAction.Discard?DiscardFiles(source,review):WithRefresh(()=>source.ApplyWork(review,lifetime.Token)));
     });
+
+    async Task DiscardFiles(Repository source,WorkReview review)
+    {
+        if(source!=repo)throw new InvalidOperationException("仓库已切换，请重新选择文件。");
+        bool stale=false;
+        try{await source.ApplyWork(review,lifetime.Token);}
+        catch(WorkReviewChangedException){stale=true;}
+        catch
+        {
+            // Preserve the actual Git error. Do not let a subsequent refresh hide it.
+            checkWorkspace=true;
+            throw;
+        }
+
+        // A completed or outdated review must never run a second time. In
+        // particular, a failed preview does not mean the restore failed.
+        Dismiss();
+        try
+        {
+            var tab=ActiveSnapshot;
+            long version=tab?.Watch.Version??0;
+            var changes=await source.ReadChanges(lifetime.Token);
+            tab?.AcceptChanges(changes,version);
+            data=data! with{Changes=changes};
+            UpdateSummary(source,data);
+            ReconcileSelection(changes);
+            statusUnavailable=false;
+            await PreviewChange();
+            if(stale)error="确认期间文件或暂存内容已变化，未丢弃更改。请查看最新差异后重新选择。";
+            else if(changes.Length>0)
+            {
+                var targets=review.Files.Select(f=>f.Path).ToHashSet(Projects.Paths);
+                if(changes.Any(c=>c.Unstaged&&targets.Contains(c.Path)))
+                    error="所选文件仍有未暂存的更改，请检查最新差异和编辑器的自动保存状态。";
+            }
+        }
+        catch(Exception ex) when(ex is not OperationCanceledException)
+        {
+            checkWorkspace=true;
+            error=(stale?"文件已变化，未丢弃更改。":"已执行丢弃操作。")+"工作区刷新失败，请按 F5 重试。"+ex.Message;
+        }
+    }
 
     void IgnoreMenu(Change[] files,MenuItem add,Action divider)
     {

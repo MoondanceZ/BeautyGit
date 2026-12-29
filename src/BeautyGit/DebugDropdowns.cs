@@ -21,12 +21,14 @@ public sealed partial class MainPage
         }
         async Task OpenList(string trigger,string field,string photo)
         {
+            var frame=Find("modal").BoundingRect;
             var bounds=Find(field).BoundingRect;
             await Tap(trigger);await capture(photo);
             var box=Find("dropdownPanel").BoundingRect;
             var rows=All("choice");
             check(Math.Abs(bounds.Left-box.Left)<1&&Math.Abs(bounds.Right-box.Right)<1&&
-                Math.Abs(bounds.Top-Find(field).BoundingRect.Top)<1&&box.Top>=bounds.Bottom+4,photo+" · 弹层等宽对齐，表单位置不变");
+                Math.Abs(bounds.Top-Find(field).BoundingRect.Top)<1&&Find("modal").BoundingRect==frame&&
+                (box.Top>=bounds.Bottom+4||box.Bottom<=bounds.Top-4),photo+" · 弹层等宽对齐，表单位置和高度不变");
             check(rows.Length>=2&&rows[1].BoundingRect.Top-rows[0].BoundingRect.Bottom>=3&&
                 rows[0].BoundingRect.Height<43&&rows.Count(row=>row.HasClass("chosen"))==1,photo+" · 选项间距和选中状态");
         }

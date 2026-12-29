@@ -40,6 +40,7 @@ public sealed partial class MainPage : Component
     {
         HostWindow!.Host!.EnableSynchronizationContext();
         Root!.LayoutCompleted+=LayoutTabs;
+        Root.LayoutCompleted+=MeasureDialog;
         if(Program.StartPath!=null||prefs.Session?.Paths is {Length:>0})
         {
             restoringTabs=true;
@@ -55,6 +56,7 @@ public sealed partial class MainPage : Component
     protected override void OnUnmount()
     {
         Root!.LayoutCompleted-=LayoutTabs;
+        Root.LayoutCompleted-=MeasureDialog;
         FlushDrafts();
         SaveNavigation();
         StopWorkspaceWatch();
@@ -127,6 +129,7 @@ public sealed partial class MainPage : Component
         Func<Node>? footer=null,Action? returnTo=null)
     {
         dropdown=Dropdown.None;
+        dialogHeight=0;
         title=heading;dialog=view;dialogFooter=footer;onDismiss=returnTo;
         accept=caption;confirm=apply;canConfirm=enabled;error=null;Invalidate();
     }
@@ -224,13 +227,38 @@ public sealed partial class MainPage : Component
         Icon(L.CircleCheck,14,"accent"),T("BeautyGit","tiny"));
     bool InPreferences=>dialog!=null&&title==PreferencesTitle;
     string AccentColor=>System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent,@"^#[0-9A-Fa-f]{6}$")?prefs.Accent:"#00A18B";
+    readonly Ref<Element> dialogFrame=new();
+    double dialogHeight;
+
+    // Measure each form once, then keep the title and actions in place as
+    // content, errors and busy states change. CSS still caps it on resize.
+    void MeasureDialog(UIRoot root)
+    {
+        if(dialog==null||dialogHeight>0||dialogFrame.Current is not {} frame)return;
+        if(frame.BoundingRect.Height<=0)return;
+        dialogHeight=frame.BoundingRect.Height;
+        Invalidate();
+    }
+
+    static Node DialogError(string message)
+    {
+        if(string.IsNullOrWhiteSpace(message))message="操作失败，请检查命令日志。";
+        string caption=message.Contains("index.lock",StringComparison.OrdinalIgnoreCase)
+            ?"Git 无法锁定暂存区，请稍后重试。":message;
+        var status=Box("line grow dialogStatus",Hint(message,Icon(L.CircleAlert,15,"error")),
+            Box("column scroll grow dialogError",T(caption,"error small wrap")));
+        status.AriaLabel=message;
+        return status;
+    }
+
     Node Overlay()
     {
         if(title=="比较分支")return Box("veil",dialog!());
         bool destructive=accept.StartsWith("删除")||accept.StartsWith("强制删除")||accept is "安全强推" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存";
-        var primary=confirm==null?null:busy!=""||canConfirm?.Invoke()==false?
-            Box("btn inactive blockedAction",T(accept)):
-            Btn(accept,Apply,null,destructive?"destructive applyDialog":"primary applyDialog");
+        bool blocked=busy!=""||canConfirm?.Invoke()==false;
+        var primary=confirm==null?null:Hit("btn "+(blocked?"inactive blockedAction":
+            destructive?"destructive applyDialog":"primary applyDialog"),Apply,T(accept));
+        if(primary!=null)primary.AriaDisabled=blocked;
         string css=title switch{
             CommandLogTitle=>"modal commandDialog",
             "管理项目" or "新建项目"=>"modal projectDialog",
@@ -238,11 +266,14 @@ public sealed partial class MainPage : Component
             "交互式变基"=>"modal replayDialog",
             "合并分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库"=>"modal opDialog",
             _=>"modal"};
-        return Box("veil",Box(css,
+        var panel=Box(css+(dialogHeight>0?" sizedDialog":""),
             Box("line",title==CommandLogTitle?Box("logTitleIcon",Icon(L.Terminal,17)):null,
                 T(title,"headline grow wrap"),Tool(L.X,"关闭",Dismiss,"modalClose")),Box("modalBody",dialog!()),
-            error!=null?Box("column scroll dialogError",T(error,"error wrap small")):null,
-            Box("line",dialogFooter?.Invoke(),Gap(),Btn(confirm==null?"关闭":"取消",Dismiss),primary)));
+            Box("line modalFooter",dialogFooter?.Invoke(),error==null?Gap():DialogError(error),
+                Btn(confirm==null?"关闭":"取消",Dismiss,null,"outline cancelDialog"),primary));
+        panel.Ref=dialogFrame;
+        if(dialogHeight>0)panel.Style=FormattableString.Invariant($"height:{dialogHeight}px");
+        return Box("veil",panel);
     }
     protected override Node Build()
     {

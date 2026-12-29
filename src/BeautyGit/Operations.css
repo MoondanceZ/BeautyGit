@@ -8,7 +8,11 @@
 .commitPopup .menuNote,.flyout .menuNote {max-width:112px}
 .branchMenuLayer .flyout {z-index:57}
 .modal.replayDialog {width:850px}
-.dialogError {max-height:95px}
+.frame .modalBody {flex-shrink:1;min-height:0}
+.frame .sizedDialog .modalBody {flex:1;max-height:100%}
+.frame .dialogStatus {gap:6px;height:35px}
+.frame .dialogError {height:35px}
+.frame .dialogError text {line-height:17px;flex-shrink:0}
 .btn.destructive {background-color:#c63847;color:white}
 .btn.destructive:hover {background-color:#aa2133}
 .btn.blockedAction,.btn.blockedAction:hover {background-color:#edf0f2;color:#87909c;cursor:default}
