@@ -1,0 +1,155 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    enum Panel { Branches,Projects,Details }
+    const int MinInspector=174;
+    int panelWindowWidth,sidebarWidth,projectsWidth;
+    PanelDrag? panelDrag;
+
+    sealed class PanelDrag(Panel panel,PointerEvent down,int size,(int Min,int Max) range)
+    {
+        public readonly Panel Panel=panel;
+        public readonly Element Source=down.CurrentTarget!;
+        public readonly long Pointer=down.PointerId;
+        public readonly Point Start=down.Position;
+        public readonly int Initial=size;
+        // Keep both directions available if the opposite panel grows into released space.
+        public readonly (int Min,int Max) Range=range;
+        public int Size=size;
+    }
+
+    void CheckPanelWidth(UIRoot root)
+    {
+        if(!IsMounted)return;
+        if(panelDrag is {} drag&&!drag.Source.HasPointerCapture(drag.Pointer))EndPanelDrag(false);
+        if(panelWindowWidth!=(int)HostWindow!.ClientSize.Width)Invalidate();
+    }
+
+    bool NarrowWindow=>panelWindowWidth<=1250;
+    int ExtraFontSize=>Math.Max(0,prefs.Fonts.UiSize-14);
+    int MinSidebar=>(NarrowWindow?168:188)+6*ExtraFontSize;
+    int MinProjects=>218+12*ExtraFontSize;
+
+    // The history, diff toolbar and settings form have different minimum usable widths.
+    int SideBudget
+    {
+        get
+        {
+            int center=InPreferences?(NarrowWindow?800:900):
+                home?690:
+                !RailVisible?(NarrowWindow?680:805):
+                InFileView?(NarrowWindow?596:panelWindowWidth<=1400?690:830):
+                NarrowWindow?550:710;
+            int minimum=MinSidebar+(RailVisible&&!InPreferences?MinProjects:0);
+            return Math.Max(minimum,panelWindowWidth-center);
+        }
+    }
+    int SidebarLimit=>Math.Clamp(SideBudget-projectsWidth,MinSidebar,460);
+    int ProjectsLimit(int left)=>Math.Clamp(SideBudget-(home?0:left),MinProjects,560);
+
+    void MeasurePanels()
+    {
+        panelWindowWidth=(int)HostWindow!.ClientSize.Width;
+        // A smaller window only constrains the view. Keep the saved sizes for when it grows.
+        int defaultLeft=NarrowWindow?196:224;
+        int right=panelDrag is {Panel:Panel.Projects} r?r.Size:prefs.ProjectsWidth??(NarrowWindow?266:302);
+        int left=panelDrag is {Panel:Panel.Branches} l?l.Size:prefs.SidebarWidth??defaultLeft;
+        projectsWidth=RailVisible&&!InPreferences
+            ?Math.Clamp(right,MinProjects,ProjectsLimit(Math.Clamp(left,MinSidebar,defaultLeft))):0;
+        sidebarWidth=Math.Clamp(left,MinSidebar,SidebarLimit);
+    }
+
+    void SizeInspector(Div pane)
+    {
+        int? height=panelDrag is {Panel:Panel.Details} drag?drag.Size:expanded?null:prefs.InspectorHeight;
+        if(height!=null)pane.Style=$"height:{height}px;min-height:{MinInspector}px;max-height:73%;";
+    }
+
+    int PanelSize(Panel panel,Element handle)=>panel switch
+    {
+        Panel.Branches=>sidebarWidth,
+        Panel.Projects=>projectsWidth,
+        _=>(int)Math.Round(handle.NextSibling!.BoundingRect.Height)
+    };
+
+    (int Min,int Max) PanelRange(Panel panel,Element handle)=>panel switch
+    {
+        Panel.Branches=>(MinSidebar,SidebarLimit),
+        Panel.Projects=>(MinProjects,ProjectsLimit(sidebarWidth)),
+        _=>(MinInspector,Math.Max(MinInspector,(int)(handle.Parent!.BoundingRect.Height*.73)))
+    };
+
+    void SavePanel(Panel panel,int? size)
+    {
+        switch(panel)
+        {
+            case Panel.Branches:prefs.SidebarWidth=size;break;
+            case Panel.Projects:prefs.ProjectsWidth=size;break;
+            case Panel.Details:prefs.InspectorHeight=size;expanded=false;break;
+        }
+        Save();Invalidate();
+    }
+
+    void EndPanelDrag(bool commit)
+    {
+        if(panelDrag is not {} drag)return;
+        panelDrag=null;
+        if(drag.Source.HasPointerCapture(drag.Pointer))drag.Source.ReleasePointerCapture(drag.Pointer);
+        if(commit&&drag.Size!=drag.Initial)SavePanel(drag.Panel,drag.Size);
+        else Invalidate();
+    }
+
+    Div Splitter(Panel panel)
+    {
+        var handle=Box("splitter split"+panel+(panelDrag?.Panel==panel?" resizing":""),Box("splitLine"));
+        handle.Role=Role.Separator;
+        handle.TabIndex=0;
+        handle.AriaLabel=(panel switch{
+            Panel.Branches=>"调整分支栏宽度",Panel.Projects=>"调整项目栏宽度",_=>"调整提交详情高度"
+        })+"，方向键调整，双击或按 Home 恢复默认";
+        handle.OnPointerDown=e=>{
+            if(e.Button!=PointerButtons.Left||busy!=""||panelDrag!=null||tabPress!=null)return;
+            var source=e.CurrentTarget!;
+            panelDrag=new(panel,e,PanelSize(panel,source),PanelRange(panel,source));
+            source.SetPointerCapture(e.PointerId);
+            e.StopPropagation();
+            Invalidate();
+        };
+        void Move(PointerEvent e,bool finish)
+        {
+            if(panelDrag is not {} drag||drag.Pointer!=e.PointerId||drag.Panel!=panel)return;
+            double delta=panel switch{
+                Panel.Branches=>e.Position.X-drag.Start.X,
+                Panel.Projects=>drag.Start.X-e.Position.X,
+                _=>drag.Start.Y-e.Position.Y
+            };
+            int move=(int)Math.Round(delta);
+            int next=move==0?drag.Initial:Math.Clamp(drag.Initial+move,drag.Range.Min,drag.Range.Max);
+            if(drag.Size!=next){drag.Size=next;Invalidate();}
+            if(finish)EndPanelDrag(true);
+            e.StopPropagation();
+        }
+        handle.OnPointerMove=e=>Move(e,false);
+        handle.OnPointerUp=e=>Move(e,true);
+        handle.OnPointerCancel=e=>{if(panelDrag?.Pointer==e.PointerId)EndPanelDrag(false);};
+        handle.OnDoubleClick=e=>{if(e.Button==PointerButtons.Left&&busy=="")SavePanel(panel,null);};
+        handle.OnKeyDown=e=>{
+            if(e.Key=="Home")SavePanel(panel,null);
+            else
+            {
+                int delta=panel==Panel.Details
+                    ?e.Key switch{"ArrowUp" or "Up"=>10,"ArrowDown" or "Down"=>-10,_=>0}
+                    :e.Key switch{"ArrowLeft" or "Left"=>-10,"ArrowRight" or "Right"=>10,_=>0};
+                if(delta==0)return;
+                var source=e.CurrentTarget!;
+                int current=PanelSize(panel,source);
+                var (min,max)=PanelRange(panel,source);
+                int next=Math.Clamp(current+(panel==Panel.Projects?-delta:delta),min,max);
+                if(next!=current)SavePanel(panel,next);
+            }
+            e.PreventDefault();e.StopPropagation();
+        };
+        return handle;
+    }
+}

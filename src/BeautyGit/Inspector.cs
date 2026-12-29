@@ -31,7 +31,7 @@ public sealed partial class MainPage
 
     Node CurrentBranchName(string name,string? hint=null)
     {
-        int width=HostWindow!.ClientSize.Width<=1250?135:163;
+        int width=sidebarWidth-61;
         if(data is {} s)
         {
             if(s.Ahead>0)width-=TextWidth("↑"+s.Ahead,14)+9;
@@ -65,7 +65,7 @@ public sealed partial class MainPage
         // Leave a readable start of the subject beside the refs, including at minimum window size.
         int window=(int)HostWindow!.ClientSize.Width;
         bool narrow=window<=1250;
-        int content=window-(narrow?196:224)-(RailVisible?(narrow?266:302):0);
+        int content=window-sidebarWidth-(RailVisible?projectsWidth:0);
         int available=content-graphWidth-(narrow?282:384);
         int budget=Math.Max(80,available-Math.Clamp(available/4,76,165));
         int shown=0;

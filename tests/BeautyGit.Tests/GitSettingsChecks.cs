@@ -7,6 +7,8 @@ static class GitSettingsChecks
         string profile=Path.Combine(dir.FullName,"sync-settings.json");
         File.WriteAllText(profile,"{}");
         var prefs=Preferences.Load(profile);
+        test(prefs.SidebarWidth==null&&prefs.ProjectsWidth==null&&prefs.InspectorHeight==null,
+            "existing profiles keep responsive panel sizes");
         test(prefs.Fonts==new FontPreferences(),"existing profiles keep the original interface and code fonts");
         test(prefs.Sync==new SyncPreferences()&&!prefs.Sync.AutoFetch&&prefs.Sync.RejectedPush==PushRejectionMode.Ask&&
             prefs.PullFor(null)==PullMode.FastForward&&!prefs.Sync.CheckSubmodules,
@@ -54,6 +56,7 @@ static class GitSettingsChecks
         test(loaded.RepositoryPull(first)==null&&loaded.Templates.Count==edit.Templates.Count-1&&loaded.Avatars,
             "editing settings does not mutate the active profile or repository defaults");
         loaded.Recent.Add(other);
+        loaded.SidebarWidth=265;loaded.ProjectsWidth=345;loaded.InspectorHeight=320;
         var session=new TabSession([other],other,"work");
         bool writeFailed=false;
         try{loaded.SaveSettings(edit,session,Path.Combine(profile,"bad.json"));}catch(IOException){writeFailed=true;}
@@ -63,6 +66,8 @@ static class GitSettingsChecks
             "a failed settings save keeps the active and stored preferences");
         loaded.SaveSettings(edit,session,profile);
         var saved=Preferences.Load(profile);
+        test(saved.SidebarWidth==265&&saved.ProjectsWidth==345&&saved.InspectorHeight==320,
+            "saving settings preserves panel sizes adjusted after opening the form");
         test(saved.Fonts==edit.Fonts&&loaded.Fonts==saved.Fonts&&saved.SettingsDraft().Fonts==saved.Fonts,
             "independent interface and code fonts, sizes and line spacing survive a restart");
         test(saved.Recent.Contains(other)&&saved.Session?.Active==other&&saved.Templates[saved.Template].Name=="team"&&

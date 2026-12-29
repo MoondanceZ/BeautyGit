@@ -93,9 +93,10 @@
 .gold {color:#dca233}
 .dot,.node {width:7px;height:7px;border-radius:5px;background-color:#e89d3a}
 .empty {gap:15px;flex:1;color:var(--mute)}
-.rail {width:302px;padding:0 16px 14px;border-left:1px solid var(--line)}
+.rail {width:var(--projects-width);padding:0 16px 14px;border-left:1px solid var(--line)}
 .railTitle {height:61px;gap:4px}
 .projectActions .btn {padding:0 5px;gap:6px}
+.slimRail .projectActions .btn svg {display:none}
 .rail .find {background-color:var(--hover);border-color:var(--hover);width:100%;margin-bottom:11px}
 .groupList,.scroll,.doc,.picker,.sidebar,.modalBody {overflow-y:auto;scrollbar-width:thin}
 .groupList {flex:1;margin-bottom:10px}
@@ -130,7 +131,7 @@
 .branchPicker .btn text {white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip;line-height:19px}
 .branchPicker .btn svg {flex-shrink:0}
 .bar {height:54px;gap:5px;border-bottom:1px solid var(--line);padding-right:14px}
-.branchBtn,.sidebar {width:206px;border-right:1px solid var(--line)}
+.branchBtn,.sidebar {width:var(--sidebar-width);border-right:1px solid var(--line)}
 .branchBtn {height:53px;padding:0 16px}
 .sidebar {padding:12px;gap:5px}
 .nav,.branchRow {height:37px;padding:0 11px;gap:11px;border-radius:6px}
@@ -201,6 +202,15 @@
 .meterFill {height:6px;border-radius:3px}
 .chosen .changeCount {background-color:white}
 .sidebar .flat {justify-content:flex-start;padding:0}
+.splitter {position:relative;z-index:2;width:8px;cursor:ew-resize}
+.splitBranches {margin-left:-6px;margin-right:-2px}
+.splitProjects {margin-left:-1px;margin-right:-7px}
+.splitDetails {width:100%;height:8px;margin-top:-3px;margin-bottom:-5px;cursor:ns-resize}
+.splitLine {position:absolute;top:0;bottom:0;width:2px}
+.splitBranches .splitLine {left:5px}
+.splitProjects .splitLine {left:1px}
+.splitDetails .splitLine {top:3px;left:0;right:0;width:auto;height:2px}
+.splitter:hover .splitLine,.splitter:focus-visible .splitLine,.splitter.resizing .splitLine {background-color:var(--accent)}
 .resize {position:absolute;z-index:50}
 .North,.South {height:4px;left:6px;right:6px;cursor:ns-resize}
 .North,.NorthWest,.NorthEast {top:0}
@@ -215,9 +225,8 @@
 .dropHint {flex-direction:column;align-items:center;gap:8px;background-color:white;padding:26px 42px;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 32px #1829411a}
 .dropIcon {align-items:center;justify-content:center;width:44px;height:44px;background-color:var(--tint);color:var(--green);border-radius:12px;margin-bottom:5px}
 @media (max-width:1250px){
-    .rail {width:266px;padding-left:11px;padding-right:11px}
+    .rail {padding-left:11px;padding-right:11px}
     .home {padding:32px 24px 0}
-    .branchBtn,.sidebar {width:176px}
     .repoRow {padding:0 5px;gap:5px}
     .bar .btn {padding:0 5px}
     .bar .find {width:161px}

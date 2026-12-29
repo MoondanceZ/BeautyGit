@@ -47,6 +47,7 @@ public sealed partial class MainPage : Component
     protected override void OnMount()
     {
         HostWindow!.Host!.EnableSynchronizationContext();
+        Root!.LayoutCompleted+=CheckPanelWidth;
         Root!.LayoutCompleted+=LayoutTabs;
         // The constructor can fail to read settings before notifications can render.
         var startupError=error;
@@ -63,6 +64,7 @@ public sealed partial class MainPage : Component
     }
     protected override void OnUnmount()
     {
+        Root!.LayoutCompleted-=CheckPanelWidth;
         Root!.LayoutCompleted-=LayoutTabs;
         FlushDrafts();
         SaveNavigation();
@@ -316,16 +318,19 @@ public sealed partial class MainPage : Component
     }
     protected override Node Build()
     {
+        MeasurePanels();
         var main=Box("frame",Header(),!home&&merge==null?data!.Rebase is {} rebase?RebaseBar(rebase):Bar():null,
-            InPreferences?Box("body",!home&&merge==null?RepositorySidebar():null,Box("prefsSurface grow",dialog!())):
-                restoringTabs&&home?Box("body"):Box("body",home?HomeView():merge!=null?MergeView():RepositoryView(),RailVisible?Rail():null),
+            InPreferences?Box("body",!home&&merge==null?RepositorySidebar():null,
+                !home&&merge==null?Splitter(Panel.Branches):null,Box("prefsSurface grow",dialog!())):
+                restoringTabs&&home?Box("body"):Box("body",home?HomeView():merge!=null?MergeView():RepositoryView(),
+                    RailVisible?Splitter(Panel.Projects):null,RailVisible?Rail():null),
             Footer(),dialog!=null&&!InPreferences?Overlay():null,MenuVisible?ContextPopup():null,Notification());
         if(HostWindow?.IsMaximized!=true)
         {
             foreach(var edge in Enum.GetValues<WindowResizeEdge>())
                 main.Children.Add(new Div{Class="resize "+edge,OnPointerDown=_=>HostWindow!.BeginDragResize(edge)});
         }
-        main.Style=FrameStyle;
+        main.Style=FrameStyle+$"--sidebar-width:{sidebarWidth}px;--projects-width:{projectsWidth}px;";
         BindFolderDrop(main);
         main.OnPointerDownCapture=CloseOutsideDropdown;
         main.OnClickCapture=e=>{
@@ -337,6 +342,11 @@ public sealed partial class MainPage : Component
             e.PreventDefault();e.StopPropagation();
         };
         main.OnKeyDownCapture=e=>{
+            if(panelDrag!=null)
+            {
+                if(e.Key=="Escape")EndPanelDrag(false);
+                e.PreventDefault();e.StopPropagation();return;
+            }
             if(tabPress!=null)
             {
                 if(e.Key=="Escape"){suppressTabClick=true;EndTabPress();}

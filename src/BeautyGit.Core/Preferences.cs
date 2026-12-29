@@ -14,6 +14,9 @@ public sealed class Preferences
     public Dictionary<string,List<string>> PinnedBranches {get;set;}=[];
     public Dictionary<string,DateTime> LastOpened {get;set;}=[];
     public bool HideProjects {get;set;}
+    public int? SidebarWidth {get;set;}
+    public int? ProjectsWidth {get;set;}
+    public int? InspectorHeight {get;set;}
     public List<CommitTemplate> Templates {get;set;}=CommitTemplate.Defaults();
     public int Template {get;set;}
     public int Provider {get;set;}

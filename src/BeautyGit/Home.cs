@@ -57,7 +57,7 @@ public sealed partial class MainPage
             blocks.Add(block);
         }
         void ToggleAll()=>Update(()=>{filter="";foreach(var g in prefs.Projects)g.Folded=anyOpen;},true);
-        return Box("rail",Box("railTitle",T("项目","headline"),Gap(),
+        return Box(projectsWidth<260+12*ExtraFontSize?"rail slimRail":"rail",Box("railTitle",T("项目","headline"),Gap(),
                 canFold?Tool(anyOpen?CollapseProjectsIcon:L.ChevronsUpDown,anyOpen?"全部收起":"全部展开",ToggleAll):null),
             Search("搜索项目、仓库或语言",filter,s=>Update(()=>filter=s),"railSearch"),
             ListBox("groupList",blocks.Count==0&&!string.IsNullOrWhiteSpace(filter)?[T("没有匹配的项目","muted")]:blocks),

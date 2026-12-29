@@ -127,7 +127,9 @@ public sealed partial class MainPage
         InPreferences?null:Tool(L.User,"提交身份 · 设置全局和当前仓库的用户名、邮箱",()=>PreferencesPage(1),"openIdentity"));
     Node RepositoryView()
     {
-        return Box("body",page=="work"&&focusDiff?null:RepositorySidebar(),page switch{"work"=>Work(),"stash"=>Stashes(),_=>HistoryView()});
+        bool sidebar=page!="work"||!focusDiff;
+        return Box("body",sidebar?RepositorySidebar():null,sidebar?Splitter(Panel.Branches):null,
+            page switch{"work"=>Work(),"stash"=>Stashes(),_=>HistoryView()});
     }
 
     Node HistoryView()
@@ -153,12 +155,14 @@ public sealed partial class MainPage
         }
         var list=Box("grow scroll historyRows");
         BindHistoryScroll(list,revisions,visible,Row,filtered);
+        var inspector=selectedCommits.Count>=2?SelectionInspector():
+            selected<0||visible.BinarySearch(selected)<0?null:
+            details!=null?Inspector(revisions[selected],details):PendingInspector(revisions[selected]);
+        bool resizable=inspector!=null&&selectedCommits.Count<=2;
+        if(resizable&&inspector is Div pane)SizeInspector(pane);
         return Box("column grow",
             Box("rev listHead",T(filtered?"提交说明":"提交图与说明","grow"),T("作者","author"),Box("line date",T("提交时间"),Icon(L.ArrowDown,13)),T("哈希","hash")),
             visible.Count==0?Box("empty",Icon(L.Clock,25),T(revisions.Length==0?"还没有提交":"没有匹配的提交"),Btn("查看工作区",()=>Run("读取工作区",async()=>{page="work";await PreviewChange();}))):
-            list,
-            selectedCommits.Count>=2?SelectionInspector():
-            selected<0||visible.BinarySearch(selected)<0?null:
-            details!=null?Inspector(revisions[selected],details):PendingInspector(revisions[selected]));
+            list,resizable?Splitter(Panel.Details):null,inspector);
     }
 }
