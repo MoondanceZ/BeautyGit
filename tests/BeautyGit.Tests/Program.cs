@@ -31,6 +31,7 @@ try
     SourceHighlightChecks.Run(Test);
     ReviewChecks.Run(Test);
     TabCacheBudgetChecks.Run(Test);
+    await WorkspaceReviewChecks.Run(dir,Test);
     await CommitGeneratorChecks.Run(Test);
     await AvatarChecks.Run(dir,Test);
     TechnologyChecks.Run(dir,Test);

@@ -148,7 +148,7 @@ public sealed partial class MainPage
             node.OnPointerEnter=_=>PauseToast(item);
             node.OnPointerLeave=e=>_=ExpireToast(item);
         }
-        string prefix=item.Repository is {} path?projects.DisplayName(path)+" · ":"";
+        string prefix=item.Repository is {Length:>0} path?projects.DisplayName(path)+" · ":"";
         Node message=T(prefix+item.Message,"medium toastText wrap");
         if(item.Details is {} details)
         {

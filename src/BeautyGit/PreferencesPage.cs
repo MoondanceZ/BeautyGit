@@ -10,8 +10,8 @@ public sealed partial class MainPage
 
     void PreferencesPage(int section)
     {
-        string[] labels=["外观与布局","Git 配置","AI 服务","提交模板","Git 同步","作者头像"];
-        SvgDocument[] icons=[L.Palette,Graphic("branch"),L.Sparkles,L.SquarePen,L.RefreshCw,L.User];
+        string[] labels=["外观与布局","Git 配置","AI 服务","提交模板","Git 同步","作者头像","快捷键"];
+        SvgDocument[] icons=[L.Palette,Graphic("branch"),L.Sparkles,L.SquarePen,L.RefreshCw,L.User,ShortcutIcon];
         var form=prefs.SettingsDraft();
         var git=new GitDraft(form,home?null:data,home?null:repo);
         var syncRoot=git.Source?.Root;
@@ -44,6 +44,7 @@ public sealed partial class MainPage
             2=>form.Provider!=prefs.Provider||form.Language!=prefs.Language||key!=apiKey||ServiceChanged(0)||ServiceChanged(1)||ServiceChanged(2),
             3=>draft.Default!=prefs.Template||!draft.Items.SequenceEqual(prefs.Templates),
             4=>form.Sync!=prefs.Sync||form.RepositoryPull(syncRoot)!=prefs.RepositoryPull(syncRoot)||interval!=prefs.Sync.FetchMinutes.ToString(),
+            6=>!form.Shortcuts.OrderBy(v=>v.Key).SequenceEqual(prefs.Shortcuts.OrderBy(v=>v.Key)),
             5=>form.Avatars!=prefs.Avatars||form.DetailAvatars!=prefs.DetailAvatars||form.AvatarSource!=prefs.AvatarSource||
                 form.AvatarStyle!=prefs.AvatarStyle||form.AvatarUrls!=prefs.AvatarUrls||cacheDays!=prefs.AvatarCacheDays.ToString(),
             _=>false
@@ -222,7 +223,7 @@ public sealed partial class MainPage
         Node Page()
         {
             var sidebar=Box("prefsNav",T(PreferencesTitle,"prefTitle"));
-            foreach(int i in new[]{0,5,1,4,2,3})
+            foreach(int i in new[]{0,5,1,4,2,3,6})
             {
                 int id=i;
                 sidebar.Children.Add(Hit("nav prefTab prefsTab"+id+(section==id?" navHere":""),()=>{
@@ -234,6 +235,7 @@ public sealed partial class MainPage
             }
             var content=section switch{
                 0=>Appearance(form,Change),
+                6=>ShortcutSettings(form,Change),
                 5=>AvatarSettings(form,Change,cacheDays,v=>Change(()=>cacheDays=v),ClearAvatars),
                 1=>GitConfiguration(git),
                 2=>Services(),

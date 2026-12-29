@@ -11,7 +11,7 @@ public sealed partial class MainPage
         if(restoringTabs||failedSettings)return;
         var saved=prefs.Session??TabSession.Empty;
         if(saved.Page!=(home?"home":page)||!Projects.Paths.Equals(saved.Active,home?null:repo?.Root)||
-           !(saved.Paths??[]).SequenceEqual(tabs,Projects.Paths))Save();
+           !(saved.Paths??[]).SequenceEqual(tabs,Projects.Paths))SaveSoon();
     }
 
     async Task RestoreTabs()

@@ -1,0 +1,81 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    readonly Dictionary<string,Repository.DiscardUndo> discardBackups=new(Projects.Paths);
+
+    void OfferUndo()
+    {
+        var path=repo!.Root;
+        if(!discardBackups.TryGetValue(path,out var backup))return;
+        Show("撤销上次丢弃",()=>Box("form",T("恢复以下文件丢弃前的内容和删除状态，保留暂存区。","small wrap"),
+            WorkNames([..backup.Files])),"恢复更改",async()=>{
+            if(!IsActiveTab(path))throw new InvalidOperationException("请返回原仓库恢复。");
+            await backup.Restore(lifetime.Token);
+            discardBackups.Remove(path);
+            Dismiss();
+            await RefreshFiles();
+            Notify(ToastKind.Success,"已恢复上次丢弃的更改");
+        });
+    }
+
+    void PriorDrafts()=>Run("读取最近提交说明",async()=>{
+        var messages=await repo!.PriorMessages(lifetime.Token);
+        string filter="";
+        string? chosen=null;
+        void Pick(string message)=>Update(()=>chosen=message);
+        Node List()
+        {
+            var matches=messages.Where(x=>Match(x,filter)).ToArray();
+            return Box("form",Search("筛选最近的提交说明",filter,x=>Update(()=>{filter=x;chosen=null;}),"priorSearch"),
+                ListBox("column scroll priorList",matches.Select(m=>Hit("line priorItem"+(m==chosen?" on":""),()=>Pick(m),
+                    Icon(m==chosen?L.CircleCheck:L.Clock,15),T(m.Split('\n')[0],"small grow")))),
+                matches.Length==0?T("没有匹配的提交说明","muted small"):null,
+                chosen==null?null:Box("scroll priorText",T(chosen,"small wrap")));
+        }
+        Show("最近提交说明",List,string.IsNullOrWhiteSpace(commit)?"填入草稿":"替换草稿",()=>{
+            commit=chosen!;return Task.CompletedTask;
+        },()=>chosen!=null);
+    });
+
+    void ShowReflog()=>Run("读取引用日志",async()=>{
+        var source=repo!;
+        List<RefLogEntry> records=[];
+        bool more=true;
+        string filter="";
+        async Task Load()
+        {
+            var page=await source.Reflog(records.Count,lifetime.Token);
+            records.AddRange(page);more=page.Length==150;
+            Invalidate();
+        }
+        await Load();
+        void Recover(RefLogEntry item)
+        {
+            string branch="recover/"+item.Id[..8];
+            Show("从引用日志恢复分支",()=>Box("form",
+                T(item.Action,"strong wrap"),T(item.Id,"small mono wrap muted"),
+                Field("新分支名称",Txt("分支名称",branch,x=>branch=x,"recoverBranch")),
+                T("仅创建分支，保留当前分支和工作区。","muted small")),"创建分支",async()=>{
+                    await source.RecoverBranch(item.Id,branch,lifetime.Token);
+                    Dismiss();await Refresh();Notify(ToastKind.Success,"已创建 "+branch.Trim());
+                },()=>!string.IsNullOrWhiteSpace(branch),returnTo:List);
+        }
+        Node Content()
+        {
+            var rows=records.Where(x=>Match(x.Action,filter)||Match(x.Author,filter)||Match(x.Ref,filter)||Match(x.Id,filter)).ToArray();
+            var body=Box("column scroll refLogRows");
+            foreach(var row in rows)
+                body.Children.Add(Box("line refLogRow",Box("column grow",
+                    T(row.Action,"small medium wrap"),T(row.Ref+"  ·  "+row.Author,"tiny muted wrap"),
+                    Box("line",T(row.Id[..10],"accent tiny mono"),CopyButton(row.Id,"复制提交哈希"))),
+                    Btn("恢复分支",()=>Recover(row),Graphic("branch"),"flat accent recoverRef")));
+            if(rows.Length==0)body.Children.Add(T("当前记录中没有匹配项","small muted"));
+            if(more)GrowAtEnd(body,()=>Run("读取较早记录",Load));
+            return Box("form",Search("搜索操作、分支、作者或哈希",filter,v=>Update(()=>filter=v),"reflogSearch"),body,
+                more?DialogTask("读取较早记录",Load,L.ChevronDown,"flat"):null);
+        }
+        void List()=>Show("引用日志 · Reflog",Content);
+        List();
+    });
+}

@@ -85,31 +85,31 @@ public sealed partial class MainPage
             Box("column opChecks",
                 Option("pullStash","自动储藏并恢复已跟踪文件的修改",stash,()=>Update(()=>stash=!stash)),
                 Option("rememberPull","拉取成功后，将所选方式设为本仓库默认值",remember,()=>Update(()=>remember=!remember))));
-        Show("拉取分支",Content,"拉取",async()=>{
+        Show("拉取分支",Content,"拉取",()=>{
             if(source!=repo)throw new InvalidOperationException("仓库已切换，请重新确认拉取目标。");
             if(remember&&failedSettings)throw new InvalidOperationException("无法保存设置。请取消勾选记住拉取方式后重试。");
-            await ApplyIntegration(()=>source.Pull(s.Branch,s.Head,target.Remote,target.Branch.Trim(),mode,stash,lifetime.Token,prefs.Sync.Prune));
-            if(data!.Merging||data.Rebase!=null||data.Changes.Any(c=>c.Conflict))
-            {
-                Notify(ToastKind.Warning,"拉取遇到冲突，请在工作区处理");
-                return;
-            }
-            bool unchanged=data.Head==s.Head;
-            string result=unchanged?"当前分支已包含来源提交":"拉取成功";
-            if(!remember||previous==mode)
-            {
-                Notify(unchanged?ToastKind.Info:ToastKind.Success,result);
-                return;
-            }
-            prefs.SetRepositoryPull(source.Root,mode);
-            Save();
-            if(error is {} message)
-            {
-                prefs.SetRepositoryPull(source.Root,previous);
-                Dismiss();
-                throw new InvalidOperationException("拉取已完成，默认方式未保存。"+message);
-            }
-            Notify(ToastKind.Success,result+" · 本仓库默认使用"+PullLabel(mode));
+            bool prune=prefs.Sync.Prune;
+            string remote=target.Remote,branch=target.Branch.Trim();
+            StartTransfer(source.Root,"拉取",async(job,ct)=>{
+                await source.Pull(s.Branch,s.Head,remote,branch,mode,stash,ct,prune);
+                var current=await source.ReadWorkspace(ct);
+                if(current.Changes.Any(c=>c.Conflict))
+                {
+                    job.Warning=true;
+                    return "拉取遇到冲突，请在工作区处理";
+                }
+                string result=current.Head==s.Head?"当前分支已包含来源提交":"拉取成功";
+                if(!remember||previous==mode||!IsMounted||prefs.RepositoryPull(source.Root)!=previous)return result;
+                prefs.SetRepositoryPull(source.Root,mode);
+                if(!SaveProfile())
+                {
+                    prefs.SetRepositoryPull(source.Root,previous);
+                    job.Warning=true;
+                    return result+"，默认拉取方式保存失败";
+                }
+                return result+" · 本仓库默认使用"+PullLabel(mode);
+            });
+            return Task.CompletedTask;
         });
     }
 

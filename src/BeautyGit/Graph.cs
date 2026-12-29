@@ -21,21 +21,30 @@ public sealed partial class MainPage
     void PrepareGraph(Revision[] revisions)
     {
         if(ReferenceEquals(rendered,revisions))return;
-        graph=HistoryGraph.Trace(revisions);
-        int head=Array.FindIndex(revisions,r=>r.Id==data!.Head);
-        primaryLine=head<0?0:graph[head].Color%LinePalette.Length;
-        branchHues=new(StringComparer.Ordinal);
-        for(int i=0;i<revisions.Length;i++)
-        {
-            foreach(var label in revisions[i].Labels)
-                branchHues[label.Reference]=LineHue(graph[i].Color);
-        }
-        int widest=graph.Length==0?1:graph.Max(r=>r.LaneCount);
-        pitch=Math.Clamp(115/Math.Max(1,widest-1),1,13);
+        var layout=ActiveSnapshot?.FirstGraph is {} warm&&ActiveSnapshot.State.History==revisions
+            ?warm:BuildGraph(revisions,data!.Head);
+        if(ActiveSnapshot is {} tab)tab.FirstGraph=null;
+        (graph,branchHues,pitch,primaryLine)=(layout.Rows,layout.Hues,layout.Pitch,layout.Primary);
         // SVG keys include geometry and colors, so repeated rows can be shared
         // across tab switches without tying a rendered control to a repository.
         if(graphArt.Count>256)graphArt.Clear();
         rendered=revisions;
+    }
+
+    static GraphLayout BuildGraph(Revision[] revisions,string? sha)
+    {
+        var rows=HistoryGraph.Trace(revisions);
+        int head=Array.FindIndex(revisions,r=>r.Id==sha);
+        int primary=head<0?0:rows[head].Color%LinePalette.Length;
+        Dictionary<string,int> hues=new(StringComparer.Ordinal);
+        for(int i=0;i<revisions.Length;i++)
+        {
+            int slot=rows[i].Color%LinePalette.Length;
+            foreach(var label in revisions[i].Labels)
+                hues[label.Reference]=LinePalette[slot==primary?0:slot==0?primary:slot];
+        }
+        int width=rows.Length==0?1:rows.Max(r=>r.LaneCount);
+        return new(rows,hues,Math.Clamp(115/Math.Max(1,width-1),1,13),primary);
     }
 
     Node DrawGraph(int index,bool active)

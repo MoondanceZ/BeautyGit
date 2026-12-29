@@ -23,7 +23,7 @@ public sealed partial class MainPage
                 {
                     if(busy!=""||tabRead!=null||ct.IsCancellationRequested)break;
                     var source=tab.Source;
-                    if(IsActiveTab(source.Root)||!snapshots.Contains(tab))continue;
+                    if(IsActiveTab(source.Root)||Transferring(source.Root)||!snapshots.Contains(tab))continue;
                     long version=tab.Watch.Version;
                     if(version==tab.FileVersion||Environment.TickCount64-tab.Watch.LastSignal<300||
                         checkedAt.TryGetValue(tab,out var last)&&Environment.TickCount64-last<4000)continue;
@@ -31,12 +31,12 @@ public sealed partial class MainPage
                     try
                     {
                         var status=await Task.Run(()=>source.ReadWorkspace(ct),ct);
-                        if(ct.IsCancellationRequested||IsActiveTab(source.Root)||tabRead!=null||
+                        if(ct.IsCancellationRequested||IsActiveTab(source.Root)||Transferring(source.Root)||tabRead!=null||
                             !snapshots.Contains(tab)||tab.Watch.Version!=version)continue;
                         var prior=tab.State;
                         tab.AcceptChanges(status,version);
                         if(summaries.TryGetValue(source.Root,out var summary))
-                            summaries[source.Root]=summary with{Changes=status.Changes.Length,Branch=status.Branch??"HEAD"};
+                            summaries[source.Root]=summary with{Changes=status.Changes.Length,Branch=status.Branch??"HEAD",Conflict=status.Changes.Any(c=>c.Conflict)};
                         if(prior!=tab.State||prior.Branch!=status.Branch)Invalidate();
                     }
                     catch(Exception ex) when(ex is IOException or InvalidOperationException or UnauthorizedAccessException
@@ -74,7 +74,7 @@ public sealed partial class MainPage
         long seen=0,lastRead=0,nextPoll=0;
         bool active=false,work=false;
         int failures=0;
-        bool Ready()=>!ct.IsCancellationRequested&&IsMounted&&repo==source&&!home&&busy==""&&tabRead==null&&
+        bool Ready()=>!ct.IsCancellationRequested&&IsMounted&&repo==source&&!home&&!Transferring(source.Root)&&busy==""&&tabRead==null&&
             dialog==null&&!MenuVisible&&merge==null&&branchLookup==null&&previewRead==null;
         try
         {
@@ -96,7 +96,7 @@ public sealed partial class MainPage
                 work=InWork;
                 long version=watch.Version,meta=watch.MetadataVersion;
                 var tab=ActiveSnapshot;
-                bool reload=tab!=null&&(verify&&tab.NeedsVerification||meta!=tab.MetadataVersion||
+                bool reload=tab!=null&&(tab.NetworkChanged||verify&&tab.NeedsVerification||meta!=tab.MetadataVersion||
                     !watch.CoversRepository&&(force||now>=nextPoll));
                 if(!force)
                 {
@@ -124,6 +124,7 @@ public sealed partial class MainPage
                     var files=full?.Changes??status!.Changes;
                     var staged=full?.StagedVersion??status!.StagedVersion;
                     if(!StillCurrent()||tab!=ActiveSnapshot){if(!ct.IsCancellationRequested)checkWorkspace=true;continue;}
+                    bool networkChanged=tab?.NetworkChanged==true;
                     if(full!=null)
                     {
                         tab!.AcceptSnapshot(full,version,meta);
@@ -139,6 +140,10 @@ public sealed partial class MainPage
                     failures=0;
                     bool redraw=statusUnavailable||full!=null||changed;
                     statusUnavailable=false;
+                    if(networkChanged&&full!=null&&(full.Rebase!=null||full.Merging||full.Changes.Any(x=>x.Conflict)))
+                    {
+                        page="work";focusDiff=false;checkWorkspace=true;
+                    }
                     if(headChanged)
                     {
                         data=full!;
@@ -152,10 +157,11 @@ public sealed partial class MainPage
                     }
                     else if(full!=null)data=full with{History=ReconcileHistory(full,out _)};
                     else if(changed)data=prior with{Changes=files,StagedVersion=staged};
+                    if(full!=null)UpdateSummary(source,full);
                     if(changed||headChanged)
                     {
                         if(summaries.TryGetValue(source.Root,out var summary))
-                            summaries[source.Root]=summary with{Changes=files.Length,Branch=data!.Branch};
+                            summaries[source.Root]=summary with{Changes=files.Length,Branch=data!.Branch,Conflict=files.Any(c=>c.Conflict)};
                         ReconcileSelection(files);
                     }
                     if(previous!=null&&(file!=previous||side!=index))

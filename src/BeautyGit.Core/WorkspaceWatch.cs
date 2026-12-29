@@ -29,7 +29,16 @@ public sealed class WorkspaceWatch : IDisposable
                 NotifyFilter=NotifyFilters.FileName|NotifyFilters.DirectoryName|NotifyFilters.LastWrite|NotifyFilters.Size,
                 InternalBufferSize=32768
             };
-            void Changed(object sender,FileSystemEventArgs e)=>Notify(e.Name,metadataOnly);
+            string refsPrefix=(metadataOnly?"refs":Path.Combine(".git","refs"))+Path.DirectorySeparatorChar;
+            void Changed(object sender,FileSystemEventArgs e)
+            {
+                // Windows can flush a directory timestamp after a ref was read.
+                // Writes to ref files, creations, deletions and renames must
+                // still invalidate the snapshot independently.
+                if(e.ChangeType==WatcherChangeTypes.Changed&&e.Name!=null&&
+                    e.Name.StartsWith(refsPrefix,StringComparison.OrdinalIgnoreCase)&&Directory.Exists(e.FullPath))return;
+                Notify(e.Name,metadataOnly);
+            }
             watcher.Changed+=Changed;
             watcher.Created+=Changed;
             watcher.Deleted+=Changed;

@@ -11,7 +11,15 @@ public sealed partial class MainPage
             if(!ok)throw new InvalidOperationException(text+" / "+error+" / "+notice+" / "+title);
             File.AppendAllText(Path.Combine(output,"sync.log"),text+"\n");
         }
-        Task Tap(string cls)=>click(cls,0);
+        async Task Tap(string cls)
+        {
+            await click(cls,0);
+            if(cls!="applyDialog")return;
+            for(int i=0;i<700&&(transfers.Any(t=>t.Running)||dialog==null&&ActiveSnapshot?.NetworkChanged==true);i++)
+                await Task.Delay(40);
+            Check(!transfers.Any(t=>t.Running),"后台同步已结束");
+            await Task.Delay(150);
+        }
         string LastPush()
         {
             lock(commands)return commands.Last(entry=>entry.Name=="push").Options;
@@ -142,7 +150,7 @@ public sealed partial class MainPage
         await Task.Delay(180);await Tap("pullAction");await Tap("pullFF");await Tap("rememberPull");
         try{await Tap("applyDialog");}
         catch(Exception) when(error!=null){}
-        Check(error!=null&&dialog!=null&&data.Head==localTip&&Preferences.Load(SettingsPath).RepositoryPull(client.Root)==null,
+        Check(transfers[0].Failed&&toast?.Kind==ToastKind.Error&&dialog==null&&data.Head==localTip&&Preferences.Load(SettingsPath).RepositoryPull(client.Root)==null,
             "分叉时仅快进失败，不写入仓库默认方式");
         Dismiss();await Task.Delay(180);
         await Tap("pullAction");await Tap("pullMerge");await Tap("rememberPull");await capture("pull-merge");
@@ -161,7 +169,7 @@ public sealed partial class MainPage
         PushCurrent();await Task.Delay(220);
         try{await Tap("applyDialog");}
         catch(Exception) when(error!=null){}
-        Check(error!=null&&CurrentPushPolicy==PushRejectionMode.Stop&&data.Head==localTip&&
+        Check(transfers[0].Failed&&toast?.Kind==ToastKind.Error&&CurrentPushPolicy==PushRejectionMode.Stop&&data.Head==localTip&&
             await Git("--git-dir",bare,"rev-parse","main")==remoteTip,"仅快进时拒绝推送不会改变任一侧历史");
         Dismiss();
         PreferencesPage(4);await Idle();await Tap("repoPullMerge");await capture("sync-override");await Tap("savePrefs");

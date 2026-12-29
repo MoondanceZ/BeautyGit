@@ -8,7 +8,8 @@ public sealed partial class MainPage
         public Repository? Repository;
         public FileVersion? Version;
         public string? Source;
-        public PatchView? Patch;
+        public PatchView? Patch,Original;
+        public bool IgnoreSpace;
         public (string Source,PatchView Patch)? Prepared;
         public DiffRows? Layout;
         public readonly HashSet<int> Selected=[];
@@ -75,7 +76,8 @@ public sealed partial class MainPage
         {
             state.Repository=repo;state.Version=version;state.Full=null;state.Current=-1;state.JumpPending=false;
             state.Scroll=new(){ScrollAnchoring=false};
-            state.Patch=state.Prepared is {} ready&&ready.Source==source?ready.Patch:PatchView.Parse(source);
+            state.Original=state.Prepared is {} ready&&ready.Source==source?ready.Patch:PatchView.Parse(source);
+            state.Patch=state.IgnoreSpace?state.Original.WithoutWhitespace():state.Original;
             state.Prepared=null;state.Source=source;
             state.Layout=null;state.Selected.Clear();state.Anchor=-1;
             state.FindOpen=false;state.Hits.Clear();state.FindJump=null;state.Query="";
@@ -114,8 +116,18 @@ public sealed partial class MainPage
         string origin=version.Deleted?"删除前 · "+location:location;
         var read=Hit("modeBtn fullMode"+(full!=null?" modeOn":""),ShowFile,Icon(L.FileText,14),T("完整文件"));
         read.AriaLabel=full==null?"查看完整文件 · "+origin:"返回差异";
+        void ToggleSpace()=>Update(()=>{
+            state.IgnoreSpace=!state.IgnoreSpace;
+            state.Patch=state.IgnoreSpace?state.Original!.WithoutWhitespace():state.Original;
+            state.Layout=null;state.Current=-1;state.JumpPending=false;
+            state.FindOpen=false;state.Hits.Clear();state.FindJump=null;
+            state.Selected.Clear();state.Anchor=-1;collapsedHunks.Clear();
+            state.Scroll.JumpTo(0,0);
+        });
         bool counts=full==null&&diff.Hunks.Length>0;
         var navigation=diff.Changes.Length>0&&full?.Message==null?ChangeNavigation(state):null;
+        var spaces=full==null&&state.Original is {Hunks.Length:>0}?Hint(state.IgnoreSpace?"显示空白变化":"忽略空白变化（仅预览）",
+            Hit("modeBtn whitespaceMode"+(state.IgnoreSpace?" spaceOn":""),ToggleSpace,T("忽略空白","tiny"))):null;
         var modes=Box("modes",Hint(read.AriaLabel,read),Toggle(false),Toggle(true));
         var zoom=file!=null?Tool(focusDiff?RestoreCodeIcon:FocusCodeIcon,focusDiff?"退出专注模式":"放大差异",
             ()=>Update(()=>focusDiff=!focusDiff),"zoomDiff"):history?HistoryZoom():null;
@@ -125,7 +137,7 @@ public sealed partial class MainPage
         int meta=counts?44+8*(diff.Added.ToString().Length+diff.Deleted.ToString().Length):
             full!=null?75+(version.Deleted?54:0):0;
         int icons=(zoom!=null?36:0)+(copy!=null?36:0);
-        int available=width-icons-meta;
+        int available=width-icons-meta-(spaces!=null?64:0);
         int navWidth=navigation==null?0:100+15*(diff.Changes.Length.ToString().Length-1);
         bool tight=available<244+navWidth+172;
         int tools=(tight?160:244)+navWidth;
@@ -142,8 +154,8 @@ public sealed partial class MainPage
             full!=null?T(location,"tiny muted mono"):null,
             counts?T("+"+diff.Added,"addedText mono"):null,counts?T("−"+diff.Deleted,"deletedText mono"):null);
         var head=stacked?Box("compareHead stackedHead compactTools",
-            Box("line titleRow",heading,copy,zoom),Box("line modeRow",navigation,Gap(),modes)):
-            Box("compareHead"+(tight?" compactTools":""),heading,navigation,modes,copy,zoom);
+            Box("line titleRow",heading,copy,zoom),Box("line modeRow",navigation,Gap(),spaces,modes)):
+            Box("compareHead"+(tight?" compactTools":""),heading,navigation,spaces,modes,copy,zoom);
         var headRef=new Ref<Element>();
         head.Ref=headRef;
         Root!.RequestAfterLayout(()=>{
@@ -153,6 +165,8 @@ public sealed partial class MainPage
         });
         if(full==null&&diff.Hunks.Length==0)
         {
+            if(state.IgnoreSpace&&state.Original is {Hunks.Length:>0})
+                return Box("column grow",head,Box("empty",T("忽略空白后没有文本差异","muted")));
             bool binary=source.Contains("Binary files")||source.StartsWith("二进制");
             return Box("column grow",head,binary||source.Length==0?
                 Box("empty",Icon(L.File,28),T(binary?"二进制文件，无法显示文本差异":

@@ -33,6 +33,7 @@ public sealed class Preferences
     public string AgyModel {get;set;}="";
     public string Language {get;set;}="简体中文";
     public bool Compact {get;set;}
+    public Dictionary<string,string> Shortcuts {get;set;}=[];
     public bool Avatars {get;set;}=true;
     // Profiles predating the separate details switch used Avatars for both views.
     bool? detailAvatars;
@@ -76,6 +77,7 @@ public sealed class Preferences
 
     void ApplySettings(Preferences draft)
     {
+        Shortcuts=new(draft.Shortcuts);
         Accent=draft.Accent;Avatars=draft.Avatars;Fonts=draft.Fonts.Normalize();
         DetailAvatars=draft.DetailAvatars;
         AvatarSource=draft.AvatarSource;AvatarStyle=draft.AvatarStyle;AvatarCacheDays=draft.AvatarCacheDays;AvatarUrls=draft.AvatarUrls;
@@ -94,6 +96,7 @@ public sealed class Preferences
         if(!File.Exists(path))return new();
         var p=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path))??new();
         p.AvatarUrls??="";
+        p.Shortcuts??=[];
         if(!Enum.IsDefined(p.AvatarSource))p.AvatarSource=AvatarSource.Default;
         if(!Enum.IsDefined(p.AvatarStyle))p.AvatarStyle=AvatarStyle.Initials;
         p.AvatarCacheDays=Math.Clamp(p.AvatarCacheDays,1,365);
@@ -109,14 +112,16 @@ public sealed class Preferences
         p.Provider=Math.Clamp(p.Provider,0,2);p.Template=Math.Clamp(p.Template,0,p.Templates.Count-1);
         return p;
     }
-    public void Save(string? path=null)
+    public string Serialize()=>JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true});
+    public void Save(string? path=null)=>Write(Serialize(),path);
+    public static void Write(string json,string? path=null)
     {
         path??=DataPath;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try
         {
-            File.WriteAllText(tmp,JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true}));
+            File.WriteAllText(tmp,json);
             File.Move(tmp,path,true);
         }
         finally{if(File.Exists(tmp))File.Delete(tmp);}

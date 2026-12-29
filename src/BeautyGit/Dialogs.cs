@@ -105,7 +105,12 @@ public sealed partial class MainPage
                 },L.FolderOpen,"outline browseDestination"))),T("请选择或输入目标仓库本身所在的目录。","muted small")),
             clone?"克隆":"创建",async()=>{
                 if(string.IsNullOrWhiteSpace(path))throw new ArgumentException("请输入本地路径。");
-                var r=clone?await Repository.Clone(url,path,lifetime.Token):await Repository.Init(path);
+                if(clone)
+                {
+                    if(string.IsNullOrWhiteSpace(url))throw new ArgumentException("请输入仓库地址。");
+                    CloneJob(url.Trim(),Path.GetFullPath(path.Trim()));return;
+                }
+                var r=await Repository.Init(path);
                 await Open(r.Root);
             });
     }

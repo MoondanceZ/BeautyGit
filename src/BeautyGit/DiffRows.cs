@@ -169,7 +169,7 @@ public sealed partial class MainPage
         bool deleted=state.Version!.Deleted;
         int length=deleted?target.Deleted:target.Added;
         var (before,after)=layout.SyntaxAt(start);
-        bool partial=file!=null&&diff.SupportsPartial&&(stagedSide?file.Index:file.Tree)=='M';
+        bool partial=file!=null&&!state.IgnoreSpace&&diff.SupportsPartial&&(stagedSide?file.Index:file.Tree)=='M';
         for(int i=start;i<end;i++)
         {
             var row=rows[i];

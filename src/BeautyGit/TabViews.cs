@@ -18,6 +18,7 @@ public sealed partial class MainPage
     sealed class TabView(MainPage p)
     {
         public readonly string Page=p.page;
+        public readonly (string Query,bool Tree,string[] Folded) WorkFilter=(p.fileQuery,p.fileTree,[..p.foldedPaths]);
         public readonly string? Selected=p.ViewedCommit;
         public readonly string[] Selection=[..p.selectedCommits];
         public readonly (string? Anchor,bool Reversed,string? File) Pair=(p.historyAnchor,p.reversed,p.revisionBrowser?.File?.Path);
@@ -95,6 +96,9 @@ public sealed partial class MainPage
         showBranches=view?.Refs.Local??true;showRemotes=view?.Refs.Remote??true;showTags=view?.Refs.Tags??false;
         FilterRefs(view?.Refs.Query??"");
         closedGroups.Clear();
+        workList=null;fileQuery=view?.WorkFilter.Query??"";fileTree=view?.WorkFilter.Tree??false;
+        foldedPaths.Clear();
+        if(view!=null)foldedPaths.UnionWith(view.WorkFilter.Folded);
         if(view!=null)
         {
             tagLimit=view.Refs.Limit;

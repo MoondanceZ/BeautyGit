@@ -64,7 +64,7 @@ public sealed partial class MainPage
     {
         if(!e.HasPrimaryModifier||e.Key=="Control")cycle=null;
         if(e.IsComposing||busy!=""||MenuVisible||dropdown!=Dropdown.None||tabPress!=null||panelDrag!=null)return;
-        if(QuickKey(e))return;
+        if(CustomKey(e)||QuickKey(e))return;
         // When a zoom button unmounts there may no longer be a focused control.
         if(dialog==null&&e.Key=="Escape"&&(InFocusedHistory||InWork&&focusDiff))
         {

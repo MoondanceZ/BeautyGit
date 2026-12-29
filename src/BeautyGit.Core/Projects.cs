@@ -108,17 +108,15 @@ public sealed class Projects(Preferences config)
     }
 }
 
-public record RepoSummary(string Branch,int Changes,Technology Technology,string? Error=null)
+public record RepoSummary(string Branch,int Changes,Technology Technology,string? Error=null,int Ahead=0,int Behind=0,bool Conflict=false)
 {
     public static async Task<RepoSummary> Read(string path,CancellationToken token)
     {
         var repo=await Repository.Open(path,token);
         if(!Projects.Paths.Equals(repo.Root,path))throw new InvalidOperationException("该目录已不再是仓库根目录。");
-        var status=(await repo.Run(["status","--porcelain=v1","-z","--branch","--untracked-files=all"],ct:token)).Require();
-        var split=status.IndexOf('\0');
-        string head=status[3..split].Split("...")[0].Split(' ').Last();
-        if(head.EndsWith(')'))head="HEAD";
+        var status=await repo.ReadWorkspace(token,lightweight:false);
         var tech=await TechnologyDetector.Scan(repo,token);
-        return new(head,Repository.ParseStatus(status[(split+1)..]).Length,tech);
+        return new(status.Branch??"HEAD",status.Changes.Length,tech,null,status.Ahead,status.Behind,
+            status.Changes.Any(c=>c.Conflict));
     }
 }

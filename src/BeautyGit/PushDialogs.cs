@@ -32,29 +32,36 @@ public sealed partial class MainPage
         return Box("line",Icon(L.Info,15,"muted"),T(hint,"small muted grow wrap"));
     }
 
-    async Task SendPush(PushOptions options,bool committed=false,bool allowUpdate=true)
+    Task SendPush(PushOptions options,bool committed=false,bool allowUpdate=true)
     {
         var mode=CurrentPushPolicy;
         bool eligible=allowUpdate&&options.Local==data!.Branch&&data.Rebase==null&&
             data.LocalRefs.TryGetValue(options.Local,out var local)&&local.TracksRemote&&
             local.Remote==options.Remote&&local.RemoteBranch=="refs/heads/"+options.Destination&&
             !options.SetUpstream&&!options.IncludeTags&&options.Lease==null&&mode!=PushRejectionMode.Stop;
-        busy="正在推送到 "+options.Remote+"/"+options.Destination;
-        RejectedPush? pending=null;
-        try
-        {
-            await WithRefresh(async()=>{
-                if(eligible)pending=await repo!.PushOrRequestUpdate(options,lifetime.Token);
-                else await repo!.Push(options,lifetime.Token);
-            });
-        }
-        catch(Exception ex) when(committed&&ex is not OperationCanceledException)
-        {
-            throw new InvalidOperationException("本地提交已成功，推送未完成。"+ex.Message,ex);
-        }
-        if(pending==null){Notify(ToastKind.Success,committed?"提交并推送成功":"推送成功");return;}
-        if(mode==PushRejectionMode.Ask){AskPushUpdate(pending,committed);return;}
-        await RetryPush(pending,mode==PushRejectionMode.Merge?PullMode.Merge:PullMode.Rebase,prefs.Sync.AutoStash,committed);
+        var source=repo!;
+        bool stash=prefs.Sync.AutoStash;
+        StartTransfer(source.Root,"推送",async(job,ct)=>{
+            RejectedPush? pending=null;
+            try
+            {
+                if(eligible)pending=await source.PushOrRequestUpdate(options,ct);
+                else await source.Push(options,ct);
+            }
+            catch(Exception ex) when(committed&&ex is not OperationCanceledException)
+            {
+                throw new InvalidOperationException("本地提交已成功，推送未完成。"+ex.Message,ex);
+            }
+            if(pending==null)return committed?"提交并推送成功":"推送成功";
+            if(mode==PushRejectionMode.Ask)
+            {
+                job.Warning=true;
+                job.Review=()=>AskPushUpdate(pending,committed);
+                return "远程分支有新提交，请选择更新方式";
+            }
+            return await UpdatePush(source,job,pending,mode==PushRejectionMode.Merge?PullMode.Merge:PullMode.Rebase,stash,ct);
+        });
+        return Task.CompletedTask;
     }
 
     void AskPushUpdate(RejectedPush rejected,bool committed)
@@ -83,28 +90,24 @@ public sealed partial class MainPage
             });
     }
 
-    async Task RetryPush(RejectedPush rejected,PullMode mode,bool stash,bool committed)
+    Task RetryPush(RejectedPush rejected,PullMode mode,bool stash,bool committed)
     {
-        // The original commit/push confirmation is spent. Never repeat it on failure.
-        Dismiss();
-        string method=mode==PullMode.Merge?"合并":"变基";
-        busy="正在抓取、"+method+"并重新推送";
-        bool sent=false;
-        try
+        var source=repo!;
+        StartTransfer(source.Root,"更新并推送",(job,ct)=>UpdatePush(source,job,rejected,mode,stash,ct));
+        return Task.CompletedTask;
+    }
+
+    static async Task<string> UpdatePush(Repository source,Transfer job,RejectedPush rejected,PullMode mode,bool stash,CancellationToken ct)
+    {
+        bool sent=await source.UpdateAndRetry(rejected,mode,stash,ct);
+        job.Warning=!sent;
+        if(!sent)
         {
-            await ApplyIntegration(async()=>sent=await repo!.UpdateAndRetry(rejected,mode,stash,lifetime.Token));
-        }
-        catch(Exception ex) when(committed&&ex is not OperationCanceledException)
-        {
-            throw new InvalidOperationException("已完成本地提交，自动更新或推送未完成。"+ex.Message,ex);
-        }
-        if(sent)Notify(ToastKind.Success,"已"+method+"并重新推送");
-        else
-        {
-            var reason=data!.Rebase!=null?"变基遇到冲突。请解决并暂存，继续变基后手动推送，或中止变基。":
-                data.Merging?"合并遇到冲突。请解决并提交后手动推送，或中止合并。":
+            var state=await source.Load(ct);
+            job.Details=state.Rebase!=null?"变基遇到冲突。请解决并暂存，继续变基后手动推送，或中止变基。":
+                state.Merging?"合并遇到冲突。请解决并提交后手动推送，或中止合并。":
                 "恢复储藏的修改时遇到冲突，已停止推送。请检查工作区和储藏记录，再手动推送。";
-            Notify(ToastKind.Warning,"推送已暂停，请先处理冲突",reason);
         }
+        return sent?"已"+(mode==PullMode.Merge?"合并":"变基")+"并重新推送":"推送已暂停，请在工作区处理冲突，检查储藏记录后手动推送";
     }
 }

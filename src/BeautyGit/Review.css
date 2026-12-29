@@ -1,0 +1,30 @@
+.workToolbar {height:45px;padding:7px 10px;gap:5px;border-bottom:1px solid var(--line)}
+.workToolbar .find {flex:1;height:30px;background-color:var(--hover);border-color:var(--hover)}
+.workToolbar .find:focus-within {border-color:var(--accent);background-color:#fff}
+.workToolbar .tool,.draftToolbar .tool {width:26px;height:26px}
+.workRows .changeItem,.workRows .dirEntry {height:33px;flex-shrink:0}
+.dirEntry {cursor:pointer;gap:6px;padding:0 7px;border-radius:5px}
+.dirEntry:hover,.priorItem:hover,.refLogRow:hover {background-color:var(--hover)}
+.noFiles {padding:16px}
+.undoDiscard,.openTransfers:hover {color:var(--green)}
+.whitespaceMode {padding:0 5px}
+.spaceOn,.priorItem.on {color:var(--green);background-color:var(--tint)}
+.refLogRows {height:309px;gap:3px}
+.refLogRow,.transferRow {padding:8px;gap:10px;border-bottom:1px solid var(--line)}
+.refLogRow .column,.transferRow .column {gap:3px;min-width:0}
+.openTransfers,.priorItem {cursor:pointer}
+.openTransfers {padding:0 5px;gap:5px}
+.priorList {height:214px;gap:2px}
+.priorItem {gap:9px;height:32px;padding:0 9px;border-radius:5px}
+.priorText {max-height:83px;padding:9px;border-radius:6px;background-color:var(--hover)}
+.shortcutSettings {gap:5px}
+.keyRow {height:43px;border-bottom:1px solid var(--line)}
+.bindKey {width:134px;height:30px}
+.bindKey:focus {color:var(--green);border-color:var(--accent);background-color:var(--tint)}
+@media (max-width:1250px) {
+    .workToolbar {height:39px;padding:4px 8px}
+    .draftTool {padding:0 5px}
+    .compareHead .whitespaceMode {padding:0 3px}
+    .refLogRows {height:255px}
+    .priorList {height:165px}
+}

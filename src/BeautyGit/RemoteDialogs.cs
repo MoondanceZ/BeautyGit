@@ -37,11 +37,7 @@ public sealed partial class MainPage
                 Dismiss();
                 showRemotes=true;
                 FilterRefs("");
-                if(fetch)
-                {
-                    try{await repo.FetchRemote(name.Trim(),lifetime.Token,prefs.Sync.Prune);}
-                    catch(Exception ex){throw new InvalidOperationException("远程仓库已保存，抓取未完成。"+ex.Message,ex);}
-                }
+                if(fetch)FetchJob(repo.Root,name.Trim());
             }
             finally{await Refresh();}
         });

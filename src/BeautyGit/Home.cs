@@ -18,6 +18,15 @@ public sealed partial class MainPage
     }
     static bool Match(string? s,string q)=>s?.Contains(q.Trim(),StringComparison.OrdinalIgnoreCase)==true;
 
+    static Node? ProjectState(RepoSummary? summary,Snapshot? state)
+    {
+        if(state?.Changes.Any(c=>c.Conflict)??summary?.Conflict==true)
+            return Hint("存在冲突",Icon(L.CircleAlert,14,"error"));
+        int ahead=state?.Ahead??summary?.Ahead??0,behind=state?.Behind??summary?.Behind??0;
+        if(ahead==0&&behind==0)return null;
+        return Hint($"待推送 {ahead} · 待拉取 {behind}",T((ahead>0?"↑"+ahead:"")+(behind>0?"↓"+behind:""),"tiny accent"));
+    }
+
     Node Rail()
     {
         var blocks=new List<Node>();
@@ -35,6 +44,10 @@ public sealed partial class MainPage
                 T(name,"groupName"+(home&&selectedGroup==g?" accent":"")),T(members.Count.ToString(),"count")),
                 Tool(L.Ellipsis,"管理项目",()=>GroupEditor(g),"manageProject"),
                 members.Count>0?Tool(folded?L.ChevronRight:L.ChevronDown,folded?"展开":"折叠",Toggle):null);
+            AttachActions(header,menu=>{
+                menu.Add("projectFetch",L.Cloud,"抓取项目中的所有仓库",()=>FetchProject(g),enabled:members.Count>0);
+                menu.Add("editProject",L.Settings,"管理项目",()=>GroupEditor(g));
+            });
             var block=Box("group",header);
             block.Key=name;
             if(!folded)
@@ -47,16 +60,17 @@ public sealed partial class MainPage
                     string branch=active?data!.Branch:item?.Branch??"…";
                     var repoName=projects.DisplayName(p);
                     var changes=count>0?T(count.ToString(),"count changeCount"):null;
-                    int content=projectsWidth-(NarrowWindow?66:78);
+                    var status=Transferring(p)?Icon(L.LoaderCircle,13,"actionRing accent"):ProjectState(item,active?data:null);
+                    int content=projectsWidth-(NarrowWindow?66:78)-(status==null?0:51);
                     int size=prefs.Fonts.UiSize;
                     bool stack=LabelWidth(repoName,size-1,500)+LabelWidth(branch,Math.Max(11,size-2),400)
                         +52+(count>0?34:0)>content;
                     var label=Hint(repoName,T(repoName,"repoName"));
                     var reference=Hint(branch,T(stack?FitLabel(branch,content-45,Math.Max(11,size-2),path:true):branch,"branchText"));
                     var row=Hit("repoRow"+(active?" chosen":""),()=>SelectTab(p),BadgeIcon(p,17),
-                        stack?Box("column grow",Box("line",label,changes),
+                        stack?Box("column grow",Box("line",label,changes,status),
                             Box("line repoBranch",Icon(Graphic("branch"),12,"muted"),reference)):label,
-                        stack?null:changes,stack?null:Gap(),stack?null:Icon(Graphic("branch"),12,"muted"),stack?null:reference);
+                        stack?null:changes,stack?null:Gap(),stack?null:status,stack?null:Icon(Graphic("branch"),12,"muted"),stack?null:reference);
                     row.AriaLabel=repoName+" · "+branch;
                     var tree=Box(stack?"twig stackedRepo":"twig",Box("elbow"),p!=shown.Last()?Box("stem"):null,row);
                     tree.Key=p;block.Children.Add(tree);
@@ -89,6 +103,7 @@ public sealed partial class MainPage
             visible.Length>0?Btn("打开全部",()=>{
                 foreach(var p in visible)if(!tabs.Contains(p,Projects.Paths))tabs.Add(p);
                 SelectTab(visible[0]);
+                _=PreloadTabs();
                 Invalidate();
             },L.LayoutGrid,"primary"):null):
             Box("line",T("仓库中心","title"),Gap(),prefs.HideProjects&&prefs.Recent.Count>0?Btn("从文件夹添加项目",AddProjectFolder,L.FolderPlus):null,

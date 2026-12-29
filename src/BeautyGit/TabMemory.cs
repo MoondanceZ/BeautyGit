@@ -27,7 +27,7 @@ public sealed partial class MainPage
             string path=tab.Source.Root;
             if(IsActiveTab(path)||Projects.Paths.Equals(path,openingTab))continue;
             tabViews.TryGetValue(path,out var view);
-            long size=tab.DetailBytes+(view?.Content?.EstimatedBytes(tab)??0);
+            long size=tab.DetailBytes+1024L*tab.Searches.Sum(x=>x.Rows.Length)+160L*(tab.FirstGraph?.Rows.Length??0)+(view?.Content?.EstimatedBytes(tab)??0);
             if(size<=remaining)
             {
                 remaining-=size;
@@ -73,11 +73,13 @@ public sealed partial class MainPage
         if(!ReferenceEquals(diff.Source,view.Patch)&&!ReferenceEquals(diff.Source,view.Preview)&&
             !ReferenceEquals(diff.Source,view.Pair?.Patch)&&!ReferenceEquals(diff.Source,view.Stash?.Patch))
             bytes+=Text(diff.Source);
-        if(diff.Patch is {} patch)
+        if(diff.Original is {} patch)
         {
             bytes+=24L*patch.Changes.Length;
             foreach(var hunk in patch.Hunks)bytes+=96+2*Text(hunk.Raw)+88L*hunk.Lines.Length;
         }
+        if(diff.IgnoreSpace&&diff.Patch is {} filtered)
+            bytes+=24L*filtered.Changes.Length+filtered.Hunks.Sum(h=>96L+88L*h.Lines.Length);
         bytes+=Strings(diff.Full?.Lines)+12L*diff.Hits.Capacity;
         if(diff.Layout is {} layout)bytes+=32L*layout.Rows.Capacity+8L*layout.Top.Length+80L*layout.Replacements.Count;
         return bytes;

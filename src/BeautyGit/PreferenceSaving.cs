@@ -17,6 +17,9 @@ public sealed partial class MainPage
         bool timerChanged=pending.Sync.AutoFetch!=prefs.Sync.AutoFetch||pending.Sync.FetchMinutes!=prefs.Sync.FetchMinutes;
         string previousGit=GitInstallation.Executable;
 
+        if((pathChanged||globalChanged)&&transfers.Any(t=>t.Running)||
+            localChanged&&git.Source!=null&&Transferring(git.Source.Root))
+            throw new InvalidOperationException("请等网络任务完成后再修改 Git 配置。");
         if(globalChanged)defaults.Validate(git.OriginalGlobal!);
         bool wroteLocal=false,wroteGlobal=false,savingProfile=false;
         try
@@ -33,6 +36,7 @@ public sealed partial class MainPage
                 wroteGlobal=true;
             }
             savingProfile=true;
+            DrainNavigation();
             prefs.SaveSettings(pending,CurrentSession(),SettingsPath);
         }
         catch(Exception failure)

@@ -55,6 +55,102 @@ public sealed partial class MainPage
         prefs.HideProjects=true;
         var first=await NewRepo("Library");
         var source=await NewRepo("App");
+        if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_REVIEW")=="1")
+        {
+            string target=source.WorkPath("Example.cs");
+            File.WriteAllText(target,"//before\nclass B {}\n");
+            await Open(first.Root);await Idle();
+            await Open(source.Root);await Idle();
+            FilterHistory("first marker");await Idle();
+            var result=searchHits;
+            FilterHistory("");FilterHistory("first marker");
+            Check(result is {Length:1}&&ReferenceEquals(result,searchHits),"instant repeat search");
+            FilterHistory("");await Idle();
+            await Mouse(Find("openReflog"));await capture("reflog");
+            await click("recoverRef",0);await Key(PhysicalKey.Escape);
+            Check((await source.ReadWorkspace()).Branch=="main","escape recovery does not switch branches");
+            if(dialog!=null)Dismiss();
+            PreferencesPage(6);await Idle();await capture("keys");
+            await Mouse(Find("bindKey",1));await Key(PhysicalKey.KeyJ,KeyModifiers.Alt);
+            await click("savePrefs",0);await click("closePrefs",0);
+            await Key(PhysicalKey.KeyJ,KeyModifiers.Alt);
+            await Wait(()=>picked!=null&&All("whitespaceMode").Length>0);
+            Check(InWork&&Preferences.Load(SettingsPath).Shortcuts["work"]=="Alt+J","custom shortcut persisted");
+            await capture("changed");
+            await Mouse(Find("whitespaceMode"));
+            Check(mainDiff.Patch!.Added==1&&mainDiff.Original!.Added==2&&All("stageChunk").Length==0,"whitespace mode is read-only");
+            await click("parallelMode",0);await capture("filtered");
+            await click("whitespaceMode",0);await click("inlineMode",0);
+            commit="Keep my draft";
+            await Mouse(Find("recentDrafts"));await click("priorItem",0);await Key(PhysicalKey.Escape);
+            Check(commit=="Keep my draft","cancel draft replacement");
+            await click("recentDrafts",0);await click("priorItem",0);await click("applyDialog",0);
+            Check(commit=="first marker","replace draft");
+            await click("groupDiscard",0);await click("applyDialog",0);
+            await Wait(()=>All("undoDiscard").Length==1);
+            await click("undoDiscard",0);await Key(PhysicalKey.Escape);
+            Check(data!.Changes.Length==0,"cancel undo");
+            await click("undoDiscard",0);await click("applyDialog",0);
+            Check(File.ReadAllText(target).Contains("class B")&&data.Changes.Length==1,"discard and undo");
+            File.WriteAllText(source.WorkPath(".env.local"),"TOKEN=dummy-test-only\n");
+            await source.Stage(null);await Refresh();Invalidate();await Idle();
+            prefs.Provider=0;prefs.ApiBase="http://127.0.0.1:1/v1";prefs.Model="local-only";
+            await click("aiDraft",0);await capture("privacy");
+            Check(All("includeSensitive").Length==1,"AI local review before service call");
+            await Key(PhysicalKey.Escape);
+            await Task.Run(()=>{
+                for(int i=0;i<740;i++)
+                {
+                    string path=source.WorkPath($"src/sub{i/100}/View{i:D4}.cs");
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.WriteAllText(path,"// test\n");
+                }
+            });
+            await Refresh();Invalidate();await Idle();
+            Check(data!.Changes.Length==742&&All("changeItem").Length<120,"large list bounded");
+            var panel=panelScrolls["workFiles"].Scroll;
+            panel.JumpTo(0,panel.MaxOffset.Y);await Idle();
+            Check(All("changeItem").Any(e=>e.AriaLabel?.EndsWith("View0739.cs")==true),"virtual list reaches last file");
+            await Mouse(Find("fileTree"));await capture("tree");
+            await Mouse(Find("dirEntry"));
+            Check(All("dirEntry").Length==1,"folder collapse");
+            await Mouse(Find("dirEntry"));
+            await Mouse(Find("workToolbar").Children.SelectMany(walk).First(x=>x.HasClass("searchInput")));
+            Root!.Input.DispatchTextInput("sub7/View073");await Idle();
+            Check(All("changeItem").Length==10,$"filter matches file path {fileQuery} ({All("changeItem").Length})");
+            await Mouse(Find("repoTab",0));await Mouse(Find("repoTab",1));await Idle();
+            Check(fileTree&&All("changeItem").Length==10&&commit=="first marker","per-tab filter and draft");
+            HostWindow!.Resize(new Size(1080,660));await Task.Delay(300);await capture("small-files");
+            await Mouse(Find("recentDrafts"));await capture("small-recent");await Key(PhysicalKey.Escape);
+            int tries=0;
+            StartTransfer(source.Root,"抓取",async(_,ct)=>{
+                if(++tries==1)await Task.Delay(Timeout.Infinite,ct);
+                return "抓取完成";
+            });
+            await Idle();await Mouse(Find("repoTab",0));
+            Check(IsActiveTab(first.Root)&&Transferring(source.Root)&&busy=="","switch while another tab synchronizes");
+            await Mouse(Find("openTransfers"));await capture("small-tasks");
+            await Mouse(Find("stopTransfer"));await Wait(()=>All("retryTransfer").Length==1);
+            Check(transfers.First().Failed&&!Transferring(source.Root),"stop only the selected job");
+            await click("retryTransfer",0);await Key(PhysicalKey.Escape);
+            Check(tries==1,"cancel retry");
+            if(dialog==null){ShowTransfers();await Idle();}
+            await click("retryTransfer",0);await click("applyDialog",0);await Idle();
+            Check(tries==2&&!transfers[0].Failed&&IsActiveTab(first.Root),"retry preserves focus and repository");
+            var bare=Path.Combine(output,"local.git");
+            (await Runner.Run(output,"git",["init","--bare",bare])).Require();
+            await first.SaveRemote(null,"origin",bare);
+            await source.SaveRemote(null,"origin",Path.Combine(output,"missing.git"));
+            var group=new ProjectGroup{Name="Workspace",Members=[first.Root,source.Root]};
+            FetchProject(group);
+            await Wait(()=>!transfers.Any(x=>x.Running));
+            Check(transfers.Count==2&&transfers.Count(x=>x.Failed)==1,"batch fetch collects independent outcomes");
+            await capture("small-results");await Key(PhysicalKey.Escape);
+            PreferencesPage(6);await Idle();await capture("small-keys");await click("cancelPrefs",0);
+            await Key(PhysicalKey.KeyR,KeyModifiers.Control|KeyModifiers.Alt);await capture("small-reflog");
+            Check(All("recoverRef").Length>0,"open reflog by keyboard");await Key(PhysicalKey.Escape);
+            return;
+        }
         var imports=new System.Text.StringBuilder();
         for(int i=0;i<90;i++)
             imports.Append($"commit refs/heads/main\ncommitter Local <test@example.invalid> {1800000000+i} +0000\ndata 6\nrev {i:D2}\n"+(i==0?"from refs/heads/main^0\n":"")+"\n");
@@ -108,7 +204,11 @@ public sealed partial class MainPage
         Check(mainDiff.Selected.Count==1,"pick line");
         await Key(PhysicalKey.Escape);
         Check(mainDiff.Selected.Count==0,"cancel line selection");
-        await Mouse(Find("selectableLine",0));await Mouse(Find("selectableLine",6),mods:KeyModifiers.Shift);
+        await Mouse(Find("selectableLine",0));
+        // A checked row also contains a clickable tick. Address rows, not gutter child offsets.
+        var third=All("codeCell").Select(row=>walk(row).FirstOrDefault(e=>e.HasClass("lineNo")&&e.HasClass("selectableLine")))
+            .Where(line=>line!=null).ElementAt(2);
+        await Mouse(third!,mods:KeyModifiers.Shift);
         Check(mainDiff.Selected.Count==3,"range selection");
         await capture("stage-lines");
         await click("stageLines",0);

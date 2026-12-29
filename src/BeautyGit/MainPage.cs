@@ -33,7 +33,7 @@ public sealed partial class MainPage : Component
     bool home=true,ungroupedOnly,failedSettings;
     string query="",filter="",page="history";
     int homeTab;
-    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css")+"\n"+Resource("BeautyGit.CommandLog.css")+"\n"+Resource("BeautyGit.Notifications.css");
+    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css")+"\n"+Resource("BeautyGit.CommandLog.css")+"\n"+Resource("BeautyGit.Notifications.css")+"\n"+Resource("BeautyGit.Review.css");
     protected override string? GlobalStyleSheet=>Sheet;
 
     public MainPage()
@@ -70,9 +70,10 @@ public sealed partial class MainPage : Component
         Root.Input.PreviewKeyDown-=PreviewShortcuts;
         Root!.LayoutCompleted-=LayoutTabs;
         FlushDrafts();
-        SaveNavigation();
+        if(restoringTabs||failedSettings)DrainNavigation();else Save();
         StopWorkspaceWatch();
         lifetime.Cancel();
+        foreach(var backup in discardBackups.Values)backup.Dispose();
         foreach(var item in snapshots)item.Watch.Dispose();
         snapshots.Clear();
     }
@@ -107,12 +108,15 @@ public sealed partial class MainPage : Component
         }
         catch(OperationCanceledException) when(token.IsCancellationRequested){}
     }
-    void Save()
+    void Save()=>SaveProfile();
+
+    bool SaveProfile()
     {
-        if(failedSettings||lifetime.IsCancellationRequested)return;
+        if(failedSettings||lifetime.IsCancellationRequested)return false;
         prefs.Session=CurrentSession();
-        try{prefs.Save(SettingsPath);}
-        catch(Exception e){error="无法保存设置。"+e.Message;}
+        DrainNavigation();
+        try{prefs.Save(SettingsPath);return true;}
+        catch(Exception e){error="无法保存设置。"+e.Message;return false;}
     }
     void Update(Action edit,bool save=false)
     {
@@ -122,6 +126,8 @@ public sealed partial class MainPage : Component
     async void Run(string message,Func<Task> action,object? button=null)
     {
         if(busy!="")return;
+        if(!home&&repo!=null&&Transferring(repo.Root)&&!InPreferences&&(dialog==null||dialog!=retryTransferDialog)&&message!="选择仓库")
+        {Notify(ToastKind.Info,"当前仓库正在同步，请稍后再操作");return;}
         CancelPreview();
         CancelTabNavigation();
         if(dialog!=null&&toasts.Find(t=>t.Retry==(dialog,message)) is {} failure)RemoveToast(failure);
@@ -153,6 +159,7 @@ public sealed partial class MainPage : Component
     void Dismiss()
     {
         var previous=onDismiss;
+        retryTransferDialog=null;
         dropdown=Dropdown.None;
         dialog=null;dialogFooter=null;onDismiss=null;confirm=null;canConfirm=null;error=null;
         if(previous!=null)previous();
@@ -206,7 +213,7 @@ public sealed partial class MainPage : Component
         restoringView=tabRead!=null;
         await RestoreTab(tab,restorePage,token);
         token.ThrowIfCancellationRequested();
-        Save();UpdateSummary(next,fresh);
+        SaveSoon();UpdateSummary(next,fresh);
     }
     void RefreshCurrent()
     {
@@ -278,7 +285,7 @@ public sealed partial class MainPage : Component
         !home&&data?.Upstream is {} upstream?Box("line",Box("vline"),Icon(L.Cloud,14),Hint(upstream,T(upstream,"tiny statusRef"))):null,
         T(showProgress?busy:openingTab!=null&&!tabs.Contains(openingTab,Projects.Paths)?"正在打开仓库":notice,"tiny accent"),
         folderScan!=null?Btn("取消扫描",()=>folderScan?.Cancel(),L.X,"flat cancelScan"):null,Gap(),
-        !home?Hit("line openCommandLog",ShowCommandLog,Icon(L.Terminal,14),T("命令日志","tiny")):null,
+        TransferStatus(),!home?Hit("line openCommandLog",ShowCommandLog,Icon(L.Terminal,14),T("命令日志","tiny")):null,
         Icon(L.CircleCheck,14,"accent"),T("BeautyGit","tiny"));
     bool InPreferences=>dialog!=null&&title==PreferencesTitle;
     string AccentColor=>System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent,@"^#[0-9A-Fa-f]{6}$")?prefs.Accent:Preferences.DefaultAccent;

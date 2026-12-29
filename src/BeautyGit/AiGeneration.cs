@@ -35,11 +35,50 @@ public sealed partial class MainPage
         RunAi("正在生成提交说明",async ct=>{
             await repo.CheckCommitSnapshot(initial,ct);
             var diff=await repo.SelectedPatch(files,ct);
-            var prompt=prefs.Templates[prefs.Template].Expand(data.Branch,files.Select(c=>c.Path),diff,prefs.Language);
-            var draft=await generator.Generate(prefs,prompt,apiKey,ct);
-            ct.ThrowIfCancellationRequested();
-            await OfferDraft(initial,draft,ct);
+            var flagged=new HashSet<Change>();
+            if(PromptReview.Suspect("",diff))
+            {
+                foreach(var file in files)
+                {
+                    var part=files.Length==1?diff:await repo.SelectedPatch([file],ct);
+                    if(PromptReview.Suspect(file.Path,part))flagged.Add(file);
+                }
+                if(flagged.Count==0)flagged.UnionWith(files);
+            }
+            foreach(var f in files)
+                if(PromptReview.Suspect(f.Path,"")||PromptReview.Suspect(f.From??"",""))flagged.Add(f);
+            if(flagged.Count==0){await SendDraft(initial,files,diff,ct);return;}
+            bool include=false;
+            var clean=files.Where(f=>!flagged.Contains(f)).ToArray();
+            Show("检查 AI 提交内容",()=>Box("form",
+                T("以下文件可能包含密钥、凭据或密码，默认排除其路径和差异。","small wrap"),
+                WorkNames([..flagged]),
+                Option("includeSensitive","我已核对，仍将这些文件发给所选服务",include,()=>Update(()=>include=!include),true),
+                T($"将发送 {(include?files:clean).Length} 个文件的暂存差异","small muted")),"继续生成",async()=>{
+                var send=include?files:clean;
+                if(send.Length==0)return;
+                Dismiss();
+                using var request=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                aiRequest=request;
+                Invalidate();
+                try
+                {
+                    var safe=include?diff:await repo.SelectedPatch(send,request.Token);
+                    if(!include&&PromptReview.Suspect("",safe))throw new InvalidOperationException("仍含敏感内容，请单独选择文件。");
+                    await SendDraft(initial,send,safe,request.Token);
+                }
+                finally{aiRequest=null;}
+            },()=>include||clean.Length>0);
         });
+    }
+
+    async Task SendDraft(Snapshot initial,Change[] files,string diff,CancellationToken ct)
+    {
+        await repo!.CheckCommitSnapshot(initial,ct);
+        var prompt=prefs.Templates[prefs.Template].Expand(initial.Branch,files.Select(c=>c.Path),diff,prefs.Language);
+        var result=await generator.Generate(prefs,prompt,apiKey,ct);
+        ct.ThrowIfCancellationRequested();
+        await OfferDraft(initial,result,ct);
     }
 
     async Task OfferDraft(Snapshot initial,string generated,CancellationToken ct)

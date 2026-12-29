@@ -14,14 +14,26 @@ public sealed partial class MainPage
         public RecentDetails Details=>details??=new();
         public long DetailBytes=>details?.EstimatedBytes??0;
         public bool HasDetail(CommitDetail detail)=>details?.Contains(detail)==true;
-        public void ReleaseDetails()=>details=null;
+        public GraphLayout? FirstGraph;
+        public readonly List<(string Query,Revision[] Rows)> Searches=[];
+        public Revision[]? FindSearch(string query)=>Watch.CoversRepository&&Watch.MetadataVersion==metadata?
+            Searches.FirstOrDefault(x=>x.Query.Equals(query,StringComparison.OrdinalIgnoreCase)).Rows:null;
+        public void KeepSearch(string query,Revision[] rows)
+        {
+            if(!Watch.CoversRepository||Watch.MetadataVersion!=metadata||rows.Length>5000)return;
+            Searches.RemoveAll(x=>x.Query.Equals(query,StringComparison.OrdinalIgnoreCase));
+            Searches.Insert(0,(query,rows));
+            while(Searches.Count>4||Searches.Sum(x=>x.Rows.Length)>5000)Searches.RemoveAt(Searches.Count-1);
+        }
+        public void ReleaseDetails(){details=null;FirstGraph=null;Searches.Clear();}
         long readAt=Environment.TickCount64;
         readonly string git=GitInstallation.Executable;
         // Age calls for a background verification, not a blocking reopen. Known
         // metadata changes and unreliable watches must still be checked first.
+        public bool NetworkChanged;
         public bool NeedsVerification=>Environment.TickCount64-readAt>=120_000;
         public long MetadataVersion=>metadata;
-        bool CanReuseHistory=>Watch.CoversRepository&&Watch.MetadataVersion==metadata&&
+        bool CanReuseHistory=>!NetworkChanged&&Watch.CoversRepository&&Watch.MetadataVersion==metadata&&
             git==GitInstallation.Executable&&
             State is {Rebase:null,Pending:null,Merging:false}&&!State.Changes.Any(c=>c.Conflict);
 
@@ -29,6 +41,8 @@ public sealed partial class MainPage
         // must still invalidate the result when this tab is next activated.
         public void AcceptSnapshot(Snapshot fresh,long start,long startMetadata)
         {
+            FirstGraph=null;Searches.Clear();
+            NetworkChanged=false;
             State=fresh;
             version=start;
             metadata=startMetadata;
@@ -113,7 +127,10 @@ public sealed partial class MainPage
                 long version=watch.Version,metadata=watch.MetadataVersion;
                 var state=preload?await next.Preload(token):await next.Load(token);
                 token.ThrowIfCancellationRequested();
-                return new TabSnapshot(next,watch,state,version,metadata);
+                var snapshot=new TabSnapshot(next,watch,state,version,metadata);
+                if(preload&&state.History.Length>0)
+                    snapshot.FirstGraph=BuildGraph(state.History,state.Head);
+                return snapshot;
             }
             catch{watch.Dispose();throw;}
         },token);
@@ -135,7 +152,7 @@ public sealed partial class MainPage
     {
         var path=source.Root;
         var old=summaries.GetValueOrDefault(path);
-        summaries[path]=new(state.Branch,state.Changes.Length,old?.Technology??Technology.Empty);
+        summaries[path]=new(state.Branch,state.Changes.Length,old?.Technology??Technology.Empty,null,state.Ahead,state.Behind,state.Changes.Any(c=>c.Conflict));
         if(scanTechnology||old==null&&!versions.ContainsKey(path)||old?.Error!=null)
             _=Scan(path,source);
     }

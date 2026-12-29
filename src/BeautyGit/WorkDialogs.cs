@@ -22,8 +22,8 @@ public sealed partial class MainPage
             WorkAction.MarkResolved=>"标记为已解决",
             _=>SideCaption(action==WorkAction.Ours)};
         string detail=action switch{
-            WorkAction.Discard=>(onlyTrash?"":"将跟踪文件恢复到暂存区版本。未暂存的修改会丢失，已暂存的内容会保留。")+
-                (trash?"未跟踪文件将移至系统回收站。":""),
+            WorkAction.Discard=>(onlyTrash?"":"将跟踪文件恢复到暂存区版本，保留已暂存内容。")+
+                (trash?"未跟踪文件将移至系统回收站。":"")+"本次运行期间可撤销最近一次丢弃。",
             WorkAction.MarkResolved=>"将工作区里当前的内容或删除状态写入暂存区。请确认已清除冲突标记。",
             _=>"使用所选一侧的完整文件覆盖当前编辑，并将结果暂存。"+
                 (review.Removed.Length>0?$"该版本中不存在的 {review.Removed.Length} 个文件将被删除。":"")};
@@ -39,7 +39,12 @@ public sealed partial class MainPage
     {
         if(source!=repo)throw new InvalidOperationException("仓库已切换，请重新选择文件。");
         bool stale=false;
-        try{await source.ApplyWork(review,lifetime.Token);}
+        try
+        {
+            var backup=await source.DiscardWithUndo(review,lifetime.Token);
+            if(discardBackups.Remove(source.Root,out var old))old.Dispose();
+            discardBackups[source.Root]=backup;
+        }
         catch(WorkReviewChangedException){stale=true;}
         catch
         {

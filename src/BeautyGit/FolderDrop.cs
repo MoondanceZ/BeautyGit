@@ -123,7 +123,8 @@ public sealed partial class MainPage
             if(unreadable>0)messages.Add($"{unreadable} 个目录无法读取");
             if(ignored>0)messages.Add($"已跳过 {ignored} 项");
             if(imported.Count>0||drop.Repositories.Length>1)Save();
-            foreach(var path in refresh)_=Scan(path);
+            if(drop.Repositories.Length>1||imported.Count>0)_=PreloadTabs();
+            foreach(var path in refresh)if(!tabs.Contains(path,Projects.Paths))_=Scan(path);
             var summary=string.Join(" · ",messages);
             if(unreadable==0&&ignored==0)notice=summary;
             else if(error==null)Notify(ToastKind.Warning,summary);

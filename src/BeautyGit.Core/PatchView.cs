@@ -36,7 +36,7 @@ public sealed record DiffHunk(string Label,string Raw,DiffLine[] Lines)
     }
 }
 
-public sealed record PatchView(string Header,DiffHunk[] Hunks,int Added,int Deleted)
+public sealed partial record PatchView(string Header,DiffHunk[] Hunks,int Added,int Deleted)
 {
     public DiffChange[] Changes {get;private init;}=[];
     static readonly Regex Start=new(@"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,(\d+))? @@",RegexOptions.CultureInvariant);

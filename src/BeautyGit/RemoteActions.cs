@@ -2,17 +2,14 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    void FetchRemote(string remote)=>Run("抓取 "+remote,async()=>{
-        try{await repo!.FetchRemote(remote,lifetime.Token,prefs.Sync.Prune);}
-        finally{await Refresh();}
-    });
+    void FetchRemote(string remote)=>FetchJob(repo!.Root,remote);
 
     void RemoteMenu(string remote,MenuItem Item,Action Divider)
     {
         Item("fetch",L.Download,"抓取 (fetch)  "+remote,()=>FetchRemote(remote));
-        Item("prune",L.Trash2,"清理失效的远程引用",()=>BranchOperation("清理远程引用",
+        Item("prune",L.Trash2,"清理失效的远程引用",()=>NetworkOperation("清理远程引用",
             $"清理本机记录中已经在 {remote} 删除的分支。远程仓库保持不变。",
-            ()=>repo!.PruneRemote(remote,lifetime.Token)));
+            (source,ct)=>source.PruneRemote(remote,ct)));
         Divider();
         Item("editRemote",L.Pencil,"编辑 "+remote+" 的名称和地址",()=>RemoteEditor(remote));
         Item("addRemote",L.Plus,"添加远程仓库",()=>RemoteEditor(null));
@@ -71,10 +68,7 @@ public sealed partial class MainPage
         T(branch.FullName,"strong wrap"),
         T($"将从服务器 {branch.Remote} 删除分支 {branch.Name}，其他成员也会受影响。本地分支会保留。","wrap"),
         T("如果服务器上的分支已更新，Git 会拒绝此次删除。","small muted wrap")),
-        "删除远程分支",async()=>{
-            try{await repo!.DeleteRemoteBranch(branch,lifetime.Token);}
-            finally{await Refresh();}
-        });
+        "删除远程分支",()=>QueueNetwork("删除远程分支",(source,ct)=>source.DeleteRemoteBranch(branch,ct)));
 
     void CheckoutRemote(RemoteRef branch)
     {

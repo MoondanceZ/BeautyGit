@@ -96,36 +96,40 @@ public sealed partial class MainPage
         Notify(ToastKind.Success,reverse?"已取消暂存此块":"已暂存此块");
     });
 
-    Node ChangeGroup(string title,Change[] files,bool index,Dictionary<string,string> labels,bool conflict=false)
+    Node ChangeGroup(string title,WorkGroup group,int first,int end,bool index,bool conflict=false)
     {
         bool folded=closedGroups.Contains(title);
+        var files=group.Files;
+        var labels=WorkLabels(data!.Changes);
+        bool filtered=!string.IsNullOrWhiteSpace(fileQuery);
         void Toggle()=>Update(()=>{if(!closedGroups.Add(title))closedGroups.Remove(title);});
-        Node Row(Change c)
+        Div Row(Change c)
         {
             string kind=c.Conflict?"!":c.Index=='?'?"A":(index?c.Index:c.Tree).ToString();
             bool active=(pendingFile!=null?pendingFile==c.Path&&index==pendingIndex:picked?.Path==c.Path&&index==stagedSide)&&(!selectionConflict||workSelection.Count==0);
             bool many=(workSelection.Count>1||conflict)&&selectionIndex==index&&selectionConflict==conflict&&workSelection.Contains(c.Path);
             var row=Hit("changeItem"+(many?" chosen":active?" pickedFile":""),()=>{ClearFileSelection();ViewChange(c,index);},
                 Box("deltaKind kind"+kind,T(kind,"medium")),Hint(c.Path,FileIcon(c.Path)),
-                FileLabel(c.Path,labels,FilesWidth(Panel.WorkFiles)-(NarrowWindow?117:136)),
+                fileTree?Hint(c.Path,T(c.Name,"small grow")):FileLabel(c.Path,labels,FilesWidth(Panel.WorkFiles)-(NarrowWindow?117:136)),
                 c.Conflict?Icon(L.ChevronRight):Tool(index?L.Minus:L.Plus,index?"取消暂存":"暂存",()=>Stage(c,index),"stageFile"));
             row.Key=c.Path;row.AriaLabel=c.Path;
-            EnableFileSelection(row,c,files,index);
+            EnableFileSelection(row,c,group.Visible,index);
             return row;
         }
         bool empty=files.Length==0;
         bool actions=!empty&&!conflict;
-        bool canStash=actions&&data is {Head:not null,Merging:false,Pending:null,Rebase:null}&&!data.Changes.Any(c=>c.Conflict);
+        bool canStash=actions&&!filtered&&data is {Head:not null,Merging:false,Pending:null,Rebase:null}&&!data.Changes.Any(c=>c.Conflict);
         return Box("fileGroup"+(!empty&&!folded?" groupOpen":""),
             Box("line changeHead",Hit("line grow changeToggle",Toggle,Icon(folded?L.ChevronRight:L.ChevronDown,13),
-                T(title,conflict?"groupCaption error":"groupCaption"),T(files.Length.ToString(),"groupCountText")),
+                T(title,conflict?"groupCaption error":"groupCaption"),T(files.Length.ToString(),"groupCountText"),
+                filtered&&group.Total!=files.Length?T($"/ {group.Total}","tiny muted"):null),
                 canStash?StashGroup(files,index):null,
-                !actions||index?null:GroupAction(L.Undo2,"放弃所有未暂存更改","groupDiscard",
-                    ()=>ReviewFiles(files,WorkAction.Discard,true)),
-                !actions?null:GroupAction(index?L.Minus:L.Plus,index?"取消全部暂存":"暂存全部","groupStage",
+                !actions||index?null:GroupAction(L.Undo2,filtered?"丢弃筛选出的更改":"放弃所有未暂存更改","groupDiscard",
+                    ()=>ReviewFiles(files,WorkAction.Discard,!filtered)),
+                !actions?null:GroupAction(index?L.Minus:L.Plus,filtered?(index?"取消暂存筛选结果":"暂存筛选结果"):index?"取消全部暂存":"暂存全部","groupStage",
                     ()=>StageTarget(new(files,index))),
                 index||conflict?null:GroupAction(L.Ellipsis,"管理已忽略的跟踪文件","showAssumed",ManageAssumed)),
-            folded||empty?null:ListBox("column",files.Select(Row)));
+            folded||empty?null:FileWindow(group,first,end,Row));
     }
 
     static string ConflictGroup(Snapshot s)=>s.Rebase!=null?"变基冲突":s.Pending?.Action switch{
@@ -134,22 +138,20 @@ public sealed partial class MainPage
     Node Work()
     {
         var s=data!;
-        var conflicts=s.Changes.Where(c=>c.Conflict).ToArray();
-        var staged=s.Changes.Where(c=>c.Staged).ToArray();
-        var unstaged=s.Changes.Where(c=>c.Unstaged).ToArray();
+        if(workList?.Source!=s.Changes)workList=new(this,s.Changes);
+        var conflicts=workList.Conflicts.Files;
         bool clean=s.Changes.Length==0;
-        var labels=WorkLabels(s.Changes);
+        bool hidden=picked!=null&&!string.IsNullOrWhiteSpace(fileQuery)&&
+            !(stagedSide?workList.Index:workList.Changes).Files.Contains(picked);
         int width=FilesWidth(Panel.WorkFiles);
         var files=focusDiff?null:Box(width<282+12*ExtraFontSize?"workFiles slimWork":"workFiles",
-                TrackPanel("workFiles",Box("fileGroups grow scroll",
-                    s.Pending is {} pending?PendingBanner(pending):null,
-                    s.Merging&&s.Rebase==null?Box("line mergeBanner",T("正在合并","accent grow"),Btn("中止",()=>ConfirmGit("中止合并","放弃本次合并中的冲突编辑。","abort"))):null,
-                    conflicts.Length>0?ChangeGroup(ConflictGroup(s),conflicts,false,labels,true):null,
-                    ChangeGroup("未暂存",unstaged,false,labels),ChangeGroup("已暂存",staged,true,labels))),
-                s.Rebase==null&&s.Pending==null?Composer(s,staged.Length):null);
+            WorkToolbar(),FileGroups(s,workList),
+            s.Rebase==null&&s.Pending==null?Composer(s,workList.StagedCount):null);
         if(files!=null)files.Style=$"width:{width}px";
         return Box("body",files,focusDiff?null:Splitter(Panel.WorkFiles),
             pendingFile!=null?ReadingFile(pendingFile):
+            hidden?Box("empty",Icon(L.Search,24,"muted"),T(workList.Empty?"没有匹配的文件":"选择文件查看差异","small muted"),
+                Btn("清除筛选",()=>FilterFiles("",fileTree),null,"outline")):
             picked!=null?DiffView(FileVersion.At(picked,stagedSide,s.Head),patch,picked):
             clean&&statusUnavailable?Box("empty",Icon(L.RefreshCw,26,"muted"),T("暂时无法读取工作区","headline"),
                 Btn("重新检查",()=>checkWorkspace=true,L.RefreshCw)):
@@ -244,7 +246,7 @@ public sealed partial class MainPage
                 Key="draftBody",Value=description,OnInput=e=>Update(()=>EditDraft(draft with{Body=e.Value}))}));
         editor.Key="commitEditor:"+repo!.Root;
         return Box("composer",
-            Box("line draftToolbar",T("提交说明","strong small"),Gap(),Hint("编辑提交模板",template),
+            Box("line draftToolbar",T("提交说明","strong small"),Gap(),s.Head==null?null:Tool(L.Clock,"最近提交说明",PriorDrafts,"recentDrafts"),Hint("编辑提交模板",template),
                 count>0?Hint(aiRequest!=null?"停止生成并保留原草稿":"将暂存差异发给所选服务，生成提交草稿",ai):Hint("暂存文件后可生成提交说明",ai)),
             editor,
             Box("line draftOptions",s.Head!=null&&!s.Merging?Hit("line amendBox",ToggleAmend,

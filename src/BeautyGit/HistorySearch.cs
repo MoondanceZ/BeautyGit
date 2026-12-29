@@ -50,17 +50,34 @@ public sealed partial class MainPage
             repo==source&&!home&&historyFilter==query;
         try
         {
-            await Task.Delay(220,ct);
-            var hits=await Task.Run(()=>source.SearchHistory(query,ct),ct);
+            var tab=ActiveSnapshot;
+            string key=query.Trim();
+            var hits=tab?.FindSearch(key);
+            string? lastChoice=initial;
+            bool previewed=false;
+            if(hits==null)
+            {
+                await Task.Delay(190,ct);
+                var progress=new Progress<Revision[]>(batch=>{
+                    if(!Current()||selectedCommits.Count>0)return;
+                    if(!previewed&&ViewedCommit!=initial)lastChoice=ViewedCommit;
+                    if(previewed&&ViewedCommit!=null)lastChoice=ViewedCommit;
+                    searchHits=batch;
+                    selected=Array.FindIndex(batch,r=>r.Id==lastChoice);
+                    if(!previewed&&selected<0)ClearInspector(cancelPreview:page=="history");
+                    previewed=true;Invalidate();
+                });
+                hits=await Task.Run(()=>source.SearchHistory(key,ct,progress),ct);
+            }
             if(!Current())return;
-            // A click while Git was searching takes precedence over a saved selection.
-            if(initial!=ViewedCommit||selectedCommits.Count>0)bookmark=null;
-            var id=bookmark??ViewedCommit;
+            tab?.KeepSearch(key,hits);
+            if(selectedCommits.Count>0||ViewedCommit!=null&&initial!=ViewedCommit)bookmark=null;
+            var id=bookmark??ViewedCommit??lastChoice;
             searchHits=hits;
             selected=id==null?-1:Array.FindIndex(hits,r=>r.Id==id);
             selectedCommits.IntersectWith(hits.Select(r=>r.Id));
             if(selected<0)ClearInspector(cancelPreview:page=="history");
-            else if(bookmark!=null)
+            else if(bookmark!=null||previewed&&details==null&&singleRequest==null&&selectedCommits.Count==0)
             {
                 ClearInspector();
                 selected=Array.FindIndex(hits,r=>r.Id==id);

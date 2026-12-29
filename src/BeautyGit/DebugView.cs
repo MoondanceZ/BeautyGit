@@ -1179,6 +1179,13 @@ public sealed partial class MainPage
                     if(home||tabs.Count!=1||repo!.Root!=group.Members[0])throw new Exception("Single repository drop failed");
                     await Drop(Drag(group.Members[0],group.Members[1],group.Members[1]));
                     if(home||tabs.Count!=2||prefs.Projects.Count!=1)throw new Exception("Multiple repository drop failed");
+                    async Task VerifyPreload()
+                    {
+                        for(int i=0;i<300&&snapshots.Count!=tabs.Count;i++)await Task.Delay(40);
+                        if(tabs.Count<2||tabs.Any(path=>!snapshots.Any(t=>Projects.Paths.Equals(t.Source.Root,path))))
+                            throw new Exception("Not all opened tabs preloaded");
+                    }
+                    await VerifyPreload();
                     await Capture("tabs");
                     await Drop(Drag(folder,group.Members[1]));
                     if(!home||selectedGroup!=group||tabs.Count!=2)throw new Exception("Mixed folder and repository drop failed");
@@ -1190,6 +1197,10 @@ public sealed partial class MainPage
                     if(host.OnDragEnter(drag)!=DragDropEffects.None||draggingFolders)throw new Exception("Drop during modal");
                     host.OnDragLeave();
                     Dismiss();
+                    CloseTab(group.Members[1]);
+                    Home(group);await Task.Delay(220);
+                    await Click("primary");
+                    await VerifyPreload();
                     projects.Move(group.Members[0],null);
                     Home();
                     await Capture("recent");
