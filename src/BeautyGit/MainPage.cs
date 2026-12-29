@@ -256,7 +256,7 @@ public sealed partial class MainPage : Component
             foreach(var edge in Enum.GetValues<WindowResizeEdge>())
                 main.Children.Add(new Div{Class="resize "+edge,OnPointerDown=_=>HostWindow!.BeginDragResize(edge)});
         }
-        main.Style="--accent: "+AccentColor+";";
+        main.Style=FrameStyle;
         BindFolderDrop(main);
         main.OnPointerDownCapture=CloseOutsideDropdown;
         main.OnClickCapture=e=>{

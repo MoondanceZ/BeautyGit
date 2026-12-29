@@ -26,6 +26,7 @@ public sealed class Preferences
     public string Language {get;set;}="简体中文";
     public bool Compact {get;set;}
     public bool Avatars {get;set;}=true;
+    public FontPreferences Fonts {get;set;}=new();
     public SyncPreferences Sync {get;set;}=new();
     public Dictionary<string,PullMode> RepositoryPullModes {get;set;}=new(BeautyGit.Core.Projects.Paths);
     public string GitPath {get;set;}="";
@@ -60,7 +61,7 @@ public sealed class Preferences
 
     void ApplySettings(Preferences draft)
     {
-        Accent=draft.Accent;Avatars=draft.Avatars;
+        Accent=draft.Accent;Avatars=draft.Avatars;Fonts=draft.Fonts.Normalize();
         Sync=draft.Sync;GitPath=draft.GitPath;IgnoreCrAtEol=draft.IgnoreCrAtEol;
         RepositoryPullModes=new(draft.RepositoryPullModes,BeautyGit.Core.Projects.Paths);
         Provider=draft.Provider;Language=draft.Language;
@@ -75,6 +76,7 @@ public sealed class Preferences
         path??=DataPath;
         if(!File.Exists(path))return new();
         var p=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path))??new();
+        p.Fonts=p.Fonts?.Normalize()??new();
         p.Sync=p.Sync?.Normalize()??new();
         var overrides=p.RepositoryPullModes;
         p.RepositoryPullModes=new(BeautyGit.Core.Projects.Paths);

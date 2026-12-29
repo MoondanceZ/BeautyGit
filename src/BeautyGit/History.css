@@ -4,7 +4,7 @@
 .currentName {align-items:center;overflow:hidden;max-height:48px}
 .frame .branchPart {font-size:12px;line-height:16px;height:16px}
 .refSearch.find {height:31px;width:100%;margin-bottom:8px;background-color:var(--hover);border-color:var(--hover)}
-.refSearch .searchInput {height:29px;font-size:12px}
+.refSearch .searchInput {height:29px;font-size:var(--ui-tiny)}
 .refSearch.find:focus-within {border-color:var(--accent);background-color:#fff}
 .branchBtn svg:first-child {color:var(--green)}
 .sidebar,.navBlock,.refTree,.tagList,.inspector,.messagePane,.changePane,.browserPane,.messageBody,.deltaFiles {flex-direction:column}
@@ -56,7 +56,7 @@
 .author {width:125px;gap:7px}
 .date {width:104px;gap:5px}
 .hash,.mono {font-family:Consolas;font-size:13px}
-.listHead .hash {font-family:"Segoe UI","Microsoft YaHei UI";font-size:12px}
+.listHead .hash {font-family:var(--ui-face);font-size:var(--ui-tiny)}
 .frame .avatar {width:22px;height:22px;align-items:center;justify-content:center;border-radius:22px;font-size:11px;font-weight:600}
 .frame .largeAvatar {width:40px;height:40px;font-size:17px}
 .frame .largeAvatar text {line-height:26px}
@@ -66,7 +66,7 @@
 .refPill.headBadge text {color:var(--green)}
 .rev .author,.rev .date {margin-right:6px}
 .frame .refPill text {text-overflow:clip;flex-shrink:0}
-.refPill {overflow-x:auto;scrollbar-width:none;gap:4px;padding:0 5px;height:21px;border:1px solid #b8dfd8;border-radius:5px;font-size:12px}
+.refPill {overflow-x:auto;scrollbar-width:none;gap:4px;padding:0 5px;height:21px;border:1px solid #b8dfd8;border-radius:5px;font-size:var(--ui-tiny)}
 .refPill.hue0 {color:var(--green);border-color:color-mix(in srgb,var(--accent) 35%,white);background-color:#fff}
 .refPill.hue2 {border-color:#f3d3b3;background-color:#fffcf8}
 .refPill.hue1 {border-color:#d7cdf5;background-color:#fcfaff}
@@ -119,7 +119,7 @@
     .sidebar {padding:12px 9px}
     .navGroup {padding-left:2px;gap:0}
     .navGroup .line {gap:4px}
-    .navGroup .groupLabel {font-size:13px}
+    .navGroup .groupLabel {font-size:var(--ui-small)}
     .navGroup .tool {width:24px}
     .branchBlock .branchRow {gap:4px;padding-right:3px}
     .branchBlock .remoteRoot {padding-left:6px}

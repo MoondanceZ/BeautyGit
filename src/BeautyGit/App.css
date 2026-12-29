@@ -2,8 +2,8 @@
     --ink:#171b21; --mute:#6d7480; --line:#e7e9ed; --hover:#f5f7f9;
     --tint:color-mix(in srgb,var(--accent) 10%,white);
     --green:color-mix(in srgb,var(--accent) 73%,black);
-    width:100%;height:100%;background-color:#fff;color:#313742;font-family:"Segoe UI","Microsoft YaHei UI";
-    font-size:14px;display:flex;flex-direction:column;position:relative;overflow:hidden;
+    width:100%;height:100%;background-color:#fff;color:#313742;font-family:var(--ui-face);
+    font-size:var(--ui-size);display:flex;flex-direction:column;position:relative;overflow:hidden;
 }
 .frame div { box-sizing:border-box;display:flex;min-width:0;min-height:0;flex-shrink:0; }
 .frame text {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:22px}
@@ -13,11 +13,11 @@
 }
 .column,.home,.rail,.groupList,.group,.names,.empty,.scroll,.stack,.sidebar,.workFiles,.inspector,.doc,.composer,.modal,.modalBody,.field,.form,.picker {flex-direction:column}
 .muted,.tiny,.branchText {color:var(--mute)}
-.small {font-size:13px}
-.tiny,.branchText {font-size:12px}
+.small {font-size:var(--ui-small)}
+.tiny,.branchText {font-size:var(--ui-tiny)}
 .strong,.headline,.title,.brand,.groupName {font-weight:600;color:var(--ink)}
 .medium,.repoName {font-weight:500}
-.frame .headline {font-size:17px;line-height:27px}
+.frame .headline {font-size:var(--ui-heading);line-height:27px}
 .frame .title {font-size:25px;line-height:38px}
 .accent,.greenText {color:var(--green)}
 .error {color:#c23d42}
@@ -29,7 +29,7 @@
 .tool,.clear,.windowBtn {border-radius:6px;width:30px;height:30px;color:var(--mute)}
 .clear {width:22px;height:22px}
 .windowBtn {width:40px;height:44px;border-radius:0;color:var(--ink)}
-.btn,.pick {flex-direction:row;gap:7px;padding:0 13px;height:35px;border-radius:7px;font-size:13px}
+.btn,.pick {flex-direction:row;gap:7px;padding:0 13px;height:35px;border-radius:7px;font-size:var(--ui-small)}
 .outline,.pick {background-color:#fff;border:1px solid #d9dde3}
 .flat {padding:0 8px}
 .btn.labeledTool {height:29px;padding:0 6px;gap:4px;font-size:12px;color:#526174}
@@ -66,7 +66,7 @@
 .homeTab {height:56px;font-weight:500;color:var(--mute);border-bottom:2px solid transparent}
 .under {color:var(--green);border-bottom-color:var(--accent)}
 .find {width:215px;height:35px;border:1px solid #dce0e5;border-radius:7px;padding:0 9px;color:var(--mute)}
-.searchInput,.edit {flex:1;background-color:white;font-size:13px;color:#232a34;border-radius:7px;padding:0 10px;border:1px solid #d8dce2;min-width:0;height:35px}
+.searchInput,.edit {flex:1;background-color:white;font-size:var(--ui-small);color:#232a34;border-radius:7px;padding:0 10px;border:1px solid #d8dce2;min-width:0;height:35px}
 .searchInput {padding:0;border:none;background-color:transparent;height:31px}
 .edit {flex:none;width:100%}
 .line .edit {flex:1;width:auto}
@@ -77,7 +77,7 @@
 .repoEditor .choice.chosen {background-color:var(--tint)}
 .multi {height:107px;padding:10px;white-space:pre-wrap}
 .tableHead,.repoLine {padding:0 7px 0 10px;gap:6px;border-bottom:1px solid var(--line)}
-.tableHead,.listHead {height:45px;font-size:12px;color:var(--mute)}
+.tableHead,.listHead {height:45px;font-size:var(--ui-tiny);color:var(--mute)}
 .projectCol {width:16%}
 .branchCol {width:14%}
 .stateCol {width:14%}
@@ -96,8 +96,9 @@
 .groupList,.scroll,.doc,.picker,.sidebar,.modalBody {overflow-y:auto;scrollbar-width:thin}
 .groupList {flex:1;margin-bottom:10px}
 .group {padding:8px 0 11px;border-bottom:1px solid var(--line)}
+.projectActions .addFolder {flex:1.15}
 .groupHead {height:43px;gap:1px}
-.groupName {font-size:14px;min-width:0}
+.groupName {font-size:var(--ui-size);min-width:0}
 .mark {width:30px;height:30px;border-radius:8px}
 .smallMark {width:16px;height:16px}
 .hue0 {color:#009D87;background-color:#e5f7f3}
@@ -116,7 +117,7 @@
 .stem,.elbow {position:absolute;top:0;left:15px;height:40px;border-left:1px solid #dce1e7}
 .elbow {height:20px;width:13px;border-bottom:1px solid #dce1e7;border-bottom-left-radius:8px}
 .repoRow {height:37px;padding:0 7px;border-radius:7px;flex:1;gap:6px}
-.repoName {font-size:13px;min-width:0;flex-shrink:1}
+.repoName {font-size:var(--ui-small);min-width:0;flex-shrink:1}
 .repoRow .branchText {max-width:40%}
 .frame .branchCol text {line-height:18px;max-height:54px;text-overflow:clip}
 .branchCol .wrap {flex-shrink:1}
@@ -133,16 +134,16 @@
 .divider {height:1px;background-color:var(--line);margin:8px 0}
 .green,.node,.wire {background-color:var(--accent)}
 .blue {background-color:#5387e8}
-.rev {height:36px;font-size:13px;padding:0 12px;gap:9px}
-.rev.listHead {font-size:12px;border-bottom:1px solid var(--line)}
+.rev {height:36px;font-size:var(--ui-small);padding:0 12px;gap:9px}
+.rev.listHead {font-size:var(--ui-tiny);border-bottom:1px solid var(--line)}
 .rev svg {flex-shrink:0}
-.ref {font-size:12px;padding:2px 6px;border-radius:4px}
-.author,.date,.hash {color:var(--mute);width:94px;font-size:12px}
+.ref {font-size:var(--ui-tiny);padding:2px 6px;border-radius:4px}
+.author,.date,.hash {color:var(--mute);width:94px;font-size:var(--ui-tiny)}
 .hash {font-family:Consolas;width:70px}
 .inspector {height:34%;border-top:1px solid var(--line)}
 .sectionTitle {height:44px;padding:0 15px;border-bottom:1px solid var(--line)}
 .doc {padding:12px 16px;flex:1;user-select:text}
-.frame .code,.frame .snippet,.frame .result {font-family:Consolas,"Microsoft YaHei UI";font-size:13px;line-height:21px}
+.frame .code,.frame .snippet,.frame .result {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row)}
 .plus {background-color:#e8f8ef;color:#197347}
 .minus {background-color:#ffefef;color:#ac2e37}
 .hunk {color:#527cc3;background-color:#f3f7fc}
@@ -231,7 +232,7 @@
 .catalogEntry {width:14.28%;height:38px;flex-direction:row;align-items:center;padding-left:8px;gap:10px;border-radius:7px;font-size:13px}
 .catalogEntry:hover {background-color:var(--hover)}
 @media (max-width:1250px){
-    .catalogEntry {padding-left:3px;gap:5px;font-size:12px}
+    .catalogEntry {padding-left:3px;gap:5px;font-size:var(--ui-tiny)}
 }
 
 .branchMenuLayer {position:absolute;left:0;right:0;top:0;bottom:0;z-index:55;background-color:transparent}

@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    enum Dropdown { None, Template, Remote, Destination, LocalBranch, Project, LfsRemote }
+    enum Dropdown { None, Template, Remote, Destination, LocalBranch, Project, LfsRemote, UiFont, CodeFont }
     Dropdown dropdown;
     readonly Dictionary<Dropdown,Ref<Element>> dropdownAnchors=[];
 
@@ -38,9 +38,12 @@ public sealed partial class MainPage
         list.Style=FormattableString.Invariant($"width:{element.BoundingRect.Width}px");
         field.Children.Add(new AwAUI.Controls.Popup{
             Class="frame dropdownHost",
-            Style=$"--accent:{AccentColor};width:auto;height:auto;background-color:transparent;overflow:visible;padding:0;border:none;box-shadow:none;",
+            Style=FrameStyle+"width:auto;height:auto;background-color:transparent;overflow:visible;padding:0;border:none;box-shadow:none;",
             Anchor=anchor,IsOpen=true,Align=AwAUI.Controls.Primitives.PopperAlign.Start,SideOffset=6,
+            // Font pickers keep focus on the anchor. Let the page consume Escape
+            // once there, without closing the preferences page as well.
             AutoFocus=false,DismissOnPointerDownOutside=false,
+            DismissOnEscape=kind is not (Dropdown.UiFont or Dropdown.CodeFont),
             IsOpenChanged=open=>{if(!open&&dropdown==kind)Update(()=>dropdown=Dropdown.None);},
             Content=list
         });

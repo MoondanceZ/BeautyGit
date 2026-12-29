@@ -32,7 +32,7 @@ public sealed partial class MainPage
         });
         bool ServiceChanged(int id)=>paths[id]!=originalPaths[id]||models[id]!=originalModels[id];
         bool Changed(int id)=>id switch{
-            0=>form.Accent!=prefs.Accent||form.Avatars!=prefs.Avatars,
+            0=>form.Accent!=prefs.Accent||form.Avatars!=prefs.Avatars||form.Fonts!=prefs.Fonts,
             1=>form.GitPath!=prefs.GitPath||form.IgnoreCrAtEol!=prefs.IgnoreCrAtEol||git.ConfigChanged,
             2=>form.Provider!=prefs.Provider||form.Language!=prefs.Language||key!=apiKey||ServiceChanged(0)||ServiceChanged(1)||ServiceChanged(2),
             3=>draft.Default!=prefs.Template||!draft.Items.SequenceEqual(prefs.Templates),
@@ -106,13 +106,6 @@ public sealed partial class MainPage
                 throw;
             }
         });
-        Node Appearance()=>Box("form scroll grow",
-            Field("主题色",Box("line",ListBox("line",Colors.Select((c,i)=>Hit("mark hue"+i,
-                ()=>Change(()=>form.Accent=c),Icon(form.Accent.Equals(c,StringComparison.OrdinalIgnoreCase)?L.Check:L.Circle,17)))),
-                Txt("#00A18B",form.Accent,s=>Change(()=>form.Accent=s),"color"))),
-            Field("提交历史",Hit("line prefCheck avatarCheck",()=>Change(()=>form.Avatars=!form.Avatars),
-                Icon(form.Avatars?L.CircleCheck:L.Circle,17,form.Avatars?"accent":"muted"),T("显示作者头像"))),
-            Box("line",Btn("技术栈图标",BrowseTechnologies,L.LayoutGrid,"outline showCatalog")));
         void ChangeSource(Action change)=>Change(()=>{
             change();availableModels=[];modelListOpen=filterModels=false;
         });
@@ -211,7 +204,7 @@ public sealed partial class MainPage
                     Changed(i)?Box("prefsChanged"):null));
             }
             var content=section switch{
-                0=>Appearance(),
+                0=>Appearance(form,Change),
                 1=>GitConfiguration(git),
                 2=>Services(),
                 4=>SyncSettings(form.Sync,v=>Change(()=>form.Sync=v),syncRoot,form.RepositoryPull(syncRoot),

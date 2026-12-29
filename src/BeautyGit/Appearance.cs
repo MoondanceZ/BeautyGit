@@ -1,0 +1,127 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    // Only known family names enter CSS. The renderer can otherwise silently
+    // substitute a fallback when a profile comes from another computer.
+    static readonly string[] UiFaces=[
+        "Microsoft YaHei UI","Microsoft YaHei","DengXian","Noto Sans SC","Source Han Sans SC",
+        "Microsoft JhengHei UI","SimSun","Noto Serif SC","KaiTi","FangSong","SimHei",
+        "Segoe UI Variable","Inter","Arial","Verdana","Tahoma","Calibri","Ubuntu"
+    ];
+    static readonly string[] CodeFaces=[
+        "Cascadia Code","Cascadia Mono","JetBrains Mono","JetBrains Mono NL","Fira Code","Source Code Pro",
+        "Sarasa Mono SC","Maple Mono","Maple Mono NF CN","Iosevka","Hack","Monaspace Neon","IBM Plex Mono",
+        "Roboto Mono","Ubuntu Mono","DejaVu Sans Mono","Lucida Console","Courier New"
+    ];
+    static string FamilyLabel(string family,bool code)=>family switch{
+        ""=>code?"Consolas（默认）":"系统默认",
+        "Microsoft YaHei UI"=>"微软雅黑 UI","Microsoft YaHei"=>"微软雅黑","DengXian"=>"等线",
+        "Microsoft JhengHei UI"=>"微软正黑体 UI","SimSun"=>"宋体","KaiTi"=>"楷体","FangSong"=>"仿宋",
+        "SimHei"=>"黑体","Source Han Sans SC"=>"思源黑体","Sarasa Mono SC"=>"等距更纱黑体 SC",
+        _=>family
+    };
+
+    readonly Dictionary<string,bool> installedFaces=new();
+    bool Installed(string family)
+    {
+        if(!installedFaces.TryGetValue(family,out var found))
+        {
+            var face=Root!.TextEngine!.Fonts.Match(new AwAUI.Text.FontQuery(family));
+            installedFaces[family]=found=string.Equals(face?.Descriptor.FamilyName,family,StringComparison.OrdinalIgnoreCase);
+        }
+        return found;
+    }
+    string Family(string name,bool code)=>(code?CodeFaces:UiFaces).Contains(name)&&Installed(name)?name:"";
+
+    string FontStyle(FontPreferences fonts)
+    {
+        string Stack(string family,string fallback)=>family.Length==0?fallback:$"\"{family}\",{fallback}";
+        var ui=Stack(Family(fonts.UiFamily,false),"\"Segoe UI\",\"Microsoft YaHei UI\"");
+        var code=Stack(Family(fonts.CodeFamily,true),"Consolas,\"Microsoft YaHei UI\"");
+        int size=fonts.UiSize,mono=fonts.CodeSize;
+        double spacing=fonts.Spacing switch{CodeSpacing.Compact=>1.45,CodeSpacing.Relaxed=>2,_=>1.7};
+        int row=(int)Math.Round(mono*spacing);
+        return $"--ui-face:{ui};--ui-size:{size}px;--ui-small:{size-1}px;--ui-tiny:{Math.Max(11,size-2)}px;"+
+            $"--ui-heading:{size+3}px;--ui-title:{size+7}px;"+
+            $"--code-face:{code};--code-size:{mono}px;--code-row:{row}px;"+
+            $"--number-width:{mono*5/2+9}px;--file-number-width:{mono*4+6}px;";
+    }
+    FontPreferences? styledFonts;
+    string fontStyle="";
+    string FrameStyle
+    {
+        get
+        {
+            if(styledFonts!=prefs.Fonts)
+            {
+                fontStyle=FontStyle(prefs.Fonts);
+                styledFonts=prefs.Fonts;
+            }
+            return $"--accent:{AccentColor};"+fontStyle;
+        }
+    }
+
+    Node FontField(bool code,FontPreferences fonts,Action<FontPreferences> set)
+    {
+        var kind=code?Dropdown.CodeFont:Dropdown.UiFont;
+        string key=code?"codeFont":"uiFont",label=code?"代码":"界面";
+        string current=Family(code?fonts.CodeFamily:fonts.UiFamily,code);
+        var control=DropdownButton(kind,key,FamilyLabel(current,code));
+        control.AriaLabel=label+"字体";
+        Node Selector()=>DropdownField(kind,control,()=>ListBox("picker fontChoices",
+            (code?CodeFaces:UiFaces).Where(Installed).Prepend("").Select(name=>
+                DropdownChoice(FamilyLabel(name,code),current==name,
+                    ()=>set(code?fonts with{CodeFamily=name}:fonts with{UiFamily=name}),css:"fontChoice"))),"grow");
+
+        int size=code?fonts.CodeSize:fonts.UiSize;
+        int min=code?FontPreferences.MinCodeSize:FontPreferences.MinUiSize;
+        int max=code?FontPreferences.MaxCodeSize:FontPreferences.MaxUiSize;
+        void Adjust(int delta)
+        {
+            int next=Math.Clamp(size+delta,min,max);
+            if(next!=size)set(code?fonts with{CodeSize=next}:fonts with{UiSize=next});
+        }
+        Node Step(bool up)
+        {
+            bool limit=up?size==max:size==min;
+            var icon=up?L.Plus:L.Minus;
+            var action=(up?"增大":"减小")+label+"字号";
+            return limit?Box("tool sizeLimit",Icon(icon,15)):Tool(icon,action,()=>Adjust(up?1:-1),key+(up?"Up":"Down"));
+        }
+        var stepper=Box("line sizeStepper",Step(false),T(size+" px","small medium fontSizeValue"),Step(true));
+        stepper.OnKeyDown=e=>{
+            if(e.Key is not ("ArrowUp" or "ArrowDown")||e.IsComposing)return;
+            e.PreventDefault();e.StopPropagation();Adjust(e.Key=="ArrowUp"?1:-1);
+        };
+        return Box("column grow fontField",T(label+"字体","small medium"),Box("line",Selector(),stepper));
+    }
+
+    Node Appearance(Preferences form,Action<Action> change)
+    {
+        var fonts=form.Fonts;
+        void Set(FontPreferences value)=>change(()=>form.Fonts=value);
+        Node Spacing(CodeSpacing value,string text)=>Strategy("spacing"+value,text,fonts.Spacing==value,
+            ()=>Set(fonts with{Spacing=value}));
+        var sample=Box("column fontSample",
+            Box("line sampleCommit",Icon(Graphic("branch"),15,"accent"),T("main","accent small medium"),
+                T("修复窗口布局 · Update layout","sampleTitle grow"),T("2 分钟前","tiny muted")),
+            Box("column sampleCode",
+                Box("line",T("1","sampleNumber"),SourceLine("const pageSize = 20;  // 每页数量")),
+                Box("line",T("2","sampleNumber"),SourceLine("return items.slice(0, pageSize);"))));
+        sample.Style=FontStyle(fonts);
+        return Box("column scroll grow appearance",
+            Field("主题色",Box("line",ListBox("line",Colors.Select((c,i)=>Hit("mark hue"+i,
+                ()=>change(()=>form.Accent=c),Icon(form.Accent.Equals(c,StringComparison.OrdinalIgnoreCase)?L.Check:L.Circle,17)))),
+                Txt("#00A18B",form.Accent,s=>change(()=>form.Accent=s),"color"))),
+            Box("column fontSection",
+                Box("line",T("字体与行距","strong"),Gap(),Btn("恢复默认字体",()=>Set(new()),L.RotateCcw,"flat resetFonts")),
+                Box("line fontFields",FontField(false,fonts,Set),FontField(true,fonts,Set)),
+                Box("line spacingRow",T("代码行距","medium small"),Box("line opMethods spacingChoices",
+                    Spacing(CodeSpacing.Compact,"紧凑"),Spacing(CodeSpacing.Standard,"标准"),Spacing(CodeSpacing.Relaxed,"宽松"))),
+                sample),
+            Box("line appearanceFooter",Hit("line prefCheck avatarCheck",()=>change(()=>form.Avatars=!form.Avatars),
+                Icon(form.Avatars?L.CircleCheck:L.Circle,17,form.Avatars?"accent":"muted"),T("在提交历史中显示作者头像")),
+                Gap(),Btn("技术栈图标",BrowseTechnologies,L.LayoutGrid,"outline showCatalog")));
+    }
+}

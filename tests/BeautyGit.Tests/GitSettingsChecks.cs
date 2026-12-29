@@ -7,6 +7,7 @@ static class GitSettingsChecks
         string profile=Path.Combine(dir.FullName,"sync-settings.json");
         File.WriteAllText(profile,"{}");
         var prefs=Preferences.Load(profile);
+        test(prefs.Fonts==new FontPreferences(),"existing profiles keep the original interface and code fonts");
         test(prefs.Sync==new SyncPreferences()&&!prefs.Sync.AutoFetch&&prefs.Sync.RejectedPush==PushRejectionMode.Ask&&
             prefs.PullFor(null)==PullMode.FastForward&&!prefs.Sync.CheckSubmodules,
             "older profiles do not opt into automatic updates");
@@ -46,6 +47,8 @@ static class GitSettingsChecks
         edit.Templates.Add(new("team","{{diff}}"));
         edit.Template=edit.Templates.Count-1;
         edit.Avatars=false;edit.Accent="#234ABC";
+        edit.Fonts=new("Microsoft YaHei",16,"Cascadia Mono",18,CodeSpacing.Relaxed);
+        test(loaded.Fonts==new FontPreferences(),"font preview is isolated from the live profile");
         edit.Provider=1;edit.CodexModel="fixture";
         edit.IgnoreCrAtEol=false;
         test(loaded.RepositoryPull(first)==null&&loaded.Templates.Count==edit.Templates.Count-1&&loaded.Avatars,
@@ -54,14 +57,21 @@ static class GitSettingsChecks
         var session=new TabSession([other],other,"work");
         bool writeFailed=false;
         try{loaded.SaveSettings(edit,session,Path.Combine(profile,"bad.json"));}catch(IOException){writeFailed=true;}
+        test(loaded.Fonts==new FontPreferences()&&Preferences.Load(profile).Fonts==loaded.Fonts,
+            "a failed save leaves the original typography in place");
         test(writeFailed&&loaded.RepositoryPull(first)==null&&loaded.Avatars&&Preferences.Load(profile).Avatars,
             "a failed settings save keeps the active and stored preferences");
         loaded.SaveSettings(edit,session,profile);
         var saved=Preferences.Load(profile);
+        test(saved.Fonts==edit.Fonts&&loaded.Fonts==saved.Fonts&&saved.SettingsDraft().Fonts==saved.Fonts,
+            "independent interface and code fonts, sizes and line spacing survive a restart");
         test(saved.Recent.Contains(other)&&saved.Session?.Active==other&&saved.Templates[saved.Template].Name=="team"&&
             !saved.Avatars&&saved.Accent==edit.Accent&&saved.Provider==1&&saved.CodexModel=="fixture"&&!saved.IgnoreCrAtEol&&
             saved.PullFor(first)==PullMode.Merge&&saved.PullFor(other)==PullMode.Rebase&&loaded.Sync==saved.Sync,
             "one save applies all preferences without replacing current workspace navigation");
+        File.WriteAllText(profile,"""{"Fonts":{"UiFamily":null,"UiSize":-1,"CodeFamily":"Consolas","CodeSize":128,"Spacing":77}}""");
+        test(Preferences.Load(profile).Fonts==new FontPreferences(CodeFamily:"Consolas"),
+            "invalid font settings fall back independently without losing valid choices");
         File.WriteAllText(profile,"""{"Sync":{"FetchMinutes":0,"RejectedPush":99,"DefaultPull":42},"RepositoryPullModes":{"bad":99}}""");
         loaded=Preferences.Load(profile);
         test(loaded.Sync==new SyncPreferences()&&loaded.RepositoryPull("bad")==null,"invalid sync settings revert to safe defaults");

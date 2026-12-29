@@ -39,6 +39,85 @@ public sealed partial class MainPage
             Check(InPreferences&&error?.Contains(reason)==true&&Find("prefsTab"+tab).HasClass("navHere"),
                 "校验失败保留草稿并显示对应页面 · "+reason);
         }
+        if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_APPEARANCE")=="1")
+        {
+            long time=Environment.TickCount64;
+            async Task Mouse(string cls,int index=0)
+            {
+                var point=walk(Root!.RootElement).Where(x=>x.HasClass(cls)).ElementAt(index).BoundingRect.Center;
+                time+=800;
+                foreach(var type in new[]{RawPointerEventType.Down,RawPointerEventType.Up})
+                    Root!.Input.DispatchPointer(new RawPointerEvent(type,PointerType.Mouse,1,point,PointerButtons.Left,
+                        type==RawPointerEventType.Down?PointerButtons.Left:PointerButtons.None,KeyModifiers.None,
+                        TimeSpan.FromMilliseconds(time+=45),0,0,0,false));
+                await Task.Delay(200);
+            }
+            float SizeOf(string name)=>Find(name).ComputedStyle!.FontSize;
+            string? FamilyOf(string name)=>Find(name).ComputedStyle!.FontFamily.Families[0].Name;
+            if(prefs.Fonts!=new FontPreferences())
+            {
+                Settings();await capture("appearance-reopened");
+                Check(SizeOf("sampleTitle")==prefs.Fonts.UiSize&&SizeOf("sourceLine")==prefs.Fonts.CodeSize&&
+                    FamilyOf("sampleTitle")==prefs.Fonts.UiFamily&&FamilyOf("sourceLine")==prefs.Fonts.CodeFamily,
+                    "启动时应用上次的字体和字号");
+                await Mouse("resetFonts");await Mouse("savePrefs");
+                Check(!InPreferences&&prefs.Fonts==new FontPreferences()&&Disk().Fonts==prefs.Fonts,"保存默认字体");
+            }
+            Settings();await capture("appearance-default");
+            Check(SizeOf("sampleTitle")==14&&SizeOf("sourceLine")==13&&FamilyOf("sourceLine")=="Consolas",
+                $"默认字号与字体 · {SizeOf("sampleTitle")} / {SizeOf("sourceLine")} / {FamilyOf("sourceLine")}");
+            await Mouse("uiFont");await capture("appearance-menu");
+            Check(Math.Abs(Find("dropdownPanel").BoundingRect.Width-Find("uiFont").BoundingRect.Width)<1,
+                "字体下拉框与控件等宽");
+            await Key(PhysicalKey.Escape);
+            Check(dropdown==Dropdown.None&&InPreferences,"Esc 只关闭字体选择");
+            await Mouse("codeFont");await Mouse("prefTitle",1);
+            Check(dropdown==Dropdown.None&&InPreferences,"点击标题收起字体列表");
+            await Mouse("uiFontUp");await Mouse("codeFontDown");await Mouse("spacingCompact");
+            Check(SizeOf("sampleTitle")==15&&SizeOf("sourceLine")==12&&prefs.Fonts==new FontPreferences(),
+                "调节界面字号、代码字号只影响预览");
+            await Mouse("cancelPrefs");
+            Check(!InPreferences&&Disk().Fonts==new FontPreferences(),"取消不写入");
+            Settings();await Task.Delay(200);
+            await Mouse("uiFont");await Mouse("fontChoice",1);
+            await Mouse("codeFont");await capture("code-menu");await Mouse("fontChoice",1);
+            await Mouse("uiFontUp");await Mouse("codeFontUp");
+            Find("codeFontUp").Focus(new FocusOptions{Origin=FocusOrigin.Keyboard});
+            await Key(PhysicalKey.Enter);await Mouse("spacingRelaxed");await capture("appearance-edited");
+            string? ui=FamilyOf("sampleTitle"),code=FamilyOf("sourceLine");
+            Check(SizeOf("codeFont")==13&&SizeOf("sourceLine")==15&&ui!="Segoe UI"&&code!="Consolas",
+                $"鼠标选项和键盘调节字号 · {ui} / {code} / {SizeOf("sourceLine")}");
+            await Mouse("prefsTab1");
+            while(busy!="")await Task.Delay(50);
+            await Key(PhysicalKey.KeyS,KeyModifiers.Control);
+            Check(!InPreferences&&prefs.Fonts==Disk().Fonts&&prefs.Fonts==new FontPreferences(ui!,15,code!,15,CodeSpacing.Relaxed),
+                "跨页 Ctrl+S 持久化字体、字号、行距");
+            HostWindow!.Resize(new Size(1080,660));await Task.Delay(450);
+            Settings();await capture("appearance-compact");
+            Check(SizeOf("uiFont")==14&&Find("codeFontUp").BoundingRect.Right<=Find("prefsContent").BoundingRect.Right&&
+                Find("savePrefs").BoundingRect.Bottom<=Find("prefsPage").BoundingRect.Bottom+1,"最小窗口应用新字号且按钮可见");
+            await Mouse("resetFonts");
+            Check(SizeOf("sampleTitle")==14&&SizeOf("sourceLine")==13&&SizeOf("uiFont")==14,"恢复默认仅重置预览");
+            await Mouse("cancelPrefs");
+            var sample=Path.Combine(output,"sample");
+            if(Directory.Exists(sample))
+            {
+                await Open(sample);await Task.Delay(320);
+                if(page!="history")await Tap("nav");
+                await Tap("inspect1");await capture("appearance-diff");
+                var lines=walk(Root!.RootElement).Where(e=>e.HasClass("codeCell")).Select(e=>e.BoundingRect.Height);
+                Check(SizeOf("sourceLine")==15&&FamilyOf("sourceLine")==code&&SizeOf("lineNo")==15&&
+                    Math.Abs(lines.Min()-30)<1,"代码与行号使用已保存的字体、字号和行距");
+                await Tap("fullMode");await capture("appearance-file");
+                Check(SizeOf("sourceLine")==15&&FamilyOf("sourceLine")==code,"完整文件沿用代码字体");
+                Settings();await Task.Delay(250);
+                await Tap("uiFontUp");
+                for(int i=15;i<FontPreferences.MaxCodeSize;i++)await Tap("codeFontUp");
+                await capture("appearance-max");await Tap("savePrefs");await capture("appearance-max-file");
+                Check(SizeOf("sourceLine")==22&&SizeOf("lineNo")==22,"大字号立即应用到已打开的文件");
+            }
+            return;
+        }
         Settings();await Tap("prefsTab4");await Tap("pullMerge");
         await Tap("prefsTab0");await Tap("savePrefs");
         Check(!InPreferences&&home&&Disk().Sync.DefaultPull==PullMode.Merge&&Disk().RepositoryPullModes.Count==0,

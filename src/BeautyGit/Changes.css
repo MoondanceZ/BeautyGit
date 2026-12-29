@@ -29,13 +29,13 @@
 .messageEditor {border:1px solid #d9dee5;border-radius:8px;background-color:white;padding:0 10px}
 .messageEditor:focus-within {border-color:var(--accent);box-shadow:0 0 0 2px var(--tint)}
 .draftHeading {height:35px;border-bottom:1px solid var(--line);gap:6px}
-.summaryInput,.bodyInput {font-size:13px;color:var(--ink);background-color:transparent;border:none;outline:none;border-radius:0;padding:0;line-height:21px;caret-color:var(--green)}
+.summaryInput,.bodyInput {font-size:var(--ui-small);color:var(--ink);background-color:transparent;border:none;outline:none;border-radius:0;padding:0;line-height:21px;caret-color:var(--green)}
 .messageEditor .summaryInput:focus,.messageEditor .bodyInput:focus {outline:none;border:none;box-shadow:none}
 .summaryInput {flex:1;min-width:0;height:32px;font-weight:500}
 .bodyInput {width:100%;box-sizing:border-box;min-height:0;height:58px;white-space:pre-wrap;padding:6px 0;overflow-y:auto;color:#465061}
 .summaryInput.draftHint,.bodyInput.draftHint {font-weight:400;color:#8793a2}
 .frame .lengthLabel {font-size:11px;line-height:18px;text-align:right}
-.draftOptions,.amendBox {font-size:12px;gap:6px;height:22px}
+.draftOptions,.amendBox {font-size:var(--ui-tiny);gap:6px;height:22px}
 .amendBox:hover {color:var(--green)}
 .currentRef {max-width:110px}
 .draftActions {gap:8px}
@@ -74,12 +74,12 @@
 .codeScroll {user-select:text}
 .codePair,.codeCell {align-items:stretch}
 .codePair {width:100%}
-.frame .codeCell {flex:1;min-width:0;min-height:22px;padding-right:6px;color:#193358}
-.frame .sourceLine,.frame .lineNo,.frame .sign {font-family:Consolas,"Microsoft YaHei UI";font-size:13px;line-height:22px}
+.frame .codeCell {flex:1;min-width:0;min-height:var(--code-row);padding-right:6px;color:#193358}
+.frame .sourceLine,.frame .lineNo,.frame .sign {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row)}
 .frame .sourceLine {flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
-.lineNo {width:40px;text-align:right;padding-right:9px;color:#8792a0;border-right:1px solid rgba(80,98,123,.09);user-select:none;flex-shrink:0}
+.lineNo {width:var(--number-width);text-align:right;padding-right:9px;color:#8792a0;border-right:1px solid rgba(80,98,123,.09);user-select:none;flex-shrink:0}
 .fileLine {gap:10px}
-.fileLine .lineNo {width:58px}
+.fileLine .lineNo {width:var(--file-number-width)}
 .currentChange .lineNo {background-color:var(--tint);color:var(--green);font-weight:600}
 .currentChange .lineNo:first-child {border-left:3px solid var(--accent)}
 .selectedFileLine {background-color:var(--tint)}
@@ -87,7 +87,6 @@
 .deletedBelow {border-bottom:2px solid #d55262}
 .sign {width:23px;text-align:center;user-select:none;flex-shrink:0}
 .leftCell {border-right:1px solid #d9dfe5}
-.leftCell .lineNo {width:36px}
 .plusCell {background-color:#eaf8f1}
 .minusCell {background-color:#fff0f2}
 .plusCell .sign {color:#00845d;font-weight:700}
@@ -111,8 +110,7 @@
     .compareHead .modeBtn {padding:0 4px}
     .compareHead .mono,.changePosition {display:none}
     .changeNav .changeJump {width:24px;height:26px}
-    .frame .sourceLine,.frame .lineNo {font-size:12px}
-    .lineNo,.leftCell .lineNo {width:31px;padding-right:5px}
+    .lineNo {padding-right:5px}
     .sign {width:17px}
 }
 
