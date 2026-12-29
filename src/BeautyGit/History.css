@@ -99,7 +99,8 @@
 .commitMeta {gap:7px;height:27px;overflow:hidden}
 .commitMeta .tool {width:22px;height:24px}
 .commitMeta .vline {margin:0 3px}
-.changePane {padding:10px 13px 9px}
+.changePane {padding:10px 0 9px}
+.changePane .deltaSummary,.changePane .deltaRow {margin:0 13px}
 .deltaSummary {height:29px;gap:9px;padding:0 6px}
 .addedText {color:#138362}
 .deletedText {color:#d14654}
@@ -133,7 +134,8 @@
     .hash {width:62px}
     .rev {padding:0 8px 0 5px;gap:4px}
     .messagePane {width:49%;padding:11px 12px 7px;gap:6px}
-    .changePane {padding:7px}
+    .changePane {padding:7px 0}
+    .changePane .deltaSummary,.changePane .deltaRow {margin:0 7px}
     .rev.listHead,.detailHeader {padding:0 8px 0 16px}
     .detailTab {margin-right:10px}
     .deltaRow {gap:5px}
