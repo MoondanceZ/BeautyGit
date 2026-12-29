@@ -202,6 +202,6 @@ public sealed partial class MainPage
             "authorDate"=>(await repo!.ReadCommitText(r.Id,lifetime.Token)).AuthorDate,
             "commitDate"=>(await repo!.ReadCommitText(r.Id,lifetime.Token)).CommitDate,
             _=>throw new ArgumentOutOfRangeException(nameof(part))};
-        if(!await Platform.Clipboard.SetTextAsync(value))throw new InvalidOperationException("剪贴板不可用。");
+        await CopyToClipboard(value);
     });
 }

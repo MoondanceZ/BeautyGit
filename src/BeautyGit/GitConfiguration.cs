@@ -26,6 +26,17 @@ public sealed partial class MainPage
         public GitIdentity Defaults=>new(Clean(Global.UserName,OriginalGlobal?.UserName),Clean(Global.Email,OriginalGlobal?.Email));
         public bool GlobalChanged=>OriginalGlobal!=null&&Defaults!=OriginalGlobal;
         public bool ConfigChanged=>GlobalChanged||Original!=null&&Normalized!=Original;
+        public GitDraft AfterSave(Preferences saved,Snapshot? refreshed)
+        {
+            var local=Normalized;
+            var global=Defaults;
+            var snapshot=refreshed??state;
+            // Keep the written baseline even if the repository could not be reloaded.
+            if(refreshed==null&&state!=null&&local!=Original)
+                snapshot=state with{LocalConfig=local,EffectiveConfig=local};
+            return new(saved,snapshot,Source){
+                Version=Version,Global=global,OriginalGlobal=OriginalGlobal==null?null:global};
+        }
         public GitIdentity Preview()
         {
             var local=Normalized;

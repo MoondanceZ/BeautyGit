@@ -30,18 +30,16 @@ public sealed partial class MainPage
         var matches=rows;
         int nonzero=rows.Count(r=>r.Entry.ExitCode!=0);
         bool onlyNonzero=false,newestFirst=true;
-        string search="",feedback="";
+        string search="";
         int limit=50;
 
         void Filter(Action change)=>Update(()=>{
-            change();limit=50;feedback="";
+            change();limit=50;
             matches=rows.Where(r=>(!onlyNonzero||r.Entry.ExitCode!=0)&&
                 (Match(r.Command,search)||Match(r.RepositoryName,search))).ToArray();
             if(!newestFirst)Array.Reverse(matches);
         });
-        void Copy(string text,int count)=>Run("复制日志",async()=>{
-            feedback=await Platform.Clipboard.SetTextAsync(text)?$"已复制 {count} 条日志":"剪贴板不可用";
-        });
+        void Copy(string text,int count)=>Run("复制日志",()=>CopyToClipboard(text,$"已复制 {count} 条日志"));
         Node FilterButton(bool nonzeroOnly,string label,int count)=>
             Hit("line logFilter "+(nonzeroOnly?"logNonzero":"logAll")+(onlyNonzero==nonzeroOnly?" logFilterActive":""),
                 ()=>Filter(()=>onlyNonzero=nonzeroOnly),T(label,"small"),T(count.ToString(),"tiny"));
@@ -82,7 +80,7 @@ public sealed partial class MainPage
                     list));
         }
         Show(CommandLogTitle,Content,footer:()=>Box("line muted",Icon(L.Info,14),
-            T(feedback.Length>0?feedback:matches.Length!=rows.Length?$"找到 {matches.Length} 条记录，共 {rows.Length} 条。":
+            T(matches.Length!=rows.Length?$"找到 {matches.Length} 条记录，共 {rows.Length} 条。":
                 $"仅显示本次会话最近 {CommandLimit} 条记录，已省略部分命令参数。","small")));
     }
 }

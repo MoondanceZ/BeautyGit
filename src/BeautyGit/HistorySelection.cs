@@ -154,7 +154,7 @@ public sealed partial class MainPage
     void CopySelection(bool subjects=false)
     {
         var lines=string.Join(Environment.NewLine,SelectedRows().Select(r=>subjects?r.Subject:r.Id));
-        Run("复制提交",async()=>{if(!await Platform.Clipboard.SetTextAsync(lines))error="剪贴板不可用";});
+        Run("复制提交",()=>CopyToClipboard(lines));
     }
     void SelectionMenu(MenuItems menu)
     {

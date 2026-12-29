@@ -51,7 +51,7 @@ public sealed partial class MainPage
         bool reverse=stagedSide;
         await repo!.StageHunk(change,reverse,patch,number);
         await Refresh();
-        notice=reverse?"已取消暂存此块":"已暂存此块";
+        Notify(ToastKind.Success,reverse?"已取消暂存此块":"已暂存此块");
     });
 
     Node ChangeGroup(string title,Change[] files,bool index,bool conflict=false)
@@ -150,7 +150,7 @@ public sealed partial class MainPage
             commit="";ClearAmend();
             if(push||replace)Dismiss();
             await Refresh();
-            notice="已完成本地提交";
+            if(destination==null)Notify(ToastKind.Success,"已完成本地提交");
             if(destination!=null)
             {
                 var options=destination with{LocalTip=data!.Head};

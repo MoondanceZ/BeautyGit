@@ -84,7 +84,7 @@ public sealed partial class MainPage
                 selectedStash=null;stashFilter="";stashIndex=false;
             }
             finally{await Refresh();}
-            notice="已储藏更改";
+            Notify(ToastKind.Success,"已储藏更改");
         },()=>s.Changes.Any(Included));
     }
 }

@@ -105,7 +105,7 @@ public sealed partial class MainPage
             RevealBranch(data.Branch);
             await LocateBranch(data.Branch,lifetime.Token);
         }
-        notice=abort?"已中止变基":"变基完成";
+        Notify(abort?ToastKind.Info:ToastKind.Success,abort?"已中止变基":"变基完成");
     }
 
     void EditStoppedCommit(RebaseState state)=>Run("读取提交说明",async()=>{

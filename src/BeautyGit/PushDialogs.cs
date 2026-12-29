@@ -52,7 +52,7 @@ public sealed partial class MainPage
         {
             throw new InvalidOperationException("本地提交已成功，推送未完成。"+ex.Message,ex);
         }
-        if(pending==null){notice=committed?"提交并推送成功":"推送成功";return;}
+        if(pending==null){Notify(ToastKind.Success,committed?"提交并推送成功":"推送成功");return;}
         if(mode==PushRejectionMode.Ask){AskPushUpdate(pending,committed);return;}
         await RetryPush(pending,mode==PushRejectionMode.Merge?PullMode.Merge:PullMode.Rebase,prefs.Sync.AutoStash,committed);
     }
@@ -99,10 +99,10 @@ public sealed partial class MainPage
         {
             throw new InvalidOperationException("已完成本地提交，自动更新或推送未完成。"+ex.Message,ex);
         }
-        if(sent)notice="已"+method+"并重新推送";
+        if(sent)Notify(ToastKind.Success,"已"+method+"并重新推送");
         else
         {
-            notice="推送已暂停";
+            Notify(ToastKind.Warning,"推送已暂停，请先处理冲突");
             error=data!.Rebase!=null?"变基遇到冲突。请解决并暂存，继续变基后手动推送，或中止变基。":
                 data.Merging?"合并遇到冲突。请解决并提交后手动推送，或中止合并。":
                 "恢复储藏的修改时遇到冲突，已停止推送。请检查工作区和储藏记录，再手动推送。";

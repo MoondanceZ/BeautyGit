@@ -16,7 +16,6 @@ public sealed partial class MainPage
         {
             throw new TimeoutException("AI 服务请求超时，请稍后重试。");
         }
-        catch(OperationCanceledException){notice="已取消";}
         finally{aiRequest=null;}
     });
 
@@ -38,7 +37,7 @@ public sealed partial class MainPage
             var draft=await generator.Generate(prefs,prompt,apiKey,ct);
             ct.ThrowIfCancellationRequested();
             commit=draft;
-            notice="已生成提交草稿";
+            Notify(ToastKind.Success,"已生成提交草稿");
         });
     }
 }

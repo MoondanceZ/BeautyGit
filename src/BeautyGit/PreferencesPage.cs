@@ -17,16 +17,16 @@ public sealed partial class MainPage
         var syncRoot=git.Source?.Root;
         string interval=form.Sync.FetchMinutes.ToString();
         string cacheDays=form.AvatarCacheDays.ToString();
-        bool cacheCleared=false;
         void ClearAvatars()=>Run("正在清除头像缓存",async()=>{
             ResetPhotos();
             await Task.Run(avatarCache.Clear,lifetime.Token);
-            cacheCleared=true;
+            Notify(ToastKind.Success,"已清除头像缓存");
         });
         var draft=new TemplateDraft(form);
-        string[] originalModels=[prefs.Model,prefs.CodexModel,prefs.AgyModel];
-        string[] originalPaths=[prefs.ApiBase,prefs.Codex,prefs.Agy];
-        string[] models=[..originalModels],paths=[..originalPaths];
+        (string[] Paths,string[] Models) SavedServices()=>
+            ([prefs.ApiBase,prefs.Codex,prefs.Agy],[prefs.Model,prefs.CodexModel,prefs.AgyModel]);
+        var savedServices=SavedServices();
+        string[] paths=[..savedServices.Paths],models=[..savedServices.Models];
         string key=apiKey;
         string[] availableModels=[];
         bool modelListOpen=false,filterModels=false;
@@ -37,7 +37,7 @@ public sealed partial class MainPage
         void Edit(Action change)=>Change(()=>{
             change();promptPreview=null;dropdown=Dropdown.None;modelListOpen=filterModels=false;start=end=-1;editVersion++;
         });
-        bool ServiceChanged(int id)=>paths[id]!=originalPaths[id]||models[id]!=originalModels[id];
+        bool ServiceChanged(int id)=>paths[id]!=savedServices.Paths[id]||models[id]!=savedServices.Models[id];
         bool Changed(int id)=>id switch{
             0=>form.Accent!=prefs.Accent||form.Fonts!=prefs.Fonts,
             1=>form.GitPath!=prefs.GitPath||form.IgnoreCrAtEol!=prefs.IgnoreCrAtEol||git.ConfigChanged,
@@ -65,12 +65,14 @@ public sealed partial class MainPage
             promptPreview=draft.Current.Expand(example?"main":data!.Branch,example?["src/search.ts"]:files,diff,form.Language);
         });
         void SaveAll()=>Run("保存设置",async()=>{
-            if(!HasChanges()){Dismiss();return;}
-            if(failedSettings)throw new InvalidOperationException("无法读取原设置，已暂停写入。");
-            var pending=form.SettingsDraft();
+            if(!HasChanges()){Notify(ToastKind.Info,"没有需要保存的更改");return;}
+            Snapshot? refreshed;
+            string? warning;
             int tab=0;
             try
             {
+                if(failedSettings)throw new IOException("无法读取原设置，已暂停写入。");
+                var pending=form.SettingsDraft();
                 if(Changed(0)&&!System.Text.RegularExpressions.Regex.IsMatch(form.Accent,@"^#[0-9a-fA-F]{6}$"))
                     throw new ArgumentException("请输入 #RRGGBB 格式的颜色。");
                 tab=5;
@@ -113,12 +115,29 @@ public sealed partial class MainPage
                 pending.GitPath=form.GitPath.Trim().Trim('"');
                 if(pending.GitPath!=prefs.GitPath)git.Version=await GitInstallation.Version(pending.GitPath,lifetime.Token);
                 if(git.Source!=null&&git.Source!=repo)throw new InvalidOperationException("当前仓库已切换，请重新打开设置。");
-                await SavePreferences(pending,git,key.Trim());
+                (refreshed,warning)=await SavePreferences(pending,git,key.Trim());
             }
-            catch(Exception ex) when(ex is not IOException and not OperationCanceledException)
+            catch(Exception ex) when(ex is not OperationCanceledException)
             {
-                if(InPreferences)Edit(()=>section=tab);
+                if(InPreferences&&ex is not IOException)Edit(()=>section=tab);
+                Notify(ToastKind.Error,"保存失败");
                 throw;
+            }
+            // Keep the current page and selection while adopting the normalized values.
+            form=prefs.SettingsDraft();
+            git=git.AfterSave(form,refreshed);
+            interval=form.Sync.FetchMinutes.ToString();
+            cacheDays=form.AvatarCacheDays.ToString();
+            savedServices=SavedServices();
+            paths=[..savedServices.Paths];models=[..savedServices.Models];key=apiKey;
+            int selected=draft.Selected;
+            draft=new TemplateDraft(form);
+            draft.Select(selected);
+            if(warning==null)Notify(ToastKind.Success,"保存成功");
+            else
+            {
+                error=warning;
+                Notify(ToastKind.Warning,"设置已保存，但仓库刷新失败");
             }
         });
         void ChangeSource(Action change)=>Change(()=>{
@@ -220,7 +239,7 @@ public sealed partial class MainPage
             }
             var content=section switch{
                 0=>Appearance(form,Change),
-                5=>AvatarSettings(form,Change,cacheDays,v=>Change(()=>cacheDays=v),ClearAvatars,cacheCleared),
+                5=>AvatarSettings(form,Change,cacheDays,v=>Change(()=>cacheDays=v),ClearAvatars),
                 1=>GitConfiguration(git),
                 2=>Services(),
                 4=>SyncSettings(form.Sync,v=>Change(()=>form.Sync=v),syncRoot,form.RepositoryPull(syncRoot),

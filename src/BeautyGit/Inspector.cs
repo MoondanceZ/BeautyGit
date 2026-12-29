@@ -100,9 +100,7 @@ public sealed partial class MainPage
         else row.Children.Add(T(r.Subject,"grow"+(active?" strong":"")));
         return row;
     }
-    Node CopyButton(string text,string label)=>Tool(L.Copy,label,()=>Run(label,async()=>{
-        notice=await Platform.Clipboard.SetTextAsync(text)?"已复制到剪贴板":"剪贴板不可用";
-    }));
+    Node CopyButton(string text,string label)=>Tool(L.Copy,label,()=>Run(label,()=>CopyToClipboard(text)));
     static readonly Dictionary<string,string> FileIcons=new();
     static Node FileIcon(string path)
     {
@@ -178,9 +176,7 @@ public sealed partial class MainPage
                         if(VisibleHistory(data!.History).BinarySearch(index)<0)historyFilter="";
                         PickCommit(hash,KeyModifiers.None,index);
                     }
-                    else Run("复制父提交哈希",async()=>{
-                        if(await Platform.Clipboard.SetTextAsync(hash))notice="已复制父提交哈希";
-                    });
+                    else Run("复制父提交哈希",()=>CopyToClipboard(hash,"已复制父提交哈希"));
                 },T(hash[..8],"accent mono"))));
             }
         }

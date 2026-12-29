@@ -13,8 +13,26 @@ public sealed partial class MainPage
             if(!ok)throw new InvalidOperationException(message+" / "+error+" / "+notice+" / "+title+" / "+(dialog!=null));
             File.AppendAllText(Path.Combine(output,"prefs.log"),message+"\n");
         }
-        Task Tap(string cls,int index=0)=>click(cls,index);
+        async Task AfterLayout()
+        {
+            var frame=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Root!.RequestAfterLayout(()=>frame.TrySetResult());
+            Invalidate();
+            await frame.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        async Task Tap(string cls,int index=0)
+        {
+            try{await click(cls,index);}
+            finally{if(cls=="savePrefs")await AfterLayout();}
+        }
         Element Find(string cls)=>walk(Root!.RootElement).First(e=>e.HasClass(cls));
+        bool SavedOn(int tab)=>InPreferences&&Find("prefsTab"+tab).HasClass("navHere")&&
+            !walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged"))&&toast is {Kind:ToastKind.Success,Message:"保存成功"};
+        bool WindowCentered()
+        {
+            var box=Find("toast").BoundingRect;
+            return Math.Abs(box.Center.X-Find("frame").BoundingRect.Center.X)<1&&box.Top>0&&box.Bottom<=Find("top").BoundingRect.Bottom;
+        }
         void Type(string value,int index=0,string cls="edit")
         {
             var panel=walk(Find("prefsContent")).ToList();
@@ -30,13 +48,15 @@ public sealed partial class MainPage
                     key.ToString().Replace("Key",""));
             await Task.Delay(160);
             while(busy!="")await Task.Delay(50);
+            if(key==PhysicalKey.KeyS)await AfterLayout();
         }
         async Task Rejected(string reason,int tab)
         {
             try{await Tap("savePrefs");}
             catch(Exception) when(error?.Contains(reason)==true){}
             await Task.Delay(150);
-            Check(InPreferences&&error?.Contains(reason)==true&&Find("prefsTab"+tab).HasClass("navHere"),
+            Check(InPreferences&&error?.Contains(reason)==true&&Find("prefsTab"+tab).HasClass("navHere")&&
+                toast is {Kind:ToastKind.Error,Message:"保存失败"}&&walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged")),
                 "校验失败保留草稿并显示对应页面 · "+reason);
         }
         if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_AVATARS")=="1")
@@ -66,7 +86,8 @@ public sealed partial class MainPage
                     FamilyOf("sampleTitle")==prefs.Fonts.UiFamily&&FamilyOf("sourceLine")==prefs.Fonts.CodeFamily,
                     "启动时应用上次的字体和字号");
                 await Mouse("resetFonts");await Mouse("savePrefs");
-                Check(!InPreferences&&prefs.Fonts==new FontPreferences()&&Disk().Fonts==prefs.Fonts,"保存默认字体");
+                Check(SavedOn(0)&&prefs.Fonts==new FontPreferences()&&Disk().Fonts==prefs.Fonts,"保存默认字体");
+                await Mouse("closePrefs");
             }
             Settings();await capture("appearance-default");
             Check(SizeOf("sampleTitle")==14&&SizeOf("sourceLine")==13&&FamilyOf("sourceLine")=="Consolas",
@@ -95,8 +116,9 @@ public sealed partial class MainPage
             await Mouse("prefsTab1");
             while(busy!="")await Task.Delay(50);
             await Key(PhysicalKey.KeyS,KeyModifiers.Control);
-            Check(!InPreferences&&prefs.Fonts==Disk().Fonts&&prefs.Fonts==new FontPreferences(ui!,15,code!,15,CodeSpacing.Relaxed),
+            Check(SavedOn(1)&&prefs.Fonts==Disk().Fonts&&prefs.Fonts==new FontPreferences(ui!,15,code!,15,CodeSpacing.Relaxed),
                 "跨页 Ctrl+S 持久化字体、字号、行距");
+            await Mouse("closePrefs");
             HostWindow!.Resize(new Size(1080,660));await Task.Delay(450);
             Settings();await capture("appearance-compact");
             Check(SizeOf("uiFont")==14&&Find("codeFontUp").BoundingRect.Right<=Find("prefsContent").BoundingRect.Right&&
@@ -118,18 +140,33 @@ public sealed partial class MainPage
                 Settings();await Task.Delay(250);
                 await Tap("uiFontUp");
                 for(int i=15;i<FontPreferences.MaxCodeSize;i++)await Tap("codeFontUp");
-                await capture("appearance-max");await Tap("savePrefs");await capture("appearance-max-file");
+                await capture("appearance-max");await Tap("savePrefs");await Tap("closePrefs");await capture("appearance-max-file");
                 Check(SizeOf("sourceLine")==22&&SizeOf("lineNo")==22,"大字号立即应用到已打开的文件");
             }
             return;
         }
         Settings();await Tap("prefsTab4");await Tap("pullMerge");
         await Tap("prefsTab0");await Tap("savePrefs");
-        Check(!InPreferences&&home&&Disk().Sync.DefaultPull==PullMode.Merge&&Disk().RepositoryPullModes.Count==0,
-            "未打开仓库时可以从其他页保存全局拉取方式");
-        Settings();await Tap("prefsTab4");await Tap("pullFF");await Tap("pullMerge");
+        Check(SavedOn(0)&&home&&Disk().Sync.DefaultPull==PullMode.Merge&&Disk().RepositoryPullModes.Count==0,
+            "跨页保存后保留当前页，清除未保存标记并提示成功");
+        await capture("toast-success");
+        Check(WindowCentered(),"常规窗口按整个窗口居中显示提示");
+        await Tap("savePrefs");
+        Check(InPreferences&&toast?.Kind==ToastKind.Info&&walk(Root!.RootElement).Count(e=>e.HasClass("toast"))==1,
+            "无改动再次保存只显示一条信息");
+        await capture("toast-info");
+        await Tap("closeToast");
+        Check(InPreferences&&toast==null,"手动关闭提示不退出偏好设置");
+        await Tap("prefsTab4");await Tap("pullFF");await Tap("pullMerge");
         Check(!walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged")),"改回原值后清除未保存标记");
         await Tap("pullFF");await Tap("savePrefs");
+        Check(SavedOn(4)&&Disk().Sync.DefaultPull==PullMode.FastForward,"直接在当前页再次保存");
+        await Tap("prefsTab3");await Tap("templateSelect");await Tap("choice",1);
+        Type("  新名称  ");await Tap("savePrefs");
+        Check(SavedOn(3)&&Disk().Template==0&&Disk().Templates[1].Name=="新名称"&&
+            walk(Find("templateName")).OfType<InputElement>().Single().Value=="新名称","保存后保留非默认模板并清除首尾空格");
+        await Tap("closePrefs");
+        Check(!InPreferences&&WindowCentered(),"离开偏好设置后全局提示保持原位");
         var source=await Repository.Init(Path.Combine(output,"Demo"));
         await source.SetIdentity("林雨","demo@example.invalid");
         await Open(source.Root);
@@ -177,6 +214,7 @@ public sealed partial class MainPage
         await Tap("syncTimerCheck");await Tap("pullRebase");await Tap("repoPullMerge");Type("9999");
         await Tap("prefsTab5");await Tap("avatarCheck");
         await Rejected("1440",4);await capture("invalid");
+        Check(WindowCentered(),"小窗口打开仓库后提示仍按窗口居中，不遮挡工具栏");
         Type("31");await Tap("prefsTab1");Type("Editor",0,"repoUser");Type("unfinished@",0,"repoEmail");
         await Tap("ignoreCr");await Tap("prefsTab3");await Tap("newTemplate");
         Type(prefs.Templates[0].Name);await Tap("defaultCheck");
@@ -191,20 +229,24 @@ public sealed partial class MainPage
         await Tap("prefsTab0");await capture("compact-appearance");
         await Tap("savePrefs");
         var saved=Disk();
-        Check(!InPreferences&&!saved.Avatars&&saved.Sync is {FetchMinutes:31,DefaultPull:PullMode.Rebase}&&
+        Check(SavedOn(0)&&!saved.Avatars&&saved.Sync is {FetchMinutes:31,DefaultPull:PullMode.Rebase}&&
             saved.RepositoryPull(source.Root)==PullMode.Merge&&saved.IgnoreCrAtEol&&saved.Template==3&&
             saved.Templates[3].Name=="团队模板"&&saved.Templates[3].Prompt=="按以下差异编写说明"&&
             saved.Model=="demo-model"&&saved.ApiBase=="https://example.invalid/v1"&&
             (await source.ReadGitSettings()).Local is {UserName:"Editor",Email:"editor@example.invalid"},
             "从外观页一次保存五个页面并重新读取");
         Check(apiKey=="private-session"&&!File.ReadAllText(path).Contains(apiKey),"密钥仅保留在当前会话");
-        PreferencesPage(2);await Task.Delay(240);
+        await capture("compact-success");
+        Check(WindowCentered(),"保存成功和保存失败出现在同一位置");
+        await Tap("prefsTab1");Type("Second Editor",0,"repoUser");await Tap("savePrefs");
+        Check(SavedOn(1)&&(await source.ReadGitSettings()).Local.UserName=="Second Editor","连续修改 Git 身份使用上次保存的值");
+        Type("Editor",0,"repoUser");await Tap("prefsTab2");await Tap("savePrefs");
+        Check(SavedOn(2)&&(await source.ReadGitSettings()).Local.UserName=="Editor","可以改回第一次保存的 Git 身份");
         Type("https://other.invalid/v1");await Tap("cancelPrefs");
         Check(apiKey=="private-session"&&prefs.ApiBase==saved.ApiBase,"取消切换地址不会更换会话密钥");
         Settings();await Task.Delay(220);Type("#16805F");await Key(PhysicalKey.KeyS,KeyModifiers.Control);
-        Check(!InPreferences&&Disk().Accent=="#16805F","输入框内 Ctrl+S 统一保存");
-        PreferencesPage(1);await Task.Delay(200);
-        while(busy!="")await Task.Delay(50);
+        Check(SavedOn(0)&&Disk().Accent=="#16805F","输入框内 Ctrl+S 统一保存");
+        await Tap("prefsTab1");
         Type("Temporary",0,"repoUser");await Tap("prefsTab5");await Tap("avatarCheck");
         try
         {
@@ -214,6 +256,26 @@ public sealed partial class MainPage
                 "设置文件写入失败时恢复仓库身份，保留原配置");
         }
         finally{Environment.SetEnvironmentVariable("BEAUTYGIT_SETTINGS",path);}
+        await Tap("savePrefs");
+        Check(SavedOn(5)&&Disk().Avatars&&(await source.ReadGitSettings()).Local.UserName=="Temporary",
+            "写入失败后可以保留草稿并原地重试");
+        await Task.Delay(2600);
+        Check(toast==null&&InPreferences,"提示自动消失，设置页保持打开");
+        await Tap("prefsTab1");await Tap("ignoreCr");
+        // Only the repository reload runs Git for this change. Fail it after writing the profile.
+        var count=Environment.GetEnvironmentVariable("GIT_CONFIG_COUNT");
+        try
+        {
+            Environment.SetEnvironmentVariable("GIT_CONFIG_COUNT","invalid");
+            await Tap("savePrefs");
+        }
+        catch(Exception) when(error?.Contains("仓库刷新失败")==true){}
+        finally{Environment.SetEnvironmentVariable("GIT_CONFIG_COUNT",count);}
+        Check(InPreferences&&!Disk().IgnoreCrAtEol&&toast?.Kind==ToastKind.Warning&&WindowCentered()&&
+            !walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged")),"设置已保存但刷新失败时显示警告，保留已保存的值");
+        await capture("toast-warning");
+        await Tap("ignoreCr");await Tap("savePrefs");
+        Check(SavedOn(1)&&Disk().IgnoreCrAtEol,"刷新恢复后可以继续保存");
         await Tap("cancelPrefs");
         Settings();await Task.Delay(210);await Tap("prefsTab5");await Tap("avatarCheck");await Tap("prefsTab1");Type("Not saved",0,"repoUser");
         // The debug harness now closes the native window with unsaved input.

@@ -103,8 +103,8 @@ public sealed partial class MainPage
         Check(data?.LocalConfig.AutoCrlf=="input"&&prefs.IgnoreCrAtEol&&data.LocalConfig.SslVerify=="true",
             "从同步页统一保存配置页和同步页的修改");
         Check(prefs.Sync is {AutoFetch:true,AutoStash:true,AutoStashBranches:true,Prune:true,CheckSubmodules:true,DefaultPull:PullMode.Rebase}
-            &&Preferences.Load(SettingsPath).Sync==prefs.Sync&&!InPreferences,"保存后退出设置并可重新读取");
-        PreferencesPage(1);await Idle();await capture("compact-git");Dismiss();
+            &&Preferences.Load(SettingsPath).Sync==prefs.Sync&&InPreferences&&toast?.Kind==ToastKind.Success,"保存后停留在设置并可重新读取");
+        await Tap("prefsTab1");await Idle();await capture("compact-git");Dismiss();
         HostWindow!.Resize(new Size(1440,900));
         var initial=data!.Head;
         var first=await Advance("完善搜索条件");
@@ -146,6 +146,7 @@ public sealed partial class MainPage
         PreferencesPage(4);await Idle();await Tap("repoPullInherit");await Tap("cancelPrefs");
         Check(Preferences.Load(SettingsPath).RepositoryPull(client.Root)==PullMode.Merge,"取消设置保留仓库覆盖");
         PreferencesPage(4);await Idle();await Tap("onRejectFollowPull");await Tap("repoPullFastForward");await Tap("savePrefs");
+        await Tap("closePrefs");
         remoteTip=await Advance("更新默认排序");
         await StageFile("sort.cs","// sorter");await client.Commit("添加排序");await Refresh();
         localTip=data.Head;
@@ -156,11 +157,13 @@ public sealed partial class MainPage
             await Git("--git-dir",bare,"rev-parse","main")==remoteTip,"仅快进时拒绝推送不会改变任一侧历史");
         Dismiss();
         PreferencesPage(4);await Idle();await Tap("repoPullMerge");await capture("sync-override");await Tap("savePrefs");
+        await Tap("closePrefs");
         Check(Preferences.Load(SettingsPath).RepositoryPull(client.Root)==PullMode.Merge,"设置页能为当前仓库单独指定合并");
         PushCurrent();await Task.Delay(220);await Tap("applyDialog");
         Check(data.Ahead==0&&data.Behind==0&&await Git("rev-parse","HEAD^2")==remoteTip&&
             await Git("--git-dir",bare,"rev-parse","main")==data.Head,"推送被拒后按本仓库默认合并并重试");
         PreferencesPage(4);await Idle();await Tap("repoPullInherit");await Tap("savePrefs");
+        await Tap("closePrefs");
         Check(Preferences.Load(SettingsPath).RepositoryPull(client.Root)==null&&CurrentPushPolicy==PushRejectionMode.Rebase,
             "恢复跟随全局后拉取和推送都使用变基");
         remoteTip=await Advance("整理筛选项");
@@ -180,7 +183,7 @@ public sealed partial class MainPage
         PushCurrent();await Task.Delay(250);
         try{await Tap("applyDialog");}
         catch(Exception) when(error?.Contains("变基遇到冲突")==true){}
-        Check(dialog==null&&InWork&&data.Rebase!=null&&data.Changes.Any(c=>c.Conflict)&&
+        Check(dialog==null&&InWork&&data.Rebase!=null&&data.Changes.Any(c=>c.Conflict)&&toast?.Kind==ToastKind.Warning&&
             await Git("--git-dir",bare,"rev-parse","main")==conflicting,"冲突时显示工作区并保留远程提交");
         await capture("sync-conflict");
         await client.ResumeRebase(data.Rebase!,RebaseAction.Abort);

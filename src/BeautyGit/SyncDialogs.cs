@@ -90,11 +90,16 @@ public sealed partial class MainPage
             await ApplyIntegration(()=>source.Pull(s.Branch,s.Head,target.Remote,target.Branch.Trim(),mode,stash,lifetime.Token,prefs.Sync.Prune));
             if(data!.Merging||data.Rebase!=null||data.Changes.Any(c=>c.Conflict))
             {
-                notice="拉取遇到冲突，请在工作区处理";
+                Notify(ToastKind.Warning,"拉取遇到冲突，请在工作区处理");
                 return;
             }
-            notice=data.Head==s.Head?"当前分支已包含来源提交":"拉取成功";
-            if(!remember||previous==mode)return;
+            bool unchanged=data.Head==s.Head;
+            string result=unchanged?"当前分支已包含来源提交":"拉取成功";
+            if(!remember||previous==mode)
+            {
+                Notify(unchanged?ToastKind.Info:ToastKind.Success,result);
+                return;
+            }
             prefs.SetRepositoryPull(source.Root,mode);
             Save();
             if(error is {} message)
@@ -103,7 +108,7 @@ public sealed partial class MainPage
                 Dismiss();
                 throw new InvalidOperationException("拉取已完成，默认方式未保存。"+message);
             }
-            notice+=" · 本仓库默认使用"+PullLabel(mode);
+            Notify(ToastKind.Success,result+" · 本仓库默认使用"+PullLabel(mode));
         });
     }
 

@@ -60,9 +60,7 @@ public sealed partial class MainPage
         int index=tabs.FindIndex(p=>Projects.Paths.Equals(p,path));
         menu.Add("openRepoFolder",L.FolderOpen,"在文件资源管理器中打开",()=>OpenRepoFolder(path),"Ctrl+E");
         menu.Add("refreshTab",L.RefreshCw,"刷新",()=>RefreshTab(path),"F5");
-        menu.Add("copyRepoPath",L.Copy,"复制仓库路径",()=>Run("复制仓库路径",async()=>{
-            if(!await Platform.Clipboard.SetTextAsync(path))error="剪贴板不可用";
-        }));
+        menu.Add("copyRepoPath",L.Copy,"复制仓库路径",()=>Run("复制仓库路径",()=>CopyToClipboard(path)));
         menu.Divider();
         bool pinned=pinnedTabs.Contains(path);
         menu.Add("pinTab",L.Pin,pinned?"取消固定标签页":"固定标签页",()=>ToggleTabPin(path));

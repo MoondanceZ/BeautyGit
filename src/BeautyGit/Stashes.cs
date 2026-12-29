@@ -95,7 +95,7 @@ public sealed partial class MainPage
         menu.Add("branchStored",NewBranchIcon,"从储藏创建分支",()=>BranchStored(entry));
         menu.Divider();
         menu.Add("exportStored",L.Download,"导出补丁",()=>ExportStored(entry));
-        menu.Add("copyStored",L.Copy,"复制储藏哈希",()=>Run("复制哈希",async()=>{await Platform.Clipboard.SetTextAsync(entry.Id);}));
+        menu.Add("copyStored",L.Copy,"复制储藏哈希",()=>Run("复制哈希",()=>CopyToClipboard(entry.Id)));
         menu.Divider();
         menu.Add("drop",L.Trash2,"删除储藏",()=>RemoveStored(entry));
     }

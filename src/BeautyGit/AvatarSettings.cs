@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    Node AvatarSettings(Preferences form,Action<Action> change,string days,Action<string> setDays,Action clear,bool cleared)
+    Node AvatarSettings(Preferences form,Action<Action> change,string days,Action<string> setDays,Action clear)
     {
         static string SourceLabel(AvatarSource source)=>source switch{
             AvatarSource.Default=>"默认（GitHub 和 Gravatar）",AvatarSource.Custom=>"自定义",_=>"无（仅本地）"
@@ -70,7 +70,6 @@ public sealed partial class MainPage
             Box("column avatarSection avatarStorage",T("图片缓存","strong"),
                 Box("line",T("缓存时长","medium"),input,T("天","small muted"),Gap(),
                     Btn("清除头像缓存",clear,L.Trash2,"outline clearAvatars")),
-                cleared?Box("line",Icon(L.CircleCheck,15,"accent"),T("已清除头像缓存","small accent")):
-                    T("可设置 1 到 365 天，仅用于联网获取的头像。清除缓存会立即生效。","small muted wrap")));
+                T("可设置 1 到 365 天，仅用于联网获取的头像。清除缓存会立即生效。","small muted wrap")));
     }
 }

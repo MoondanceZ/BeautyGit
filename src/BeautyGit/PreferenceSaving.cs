@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    async Task SavePreferences(Preferences pending,GitDraft git,string sessionKey)
+    async Task<(Snapshot? Refreshed,string? Warning)> SavePreferences(Preferences pending,GitDraft git,string sessionKey)
     {
         var original=git.Original;
         var next=git.Normalized;
@@ -59,15 +59,15 @@ public sealed partial class MainPage
         }
         if(repo!=null)repo.IgnoreCrAtEol=prefs.IgnoreCrAtEol;
         if(timerChanged)ResetFetchTimer();
-        Dismiss();
-        notice="设置已保存";
-        if(refresh&&!home)
+        if(!refresh||home)return (null,null);
+        try
         {
-            try{await Refresh();}
-            catch(Exception ex) when(ex is not OperationCanceledException)
-            {
-                throw new InvalidOperationException("设置已保存，但仓库刷新失败。"+ex.Message,ex);
-            }
+            await Refresh();
+            return (data,null);
+        }
+        catch(Exception ex) when(ex is not OperationCanceledException)
+        {
+            return (null,"设置已保存，但仓库刷新失败。"+ex.Message);
         }
     }
 }

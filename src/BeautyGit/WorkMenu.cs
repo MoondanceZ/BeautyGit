@@ -148,7 +148,7 @@ public sealed partial class MainPage
     }
     void CopyFilePaths(Change[] files,bool full)=>Run("复制路径",async()=>{
         string paths=string.Join(Environment.NewLine,files.Select(c=>full?repo!.WorkPath(c.Path):c.Path));
-        if(!await Platform.Clipboard.SetTextAsync(paths))error="剪贴板不可用";
+        await CopyToClipboard(paths);
     });
     void OpenWorkFile(Change file,bool reveal)=>Run(reveal?"定位文件":"打开文件",()=>{
         string path=repo!.WorkPath(file.Path);

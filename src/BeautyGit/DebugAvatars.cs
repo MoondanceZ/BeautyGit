@@ -98,6 +98,10 @@ public sealed partial class MainPage
         await Tap("cachePlus");Days("0");await Tap("savePrefs");
         check(InPreferences&&error?.Contains("365")==true&&images.Calls==authors,"非法天数阻止保存和额外请求");
         Days("20");await Tap("savePrefs");
+        check(InPreferences&&toast?.Kind==ToastKind.Success&&Rows("prefsChanged").Length==0,"保存后仍在头像页");
+        await Tap("closeToast");
+        check(InPreferences&&toast==null,"鼠标关闭提示不影响设置页面");
+        await Tap("closePrefs");
         await capture("online");
         var saved=Preferences.Load(SettingsPath);
         check(saved is {AvatarCacheDays:20,AvatarSource:AvatarSource.Default,AvatarStyle:AvatarStyle.MonsterId}&&
@@ -105,15 +109,16 @@ public sealed partial class MainPage
         var pictures=walk(Root!.RootElement).OfType<ImageElement>().ToArray();
         check(pictures.Length==3&&pictures.All(e=>e.LoadState==ImageLoadState.Ready)&&
             Rows("avatar").Length==data.History.Length+1,"列表与详情同时加载图片，离线作者使用本地样式");
-        await SettingsView();await Key("avatarCheck",PhysicalKey.Enter);await Tap("savePrefs");await capture("details-only");
+        await SettingsView();await Key("avatarCheck",PhysicalKey.Enter);await Tap("savePrefs");await Tap("closePrefs");await capture("details-only");
         check(Rows("avatar").Length==1&&Rows("largeAvatar").Length==1,"可只在详情显示");
         await SettingsView();await Tap("avatarCheck");await Tap("detailAvatarCheck");await Tap("savePrefs");
+        await Tap("closePrefs");
         await capture("history-only");
         check(Rows("avatar").Length==data.History.Length&&Rows("largeAvatar").Length==0,"可只在列表显示");
         await SettingsView();await Tap("avatarSource");await Tap("sourceOption",2);await Tap("clearAvatars");
         check(photos.Count==0&&Directory.GetFiles(directory,"*.avatar").Length==0,"清除本机图片和内存缓存");
         int before=images.Calls;
-        await Tap("savePrefs");
+        await Tap("savePrefs");await Tap("closePrefs");
         check(Rows("authorPhoto").Length==0&&images.Calls==before&&Preferences.Load(SettingsPath).AvatarSource==AvatarSource.None,
             "手动选择仅本地后保存选择并停止请求");
     }

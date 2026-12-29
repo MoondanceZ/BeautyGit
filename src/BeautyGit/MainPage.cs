@@ -25,7 +25,7 @@ public sealed partial class MainPage : Component
     bool home=true,ungroupedOnly,failedSettings;
     string query="",filter="",page="history";
     int homeTab;
-    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css")+"\n"+Resource("BeautyGit.CommandLog.css");
+    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css")+"\n"+Resource("BeautyGit.CommandLog.css")+"\n"+Resource("BeautyGit.Notifications.css");
     protected override string? GlobalStyleSheet=>Sheet;
 
     public MainPage()
@@ -108,14 +108,19 @@ public sealed partial class MainPage : Component
     async void Run(string message,Func<Task> action,object? button=null)
     {
         if(busy!="")return;
+        toast=null;
         if(remoteFetch!=null)_=remoteFetch.CancelAsync();
         if(branchLookup!=null)_=branchLookup.CancelAsync();
         using var finished=new CancellationTokenSource();
         _=DelayedProgress(finished.Token);
         busy=message;busyButton=button;notice="";error=null;Invalidate();
         try{await action();}
-        catch(OperationCanceledException){notice="已取消";}
-        catch(Exception e){error=e.Message;}
+        catch(OperationCanceledException){Notify(ToastKind.Info,"已取消");}
+        catch(Exception e)
+        {
+            error=e.Message;
+            if(dialog==null)Notify(ToastKind.Error,"操作失败，请查看下方详情");
+        }
         finally{finished.Cancel();busy="";busyButton=null;showProgress=false;if(IsMounted)Invalidate();}
     }
     async Task DelayedProgress(CancellationToken ct)
@@ -311,7 +316,7 @@ public sealed partial class MainPage : Component
             InPreferences?Box("body",!home&&merge==null?RepositorySidebar():null,Box("prefsSurface grow",dialog!())):
                 restoringTabs&&home?Box("body"):Box("body",home?HomeView():merge!=null?MergeView():RepositoryView(),RailVisible?Rail():null),
             error!=null&&dialog==null?Box("alert",T(Shorten(error,400),"error grow wrap"),Tool(L.X,"关闭",()=>Update(()=>error=null))):null,
-            Footer(),dialog!=null&&!InPreferences?Overlay():null,MenuVisible?ContextPopup():null);
+            Footer(),dialog!=null&&!InPreferences?Overlay():null,MenuVisible?ContextPopup():null,Notification());
         if(HostWindow?.IsMaximized!=true)
         {
             foreach(var edge in Enum.GetValues<WindowResizeEdge>())

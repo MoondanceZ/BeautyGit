@@ -8,9 +8,7 @@ public sealed partial class MainPage
             prefs.PinnedBranches[repo.Root]=pinned=[];
         if(!pinned.Remove(branch))pinned.Add(branch);
     },true);
-    void CopyBranch(string branch)=>Run("复制分支名",async()=>{
-        if(!await Platform.Clipboard.SetTextAsync(branch))throw new InvalidOperationException("剪贴板不可用。");
-    });
+    void CopyBranch(string branch)=>Run("复制分支名",()=>CopyToClipboard(branch));
     void BranchShortcut(KeyEvent e,BranchTarget target)
     {
         string branch=target.Name;
@@ -70,6 +68,6 @@ public sealed partial class MainPage
             Title="导出分支存档",SuggestedFileName=name.Replace('/','-')+".zip",DefaultExtension="zip"});
         if(file?.Path is not {Length:>0} path)return;
         await repo!.ArchiveBranch(name,path,lifetime.Token,remote);
-        notice="已导出 "+Path.GetFileName(path);
+        Notify(ToastKind.Success,"已导出 "+Path.GetFileName(path));
     });
 }
