@@ -42,6 +42,61 @@ public sealed partial class MainPage
                 while(busy!=""||branchLookup!=null||singleRequest!=null)await Task.Delay(50);
                 if(error!=null)throw new Exception(error);
             }
+            if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_RAIL")=="1"&&repo==null&&prefs.Recent.Count==0&&
+                Projects.Paths.Equals(Path.GetDirectoryName(Path.GetFullPath(output)),Path.GetFullPath(".work/rail-ui"))&&
+                Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json")))
+            {
+                IEnumerable<Element> All()=>Walk(Root!.RootElement);
+                IEnumerable<Element> RailControls()=>Walk(All().Single(x=>x.HasClass("rail")));
+                Element? Toggle()=>Walk(All().Single(x=>x.HasClass("railTitle"))).SingleOrDefault(x=>x.HasClass("tool"));
+                void Check(string? label,int rows)
+                {
+                    if(Toggle()?.AriaLabel!=label||All().Count(x=>x.HasClass("repoRow"))!=rows||
+                        All().Count(x=>x.AriaLabel=="收起项目栏")!=1)throw new Exception($"Unexpected project rail, expected {label} / {rows}");
+                    File.AppendAllText(Path.Combine(output,"rail.log"),$"{label??"无分组"} / {rows} 个仓库\n");
+                }
+                long time=Environment.TickCount64;
+                async Task Activate(string label)
+                {
+                    var center=All().Single(x=>x.AriaLabel==label).BoundingRect.Center;
+                    time+=700;
+                    foreach(var type in new[]{RawPointerEventType.Down,RawPointerEventType.Up})
+                        Root!.Input.DispatchPointer(new RawPointerEvent(type,PointerType.Mouse,1,center,PointerButtons.Left,
+                            type==RawPointerEventType.Down?PointerButtons.Left:PointerButtons.None,KeyModifiers.None,
+                            TimeSpan.FromMilliseconds(time+=45),0,0,0,false));
+                    await Task.Delay(180);
+                }
+                Check(null,0);
+                foreach(var name in new[]{"Client","Server"})
+                {
+                    var path=(await Repository.Init(Path.Combine(output,name))).Root;
+                    projects.Register(path);
+                    projects.Set(null,name,0,prefs.Projects.Count,[path]);
+                }
+                await Refresh();
+                foreach(var width in new[]{1440,1080})
+                {
+                    if(width==1080)await Open(prefs.Recent[0],"history");
+                    HostWindow!.Resize(new Size(width,width==1440?900:660));
+                    await Capture("expanded-"+width);Check("全部收起",2);
+                    await Activate("全部收起");Check("全部展开",0);await Capture("collapsed-"+width);
+                    if(Preferences.Load(SettingsPath).Projects.Count(g=>g.Folded)!=2)throw new Exception("Fold state not saved");
+                    Update(()=>filter="Client");await Task.Delay(180);Check("全部收起",1);
+                    Root!.Input.DispatchClick(RailControls().Single(x=>x.HasClass("clear")));
+                    await Task.Delay(180);Check("全部展开",0);
+                    Update(()=>filter="Server");await Task.Delay(180);
+                    await Activate("全部收起");Check("全部展开",0);
+                    Root!.Input.DispatchClick(RailControls().First(x=>x.AriaLabel=="展开"));await Task.Delay(180);
+                    Check("全部收起",1);await Activate("全部收起");Check("全部展开",0);
+                    Toggle()!.Focus();
+                    foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
+                        Root!.Input.DispatchKey(new RawKeyEvent(type,PhysicalKey.Enter,KeyModifiers.None,false,0,
+                            TimeSpan.FromMilliseconds(Environment.TickCount64)),"Enter");
+                    await Task.Delay(180);Check("全部收起",2);
+                    await Activate("收起项目栏");await Activate("显示项目栏");Check("全部收起",2);
+                }
+                return;
+            }
             if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_HISTORY_SPEED") is "before" or "after"&&
                 Projects.Paths.Equals(Path.GetFullPath(output),Path.GetFullPath(".work/history-speed17"))&&
                 Projects.Paths.Equals(repo?.Root,Path.Combine(output,"Aurora","App"))&&

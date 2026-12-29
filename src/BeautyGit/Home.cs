@@ -3,6 +3,7 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     static readonly SvgDocument[] Shapes=[L.Layers,L.LayoutGrid,L.Package,L.Terminal,L.Globe,L.Server,L.Folder];
+    static readonly SvgDocument CollapseProjectsIcon=BranchIcon("M7 4l5 5 5-5M7 20l5-5 5 5");
     static readonly string[] Colors=["#009D87","#6761DB","#D87827","#6A788B","#347CC8","#C45385","#78912C"];
     static Node Mark(ProjectGroup? g,bool mini=false)
     {
@@ -20,6 +21,7 @@ public sealed partial class MainPage
     Node Rail()
     {
         var blocks=new List<Node>();
+        bool canFold=false,anyOpen=false;
         foreach(var g in prefs.Projects)
         {
             string name=g.Name;
@@ -27,6 +29,7 @@ public sealed partial class MainPage
             var shown=members.Where(p=>Match(name,filter)||Match(projects.DisplayName(p),filter)||Match(Path.GetFileName(p),filter)||summaries.GetValueOrDefault(p)?.Technology.Matches(filter.Trim())==true).ToArray();
             if(shown.Length==0 && !Match(name,filter))continue;
             bool folded=filter.Length==0&&g.Folded;
+            if(shown.Length>0){canFold=true;anyOpen|=!folded;}
             void Toggle()=>Update(()=>{filter="";g.Folded=!folded;},true);
             var header=Box("groupHead",Hit("line grow",()=>Home(g),Mark(g),
                 T(name,"groupName"+(home&&selectedGroup==g?" accent":"")),T(members.Count.ToString(),"count")),
@@ -53,11 +56,9 @@ public sealed partial class MainPage
             }
             blocks.Add(block);
         }
-        bool canFold=prefs.Projects.Any(x=>x.Members.Count>0);
-        bool allClosed=prefs.Projects.All(x=>x.Folded||x.Members.Count==0);
-        void Fold()=>Update(()=>{filter="";foreach(var g in prefs.Projects)g.Folded=!allClosed;},true);
-        return Box("rail",Box("railTitle",T("项目","headline"),Gap(),canFold?Tool(L.ChevronsUpDown,allClosed?"全部展开":"全部折叠",Fold):null,
-                Tool(L.PanelRight,"收起项目栏",ToggleRail)),
+        void ToggleAll()=>Update(()=>{filter="";foreach(var g in prefs.Projects)g.Folded=anyOpen;},true);
+        return Box("rail",Box("railTitle",T("项目","headline"),Gap(),
+                canFold?Tool(anyOpen?CollapseProjectsIcon:L.ChevronsUpDown,anyOpen?"全部收起":"全部展开",ToggleAll):null),
             Search("搜索项目、仓库或语言",filter,s=>Update(()=>filter=s),"railSearch"),
             ListBox("groupList",blocks.Count==0&&!string.IsNullOrWhiteSpace(filter)?[T("没有匹配的项目","muted")]:blocks),
             Box("line projectActions",Btn("从文件夹添加",AddProjectFolder,L.FolderPlus,"outline grow addFolder"),
