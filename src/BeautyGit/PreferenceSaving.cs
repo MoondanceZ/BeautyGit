@@ -10,6 +10,9 @@ public sealed partial class MainPage
         var defaults=git.Defaults;
         bool globalChanged=git.GlobalChanged;
         bool pathChanged=prefs.GitPath!=pending.GitPath;
+        bool imagesChanged=prefs.AvatarSource!=pending.AvatarSource||prefs.AvatarCacheDays!=pending.AvatarCacheDays||
+            prefs.AvatarStyle!=pending.AvatarStyle||prefs.AvatarUrls!=pending.AvatarUrls||
+            prefs.Avatars!=pending.Avatars||prefs.DetailAvatars!=pending.DetailAvatars;
         bool refresh=globalChanged||localChanged||pathChanged||pending.IgnoreCrAtEol!=prefs.IgnoreCrAtEol;
         bool timerChanged=pending.Sync.AutoFetch!=prefs.Sync.AutoFetch||pending.Sync.FetchMinutes!=prefs.Sync.FetchMinutes;
         string previousGit=GitInstallation.Executable;
@@ -46,6 +49,7 @@ public sealed partial class MainPage
             throw new IOException("无法保存设置。"+failure.Message,failure);
         }
         apiKey=sessionKey;
+        if(imagesChanged)ResetPhotos();
         // Repository watchers cannot see a global config change outside the repository.
         if(globalChanged)
             foreach(var tab in snapshots.ToArray())

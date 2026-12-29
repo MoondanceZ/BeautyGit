@@ -119,9 +119,6 @@ public sealed partial class MainPage
                 Box("line fontFields",FontField(false,fonts,Set),FontField(true,fonts,Set)),
                 Box("line spacingRow",T("代码行距","medium small"),Box("line opMethods spacingChoices",
                     Spacing(CodeSpacing.Compact,"紧凑"),Spacing(CodeSpacing.Standard,"标准"),Spacing(CodeSpacing.Relaxed,"宽松"))),
-                sample),
-            Box("line appearanceFooter",Hit("line prefCheck avatarCheck",()=>change(()=>form.Avatars=!form.Avatars),
-                Icon(form.Avatars?L.CircleCheck:L.Circle,17,form.Avatars?"accent":"muted"),T("在提交历史中显示作者头像")),
-                Gap(),Btn("技术栈图标",BrowseTechnologies,L.LayoutGrid,"outline showCatalog")));
+                sample));
     }
 }

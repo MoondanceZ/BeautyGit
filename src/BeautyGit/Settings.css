@@ -31,7 +31,21 @@
 .frame .sampleTitle {font-size:var(--ui-size)}
 .sampleCode {padding:9px 14px;gap:0;background-color:#f8fafc;border-top:1px solid var(--line);color:#193358}
 .frame .sampleNumber {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row);color:#8995a9;text-align:right;width:16px;margin-right:8px}
-.appearanceFooter {padding-top:15px;border-top:1px solid var(--line)}
+.avatarSettings {gap:24px;padding-right:7px}
+.avatarSection {gap:12px}
+.avatarExamples {border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.avatarLocation {padding:0 16px;height:59px}
+.avatarLocation:hover {background-color:var(--hover)}
+.avatarPeople {gap:17px}
+.detailAvatarCheck {border-top:1px solid var(--line);height:70px}
+.avatarFields {gap:18px}
+.avatarField {gap:8px}
+.avatarField .dropdownControl {height:38px}
+.dropdownPanel.avatarStyles {max-height:266px}
+.avatarStorage {border-top:1px solid var(--line);padding-top:18px}
+.cacheDays {width:126px;height:35px;gap:0;padding:0 2px;border:1px solid #d8dce2;border-radius:7px}
+.cacheDays:focus-within {border-color:var(--accent)}
+.cacheDays .edit,.cacheDays .edit:focus {height:31px;text-align:center;padding:0;border:none;outline:none;box-shadow:none}
 .syncSettings {gap:14px;padding-right:6px}
 .syncGroup {gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .syncGroup.fetchGroup {padding-bottom:0;border-bottom:none}
@@ -88,7 +102,12 @@
     .fontField {gap:4px}
     .sampleCommit {height:34px}
     .sampleCode {padding:6px 12px}
-    .appearanceFooter {padding-top:9px}
+    .avatarSettings {gap:9px}
+    .avatarSection {gap:5px}
+    .avatarField {gap:4px}
+    .avatarStorage {padding-top:7px}
+    .avatarLocation {height:40px}
+    .detailAvatarCheck {height:54px}
     .prefsSurface {padding-top:15px}
     .prefsPage {height:96%}
     .prefsContent {gap:9px}

@@ -226,17 +226,6 @@
     .homeNav {gap:12px}
     .projectCol {width:17%}
 }
-.catalogDialog {width:94%;max-width:1340px;max-height:96%;gap:10px}
-.catalogDialog .modalBody {max-height:79vh}
-.catalog {flex-direction:column;gap:10px;flex-shrink:1}
-.catalogTools {padding-bottom:10px;border-bottom:1px solid var(--line)}
-.catalogRows {flex-direction:column;overflow-y:auto;scrollbar-width:thin;flex-shrink:1;max-height:69vh}
-.catalogRow {flex-direction:row;align-items:center;height:40px}
-.catalogEntry {width:14.28%;height:38px;flex-direction:row;align-items:center;padding-left:8px;gap:10px;border-radius:7px;font-size:13px}
-.catalogEntry:hover {background-color:var(--hover)}
-@media (max-width:1250px){
-    .catalogEntry {padding-left:3px;gap:5px;font-size:var(--ui-tiny)}
-}
 
 .branchMenuLayer {position:absolute;left:0;right:0;top:0;bottom:0;z-index:55;background-color:transparent}
 .branchPopup {position:absolute;border-radius:9px;border:1px solid #dfe3e8;padding:5px;background-color:white;box-shadow:0 6px 23px #192a4421;user-select:none}

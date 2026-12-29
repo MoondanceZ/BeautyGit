@@ -26,6 +26,13 @@ public sealed class Preferences
     public string Language {get;set;}="简体中文";
     public bool Compact {get;set;}
     public bool Avatars {get;set;}=true;
+    // Profiles predating the separate details switch used Avatars for both views.
+    bool? detailAvatars;
+    public bool DetailAvatars {get=>detailAvatars??Avatars;set=>detailAvatars=value;}
+    public AvatarSource AvatarSource {get;set;}
+    public AvatarStyle AvatarStyle {get;set;}
+    public string AvatarUrls {get;set;}="";
+    public int AvatarCacheDays {get;set;}=13;
     public FontPreferences Fonts {get;set;}=new();
     public SyncPreferences Sync {get;set;}=new();
     public Dictionary<string,PullMode> RepositoryPullModes {get;set;}=new(BeautyGit.Core.Projects.Paths);
@@ -62,6 +69,8 @@ public sealed class Preferences
     void ApplySettings(Preferences draft)
     {
         Accent=draft.Accent;Avatars=draft.Avatars;Fonts=draft.Fonts.Normalize();
+        DetailAvatars=draft.DetailAvatars;
+        AvatarSource=draft.AvatarSource;AvatarStyle=draft.AvatarStyle;AvatarCacheDays=draft.AvatarCacheDays;AvatarUrls=draft.AvatarUrls;
         Sync=draft.Sync;GitPath=draft.GitPath;IgnoreCrAtEol=draft.IgnoreCrAtEol;
         RepositoryPullModes=new(draft.RepositoryPullModes,BeautyGit.Core.Projects.Paths);
         Provider=draft.Provider;Language=draft.Language;
@@ -76,6 +85,10 @@ public sealed class Preferences
         path??=DataPath;
         if(!File.Exists(path))return new();
         var p=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path))??new();
+        p.AvatarUrls??="";
+        if(!Enum.IsDefined(p.AvatarSource))p.AvatarSource=AvatarSource.None;
+        if(!Enum.IsDefined(p.AvatarStyle))p.AvatarStyle=AvatarStyle.Initials;
+        p.AvatarCacheDays=Math.Clamp(p.AvatarCacheDays,1,365);
         p.Fonts=p.Fonts?.Normalize()??new();
         p.Sync=p.Sync?.Normalize()??new();
         var overrides=p.RepositoryPullModes;

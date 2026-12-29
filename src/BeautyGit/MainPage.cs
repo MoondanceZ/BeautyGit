@@ -235,7 +235,7 @@ public sealed partial class MainPage : Component
             CommandLogTitle=>"modal commandDialog",
             "管理项目" or "新建项目"=>"modal projectDialog",
             "文件历史" or "逐行追溯 (HEAD)"=>"modal fileLogDialog",
-            CatalogTitle=>"modal catalogDialog","交互式变基"=>"modal replayDialog",
+            "交互式变基"=>"modal replayDialog",
             "合并分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库"=>"modal opDialog",
             _=>"modal"};
         return Box("veil",Box(css,

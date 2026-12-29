@@ -10,12 +10,19 @@ public sealed partial class MainPage
 
     void PreferencesPage(int section)
     {
-        string[] labels=["外观与布局","Git 配置","AI 服务","提交模板","Git 同步"];
-        SvgDocument[] icons=[L.Palette,Graphic("branch"),L.Sparkles,L.SquarePen,L.RefreshCw];
+        string[] labels=["外观与布局","Git 配置","AI 服务","提交模板","Git 同步","作者头像"];
+        SvgDocument[] icons=[L.Palette,Graphic("branch"),L.Sparkles,L.SquarePen,L.RefreshCw,L.User];
         var form=prefs.SettingsDraft();
         var git=new GitDraft(form,home?null:data,home?null:repo);
         var syncRoot=git.Source?.Root;
         string interval=form.Sync.FetchMinutes.ToString();
+        string cacheDays=form.AvatarCacheDays.ToString();
+        bool cacheCleared=false;
+        void ClearAvatars()=>Run("正在清除头像缓存",async()=>{
+            ResetPhotos();
+            await Task.Run(avatarCache.Clear,lifetime.Token);
+            cacheCleared=true;
+        });
         var draft=new TemplateDraft(form);
         string[] originalModels=[prefs.Model,prefs.CodexModel,prefs.AgyModel];
         string[] originalPaths=[prefs.ApiBase,prefs.Codex,prefs.Agy];
@@ -32,11 +39,13 @@ public sealed partial class MainPage
         });
         bool ServiceChanged(int id)=>paths[id]!=originalPaths[id]||models[id]!=originalModels[id];
         bool Changed(int id)=>id switch{
-            0=>form.Accent!=prefs.Accent||form.Avatars!=prefs.Avatars||form.Fonts!=prefs.Fonts,
+            0=>form.Accent!=prefs.Accent||form.Fonts!=prefs.Fonts,
             1=>form.GitPath!=prefs.GitPath||form.IgnoreCrAtEol!=prefs.IgnoreCrAtEol||git.ConfigChanged,
             2=>form.Provider!=prefs.Provider||form.Language!=prefs.Language||key!=apiKey||ServiceChanged(0)||ServiceChanged(1)||ServiceChanged(2),
             3=>draft.Default!=prefs.Template||!draft.Items.SequenceEqual(prefs.Templates),
             4=>form.Sync!=prefs.Sync||form.RepositoryPull(syncRoot)!=prefs.RepositoryPull(syncRoot)||interval!=prefs.Sync.FetchMinutes.ToString(),
+            5=>form.Avatars!=prefs.Avatars||form.DetailAvatars!=prefs.DetailAvatars||form.AvatarSource!=prefs.AvatarSource||
+                form.AvatarStyle!=prefs.AvatarStyle||form.AvatarUrls!=prefs.AvatarUrls||cacheDays!=prefs.AvatarCacheDays.ToString(),
             _=>false
         };
         bool HasChanges()=>Enumerable.Range(0,labels.Length).Any(Changed);
@@ -64,6 +73,12 @@ public sealed partial class MainPage
             {
                 if(Changed(0)&&!System.Text.RegularExpressions.Regex.IsMatch(form.Accent,@"^#[0-9a-fA-F]{6}$"))
                     throw new ArgumentException("请输入 #RRGGBB 格式的颜色。");
+                tab=5;
+                pending.AvatarUrls=form.AvatarUrls.Trim();
+                if(form.AvatarSource==AvatarSource.Custom)AvatarProvider.Validate(pending.AvatarUrls);
+                if(!int.TryParse(cacheDays,out int days)||days is <1 or >365)
+                    throw new ArgumentException("头像缓存时长请输入 1 到 365 之间的整数天数。");
+                pending.AvatarCacheDays=days;
                 tab=4;
                 if(!int.TryParse(interval,out int minutes)||minutes is <1 or >1440)
                 {
@@ -193,7 +208,7 @@ public sealed partial class MainPage
         Node Page()
         {
             var sidebar=Box("prefsNav",T(PreferencesTitle,"prefTitle"));
-            foreach(int i in new[]{0,1,4,2,3})
+            foreach(int i in new[]{0,5,1,4,2,3})
             {
                 int id=i;
                 sidebar.Children.Add(Hit("nav prefTab prefsTab"+id+(section==id?" navHere":""),()=>{
@@ -205,6 +220,7 @@ public sealed partial class MainPage
             }
             var content=section switch{
                 0=>Appearance(form,Change),
+                5=>AvatarSettings(form,Change,cacheDays,v=>Change(()=>cacheDays=v),ClearAvatars,cacheCleared),
                 1=>GitConfiguration(git),
                 2=>Services(),
                 4=>SyncSettings(form.Sync,v=>Change(()=>form.Sync=v),syncRoot,form.RepositoryPull(syncRoot),

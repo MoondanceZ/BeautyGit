@@ -39,6 +39,11 @@ public sealed partial class MainPage
             Check(InPreferences&&error?.Contains(reason)==true&&Find("prefsTab"+tab).HasClass("navHere"),
                 "校验失败保留草稿并显示对应页面 · "+reason);
         }
+        if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_AVATARS")=="1")
+        {
+            await CheckAvatars(output,capture,walk,Tap,Check);
+            return;
+        }
         if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_APPEARANCE")=="1")
         {
             long time=Environment.TickCount64;
@@ -131,29 +136,25 @@ public sealed partial class MainPage
         var original=(await source.ReadGitSettings()).Local;
         var originalFile=File.ReadAllText(path);
         Settings();await Task.Delay(230);
-        await Tap("avatarCheck");await Tap("hue1");
+        await Tap("hue1");await Tap("prefsTab5");await Tap("avatarCheck");
         await Tap("prefsTab1");await capture("initial-git");Type("New Author",0,"repoUser");await Tap("ignoreCr");
         await Tap("prefsTab4");await Tap("repoPullMerge");await Tap("syncTimerCheck");Type("31");
         await Tap("prefsTab2");Type("https://example.invalid/v1");Type("private-session",1);
         Type("demo-model",0,"modelPicker");
         await Tap("prefsTab3");await Tap("newTemplate");await Tap("defaultCheck");
         await Task.Delay(850);
-        Check(walk(Find("prefsNav")).Count(e=>e.HasClass("prefsChanged"))==5&&
+        Check(walk(Find("prefsNav")).Count(e=>e.HasClass("prefsChanged"))==6&&
             prefs.Avatars&&apiKey==""&&File.ReadAllText(path)==originalFile&&(await source.ReadGitSettings()).Local==original,
-            "五页同时编辑，停顿、失焦和切页均不写入");
+            "六页同时编辑，停顿、失焦和切页均不写入");
         await Tap("cancelPrefs");
         Check(!InPreferences&&prefs.Templates.Count==3&&prefs.RepositoryPull(source.Root)==null&&
             File.ReadAllText(path)==originalFile&&(await source.ReadGitSettings()).Local==original,"取消丢弃所有页和仓库设置的修改");
         HostWindow!.Resize(new Size(1080,660));
         Settings();await Task.Delay(230);
-        await Tap("avatarCheck");
+        await Tap("prefsTab5");await Tap("avatarCheck");
         Settings();await Task.Delay(160);
-        await Tap("showCatalog");await Tap("catalogLicense");
-        await Tap("modalClose");
-        Check(dialog!=null&&title==CatalogTitle,"从图标许可返回图标库");
-        await Tap("modalClose");
         Check(InPreferences&&walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged"))&&prefs.Avatars,
-            "再次点击设置、查看技术栈图标和许可后保留草稿");
+            "再次点击设置后保留头像草稿");
         await Tap("closePrefs");
         Check(!InPreferences&&prefs.Avatars&&File.ReadAllText(path)==originalFile,"关闭按钮丢弃修改");
         Settings();await Task.Delay(220);
@@ -161,7 +162,7 @@ public sealed partial class MainPage
         Check(!InPreferences&&File.ReadAllText(path)==originalFile,"Esc 丢弃输入中的修改");
         Settings();await Task.Delay(220);
         double bottom=Find("savePrefs").BoundingRect.Bottom;
-        foreach(int tab in new[]{0,1,2,3,4})
+        foreach(int tab in new[]{0,1,2,3,5,4})
         {
             await Tap("prefsTab"+tab);
             var save=Find("savePrefs").BoundingRect;
@@ -174,7 +175,7 @@ public sealed partial class MainPage
         scroll.JumpTo(0,scroll.MaxOffset.Y);await Task.Delay(200);
         Check(Math.Abs(Find("savePrefs").BoundingRect.Bottom-bottom)<1,"滚动同步页时底部按钮不移动");
         await Tap("syncTimerCheck");await Tap("pullRebase");await Tap("repoPullMerge");Type("9999");
-        await Tap("prefsTab0");await Tap("avatarCheck");
+        await Tap("prefsTab5");await Tap("avatarCheck");
         await Rejected("1440",4);await capture("invalid");
         Type("31");await Tap("prefsTab1");Type("Editor",0,"repoUser");Type("unfinished@",0,"repoEmail");
         await Tap("ignoreCr");await Tap("prefsTab3");await Tap("newTemplate");
@@ -204,17 +205,17 @@ public sealed partial class MainPage
         Check(!InPreferences&&Disk().Accent=="#16805F","输入框内 Ctrl+S 统一保存");
         PreferencesPage(1);await Task.Delay(200);
         while(busy!="")await Task.Delay(50);
-        Type("Temporary",0,"repoUser");await Tap("prefsTab0");await Tap("avatarCheck");
+        Type("Temporary",0,"repoUser");await Tap("prefsTab5");await Tap("avatarCheck");
         try
         {
             Environment.SetEnvironmentVariable("BEAUTYGIT_SETTINGS",Path.Combine(path,"bad.json"));
-            await Rejected("无法保存设置",0);
+            await Rejected("无法保存设置",5);
             Check(!prefs.Avatars&&!Disk().Avatars&&(await source.ReadGitSettings()).Local.UserName=="Editor",
                 "设置文件写入失败时恢复仓库身份，保留原配置");
         }
         finally{Environment.SetEnvironmentVariable("BEAUTYGIT_SETTINGS",path);}
         await Tap("cancelPrefs");
-        Settings();await Task.Delay(210);await Tap("avatarCheck");await Tap("prefsTab1");Type("Not saved",0,"repoUser");
+        Settings();await Task.Delay(210);await Tap("prefsTab5");await Tap("avatarCheck");await Tap("prefsTab1");Type("Not saved",0,"repoUser");
         // The debug harness now closes the native window with unsaved input.
     }
 }

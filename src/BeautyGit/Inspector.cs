@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace BeautyGit;
 
 public sealed partial class MainPage
@@ -18,13 +16,6 @@ public sealed partial class MainPage
         selected=-1;details=null;detailTab=0;detailPath=null;detailVersion=null;preview=treeDir=treeQuery="";
         treePaths=null;treeLimit=150;
         changeLimit=Math.Max(24,(int)((HostWindow?.ClientSize.Height??900)*.73/29)+6);
-    }
-    static int Hue(string key)=>key.Aggregate(0,(a,c)=>(a*31+c)%Colors.Length);
-    static Node Avatar(Revision r,int size)
-    {
-        var initial=StringInfo.GetNextTextElement(r.Author.Trim()).ToUpperInvariant();
-        return Box("avatar hue"+Hue(r.Mail.Length==0?r.Author:r.Mail)+(size>22?" largeAvatar":""),
-            T(initial.Length==0?"?":initial,"medium"));
     }
     // Use the same fonts as the view. Code-unit counts cannot predict how much
     // space a mixture of Latin, CJK and punctuation will need.
@@ -194,7 +185,7 @@ public sealed partial class MainPage
             }
         }
         return Box("messagePane",
-            Box("line person",prefs.Avatars?Avatar(r,40):null,
+            Box("line person",prefs.DetailAvatars?Avatar(r,40):null,
                 Box("column grow",T(r.Author,"strong"),T(r.Mail,"tiny muted")),T(Since(r.When.LocalDateTime),"tiny muted")),
             body,meta);
     }

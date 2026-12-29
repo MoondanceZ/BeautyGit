@@ -29,6 +29,7 @@ var dir=Directory.CreateTempSubdirectory("BeautyGit.Tests-");
 try
 {
     await CommitGeneratorChecks.Run(Test);
+    await AvatarChecks.Run(dir,Test);
     TechnologyChecks.Run(dir,Test);
     TabSessionChecks.Run(dir,Test);
     await DraftChecks.Run(dir,Test);

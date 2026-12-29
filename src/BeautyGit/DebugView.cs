@@ -1223,23 +1223,6 @@ public sealed partial class MainPage
                 return;
             }
             await Capture("home");
-            BrowseTechnologies();
-            await Capture("catalog");
-            void CountIcons(int expected)
-            {
-                int count=Walk(Root!.RootElement).Count(e=>e.Classes.Contains("catalogEntry"));
-                if(count!=expected)throw new Exception($"Expected {expected} icons, rendered {count}.");
-            }
-            var types=TechnologyCatalog.All;
-            CountIcons(types.Count);
-            await Click("catalogTab",1);
-            CountIcons(types.Count(t=>t.Extensions.Length>0));
-            await Click("catalogTab",2);
-            CountIcons(types.Count(t=>t.Extensions.Length==0));
-            await Click("catalogTab",0);
-            CountIcons(types.Count);
-            Dismiss();
-            await Task.Delay(120);
             if(prefs.Recent.Count>0)
             {
                 RepoEditor(prefs.Recent[0]);await Capture("analysis");Dismiss();
