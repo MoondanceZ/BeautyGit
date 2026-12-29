@@ -17,16 +17,24 @@
 .btn.destructive:hover {background-color:#aa2133}
 .btn.blockedAction,.btn.blockedAction:hover {background-color:#edf0f2;color:#87909c;cursor:default}
 @keyframes actionTurn {from {transform:rotate(0deg)} to {transform:rotate(360deg)}}
-.frame .btn.actionButton {position:relative}
+/* The absolute caption spans the button. Only the in-flow label needs padding. */
+.frame .btn.actionButton {position:relative;padding:0}
 .frame .btn.pendingAction {cursor:default}
 .frame .btn.primary.pendingAction {color:#fff;background-color:#313943}
 .frame .btn.destructive.pendingAction {color:#fff;background-color:#b93342}
 .frame .actionButton .buttonCaption {position:absolute;top:0;bottom:0;left:0;right:0;justify-content:center;gap:6px}
-.frame .actionSpinner,.frame .actionSizer {gap:6px}
+.frame .actionSpinner,.frame .actionSizer {gap:6px;padding:0 13px}
+.frame .flat .actionSpinner,.frame .flat .actionSizer {padding:0 8px}
 .frame .actionSizer {opacity:0}
 .frame .ringSpace {width:14px;height:14px}
 .frame .actionRing {animation:actionTurn .8s linear infinite}
 .opForm {gap:14px}
+@media (max-height:750px){
+    .modal .opForm {gap:10px}
+    .modal .opForm .multi {height:96px}
+    .replayDialog .form {gap:10px}
+    .replayDialog .replayList {max-height:35vh}
+}
 .roleLabel {width:56px}
 .opOption {cursor:pointer;gap:9px;min-height:29px}
 .opOption:hover text,.opMethod.modeOn text {color:var(--green)}

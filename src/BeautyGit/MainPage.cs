@@ -234,13 +234,30 @@ public sealed partial class MainPage : Component
     readonly Ref<Element> dialogFrame=new();
     double dialogHeight;
 
-    // Measure each form once, then keep the title and actions in place as
-    // content, errors and busy states change. CSS still caps it on resize.
+    // Allow a pixel for rounding at fractional display scales. Keep the
+    // buttons stable during an operation, but let short options expand.
     void MeasureDialog(UIRoot root)
     {
-        if(dialog==null||dialogHeight>0||dialogFrame.Current is not {} frame)return;
-        if(frame.BoundingRect.Height<=0)return;
-        dialogHeight=frame.BoundingRect.Height;
+        if(dialog==null||dialogFrame.Current is not {} frame||frame.BoundingRect.Height<=0)return;
+        double height=frame.BoundingRect.Height;
+        if(dialogHeight>0)
+        {
+            if(busy!=""||error!=null||frame.Children.FirstOrDefault(e=>e.HasClass("modalBody")) is not {} body)return;
+            var scroll=body.ScrollController??body.GetScrollContainer();
+            if(scroll?.MaxOffset.Y>0)
+            {
+                height+=scroll.MaxOffset.Y;
+                if(height>HostWindow!.ClientSize.Height*.9||height<=dialogHeight)return;
+            }
+            else
+            {
+                if(body.Children.FirstOrDefault() is not {} content||!content.HasClass("form"))return;
+                double spare=body.BoundingRect.Height-content.BoundingRect.Height;
+                if(spare<5)return;
+                height-=spare;
+            }
+        }
+        dialogHeight=Math.Ceiling(height)+1;
         Invalidate();
     }
 

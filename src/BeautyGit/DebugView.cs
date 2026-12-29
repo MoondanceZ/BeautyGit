@@ -190,6 +190,13 @@ public sealed partial class MainPage
                 await CheckPreferences(output,Click,Capture,Walk);
                 return;
             }
+            if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_DIALOGS")=="1"&&repo==null&&prefs.Recent.Count==0&&
+                Projects.Paths.Equals(Path.GetDirectoryName(Path.GetFullPath(output)),Path.GetFullPath(".work/dialogs-ui"))&&
+                Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json")))
+            {
+                await CheckDialogLayout(output,Walk);
+                return;
+            }
             if(Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_SYNC")=="1"&&repo==null&&prefs.Recent.Count==0&&
                 Projects.Paths.Equals(Path.GetDirectoryName(Path.GetFullPath(output)),Path.GetFullPath(".work/sync-ui"))&&
                 Projects.Paths.Equals(Path.GetFullPath(SettingsPath),Path.Combine(output,"profile.json")))
