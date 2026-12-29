@@ -49,13 +49,18 @@ public sealed partial class MainPage
     void ViewChange(Change file,bool index,bool zoom=false)
     {
         if(file.Conflict){Run("读取冲突",()=>PreviewChange(file));return;}
+        var tab=ActiveSnapshot;
+        var stamp=tab?.Watch.TrackPreview(file.Path)??-1;
+        var options=DiffSettings;
+        long started=System.Diagnostics.Stopwatch.GetTimestamp();
         ReadView(async (source,ct)=>{
             var text=await ReadPreview(source,file,index,ct);
-            ct.ThrowIfCancellationRequested();
-            return (text,parsed:PatchView.Parse(text));
+            return options.Parse(file.Path,text,ct);
         },result=>{
-            picked=file;patch=result.text;stagedSide=index;
-            mainDiff.Prepared=(patch,result.parsed);
+            if(tab!=null)tab.PreviewStamp=stamp;
+            picked=file;patch=result.Source;stagedSide=index;
+            mainDiff.Prepared=result;
+            performance.Record("工作区差异",started);
             closedGroups.Remove(index?"已暂存":"未暂存");
             if(zoom)focusDiff=true;
         },()=>{pendingFile=file.Path;pendingIndex=index;});

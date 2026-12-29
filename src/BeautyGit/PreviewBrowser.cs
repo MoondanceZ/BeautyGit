@@ -34,8 +34,12 @@ public sealed partial class MainPage
         }
         async Task Read(CancellationToken ct)
         {
-            var text=await Files!.Read(File!,ct);
+            var file=File!;
+            var options=owner.DiffSettings;
+            var text=await Files!.Read(file,ct);
+            var prepared=await Task.Run(()=>options.Parse(file.Path,text,ct),ct);
             ct.ThrowIfCancellationRequested();
+            owner.mainDiff.Prepared=prepared;
             Patch=text;
         }
         async Task Request(Func<CancellationToken,Task> task)

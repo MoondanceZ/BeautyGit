@@ -85,6 +85,7 @@ public sealed partial class MainPage
     {
         if(CurrentDetails?.Get(id) is {} cached)
         {
+            performance.DetailHits++;
             details=cached;
             Invalidate();
             _=WarmNeighbors(id);

@@ -47,9 +47,13 @@ public sealed partial class MainPage
             merge=session;
             return;
         }
-        string diff=await ReadPreview(repo!,change,index,token);
+        var tab=ActiveSnapshot;
+        var stamp=tab?.Watch.TrackPreview(change.Path)??-1;
+        var diff=tab?.TakePatch(null,change.Path,index)??await PrepareWorkspaceDiff(repo!,change,index,token);
         token.ThrowIfCancellationRequested();
-        picked=change;patch=diff;stagedSide=index;
+        if(tab!=null)tab.PreviewStamp=stamp;
+        picked=change;patch=diff.Source;stagedSide=index;
+        mainDiff.Prepared=diff;
         closedGroups.Remove(index?"已暂存":"未暂存");
     }
     async Task<Change[]> RefreshFiles()

@@ -10,7 +10,7 @@ public sealed partial class MainPage
         public string? Source;
         public PatchView? Patch,Original;
         public bool IgnoreSpace;
-        public (string Source,PatchView Patch)? Prepared;
+        public PreparedDiff? Prepared;
         public DiffRows? Layout;
         public readonly HashSet<int> Selected=[];
         public int Anchor=-1;
@@ -114,10 +114,12 @@ public sealed partial class MainPage
         {
             state.Repository=repo;state.Version=version;state.Full=null;state.Current=-1;state.JumpPending=false;
             state.Scroll=new(){ScrollAnchoring=false};
-            state.Original=state.Prepared is {} ready&&ready.Source==source?ready.Patch:PatchView.Parse(source);
+            var prepared=state.Prepared?.Source==source?state.Prepared:null;
+            state.Original=prepared?.Patch??PatchView.Parse(source);
             state.Patch=state.IgnoreSpace?state.Original.WithoutWhitespace():state.Original;
             state.Prepared=null;state.Source=source;
-            state.Layout=null;state.Selected.Clear();state.Anchor=-1;
+            state.Layout=!state.IgnoreSpace&&prepared?.Layout?.Path==path?prepared.Layout:null;
+            state.Selected.Clear();state.Anchor=-1;
             state.FindOpen=false;state.Hits.Clear();state.FindJump=null;state.Query="";
             collapsedHunks.Clear();state.Limit=400;
         }

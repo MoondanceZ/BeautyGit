@@ -15,6 +15,12 @@ public sealed partial class MainPage
         refreshed=historyOffset==0&&history.Length<=Repository.HistoryPageSize&&!readingHistory&&
             historyFilter.Length==0&&selectedCommits.Count==0&&(selected<0||index>=0);
         if(!refreshed)return history;
+        if(history.Length>0&&historyScroll.OffsetY>=RowHeight)
+        {
+            int top=Math.Min(history.Length-1,(int)(historyScroll.OffsetY/RowHeight));
+            int to=Array.FindIndex(fresh.History,r=>r.Id==history[top].Id);
+            if(to>=0&&to!=top)restoreHistoryY=to*RowHeight+historyScroll.OffsetY%RowHeight;
+        }
         selected=index;
         hasOlder=fresh.History.Length==Repository.HistoryPageSize;
         failedPage=null;
@@ -33,17 +39,9 @@ public sealed partial class MainPage
             await source.FetchInBackground(prefs.Sync.Prune,ct);
             if(!Ready())return;
             var tab=ActiveSnapshot;
-            long version=tab?.Watch.Version??0,metadata=tab?.Watch.MetadataVersion??0;
-            var fresh=await Task.Run(()=>source.Load(ct),ct);
-            if(!Ready()||tab!=ActiveSnapshot||data!.Head!=fresh.Head||data.Branch!=fresh.Branch)return;
-            tab?.AcceptSnapshot(fresh,version,metadata);
-            static IEnumerable<RemoteRef> Refs(Snapshot s)=>s.RemoteTrees.SelectMany(t=>t.Branches.Values);
-            if(Refs(data).SequenceEqual(Refs(fresh))&&data.Ahead==fresh.Ahead&&data.Behind==fresh.Behind)return;
-            var history=ReconcileHistory(fresh,out var refreshHistory);
-            data=data with{History=history,RemoteTrees=fresh.RemoteTrees,Remotes=fresh.Remotes,LocalRefs=fresh.LocalRefs,
-                Ahead=fresh.Ahead,Behind=fresh.Behind,Upstream=fresh.Upstream};
-            notice=refreshHistory?"已抓取远程更新":"已抓取远程更新，可按 F5 刷新历史";
-            Invalidate();
+            // The monitor also sees the filesystem events. It is the single
+            // publisher, so a fetch cannot race an independent status update.
+            if(tab!=null&&tab.Scope()!=ReadScope.Workspace)checkWorkspace=true;
         }
         catch(OperationCanceledException) when(ct.IsCancellationRequested){}
         catch(Exception ex) when(ex is IOException or InvalidOperationException or UnauthorizedAccessException or

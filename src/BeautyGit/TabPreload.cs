@@ -40,15 +40,25 @@ public sealed partial class MainPage
         // Load already runs several Git commands in parallel. Allow one extra
         // repository at a time and give explicit opens priority over the queue.
         var token=lifetime.Token;
-        int active=tabs.FindIndex(IsActiveTab);
-        var order=tabs.Select((path,i)=>(path,i)).OrderBy(x=>Math.Abs(x.i-active)).ToArray();
+        var tried=new HashSet<string>(Projects.Paths);
         try
         {
-            foreach(var (path,_) in order)
+            while(true)
             {
                 token.ThrowIfCancellationRequested();
-                while(busy!=""||tabRead!=null)await Task.Delay(60,token);
-                if(!tabs.Contains(path,Projects.Paths)||snapshots.Any(t=>Projects.Paths.Equals(t.Source.Root,path)))continue;
+                while(busy!=""||tabRead!=null||HostWindow?.WindowState==WindowState.Minimized)
+                    await Task.Delay(HostWindow?.WindowState==WindowState.Minimized?1000:60,token);
+                // Re-evaluate after a switch or reorder. Give both neighbours
+                // priority, then the most recently visited open repositories.
+                var loaded=snapshots.Select(t=>t.Source.Root).ToHashSet(Projects.Paths);
+                int active=tabs.FindIndex(IsActiveTab);
+                var path=tabs.Select((path,i)=>(path,i))
+                    .Where(x=>!tried.Contains(x.path)&&!loaded.Contains(x.path))
+                    .OrderByDescending(x=>active>=0&&Math.Abs(x.i-active)==1)
+                    .ThenByDescending(x=>prefs.LastOpened.GetValueOrDefault(x.path))
+                    .ThenBy(x=>Math.Abs(x.i-active)).Select(x=>x.path).FirstOrDefault();
+                if(path==null)break;
+                tried.Add(path);
                 using var stop=CancellationTokenSource.CreateLinkedTokenSource(token);
                 stop.CancelAfter(TimeSpan.FromSeconds(12));
                 preloading=new(path,stop,PreloadTab(path,stop.Token));
@@ -83,11 +93,12 @@ public sealed partial class MainPage
         BalanceTabCache(changed:true);
         UpdateSummary(loaded.Source,loaded.State);
         // Detail reads never hold the foreground waiter for a preloaded tab.
-        if(loaded.State.History.Length>0&&tabCacheBudget>0)_=WarmFirstDetail(loaded);
+        if(tabCacheBudget>0)_=WarmSelection(loaded);
     }
 
     readonly SemaphoreSlim warmSlots=new(1);
-    async Task WarmFirstDetail(TabSnapshot tab)
+    sealed record PreloadTarget(string Page,string? Commit,string? Delta,string? File,bool Staged,bool Parallel);
+    async Task WarmSelection(TabSnapshot tab)
     {
         var ct=lifetime.Token;
         try
@@ -96,17 +107,51 @@ public sealed partial class MainPage
             try
             {
                 var state=tab.State;
-                if(tabCacheBudget==0||!snapshots.Contains(tab)||ActiveSnapshot==tab||state.History.Length==0)return;
+                bool Current()=>IsMounted&&tabCacheBudget>0&&snapshots.Contains(tab)&&!IsActiveTab(tab.Source.Root)&&
+                    HostWindow?.WindowState!=WindowState.Minimized&&tab.State==state&&!tab.NetworkChanged&&
+                    tab.Watch.MetadataVersion==tab.MetadataVersion;
+                if(!Current())return;
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(TimeSpan.FromSeconds(4));
-                string id=state.History[0].Id;
-                var batch=await Task.Run(()=>tab.Source.NeighborDetails([id],timeout.Token),timeout.Token);
-                if(IsMounted&&tab.State==state&&snapshots.Contains(tab)&&ActiveSnapshot!=tab&&
-                    batch.TryGetValue(id,out var detail))
+                var target=tabViews.GetValueOrDefault(tab.Source.Root)?.Target;
+                var reader=tab.Source.LocalReader(prefs.IgnoreCrAtEol);
+                var options=new DiffOptions(target?.Parallel??false,prefs.Fonts);
+                var token=timeout.Token;
+                if(target?.Page=="work")
                 {
-                    tab.Details.Add(id,detail);
-                    BalanceTabCache(changed:true);
+                    var prior=state.Changes.FirstOrDefault(c=>c.Path==target.File);
+                    var (file,index)=DefaultPreview(state.Changes,prior,target.Staged);
+                    if(file==null||file.Conflict||tab.FileVersion!=tab.Watch.Version)return;
+                    long stamp=tab.Watch.TrackPreview(file.Path);
+                    var ready=await Task.Run(async ()=>{
+                        var text=await reader.Diff(file,index,token);
+                        return text.Length<=524288?options.Parse(file.Path,text,token):null;
+                    },token);
+                    if(ready!=null&&Current()&&tab.Watch.IsPreviewCurrent(file.Path,stamp))
+                        tab.WarmPatch=new(null,file.Path,index,reader.IgnoreCrAtEol,stamp,ready);
                 }
+                else if(target?.Page!="stash"&&state.History.Length>0)
+                {
+                    string id=target?.Commit??state.History[0].Id;
+                    var detail=tab.Details.Get(id);
+                    if(detail==null)
+                    {
+                        var batch=await Task.Run(()=>reader.NeighborDetails([id],token),token);
+                        if(!Current()||!batch.TryGetValue(id,out detail))return;
+                        tab.Details.Add(id,detail);
+                    }
+                    // Only paths resolved from the corresponding Git result
+                    // are used. A stale bookmark cannot supply a pathspec.
+                    if(target?.Delta is {} path&&detail.Files.FirstOrDefault(f=>f.Path==path) is {Binary:false} file)
+                    {
+                        var ready=await Task.Run(async ()=>{
+                            var text=await reader.Patch(id,file,token);
+                            return text.Length<=524288?options.Parse(path,text,token):null;
+                        },token);
+                        if(ready!=null&&Current())tab.WarmPatch=new(id,path,false,reader.IgnoreCrAtEol,0,ready);
+                    }
+                }
+                BalanceTabCache(changed:true);
             }
             finally{warmSlots.Release();}
         }

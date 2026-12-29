@@ -4,7 +4,7 @@ public sealed partial class MainPage
 {
     // The initial snapshot and cached view share a watcher. A change during
     // a read or while the tab is hidden invalidates the relevant data.
-    sealed class TabSnapshot(Repository source,WorkspaceWatch watch,Snapshot state,long version,long metadata)
+    sealed partial class TabSnapshot(Repository source,WorkspaceWatch watch,Snapshot state,long version,long metadata)
     {
         public readonly Repository Source=source;
         public readonly WorkspaceWatch Watch=watch;
@@ -25,15 +25,17 @@ public sealed partial class MainPage
             Searches.Insert(0,(query,rows));
             while(Searches.Count>4||Searches.Sum(x=>x.Rows.Length)>5000)Searches.RemoveAt(Searches.Count-1);
         }
-        public void ReleaseDetails(){details=null;FirstGraph=null;Searches.Clear();}
+        public void ReleaseDetails(){details=null;FirstGraph=null;Searches.Clear();WarmPatch=null;}
         long readAt=Environment.TickCount64;
         readonly string git=GitInstallation.Executable;
-        // Age calls for a background verification, not a blocking reopen. Known
-        // metadata changes and unreliable watches must still be checked first.
-        public bool NetworkChanged;
+        // Only a clean, watched history can temporarily display old ref labels.
+        // Configuration, checkout, conflicts and operations still fail closed.
+        public bool NetworkChanged {get;private set;}
+        public bool VerifyingRefs;
+        public long StatusAt {get;private set;}=Environment.TickCount64;
         public bool NeedsVerification=>Environment.TickCount64-readAt>=120_000;
         public long MetadataVersion=>metadata;
-        bool CanReuseHistory=>!NetworkChanged&&Watch.CoversRepository&&Watch.MetadataVersion==metadata&&
+        bool CanReuseHistory=>!NetworkChanged&&!Watch.RequiresFullRead(metadata)&&
             git==GitInstallation.Executable&&
             State is {Rebase:null,Pending:null,Merging:false}&&!State.Changes.Any(c=>c.Conflict);
 
@@ -41,12 +43,13 @@ public sealed partial class MainPage
         // must still invalidate the result when this tab is next activated.
         public void AcceptSnapshot(Snapshot fresh,long start,long startMetadata)
         {
-            FirstGraph=null;Searches.Clear();
-            NetworkChanged=false;
+            if(Watch.RequiresFullRead(metadata))details=null;
+            FirstGraph=null;Searches.Clear();WarmPatch=null;
+            NetworkChanged=false;VerifyingRefs=false;
             State=fresh;
             version=start;
             metadata=startMetadata;
-            readAt=Environment.TickCount64;
+            readAt=StatusAt=Environment.TickCount64;
         }
 
         public void AcceptChanges(WorkspaceStatus status,long start)
@@ -54,9 +57,10 @@ public sealed partial class MainPage
             if(State.StagedVersion!=status.StagedVersion||!State.Changes.SequenceEqual(status.Changes))
                 State=State with{Changes=status.Changes,StagedVersion=status.StagedVersion};
             version=start;
+            StatusAt=Environment.TickCount64;
         }
 
-        public async Task<bool> TryReuse(bool historyPage,CancellationToken token)
+        public async Task<bool> TryReuse(MainPage owner,bool historyPage,CancellationToken token)
         {
             // A disconnected drive may take seconds even for an existence check.
             if(!await Task.Run(()=>Directory.Exists(Path.Combine(Source.Root,".git")),token))return false;
@@ -66,11 +70,14 @@ public sealed partial class MainPage
             // An editor save cannot move a ref. History can paint from the
             // verified graph while StartWorkspaceWatch checks the file badge.
             // Work and conflict views still require an up-to-date file list.
-            if(current==version||historyPage)return true;
-            var files=await Task.Run(()=>Source.ReadWorkspace(token),token);
+            if(historyPage)return true;
+            if(Watch.MetadataVersion!=metadata)return false;
+            if(current==version)return true;
+            var read=await Read(owner,ReadScope.Workspace,token);
             token.ThrowIfCancellationRequested();
-            if(!CanReuseHistory||files.Changes.Any(c=>c.Conflict)||files.Head!=State.Head||(files.Branch??"HEAD")!=State.Branch)return false;
-            AcceptChanges(files,current);
+            if(!CanReuseHistory||Watch.MetadataVersion!=metadata||read.Status is not {} files||
+                files.Changes.Any(c=>c.Conflict)||files.Head!=State.Head||(files.Branch??"HEAD")!=State.Branch)return false;
+            AcceptChanges(files,read.Version);
             return true;
         }
     }
@@ -85,7 +92,7 @@ public sealed partial class MainPage
         else if(tabViews.TryGetValue(root,out var saved))saved.Content=null;
         int i=snapshots.FindIndex(t=>Projects.Paths.Equals(t.Source.Root,root));
         if(i<0)return;
-        snapshots[i].Watch.Dispose();
+        snapshots[i].Close();
         snapshots.RemoveAt(i);
     }
 
@@ -108,14 +115,20 @@ public sealed partial class MainPage
             await pending.Ready.WaitAsync(token);
         token.ThrowIfCancellationRequested();
         var hit=snapshots.Find(t=>Projects.Paths.Equals(t.Source.Root,path));
-        bool history=!tabViews.TryGetValue(path,out var view)||view.Content?.HistoryPage==true;
-        if(hit!=null&&await hit.TryReuse(history,token))return hit;
+        bool history=!tabViews.TryGetValue(path,out var view)||view.Target.Page=="history";
+        if(hit!=null&&await hit.TryReuse(this,history,token))
+        {
+            performance.Hits++;
+            return hit;
+        }
         token.ThrowIfCancellationRequested();
+        performance.Misses++;
         return await ReadSnapshot(path,exactRoot,false,token);
     }
 
     async Task<TabSnapshot> ReadSnapshot(string path,bool exactRoot,bool preload,CancellationToken token)
     {
+        long started=System.Diagnostics.Stopwatch.GetTimestamp();
         var loaded=await Task.Run(async ()=>{
             var next=await Repository.Open(path,token);
             if(exactRoot&&!Projects.Paths.Equals(next.Root,path))
@@ -136,6 +149,7 @@ public sealed partial class MainPage
         },token);
         if(token.IsCancellationRequested)loaded.Watch.Dispose();
         token.ThrowIfCancellationRequested();
+        performance.Record(preload?"后台预读":"打开仓库",started);
         return loaded;
     }
 

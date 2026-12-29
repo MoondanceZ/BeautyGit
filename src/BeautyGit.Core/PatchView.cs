@@ -40,8 +40,9 @@ public sealed partial record PatchView(string Header,DiffHunk[] Hunks,int Added,
 {
     public DiffChange[] Changes {get;private init;}=[];
     static readonly Regex Start=new(@"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,(\d+))? @@",RegexOptions.CultureInvariant);
-    public static PatchView Parse(string patch)
+    public static PatchView Parse(string patch,CancellationToken ct=default)
     {
+        ct.ThrowIfCancellationRequested();
         var lines=patch.Split('\n');
         var hunks=new List<DiffHunk>();
         var content=new List<DiffLine>();
@@ -66,6 +67,7 @@ public sealed partial record PatchView(string Header,DiffHunk[] Hunks,int Added,
         }
         for(int i=0;i<lines.Length;i++)
         {
+            if((i&1023)==0)ct.ThrowIfCancellationRequested();
             var row=lines[i];
             if(row.StartsWith("@@ ",StringComparison.Ordinal)&&Start.Match(row) is {Success:true} header)
             {

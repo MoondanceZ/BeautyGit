@@ -37,24 +37,27 @@ public sealed partial class MainPage
             int index=Array.BinarySearch(Top,y);
             return Math.Clamp(index<0?~index-1:index,0,Rows.Count-1);
         }
-        public DiffRows(DiffState state,bool parallel,FontPreferences fonts)
+        public DiffRows(DiffState state,bool parallel,FontPreferences fonts):
+            this(state.Version!,state.Patch!,state.Full,state.Collapsed,parallel,fonts){}
+
+        public DiffRows(FileVersion version,PatchView patch,FullFile? full,HashSet<int>? collapsed,
+            bool parallel,FontPreferences fonts)
         {
-            Path=state.Version!.Path;
+            Path=version.Path;
             Fonts=fonts;
-            File=state.Full;Split=parallel&&File==null;
-            var patch=state.Patch!;
+            File=full;Split=parallel&&File==null;
             if(File!=null)
             {
                 foreach(string text in File.Lines)Rows.Add(new(-1,File:text));
                 if(Rows.Count>0)foreach(var change in patch.Changes)
-                    Changes.Add(FileRow(change,state.Version.Deleted,Rows.Count));
+                    Changes.Add(FileRow(change,version.Deleted,Rows.Count));
             }
             else for(int i=0;i<patch.Hunks.Length;i++)
             {
                 var hunk=patch.Hunks[i];
                 int header=Rows.Count;
                 Rows.Add(new(i));
-                if(state.Collapsed.Contains(i))
+                if(collapsed?.Contains(i)==true)
                 {
                     while(Changes.Count<patch.Changes.Length&&patch.Changes[Changes.Count].Hunk==i)Changes.Add(header);
                     continue;
@@ -137,8 +140,12 @@ public sealed partial class MainPage
         {
             double y=jump>=0&&jump<rows.Count?layout.Top[jump]:scroll.OffsetY;
             int first=layout.RowAt(y);
-            start=Math.Max(0,first-36);
-            end=Math.Min(rows.Count,layout.RowAt(y+Math.Max(scroll.ViewportSize.Height,800))+40);
+            // Materialise a small overscan on the first paint. A larger
+            // buffer is useful only once scrolling has actually started.
+            int overscan=first==0?16:36;
+            start=Math.Max(0,first-overscan);
+            double viewport=scroll.ViewportSize.Height>0?scroll.ViewportSize.Height:HostWindow!.ClientSize.Height;
+            end=Math.Min(rows.Count,layout.RowAt(y+viewport)+overscan);
             Space(layout.Top[start],"above");
             state.Limit=rows.Count;
             body.OnScroll=e=>{

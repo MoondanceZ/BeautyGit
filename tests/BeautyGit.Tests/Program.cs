@@ -39,6 +39,7 @@ try
     TabSessionChecks.Run(dir,Test);
     await DraftChecks.Run(dir,Test);
     await WorkspaceWatchChecks.Run(dir,Test);
+    await RefreshChecks.Run(dir,Test);
     await ProjectChecks.Run(dir,Test);
     await HistoryChecks.Run(dir,Test);
     await ChangeChecks.Run(dir,Test);

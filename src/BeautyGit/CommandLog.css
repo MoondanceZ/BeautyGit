@@ -2,6 +2,9 @@
 .openCommandLog:hover,.logSort:hover {color:var(--green)}
 .modal.commandDialog {width:860px;gap:16px}
 .logList .empty {min-height:120px}
+.logLine .perfCell {width:96px;text-align:right}
+.logLine .perfSlow {color:#99550a;font-weight:600}
+.logLine.perfRow {height:40px;padding:0 20px 0 14px}
 .logTitleIcon {width:30px;height:30px;border-radius:8px;align-items:center;justify-content:center;color:var(--green);background-color:var(--tint)}
 .logContent {gap:14px}
 .logToolbar .find {width:288px}

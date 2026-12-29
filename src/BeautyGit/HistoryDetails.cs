@@ -59,9 +59,12 @@ public sealed partial class MainPage
     {
         ct.ThrowIfCancellationRequested();
         var cache=source==repo?CurrentDetails:null;
-        if(cache?.Get(id) is {} hit)return hit;
+        if(cache?.Get(id) is {} hit){performance.DetailHits++;return hit;}
+        performance.DetailMisses++;
+        long start=System.Diagnostics.Stopwatch.GetTimestamp();
         var detail=await Task.Run(()=>source.Detail(id,ct),ct);
         ct.ThrowIfCancellationRequested();
+        performance.Record("读取提交详情",start);
         cache?.Add(id,detail);
         return detail;
     }
@@ -83,7 +86,7 @@ public sealed partial class MainPage
         try
         {
             await Task.Delay(120,ct);
-            if(home||page!="history"||busy!=""||dialog!=null||MenuVisible||singleRequest!=null||
+            if(home||HostWindow?.WindowState==WindowState.Minimized||page!="history"||busy!=""||dialog!=null||MenuVisible||singleRequest!=null||
                 cache!=CurrentDetails||selected<0||ViewedCommit!=id||selectedCommits.Count!=0||
                 !string.IsNullOrWhiteSpace(historyFilter))return;
             var rows=HistoryRows;

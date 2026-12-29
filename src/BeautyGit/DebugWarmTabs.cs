@@ -141,6 +141,11 @@ public sealed partial class MainPage
             return;
         }
         await WaitFor(()=>preloading==null&&snapshots.Count==tabs.Count);
+        if(step=="performance")
+        {
+            await CheckRefreshPerformance(output,Switch,WaitFor,Check,walk,capture);
+            return;
+        }
         if(step=="memory")
         {
             Check(tabs.Count>16&&home,$"Preloaded {tabs.Count} tabs, live budget {TabCacheBudget.Current()} bytes");

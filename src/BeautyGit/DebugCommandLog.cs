@@ -52,6 +52,11 @@ public sealed partial class MainPage
         await Tap("openCommandLog");
         Check(All("logEntry").Length>0,"loaded repository commands");
         await Capture("real");
+        await Tap("perfToggle");
+        Check(All("perfRow").Length>0,"session timing rows");
+        await Capture("performance");
+        await Tap("perfToggle");
+        Check(All("logEntry").Length>0&&All("perfRow").Length==0,"return to commands");
         await Key(PhysicalKey.Escape);
         Check(dialog==null,"Escape closes log");
         lock(commands)commands.Clear();
@@ -98,6 +103,10 @@ public sealed partial class MainPage
         Check(All("logEntry").Length==2,"compact filter");
         input.Focus();Root!.Input.DispatchTextInput("--prune");await Task.Delay(200);
         Check(All("logEntry").Length==1&&All("logError").Length==1,"match options in filtered logs");
+        Find("perfToggle").Focus(new FocusOptions{Origin=FocusOrigin.Keyboard});
+        await Key(PhysicalKey.Enter);
+        Check(All("perfRow").Length>0,"open compact performance panel by keyboard");
+        await Capture("compact-performance");
         await Key(PhysicalKey.Escape);
         Check(dialog==null,"close filtered list");
     }

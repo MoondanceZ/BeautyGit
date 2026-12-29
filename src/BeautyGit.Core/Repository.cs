@@ -87,21 +87,31 @@ public sealed partial class Repository
     public Task<Snapshot> Preload(CancellationToken ct)=>
         new Repository(Root,gitDirectory,preload:true).Load(ct);
 
+    public Repository LocalReader(bool ignoreCrAtEol)=>new(Root,gitDirectory,preload:true){IgnoreCrAtEol=ignoreCrAtEol};
+
     public Task<Snapshot> Load()=>Load(CancellationToken.None);
 
-    public async Task<Snapshot> Load(CancellationToken ct)
+    public Task<Snapshot> Load(CancellationToken ct)=>ReadSnapshot(null,ct);
+
+    // Only for a watcher-confirmed change to heads, tags or remote refs. A
+    // background read is local-only, including in a partial clone.
+    public Task<Snapshot> ReloadReferences(Snapshot previous,CancellationToken ct=default,bool background=false)=>
+        (background?new Repository(Root,gitDirectory,preload:true):this).ReadSnapshot(previous,ct);
+
+    async Task<Snapshot> ReadSnapshot(Snapshot? previous,CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var status = ReadWorkspace(ct,lightweight:false);
-        var remote = Run(["remote"],ct:ct);
+        var remote = previous==null?ReadRemoteNames(ct):Task.FromResult(previous.Remotes);
         var refs = Run(["for-each-ref","--format=%(refname)%09%(symref)%09%(objectname)%09%(upstream)%09%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream:trackshort)%09%(worktreepath)","refs/heads","refs/tags","refs/remotes"],ct:ct);
-        var stashes = ReadStashes(ct);
-        var config = ReadConfiguration(ct);
+        var stashes = previous==null?ReadStashes(ct):Task.FromResult(previous.Stashes);
+        var config = previous==null?ReadConfiguration(ct):
+            Task.FromResult((previous.LocalConfig,previous.InheritedConfig,previous.EffectiveConfig,previous.Tools));
         var history = History(ct:ct);
         await Task.WhenAll((Task)status,remote,refs,stashes,config,history);
         var (localConfig,inherited,effective,tools)=await config;
         var locals=new Dictionary<string,LocalRef>(StringComparer.Ordinal);
-        string[] remotes=Lines((await remote).Require());
+        string[] remotes=await remote;
         var remoteRefs=new List<(string Name,string Tip)>();
         List<string> tags=[];
         foreach(var line in Lines((await refs).Require()))
@@ -118,12 +128,16 @@ public sealed partial class Repository
         var state=await status;
         var rebase=ReadRebase();
         string current=state.Branch??rebase?.Branch??"HEAD";
+        // includeIf.onbranch can change the effective settings on checkout.
+        if(previous!=null&&current!=previous.Branch)return await Load(ct);
         return new Snapshot(current,state.Head,state.Upstream,state.Ahead,state.Behind,
             state.Changes,[..locals.Keys],remotes,[..tags],await stashes,await history,
             File.Exists(Path.Combine(gitDirectory,"MERGE_HEAD")),effective.UserName??"",effective.Email??"",rebase){
                 LocalConfig=localConfig,InheritedConfig=inherited,EffectiveConfig=effective,
                 StagedVersion=state.StagedVersion,Tools=tools,LocalRefs=locals,RemoteTrees=RemoteTree.Build(remotes,remoteRefs),Pending=ReadPendingCommit()};
     }
+
+    async Task<string[]> ReadRemoteNames(CancellationToken ct)=>Lines((await Run(["remote"],ct:ct)).Require());
 
     public static Change[] ParseStatus(string raw)
     {

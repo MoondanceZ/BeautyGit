@@ -74,7 +74,7 @@ public sealed partial class MainPage : Component
         StopWorkspaceWatch();
         lifetime.Cancel();
         foreach(var backup in discardBackups.Values)backup.Dispose();
-        foreach(var item in snapshots)item.Watch.Dispose();
+        foreach(var item in snapshots)item.Close();
         snapshots.Clear();
     }
 
@@ -126,6 +126,7 @@ public sealed partial class MainPage : Component
     async void Run(string message,Func<Task> action,object? button=null)
     {
         if(busy!="")return;
+        if(message!="选择仓库"&&!InPreferences&&AwaitingReferences())return;
         if(!home&&repo!=null&&Transferring(repo.Root)&&!InPreferences&&(dialog==null||dialog!=retryTransferDialog)&&message!="选择仓库")
         {Notify(ToastKind.Info,"当前仓库正在同步，请稍后再操作");return;}
         CancelPreview();
@@ -150,6 +151,7 @@ public sealed partial class MainPage : Component
     void Show(string heading,Func<Node> view,string caption="",Func<Task>? apply=null,Func<bool>? enabled=null,
         Func<Node>? footer=null,Action? returnTo=null)
     {
+        if(apply!=null&&AwaitingReferences())return;
         CancelTabNavigation();
         CancelPreview();
         dropdown=Dropdown.None;
@@ -183,6 +185,7 @@ public sealed partial class MainPage : Component
     }
     async Task Open(string path,string? restorePage=null,CancellationToken token=default)
     {
+        long started=System.Diagnostics.Stopwatch.GetTimestamp();
         if(!token.CanBeCanceled)token=lifetime.Token;
         else
         {
@@ -190,6 +193,7 @@ public sealed partial class MainPage : Component
             Invalidate();
         }
         var tab=await LoadTab(path,restorePage!=null||prefs.Recent.Contains(path,Projects.Paths),token);
+        bool warm=snapshots.Contains(tab);
         if(token.IsCancellationRequested&&!snapshots.Contains(tab))tab.Watch.Dispose();
         token.ThrowIfCancellationRequested();
         RememberTab();
@@ -214,6 +218,9 @@ public sealed partial class MainPage : Component
         await RestoreTab(tab,restorePage,token);
         token.ThrowIfCancellationRequested();
         SaveSoon();UpdateSummary(next,fresh);
+        Root!.RequestAfterLayout(()=>{
+            if(IsMounted&&!home&&repo==next)performance.Record(warm?"缓存切换首帧":"首次打开首帧",started);
+        });
     }
     void RefreshCurrent()
     {
@@ -364,6 +371,7 @@ public sealed partial class MainPage : Component
         main.Style=FrameStyle+$"--sidebar-width:{sidebarWidth}px;--projects-width:{projectsWidth}px;";
         BindFolderDrop(main);
         main.OnPointerDownCapture=e=>{
+            lastInput=Environment.TickCount64;
             CloseOutsideDropdown(e);
             if(e.Button is PointerButtons.X1 or PointerButtons.X2&&dialog==null&&!home&&page=="history")
             {
@@ -382,6 +390,7 @@ public sealed partial class MainPage : Component
             e.PreventDefault();e.StopPropagation();
         };
         main.OnKeyDownCapture=e=>{
+            lastInput=Environment.TickCount64;
             if(panelDrag!=null)
             {
                 if(e.Key=="Escape")EndPanelDrag(false);

@@ -22,7 +22,7 @@ public sealed partial class MainPage
     {
         if(ReferenceEquals(rendered,revisions))return;
         var layout=ActiveSnapshot?.FirstGraph is {} warm&&ActiveSnapshot.State.History==revisions
-            ?warm:BuildGraph(revisions,data!.Head);
+            ?warm:BuildGraph(revisions,data!.Head,rendered==null?null:HistoryGraph.Reuse(rendered,graph,revisions));
         if(ActiveSnapshot is {} tab)tab.FirstGraph=null;
         (graph,branchHues,pitch,primaryLine)=(layout.Rows,layout.Hues,layout.Pitch,layout.Primary);
         // SVG keys include geometry and colors, so repeated rows can be shared
@@ -31,9 +31,9 @@ public sealed partial class MainPage
         rendered=revisions;
     }
 
-    static GraphLayout BuildGraph(Revision[] revisions,string? sha)
+    static GraphLayout BuildGraph(Revision[] revisions,string? sha,GraphRow[]? reused=null)
     {
-        var rows=HistoryGraph.Trace(revisions);
+        var rows=reused??HistoryGraph.Trace(revisions);
         int head=Array.FindIndex(revisions,r=>r.Id==sha);
         int primary=head<0?0:rows[head].Color%LinePalette.Length;
         Dictionary<string,int> hues=new(StringComparer.Ordinal);

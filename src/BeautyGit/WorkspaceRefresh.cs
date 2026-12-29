@@ -5,8 +5,8 @@ public sealed partial class MainPage
     CancellationTokenSource? workspaceSession;
     bool checkWorkspace,statusUnavailable;
 
-    // A single background reader services only inactive tabs that signalled a change.
-    // Leave their history and full verification to activation.
+    // One local-only reader for signalled inactive tabs. The foreground can
+    // join a pending read without waiting for the rest of this queue.
     async Task WatchInactiveTabs(CancellationToken ct)
     {
         var checkedAt=new Dictionary<TabSnapshot,long>();
@@ -14,7 +14,7 @@ public sealed partial class MainPage
         {
             while(true)
             {
-                await Task.Delay(900,ct);
+                await Task.Delay(HostWindow?.WindowState==WindowState.Minimized?3000:Idle?1800:HostWindow?.IsActive==true?450:1100,ct);
                 if(!IsMounted)continue;
                 BalanceTabCache();
                 foreach(var old in checkedAt.Keys.Where(t=>!snapshots.Contains(t)).ToArray())checkedAt.Remove(old);
@@ -25,21 +25,36 @@ public sealed partial class MainPage
                     var source=tab.Source;
                     if(IsActiveTab(source.Root)||Transferring(source.Root)||!snapshots.Contains(tab))continue;
                     long version=tab.Watch.Version;
-                    if(version==tab.FileVersion||Environment.TickCount64-tab.Watch.LastSignal<300||
-                        checkedAt.TryGetValue(tab,out var last)&&Environment.TickCount64-last<4000)continue;
+                    if(version==tab.FileVersion&&!tab.NetworkChanged||Environment.TickCount64-tab.Watch.LastSignal<180||
+                        checkedAt.TryGetValue(tab,out var last)&&Environment.TickCount64-last<1800)continue;
                     checkedAt[tab]=Environment.TickCount64;
                     try
                     {
-                        var status=await Task.Run(()=>source.ReadWorkspace(ct),ct);
-                        if(ct.IsCancellationRequested||IsActiveTab(source.Root)||Transferring(source.Root)||tabRead!=null||
-                            !snapshots.Contains(tab)||tab.Watch.Version!=version)continue;
+                        var result=await tab.Read(this,tab.Scope(),ct);
+                        if(ct.IsCancellationRequested||IsActiveTab(source.Root)||Transferring(source.Root)||
+                            !snapshots.Contains(tab)||tab.Watch.Version!=version||!tab.Current(result))continue;
                         var prior=tab.State;
-                        tab.AcceptChanges(status,version);
-                        if(summaries.TryGetValue(source.Root,out var summary))
-                            summaries[source.Root]=summary with{Changes=status.Changes.Length,Branch=status.Branch??"HEAD",Conflict=status.Changes.Any(c=>c.Conflict)};
-                        if(prior!=tab.State||prior.Branch!=status.Branch)Invalidate();
+                        if(result.Fresh is {} fresh)
+                        {
+                            tabViews.TryGetValue(source.Root,out var view);
+                            var reuse=view?.Content is {Rows:{} rows,Graph:{} layout}?
+                                HistoryGraph.Reuse(rows,layout.Rows,fresh.History):
+                                tab.FirstGraph is {} graph?HistoryGraph.Reuse(prior.History,graph.Rows,fresh.History):null;
+                            tab.AcceptSnapshot(fresh,version,result.Metadata);
+                            if(view!=null)view.Content=null;
+                            if(tabCacheBudget>0)tab.FirstGraph=BuildGraph(fresh.History,fresh.Head,reuse);
+                            if(tabCacheBudget>0)_=WarmSelection(tab);
+                            BalanceTabCache(changed:true);
+                        }
+                        else
+                        {
+                            tab.AcceptChanges(result.Status!,version);
+                            if(tabCacheBudget>0&&tabViews.GetValueOrDefault(source.Root)?.Target is {Page:"work",File:{} path}&&
+                                !tab.Watch.IsPreviewCurrent(path,tab.PreviewStamp))_=WarmSelection(tab);
+                        }
+                        if(prior!=tab.State){UpdateSummary(source,tab.State);Invalidate();}
                     }
-                    catch(Exception ex) when(ex is IOException or InvalidOperationException or UnauthorizedAccessException
+                    catch(Exception ex) when(ex is IOException or InvalidOperationException or UnauthorizedAccessException or OperationCanceledException
                         or TimeoutException or System.ComponentModel.Win32Exception)
                     {
                         // A moved or temporarily offline repository is reported on open.
@@ -59,7 +74,9 @@ public sealed partial class MainPage
 
     void StartWorkspaceWatch(TabSnapshot tab)
     {
-        checkWorkspace=true;
+        tab.VerifyingRefs=tab.Watch.MetadataVersion!=tab.MetadataVersion;
+        checkWorkspace=tab.VerifyingRefs||tab.NetworkChanged||tab.NeedsVerification||
+            !tab.Watch.CoversRepository||Environment.TickCount64-tab.StatusAt>2000;
         statusUnavailable=false;
         workspaceSession=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         ResetFetchTimer();
@@ -71,8 +88,8 @@ public sealed partial class MainPage
     async Task MonitorWorkspace(Repository source,WorkspaceWatch watch,bool verify,CancellationTokenSource session)
     {
         var ct=session.Token;
-        long seen=0,lastRead=0,nextPoll=0;
-        bool active=false,work=false;
+        long seen=ActiveSnapshot!.FileVersion,lastRead=0,nextPoll=Environment.TickCount64+8000;
+        bool first=true,immediate=checkWorkspace,active=HostWindow?.IsActive==true,work=false;
         int failures=0;
         bool Ready()=>!ct.IsCancellationRequested&&IsMounted&&repo==source&&!home&&!Transferring(source.Root)&&busy==""&&tabRead==null&&
             dialog==null&&!MenuVisible&&merge==null&&branchLookup==null&&previewRead==null;
@@ -80,7 +97,9 @@ public sealed partial class MainPage
         {
             while(true)
             {
-                await Task.Delay(150,ct);
+                await Task.Delay(HostWindow?.WindowState==WindowState.Minimized?1200:
+                    immediate?16:HostWindow?.IsActive!=true?350:Idle?240:InWork?100:200,ct);
+                immediate=false;
                 if(!Ready()||HostWindow is not {} window)continue;
                 if(window.WindowState==WindowState.Minimized){active=false;checkWorkspace=true;continue;}
                 long now=Environment.TickCount64;
@@ -91,19 +110,24 @@ public sealed partial class MainPage
                     ResetFetchTimer();
                     _=FetchWhileIdle(source,ct);
                 }
-                bool force=checkWorkspace||window.IsActive&&!active||InWork&&!work;
+                bool force=checkWorkspace||window.IsActive&&!active||InWork&&!work&&(!first||picked==null);
+                first=false;
                 active=window.IsActive;
                 work=InWork;
-                long version=watch.Version,meta=watch.MetadataVersion;
+                long version=watch.Version;
                 var tab=ActiveSnapshot;
-                bool reload=tab!=null&&(tab.NetworkChanged||verify&&tab.NeedsVerification||meta!=tab.MetadataVersion||
-                    !watch.CoversRepository&&(force||now>=nextPoll));
+                if(tab==null)continue;
+                bool reload=tab.NetworkChanged||verify&&tab.NeedsVerification||watch.MetadataVersion!=tab.MetadataVersion;
                 if(!force)
                 {
+                    // A stage, explicit refresh or another completed status
+                    // read may already have consumed this exact watch signal.
+                    if(!reload&&version==tab.FileVersion&&(!work||picked!=null&&watch.IsPreviewCurrent(picked.Path,tab.PreviewStamp)))
+                        seen=version;
                     if(now<nextPoll&&version==seen&&(!reload||failures>0))continue;
                     // Coalesce editor saves and Git's atomic renames. Continuous writes
                     // must not starve refreshes, even during long builds.
-                    if(now-lastRead<450||now-watch.LastSignal<220&&now-lastRead<1600)continue;
+                    if(now-lastRead<250||now-watch.LastSignal<120&&now-lastRead<900)continue;
                 }
                 checkWorkspace=false;
                 lastRead=now;
@@ -117,26 +141,26 @@ public sealed partial class MainPage
                 {
                     // An older cached tab is already visible. Replace the usual
                     // activation status read with one verification, off the UI thread.
-                    var full=reload?await Task.Run(()=>source.Load(ct),ct):null;
-                    var status=full==null?await Task.Run(()=>source.ReadWorkspace(ct),ct):null;
-                    if(status!=null&&(status.Head!=prior.Head||(status.Branch??prior.Rebase?.Branch??"HEAD")!=prior.Branch))
-                        full=await Task.Run(()=>source.Load(ct),ct);
+                    var result=await tab.Read(this,tab.Scope(verify),ct);
+                    var full=result.Fresh;
+                    var status=result.Status;
                     var files=full?.Changes??status!.Changes;
                     var staged=full?.StagedVersion??status!.StagedVersion;
-                    if(!StillCurrent()||tab!=ActiveSnapshot){if(!ct.IsCancellationRequested)checkWorkspace=true;continue;}
-                    bool networkChanged=tab?.NetworkChanged==true;
+                    if(!StillCurrent()||tab!=ActiveSnapshot||!tab.Current(result)){if(!ct.IsCancellationRequested)checkWorkspace=true;continue;}
+                    bool networkChanged=tab.NetworkChanged;
                     if(full!=null)
                     {
-                        tab!.AcceptSnapshot(full,version,meta);
+                        tab.AcceptSnapshot(full,result.Version,result.Metadata);
                         verify=false;
                     }
-                    else tab?.AcceptChanges(status!,version);
+                    else tab.AcceptChanges(status!,result.Version);
                     bool changed=prior.StagedVersion!=staged||!prior.Changes.SequenceEqual(files);
                     bool headChanged=full!=null&&(full.Head!=prior.Head||full.Branch!=prior.Branch||
                         full.Merging!=prior.Merging||full.Rebase!=prior.Rebase||full.Pending!=prior.Pending);
                     var (file,index)=DefaultPreview(files,previous,side);
-                    seen=version;
-                    nextPoll=Environment.TickCount64+(active&&work?8000:30000);
+                    bool verifyFile=now>=nextPoll||statusUnavailable||force;
+                    seen=result.Version;
+                    nextPoll=Environment.TickCount64+(!active||Idle?60000:work?8000:30000);
                     failures=0;
                     bool redraw=statusUnavailable||full!=null||changed;
                     statusUnavailable=false;
@@ -144,10 +168,12 @@ public sealed partial class MainPage
                     {
                         page="work";focusDiff=false;checkWorkspace=true;
                     }
-                    if(headChanged)
+                    if(headChanged&&amend)ClearAmend();
+                    if(headChanged&&!(prior.Branch==full!.Branch&&prior.Rebase==null&&full.Rebase==null&&
+                        !prior.Merging&&!full.Merging&&prior.Pending==null&&full.Pending==null&&
+                        ViewedCommit is {} id&&full.History.Any(r=>r.Id==id)))
                     {
                         data=full!;
-                        if(amend)ClearAmend();
                         ResetHistory();
                         if(page=="history"&&data.History.Length>0)
                         {
@@ -175,17 +201,25 @@ public sealed partial class MainPage
                     if(redraw)Invalidate();
                     if(!work||file==null)continue;
                     prior=data!;previous=picked;side=stagedSide;
-                    // The same path and status can represent newly saved or re-staged content.
-                    var nextPatch=await Task.Run(()=>ReadPreview(source,file,index,ct,log:false),ct);
-                    if(!StillCurrent()){if(!ct.IsCancellationRequested)checkWorkspace=true;continue;}
-                    if(file!=previous||side!=index||nextPatch!=patch)
+                    if(!verifyFile&&!headChanged&&file==previous&&side==index&&
+                        watch.IsPreviewCurrent(file.Path,tab.PreviewStamp))
                     {
-                        picked=file;stagedSide=index;patch=nextPatch;
+                        performance.Skipped++;
+                        continue;
+                    }
+                    long stamp=watch.TrackPreview(file.Path);
+                    var prepared=await PrepareWorkspaceDiff(source,file,index,ct,log:false);
+                    if(!StillCurrent()){if(!ct.IsCancellationRequested)checkWorkspace=true;continue;}
+                    tab.PreviewStamp=stamp;
+                    if(file!=previous||side!=index||prepared.Source!=patch)
+                    {
+                        picked=file;stagedSide=index;patch=prepared.Source;
+                        mainDiff.Prepared=prepared;
                         Invalidate();
                     }
                 }
                 catch(OperationCanceledException) when(ct.IsCancellationRequested){return;}
-                catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException
+                catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException
                     or TimeoutException or System.ComponentModel.Win32Exception)
                 {
                     if(!Ready())continue;

@@ -17,6 +17,8 @@ public sealed partial class MainPage
 
     sealed class TabView(MainPage p)
     {
+        public PreloadTarget Target=>new(Page,Selected,Detail.Tab==1?Detail.Path:null,
+            Work.File?.Path,Work.Staged,Work.Parallel);
         public readonly string Page=p.page;
         public readonly (string Query,bool Tree,string[] Folded) WorkFilter=(p.fileQuery,p.fileTree,[..p.foldedPaths]);
         public readonly string? Selected=p.ViewedCommit;
@@ -45,7 +47,6 @@ public sealed partial class MainPage
     sealed class TabContent(MainPage p,TabSnapshot tab)
     {
         public readonly long Version=tab.FileVersion;
-        public readonly bool HistoryPage=p.page=="history";
         public readonly bool IgnoreCr=p.repo!.IgnoreCrAtEol;
         public readonly Revision[]? Rows=p.data!.History.Length<=5000?p.data.History:null;
         public readonly GraphLayout? Graph=p.data!.History==p.rendered&&p.rendered.Length<=5000?
@@ -86,7 +87,9 @@ public sealed partial class MainPage
         page=interrupted?"work":startupPage??view?.Page??"history";
         var cache=view?.Content;
         if(cache?.IgnoreCr!=prefs.IgnoreCrAtEol)cache=null;
-        bool sameFiles=cache!=null&&cache.Version==tab.FileVersion&&tab.Watch.Version==cache.Version;
+        bool sameFiles=cache!=null&&tab.Watch.Version==tab.FileVersion&&
+            (cache.Version==tab.FileVersion||view?.Target.File is {} tracked&&
+                tab.Watch.IsPreviewCurrent(tracked,tab.PreviewStamp));
         mainDiff=cache?.Diff is {} diff&&(page!="work"||sameFiles)?diff:new();
         panelScrolls.Clear();
         ResetHistory();ResetStorage(open:false);
@@ -270,8 +273,16 @@ public sealed partial class MainPage
         if(view.Detail.Tab==1&&view.Detail.Path is {} path&&details.Files.FirstOrDefault(f=>f.Path==path) is {} file)
         {
             detailVersion=FileVersion.At(row,file);
-            var text=cache?.Preview??(file.Binary?"二进制文件":await repo!.Patch(row.Id,file));
+            var prepared=ActiveSnapshot?.TakePatch(row.Id,file.Path,false);
+            var text=cache?.Preview??prepared?.Source??(file.Binary?"二进制文件":await repo!.Patch(row.Id,file,token));
             token.ThrowIfCancellationRequested();
+            if(mainDiff.Source!=text)
+            {
+                var options=DiffSettings;
+                prepared??=await Task.Run(()=>options.Parse(file.Path,text,token),token);
+                token.ThrowIfCancellationRequested();
+                mainDiff.Prepared=prepared;
+            }
             preview=text;
             if(preview.Length==0&&!prefs.IgnoreCrAtEol)preview="仅文件属性发生变化";
             detailPath=path;detailTab=1;

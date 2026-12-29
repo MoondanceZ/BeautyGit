@@ -117,23 +117,28 @@ public sealed partial class MainPage
         return id=="repo"?Icon(L.FileText,14,"muted"):Logo(id,14);
     }
 
-    void SelectDelta(Revision r,FileDelta f,bool showDiff=false)=>ReadView(async (source,ct)=>{
-        var text=f.Binary?"二进制文件":await source.Patch(r.Id,f,ct);
-        ct.ThrowIfCancellationRequested();
-        return (text,parsed:PatchView.Parse(text));
-    },result=>{
-        var text=result.text;
-        if(showDiff&&mainDiff.Full!=null)
-        {
-            mainDiff.Full=null;
-            mainDiff.FindOpen=false;mainDiff.FindJump=null;mainDiff.Hits.Clear();
-        }
-        Review(details!).Reveal(f.Path);
-        revealFile=true;
-        mainDiff.Prepared=(text,result.parsed);
-        detailVersion=FileVersion.At(r,f);
-        detailTab=1;detailPath=f.Path;preview=text.Length==0&&!prefs.IgnoreCrAtEol?"仅文件属性发生变化":text;
-    },()=>pendingDelta=f.Path);
+    void SelectDelta(Revision r,FileDelta f,bool showDiff=false)
+    {
+        var options=DiffSettings;
+        long started=System.Diagnostics.Stopwatch.GetTimestamp();
+        ReadView(async (source,ct)=>{
+            var text=f.Binary?"二进制文件":await source.Patch(r.Id,f,ct);
+            return options.Parse(f.Path,text,ct);
+        },result=>{
+            var text=result.Source;
+            performance.Record("历史文件差异",started);
+            if(showDiff&&mainDiff.Full!=null)
+            {
+                mainDiff.Full=null;
+                mainDiff.FindOpen=false;mainDiff.FindJump=null;mainDiff.Hits.Clear();
+            }
+            Review(details!).Reveal(f.Path);
+            revealFile=true;
+            mainDiff.Prepared=result;
+            detailVersion=FileVersion.At(r,f);
+            detailTab=1;detailPath=f.Path;preview=text.Length==0&&!prefs.IgnoreCrAtEol?"仅文件属性发生变化":text;
+        },()=>pendingDelta=f.Path);
+    }
     void InspectTab(int tab,Revision r,CommitDetail detail,bool showDiff=false)
     {
         CancelPreview();

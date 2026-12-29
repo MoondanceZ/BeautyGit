@@ -17,8 +17,9 @@ public sealed partial class MainPage
     bool Transferring(string path)=>transfers.Any(t=>t.Running&&Projects.Paths.Equals(path,t.Path));
 
     void StartTransfer(string path,string label,Func<Transfer,CancellationToken,Task<string>> execute,
-        bool batch=false)
+        bool batch=false,bool fetchOnly=false)
     {
+        if(IsActiveTab(path)&&!fetchOnly&&AwaitingReferences())return;
         if(Transferring(path))
         {
             if(!batch)Notify(ToastKind.Info,"此仓库已有网络任务",path:path);
@@ -31,10 +32,10 @@ public sealed partial class MainPage
         // Keep completed results available even after their toast has gone.
         foreach(var old in transfers.Where(t=>!t.Running).Skip(80).ToArray())transfers.Remove(old);
         Invalidate();
-        job.Completion=RunTransfer(job,execute,batch);
+        job.Completion=RunTransfer(job,execute,batch,fetchOnly);
     }
 
-    async Task RunTransfer(Transfer job,Func<Transfer,CancellationToken,Task<string>> execute,bool batch)
+    async Task RunTransfer(Transfer job,Func<Transfer,CancellationToken,Task<string>> execute,bool batch,bool fetchOnly)
     {
         string path=job.Path;
         var ct=job.Stop.Token;
@@ -56,7 +57,7 @@ public sealed partial class MainPage
             job.Cancelled=ex is OperationCanceledException&&job.Status=="正在取消";
             job.Status=ex is OperationCanceledException?
                 job.Cancelled?"已取消，请核对仓库状态":"操作超时，请核对仓库状态":ex.Message;
-            job.Retry=()=>StartTransfer(path,job.Label,execute);
+            job.Retry=()=>StartTransfer(path,job.Label,execute,fetchOnly:fetchOnly);
         }
         finally
         {
@@ -65,9 +66,11 @@ public sealed partial class MainPage
         }
         if(!IsMounted||lifetime.IsCancellationRequested)return;
         var tab=snapshots.FirstOrDefault(t=>Projects.Paths.Equals(t.Source.Root,path));
-        if(tab!=null)tab.NetworkChanged=true;
-        if(IsActiveTab(path))checkWorkspace=true;
-        else if(prefs.Recent.Contains(path,Projects.Paths))_=Scan(path);
+        // A fetch that moved no refs needs no new snapshot. Pull, push with
+        // upstream changes and uncertain operations still get a full check.
+        if(tab!=null&&(!fetchOnly||!tab.Watch.CoversRepository))tab.MarkNetworkChange();
+        if(IsActiveTab(path))checkWorkspace=checkWorkspace||tab==null||tab.NetworkChanged||tab.Watch.Version!=tab.FileVersion;
+        else if(tab==null&&prefs.Recent.Contains(path,Projects.Paths))_=Scan(path);
         if(!batch)
         {
             if(job.Cancelled)Notify(ToastKind.Info,job.Status,path:path);
@@ -152,7 +155,7 @@ public sealed partial class MainPage
             if(!IsActiveTab(path)&&current==null)source.CommandLogged+=RecordCommand;
             await source.FetchRemote(remote,ct,prune);
             return "抓取完成";
-        },batch);
+        },batch,fetchOnly:true);
     }
 
     void FetchProject(ProjectGroup group)

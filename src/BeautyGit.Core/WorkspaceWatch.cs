@@ -4,10 +4,31 @@ namespace BeautyGit.Core;
 public sealed class WorkspaceWatch : IDisposable
 {
     readonly List<FileSystemWatcher> watchers=[];
-    long version,metadataVersion,lastSignal;
+    long version,metadataVersion,lastSignal,lastFullChange;
+    readonly object gate=new();
+    string? previewPath;
+    long previewVersion;
     public long Version=>Interlocked.Read(ref version);
     public long MetadataVersion=>Interlocked.Read(ref metadataVersion);
     public long LastSignal=>Interlocked.Read(ref lastSignal);
+    // A ref update can reuse configuration, remotes and stashes. Unknown
+    // metadata, missed events and operation state must force a complete read.
+    public bool RequiresFullRead(long since)=>!CoversRepository||Interlocked.Read(ref lastFullChange)>since;
+
+    // One selected file per repository. Include index replacement and changes
+    // to ancestor folders (atomic saves, renames) without retaining every path.
+    public long TrackPreview(string path)
+    {
+        lock(gate)
+        {
+            if(!Projects.Paths.Equals(path,previewPath)){previewPath=path;previewVersion++;}
+            return previewVersion;
+        }
+    }
+    public bool IsPreviewCurrent(string path,long stamp)
+    {
+        lock(gate)return CoversRepository&&previewVersion==stamp&&Projects.Paths.Equals(path,previewPath);
+    }
     // A linked worktree may also depend on a common directory outside both watched paths.
     public bool CoversRepository {get;}
 
@@ -32,11 +53,13 @@ public sealed class WorkspaceWatch : IDisposable
             string refsPrefix=(metadataOnly?"refs":Path.Combine(".git","refs"))+Path.DirectorySeparatorChar;
             void Changed(object sender,FileSystemEventArgs e)
             {
-                // Windows can flush a directory timestamp after a ref was read.
-                // Writes to ref files, creations, deletions and renames must
-                // still invalidate the snapshot independently.
+                // Windows also reports the .git directory timestamp on every
+                // temporary lock. Ignore directory timestamps only. Replacement
+                // of the directory or a linked worktree's .git file still counts.
                 if(e.ChangeType==WatcherChangeTypes.Changed&&e.Name!=null&&
-                    e.Name.StartsWith(refsPrefix,StringComparison.OrdinalIgnoreCase)&&Directory.Exists(e.FullPath))return;
+                    (e.Name.StartsWith(refsPrefix,StringComparison.OrdinalIgnoreCase)||
+                    !metadataOnly&&e.Name.Equals(".git",StringComparison.OrdinalIgnoreCase))&&
+                    Directory.Exists(e.FullPath))return;
                 Notify(e.Name,metadataOnly);
             }
             watcher.Changed+=Changed;
@@ -62,13 +85,17 @@ public sealed class WorkspaceWatch : IDisposable
             if(name.Equals(".git",StringComparison.OrdinalIgnoreCase)){Signal(true);return;}
             if(!name.StartsWith(".git"+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
             {
-                Signal(false);return;
+                Signal(false,file:name);return;
             }
             name=name[5..];
         }
         // Ignore transient lock files and the object database, even during large fetches.
         if(name.EndsWith(".lock",StringComparison.Ordinal))return;
         if(name=="index")Signal(false);
+        else if(name.StartsWith("refs"+Path.DirectorySeparatorChar+"heads"+Path.DirectorySeparatorChar,StringComparison.Ordinal)||
+            name.StartsWith("refs"+Path.DirectorySeparatorChar+"remotes"+Path.DirectorySeparatorChar,StringComparison.Ordinal)||
+            name.StartsWith("refs"+Path.DirectorySeparatorChar+"tags"+Path.DirectorySeparatorChar,StringComparison.Ordinal))
+            Signal(true,refsOnly:true);
         else if(name is "HEAD" or "MERGE_HEAD" or "CHERRY_PICK_HEAD" or "REVERT_HEAD" or "REBASE_HEAD"
             or "packed-refs" or "config" or "config.worktree" or "shallow" ||
             name.StartsWith("refs"+Path.DirectorySeparatorChar,StringComparison.Ordinal)||
@@ -79,11 +106,26 @@ public sealed class WorkspaceWatch : IDisposable
             Signal(true);
     }
 
-    void Signal(bool metadata)
+    void Signal(bool metadata,bool refsOnly=false,string? file=null)
     {
-        Interlocked.Exchange(ref lastSignal,Environment.TickCount64);
-        if(metadata)Interlocked.Increment(ref metadataVersion);
-        Interlocked.Increment(ref version);
+        lock(gate)
+        {
+            Interlocked.Exchange(ref lastSignal,Environment.TickCount64);
+            if(metadata)
+            {
+                if(!refsOnly)Interlocked.Exchange(ref lastFullChange,metadataVersion+1);
+                Interlocked.Increment(ref metadataVersion);
+            }
+            if(file==null)previewVersion++;
+            else if(previewPath!=null)
+            {
+                var path=file.Replace(Path.DirectorySeparatorChar,'/');
+                if(Projects.Paths.Equals(previewPath,path)||path.EndsWith(".gitattributes",StringComparison.OrdinalIgnoreCase)||
+                    previewPath.StartsWith(path+"/",OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal))
+                    previewVersion++;
+            }
+            Interlocked.Increment(ref version);
+        }
     }
 
     public void Dispose()

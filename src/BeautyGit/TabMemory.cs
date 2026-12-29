@@ -27,7 +27,8 @@ public sealed partial class MainPage
             string path=tab.Source.Root;
             if(IsActiveTab(path)||Projects.Paths.Equals(path,openingTab))continue;
             tabViews.TryGetValue(path,out var view);
-            long size=tab.DetailBytes+1024L*tab.Searches.Sum(x=>x.Rows.Length)+160L*(tab.FirstGraph?.Rows.Length??0)+(view?.Content?.EstimatedBytes(tab)??0);
+            long size=tab.DetailBytes+1024L*tab.Searches.Sum(x=>x.Rows.Length)+160L*(tab.FirstGraph?.Rows.Length??0)+
+                (view?.Content?.EstimatedBytes(tab)??0)+(tab.WarmPatch?.Prepared.EstimatedBytes??0);
             if(size<=remaining)
             {
                 remaining-=size;
