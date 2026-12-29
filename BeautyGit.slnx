@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BeautyGit.Core/BeautyGit.Core.csproj" />
+    <Project Path="src/BeautyGit/BeautyGit.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BeautyGit.Tests/BeautyGit.Tests.csproj" />
+  </Folder>
+</Solution>

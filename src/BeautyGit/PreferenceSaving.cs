@@ -1,0 +1,66 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    async Task SavePreferences(Preferences pending,GitDraft git,string sessionKey)
+    {
+        var original=git.Original;
+        var next=git.Normalized;
+        bool localChanged=original!=null&&original!=next;
+        var defaults=git.Defaults;
+        bool globalChanged=git.GlobalChanged;
+        bool pathChanged=prefs.GitPath!=pending.GitPath;
+        bool refresh=globalChanged||localChanged||pathChanged||pending.IgnoreCrAtEol!=prefs.IgnoreCrAtEol;
+        bool timerChanged=pending.Sync.AutoFetch!=prefs.Sync.AutoFetch||pending.Sync.FetchMinutes!=prefs.Sync.FetchMinutes;
+        string previousGit=GitInstallation.Executable;
+
+        if(globalChanged)defaults.Validate(git.OriginalGlobal!);
+        bool wroteLocal=false,wroteGlobal=false,savingProfile=false;
+        try
+        {
+            if(pathChanged)GitInstallation.Use(pending.GitPath);
+            if(localChanged)
+            {
+                await git.Source!.SaveGitSettings(original!,next,lifetime.Token);
+                wroteLocal=true;
+            }
+            if(globalChanged)
+            {
+                await GitIdentity.SaveGlobal(git.OriginalGlobal!,defaults,lifetime.Token);
+                wroteGlobal=true;
+            }
+            savingProfile=true;
+            prefs.SaveSettings(pending,CurrentSession(),SettingsPath);
+        }
+        catch(Exception failure)
+        {
+            // Each scope checks for intervening edits before restoring its old values.
+            var issues=new List<string>();
+            try{if(wroteGlobal)await GitIdentity.SaveGlobal(defaults,git.OriginalGlobal!);}
+            catch(Exception ex){issues.Add("全局配置："+ex.Message);}
+            try{if(wroteLocal)await git.Source!.SaveGitSettings(next,original!);}
+            catch(Exception ex){issues.Add("仓库配置："+ex.Message);}
+            if(pathChanged)GitInstallation.Use(previousGit);
+            if(issues.Count>0)throw new InvalidOperationException("保存失败，请核对未能恢复的设置。"+string.Join(" ",issues),failure);
+            if(!savingProfile)throw;
+            throw new IOException("无法保存设置。"+failure.Message,failure);
+        }
+        apiKey=sessionKey;
+        // Repository watchers cannot see a global config change outside the repository.
+        if(globalChanged)
+            foreach(var tab in snapshots.ToArray())
+                if(home||tab.Source!=repo)EvictSnapshot(tab.Source.Root);
+        if(repo!=null)repo.IgnoreCrAtEol=prefs.IgnoreCrAtEol;
+        if(timerChanged)ResetFetchTimer();
+        Dismiss();
+        notice="设置已保存";
+        if(refresh&&!home)
+        {
+            try{await Refresh();}
+            catch(Exception ex) when(ex is not OperationCanceledException)
+            {
+                throw new InvalidOperationException("设置已保存，但仓库刷新失败。"+ex.Message,ex);
+            }
+        }
+    }
+}

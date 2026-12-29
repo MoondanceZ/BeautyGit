@@ -1,0 +1,142 @@
+/* Repository navigation */
+.branchBtn,.sidebar {width:224px}
+.branchBtn {gap:9px}
+.currentName {align-items:center;overflow:hidden;max-height:48px}
+.frame .branchPart {font-size:12px;line-height:16px;height:16px}
+.refSearch.find {height:31px;width:100%;margin-bottom:8px;background-color:var(--hover);border-color:var(--hover)}
+.refSearch .searchInput {height:29px;font-size:12px}
+.refSearch.find:focus-within {border-color:var(--accent);background-color:#fff}
+.branchBtn svg:first-child {color:var(--green)}
+.sidebar,.navBlock,.refTree,.tagList,.inspector,.messagePane,.changePane,.browserPane,.messageBody,.deltaFiles {flex-direction:column}
+.sidebar {gap:0;padding:14px 12px;overflow:hidden}
+.navBlock {gap:3px}
+.nav {height:37px;padding-left:14px;position:relative}
+.navHere {background-color:var(--hover);color:var(--green)}
+.navMarker {position:absolute;left:0;top:9px;height:19px;width:3px;border-radius:2px;background-color:var(--accent)}
+.sidebar .divider {margin:13px 0 10px}
+.refTree {flex:1;overflow-y:auto;scrollbar-width:thin}
+.navGroup {height:36px;padding-left:5px;gap:3px}
+.navGroup .line {gap:6px}
+.navGroup svg,.navGroup .groupLabel,.navGroup .groupCount,.branchBlock .tiny {flex-shrink:0}
+.navGroup .line,.branchRow,.detailTab,.deltaRow,.parentLink,.treeEntry {cursor:pointer}
+.navGroup .line:hover {color:var(--green)}
+.navHint {padding:3px 0 5px 40px}
+.branchRow {padding:0 8px 0 37px;gap:10px;height:32px}
+.branchRow svg,.branchRow .dot {flex-shrink:0}
+.purple {background-color:#9061d7}
+.orange {background-color:#e8923b}
+.tagList .find {width:100%;height:31px;margin:4px 0 6px}
+.tagRow {padding-left:26px;height:30px}
+.tagRow:hover,.treeEntry:hover,.deltaRow:hover {background-color:var(--hover)}
+.bar {gap:6px}
+.bar .btn {gap:8px}
+.bar .find {width:220px}
+
+/* Commit list */
+.branchFocus {background-color:var(--tint)}
+.localBranch,.remoteBranch,.remoteRoot,.branchFolder,.branchPopup {user-select:none}
+.branchBlock {position:relative}
+.branchBlock .branchRow {width:100%;gap:6px;height:auto;min-height:32px;padding-top:4px;padding-bottom:4px}
+.branchBlock .remoteRoot {padding-left:10px;gap:5px}
+.branchBlock .emptyRemote {padding-left:43px}
+.frame .branchRow .branchName {line-height:18px;text-overflow:clip;flex-shrink:1}
+.branchBlock .remoteRoot .branchName,.branchBlock .branchFolder .branchName {max-width:62%}
+.frame .actionLabel {text-overflow:clip;line-height:20px}
+.branchAction {padding-top:3px;padding-bottom:3px}
+.branchAction svg,.branchAction .menuNote {flex-shrink:0}
+.branchBlock .localIcon {width:15px}
+.branchBlock .branchFolder {gap:5px}
+.folderInk {color:#72849b}
+.branchStem,.branchElbow {position:absolute;pointer-events:none}
+.branchStem {top:0;border-left:1px solid #dce2e9}
+.branchElbow {top:50%;width:5px;border-bottom:1px solid #dce2e9}
+.rev {height:32px;padding:0 14px 0 6px;gap:4px;border-left:3px solid transparent}
+.rev.listHead {padding-left:13px;height:35px;cursor:default;color:#677282}
+.rev.activeRev {border-left-color:var(--accent);background-color:color-mix(in srgb,var(--accent) 7%,white)}
+.author {width:125px;gap:7px}
+.date {width:104px;gap:5px}
+.hash,.mono {font-family:Consolas;font-size:13px}
+.listHead .hash {font-family:"Segoe UI","Microsoft YaHei UI";font-size:12px}
+.frame .avatar {width:22px;height:22px;align-items:center;justify-content:center;border-radius:22px;font-size:11px;font-weight:600}
+.frame .largeAvatar {width:40px;height:40px;font-size:17px}
+.frame .largeAvatar text {line-height:26px}
+.subject {gap:5px;overflow:hidden}
+.prefix {max-width:36%}
+.frame .refPill.headBadge {background-color:var(--tint);border-color:var(--accent);color:var(--green)}
+.refPill.headBadge text {color:var(--green)}
+.rev .author,.rev .date {margin-right:6px}
+.frame .refPill text {text-overflow:clip;flex-shrink:0}
+.refPill {overflow-x:auto;scrollbar-width:none;gap:4px;padding:0 5px;height:21px;border:1px solid #b8dfd8;border-radius:5px;font-size:12px}
+.refPill.hue0 {color:var(--green);border-color:color-mix(in srgb,var(--accent) 35%,white);background-color:#fff}
+.refPill.hue2 {border-color:#f3d3b3;background-color:#fffcf8}
+.refPill.hue1 {border-color:#d7cdf5;background-color:#fcfaff}
+.refPill.hue4 {border-color:#bfd4f5;background-color:#fbfcff}
+.refPill.hue3 {border-color:#cdd4de;background-color:#fbfcfd}
+.refPill.hue5 {border-color:#efc5d8;background-color:#fffafd}
+.refPill.hue6 {border-color:#d7e5ba;background-color:#fcfdf9}
+
+/* Text lines must never be compressed vertically to fit the scroll viewport. */
+.frame .wrap,.doc text,.messageBody text {flex-shrink:0}
+.doc .code,.messageBody text {width:100%}
+.inspector {height:34%;overflow:hidden}
+.frame .inspector {min-height:213px}
+.inspector.extended {height:46%}
+.inspector.tall {height:73%}
+.detailHeader,.detailTab,.commitMeta,.deltaSummary,.deltaRow,.deltaMeter,.fileCaption,.treeEntry {flex-direction:row;align-items:center}
+.detailHeader {height:45px;padding:0 15px 0 21px;border-bottom:1px solid var(--line);gap:7px;color:var(--mute)}
+.detailTab {height:45px;gap:6px;margin-right:17px;border-bottom:2px solid transparent}
+.detailTab:hover {color:var(--green)}
+.detailTab.under {border-bottom-color:var(--accent)}
+.detailHeader .vline {margin:0 3px}
+.messagePane {width:46%;border-right:1px solid var(--line);padding:15px 20px 8px;gap:10px}
+.person {gap:11px}
+.messageBody {gap:7px;user-select:text}
+.frame .commitSubject {line-height:23px}
+.frame .commitBody {line-height:22px}
+.commitMeta {gap:7px;height:27px;overflow:hidden}
+.commitMeta .tool {width:22px;height:24px}
+.commitMeta .vline {margin:0 3px}
+.changePane {padding:10px 13px 9px}
+.deltaSummary {height:29px;gap:9px;padding:0 6px}
+.addedText {color:#138362}
+.deletedText {color:#d14654}
+.deltaRow,.treeEntry {height:29px;gap:8px;padding:0 6px;border-radius:5px}
+.deltaRow .fileBase {max-width:62%}
+.deltaKind {width:18px;height:18px;align-items:center;justify-content:center;line-height:18px;font-size:11px;font-weight:600;border-radius:4px;background-color:#f2edff;color:#7956ba}
+.kindM {background-color:#eaf2ff;color:#3a71cc}
+.kindA {background-color:#e2f5ef;color:#128465}
+.kindD {background-color:#ffedf0;color:#c64c57}
+.deltaMeter {gap:2px}
+.meterBit {width:6px;height:12px;background-color:#e8ebee;border-radius:1px}
+.meterBit.ins {background-color:#42bb94}
+.meterBit.del {background-color:#f28489}
+.browserPane {width:34%;border-right:1px solid var(--line);padding:7px 9px}
+.fileCaption {padding:0 13px;height:36px;border-bottom:1px solid var(--line)}
+.treeTop {padding-bottom:5px}
+.treeTop .find {flex:1;height:31px}
+@media (max-width:1250px) {
+    .branchBtn,.sidebar {width:196px}
+    .sidebar {padding:12px 9px}
+    .navGroup {padding-left:2px;gap:0}
+    .navGroup .line {gap:4px}
+    .navGroup .groupLabel {font-size:13px}
+    .navGroup .tool {width:24px}
+    .branchBlock .branchRow {gap:4px;padding-right:3px}
+    .branchBlock .remoteRoot {padding-left:6px}
+    .branchRow {padding-left:25px;gap:7px}
+    .bar .find {width:161px}
+    .author {width:88px}
+    .date {width:78px}
+    .hash {width:62px}
+    .rev {padding:0 8px 0 5px;gap:4px}
+    .messagePane {width:49%;padding:11px 12px 7px;gap:6px}
+    .changePane {padding:7px}
+    .detailHeader {padding:0 9px 0 12px}
+    .detailTab {margin-right:10px}
+    .deltaRow {gap:5px}
+    .deltaRow .fileBase {max-width:54%}
+    .commitMeta {gap:4px}
+}
+
+.headLocation:hover {background-color:var(--hover)}
+.branchBtn.unborn {cursor:default}

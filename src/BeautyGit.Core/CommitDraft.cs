@@ -1,0 +1,66 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace BeautyGit.Core;
+
+public sealed record CommitDraft(string Title,string Body)
+{
+    public static readonly CommitDraft Empty=new("","");
+    public string Message=>Body.Length==0?Title:Title+"\n\n"+Body;
+
+    public static CommitDraft FromMessage(string message)
+    {
+        string text=message.Replace("\r\n","\n");
+        int first=text.IndexOf('\n');
+        if(first<0)return new(text,"");
+        int start=first+1;
+        if(start<text.Length&&text[start]=='\n')start++;
+        return new(text[..first],text[start..]);
+    }
+}
+
+// Independent files prevent two running windows editing different repositories
+// from overwriting each other's drafts when they save their preferences.
+public sealed class CommitDraftStore(string settingsPath)
+{
+    readonly string directory=Path.GetFullPath(settingsPath)+".drafts";
+
+    string DraftPath(string root)
+    {
+        var key=Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        if(OperatingSystem.IsWindows())key=key.ToUpperInvariant();
+        var id=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        return Path.Combine(directory,id+".json");
+    }
+
+    public CommitDraft Read(string root)
+    {
+        string path=DraftPath(root);
+        try
+        {
+            var draft=JsonSerializer.Deserialize<CommitDraft>(File.ReadAllText(path));
+            return draft is {Title:not null,Body:not null}?draft:throw new InvalidDataException("草稿格式无效。");
+        }
+        catch(FileNotFoundException){return CommitDraft.Empty;}
+        catch(DirectoryNotFoundException){return CommitDraft.Empty;}
+    }
+
+    public void Write(string root,CommitDraft draft)
+    {
+        string path=DraftPath(root);
+        if(draft==CommitDraft.Empty)
+        {
+            if(Directory.Exists(directory))File.Delete(path);
+            return;
+        }
+        Directory.CreateDirectory(directory);
+        var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(draft));
+            File.Move(temp,path,true);
+        }
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+}

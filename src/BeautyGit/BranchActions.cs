@@ -1,0 +1,228 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    static SvgDocument BranchIcon(string path)=>SvgDocument.Parse($"""
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{path}"/></svg>
+        """);
+    static readonly SvgDocument SwitchIcon=BranchIcon("M3 7h17l-4-4m5 14H4l4 4");
+    static readonly SvgDocument LocateIcon=BranchIcon("M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v4m0 12v4M2 12h4m12 0h4M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0");
+    static readonly SvgDocument MergeIcon=BranchIcon("M6 8v8M6 8a7 7 0 0 0 7 7h2M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0");
+
+    CancellationTokenSource? branchLookup;
+    sealed record BranchTarget(string Name,RemoteRef? Remote=null,bool IsRoot=false);
+    BranchTarget? menuTarget;
+    string? menuBranch=>menuTarget?.Name;
+    Point menuPoint;
+
+    // A second click must be able to interrupt a slow history lookup immediately.
+    async void NavigateBranch(string name,bool remote=false)
+    {
+        if(busy!="")return;
+        branchLookup?.Cancel();
+        using var source=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        branchLookup=source;
+        error=null;notice="";
+        try{await LocateBranch(name,source.Token,remote);}
+        catch(OperationCanceledException) when(source.IsCancellationRequested){}
+        catch(Exception ex){if(!source.IsCancellationRequested)error=ex.Message;}
+        finally
+        {
+            if(branchLookup==source)branchLookup=null;
+            if(IsMounted)Invalidate();
+        }
+    }
+
+    static readonly SvgDocument CurrentIcon=SvgDocument.Parse("""
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.6 8 2.2 2.2 4.6-4.6" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/></svg>
+        """);
+    Div BranchRow(BranchNode branch,bool pinned,RemoteRef? remote)
+    {
+        var target=new BranchTarget(remote?.FullName??branch.Path,remote);
+        string name=target.Name;
+        bool current=remote==null&&data!.Branch==name;
+        var reference=Repository.BranchReference(name,remote!=null);
+        bool focus=menuTarget==target||menuTarget==null&&locatedReference==reference&&page=="history";
+        int hue=branchHues.GetValueOrDefault(reference,3);
+        var symbol=Box("line localIcon",Icon(current?CurrentIcon:Graphic("branch"),15));
+        symbol.Style="color:"+(current?"var(--accent)":Colors[hue])+";";
+        void Locate()=>NavigateBranch(name,remote!=null);
+        var row=Hit("branchRow "+(remote==null?"localBranch":"remoteBranch")+(focus?" branchFocus":""),Locate,
+            symbol,T(branch.Name,"small branchName grow wrap"+(current?" strong":"")),pinned?Icon(L.Pin,12,"muted"):null);
+        row.Key=reference;
+        row.OnClick=e=>{
+            e.StopPropagation();
+            if(MenuVisible||e.Button is PointerButtons.Right or PointerButtons.Middle)return;
+            // The native click count also works through AwAUI's tooltip host.
+            if(e.ClickCount==2&&!current)
+            {
+                if(remote!=null)CheckoutRemote(remote);
+                else SwitchBranch(name);
+            }
+            else if(e.ClickCount<=1)Locate();
+        };
+        AttachBranchMenu(row,target);
+        return row;
+    }
+
+    void AttachBranchMenu(Div row,BranchTarget target)
+    {
+        var keyDown=row.OnKeyDown;
+        void OpenMenu(Point p)
+        {
+            if(busy!="")return;
+            branchLookup?.Cancel();
+            StartMenu(p);menuTarget=target;
+            Invalidate();
+        }
+        row.OnPointerDown=e=>{
+            if(e.Button!=PointerButtons.Right)return;
+            e.PreventDefault();e.StopPropagation();
+            e.CurrentTarget?.Focus();
+            OpenMenu(e.Position);
+        };
+        row.OnKeyDown=e=>{
+            if(e.Key is "ContextMenu"||e.Key=="F10"&&e.Modifiers.HasFlag(KeyModifiers.Shift))
+            {
+                e.StopPropagation();e.PreventDefault();
+                OpenMenu(e.CurrentTarget!.BoundingRect.Center);
+            }
+            else if(e.Key is "Enter" or " ")keyDown?.Invoke(e);
+            else BranchShortcut(e,target);
+        };
+    }
+
+    const string CheckoutStashHint="自动储藏已跟踪文件的修改，切换后恢复。恢复遇到冲突时会保留储藏。";
+
+    async Task ApplyCheckout(Func<Task> checkout,bool stash)
+    {
+        try
+        {
+            await ApplyIntegration(()=>stash?repo!.CheckoutWithStash(data!,checkout,lifetime.Token):checkout());
+        }
+        catch
+        {
+            if(data!.Changes.Any(c=>c.Conflict))Dismiss();
+            throw;
+        }
+    }
+
+    void SwitchBranch(string name)
+    {
+        if(busy!=""||name==data!.Branch||data.Rebase!=null)return;
+        if(data.Pending!=null){Update(()=>error="请先在工作区完成或中止当前操作。");return;}
+        if(dialog!=null)Dismiss();
+        bool stash=prefs.Sync.AutoStashBranches;
+        async Task Switch()
+        {
+            await ApplyCheckout(()=>repo!.Execute("switch",name,lifetime.Token),stash);
+            RevealBranch(name);
+            if(data!.Branch==name&&page=="history")await LocateBranch(name,lifetime.Token);
+        }
+        Run("正在切换分支",async()=>{
+            if(data!.Merging||data.Changes.Any(c=>c.Conflict))
+                throw new InvalidOperationException("请先完成或中止当前合并。");
+            if(await repo!.HasLocalChanges())
+            {
+                await Refresh();
+                Show("切换分支",()=>Box("form",T(data.Branch+"  →  "+name,"strong wrap"),
+                    Option("checkoutStash","自动储藏并恢复已跟踪文件的修改",stash,()=>Update(()=>stash=!stash)),
+                    T(stash?"未跟踪文件留在原处。恢复遇到冲突时会保留储藏。":
+                        "Git 会保留可以带到目标分支的改动，遇到覆盖风险时会停止切换。","wrap small muted")),"切换",Switch);
+            }
+            else await Switch();
+        });
+    }
+
+    void EditBranch(string branch,string action,string label,bool remote=false)
+    {
+        string value=action=="rename"?branch:"";
+        Show(label,()=>Box("form",T(branch,"strong wrap"),
+            Field(action=="tag"?"标签名":"新分支名",Txt("",value,s=>value=s,"branchName"))),
+            action=="rename"?"重命名":"创建",async()=>{
+                await repo!.EditBranch(action,branch,value,remote);
+                if(action=="rename"&&Pinned(branch))
+                {
+                    var pinned=prefs.PinnedBranches[repo.Root];
+                    pinned.Remove(branch);
+                    pinned.Add(value.Trim());
+                    Save();
+                }
+                if(action=="rename"||action=="new")RevealBranch(value.Trim());
+                await Refresh();
+            });
+    }
+
+    void LocalBranchMenu(string branch,MenuItem Item,Action Divider)
+    {
+        var s=data!;
+        var local=s.LocalRefs[branch];
+        bool current=branch==s.Branch;
+        bool checkedOut=!current&&local.Worktree.Length>0;
+        bool ready=s.Rebase==null&&s.Pending==null;
+        bool canIntegrate=ready&&!s.Merging&&s.Head!=null&&s.Branches.Contains(s.Branch);
+        bool tracking=local.Upstream.Length>0;
+        string upstream=local.TrackingName;
+        if(!current&&ready)
+        {
+            if(checkedOut)Item("switch",L.FolderOpen,"打开工作树 "+branch,()=>Run("打开工作树",()=>Open(local.Worktree)));
+            else
+            {
+                Item("switch",L.Check,"检出 (checkout)  "+branch,()=>SwitchBranch(branch),"双击");
+                Item("worktree",L.FolderPlus,"检出 "+branch+" 为新工作树",()=>CheckoutWorktree(branch));
+            }
+            Divider();
+        }
+        if(ready&&!checkedOut)
+        {
+            if(tracking)
+                Item("ff",L.ChevronsRight,"快进 (fast-forward) 到 "+upstream,()=>
+                    Show("快进",()=>T($"将 {branch} 快进到 {upstream}。","wrap"),"快进",
+                        ()=>ApplyIntegration(()=>repo!.FastForward(branch,local,prefs.Sync.AutoStashBranches))),enabled:local.CanFastForward);
+            if(current&&(tracking||s.Remotes.Length>0))
+                Item("pull",L.Download,tracking?"拉取 (pull)  "+upstream:"拉取 (pull) 到 "+branch,()=>PullDialog());
+            if(!current&&local.TracksRemote)
+                Item("fetch",L.Download,$"拉取 (fetch)  {upstream} 至 {branch}",()=>BranchOperation("拉取分支",
+                    $"从 {upstream} 拉取到 {branch}，仅允许快进。",()=>repo!.FetchInto(branch,local,lifetime.Token)));
+            if(s.Remotes.Length>0)Item("push",L.Upload,"推送 (push)  "+branch,()=>PushSelected(branch,local));
+            if(tracking||s.Remotes.Length>0)Divider();
+        }
+        if(canIntegrate&&!current)
+        {
+            Item("merge",MergeIcon,$"合并 (merge)  {branch} 至 {s.Branch}",()=>PreviewMerge(branch));
+            Item("rebase",RebaseIcon,$"变基 (rebase)  {s.Branch} 至 {branch}",()=>PreviewRebase(branch,false));
+            Divider();
+            Item("interactive",L.ArrowUpDown,$"交互式变基  {s.Branch} 至 {branch}",()=>PreviewRebase(branch,true));
+            Divider();
+        }
+        else if(current&&canIntegrate&&s.Branches.Length>1)
+        {
+            Item("rebase",RebaseIcon,"变基 (rebase) 到其他分支",ChooseRebaseTarget);
+            Divider();
+        }
+        if(!current&&s.Head!=null)Item("compare",SwitchIcon,"与当前 HEAD 比较",()=>CompareBranch(branch,"HEAD",s.Branch));
+        if(tracking)Item("compareUpstream",SwitchIcon,"与 "+upstream+" 比较",()=>CompareBranch(branch,local.Upstream,upstream));
+        Item("compareRef",SplitIcon,"与其他分支或标签比较",()=>ChooseReference(branch,false));
+        Divider();
+        Item("pin",L.Pin,(Pinned(branch)?"取消置顶 ":"置顶 ")+branch,()=>PinBranch(branch));
+        if(ready)
+        {
+            Item("describe",L.SquarePen,"编辑 "+branch+" 的描述",()=>DescribeBranch(branch));
+            Item("rename",L.Pencil,"重命名 "+branch,()=>EditBranch(branch,"rename","重命名分支"),"F2",!checkedOut);
+            if(!current)Item("delete",L.Trash2,"删除 "+branch,()=>ConfirmDeleteLocal(branch),"Delete",!checkedOut);
+            Divider();
+            Item("new",Graphic("branch"),"新建分支",()=>EditBranch(branch,"new","新建分支"));
+            Item("tag",L.Tag,"新建标签",()=>EditBranch(branch,"tag","创建标签"));
+            Divider();
+            if(s.Remotes.Length>0)
+                Item("track",L.Globe,tracking?"切换上游分支":"设置上游分支",()=>ChooseReference(branch,true));
+            if(tracking)Item("untrack",L.Cloud,"取消跟踪 "+upstream,()=>BranchOperation("取消跟踪",
+                $"取消 {branch} 对 {upstream} 的跟踪。远程分支会保留。",()=>repo!.Track(branch,null)));
+        }
+        Item("archive",L.Archive,"存档 (archive)",()=>ExportBranch(branch));
+        Divider();
+        Item("locate",LocateIcon,"定位到提交",()=>NavigateBranch(branch));
+        Item("copy",L.Copy,"复制分支名",()=>CopyBranch(branch),"Ctrl+C");
+    }
+
+}

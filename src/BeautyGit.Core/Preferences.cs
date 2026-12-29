@@ -1,0 +1,101 @@
+using System.Text.Json;
+
+namespace BeautyGit.Core;
+
+public sealed class Preferences
+{
+    public string Theme {get;set;}="纯白";
+    public string Accent {get;set;}="#00A18B";
+    public List<string> Recent {get;set;}=[];
+    public TabSession? Session {get;set;}
+    public List<ProjectGroup> Projects {get;set;}=[];
+    public Dictionary<string,string> RepositoryNames {get;set;}=new(BeautyGit.Core.Projects.Paths);
+    public List<string> Favorites {get;set;}=[];
+    public Dictionary<string,List<string>> PinnedBranches {get;set;}=[];
+    public Dictionary<string,DateTime> LastOpened {get;set;}=[];
+    public bool HideProjects {get;set;}
+    public List<CommitTemplate> Templates {get;set;}=CommitTemplate.Defaults();
+    public int Template {get;set;}
+    public int Provider {get;set;}
+    public string ApiBase {get;set;}="";
+    public string Model {get;set;}="";
+    public string Codex {get;set;}="codex";
+    public string Agy {get;set;}="agy";
+    public string CodexModel {get;set;}="";
+    public string AgyModel {get;set;}="";
+    public string Language {get;set;}="简体中文";
+    public bool Compact {get;set;}
+    public bool Avatars {get;set;}=true;
+    public SyncPreferences Sync {get;set;}=new();
+    public Dictionary<string,PullMode> RepositoryPullModes {get;set;}=new(BeautyGit.Core.Projects.Paths);
+    public string GitPath {get;set;}="";
+    public bool IgnoreCrAtEol {get;set;}
+
+    public PullMode? RepositoryPull(string? root)=>root!=null&&RepositoryPullModes.TryGetValue(root,out var mode)?mode:null;
+    public PullMode PullFor(string? root)=>RepositoryPull(root)??Sync.DefaultPull;
+    public void SetRepositoryPull(string root,PullMode? mode)
+    {
+        if(mode is {} value&&Enum.IsDefined(value))RepositoryPullModes[root]=value;
+        else RepositoryPullModes.Remove(root);
+    }
+
+    // Only the preferences form's values are editable. Navigation and project state stay live.
+    public Preferences SettingsDraft()
+    {
+        var draft=new Preferences();
+        draft.ApplySettings(this);
+        return draft;
+    }
+
+    // Publish the new values in memory only after the profile was replaced successfully.
+    public void SaveSettings(Preferences draft,TabSession session,string? path=null)
+    {
+        var next=(Preferences)MemberwiseClone();
+        next.Session=session;
+        next.ApplySettings(draft);
+        next.Save(path);
+        ApplySettings(next);
+        Session=session;
+    }
+
+    void ApplySettings(Preferences draft)
+    {
+        Accent=draft.Accent;Avatars=draft.Avatars;
+        Sync=draft.Sync;GitPath=draft.GitPath;IgnoreCrAtEol=draft.IgnoreCrAtEol;
+        RepositoryPullModes=new(draft.RepositoryPullModes,BeautyGit.Core.Projects.Paths);
+        Provider=draft.Provider;Language=draft.Language;
+        ApiBase=draft.ApiBase;Model=draft.Model;
+        Codex=draft.Codex;CodexModel=draft.CodexModel;Agy=draft.Agy;AgyModel=draft.AgyModel;
+        Templates=[..draft.Templates];Template=draft.Template;
+    }
+
+    public static string DataPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeautyGit","settings.json");
+    public static Preferences Load(string? path=null)
+    {
+        path??=DataPath;
+        if(!File.Exists(path))return new();
+        var p=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path))??new();
+        p.Sync=p.Sync?.Normalize()??new();
+        var overrides=p.RepositoryPullModes;
+        p.RepositoryPullModes=new(BeautyGit.Core.Projects.Paths);
+        if(overrides!=null)
+            foreach(var (root,mode) in overrides)
+                if(!string.IsNullOrWhiteSpace(root))p.SetRepositoryPull(root,mode);
+        p.RepositoryNames=new(p.RepositoryNames,BeautyGit.Core.Projects.Paths);
+        if(p.Templates.Count==0)p.Templates=CommitTemplate.Defaults();
+        p.Provider=Math.Clamp(p.Provider,0,2);p.Template=Math.Clamp(p.Template,0,p.Templates.Count-1);
+        return p;
+    }
+    public void Save(string? path=null)
+    {
+        path??=DataPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            File.WriteAllText(tmp,JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true}));
+            File.Move(tmp,path,true);
+        }
+        finally{if(File.Exists(tmp))File.Delete(tmp);}
+    }
+}

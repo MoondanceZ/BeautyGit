@@ -1,0 +1,208 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    bool workRail;
+    string? amendHead,prefilledMessage;
+    bool amend=>amendHead!=null;
+    void ClearAmend()
+    {
+        if(prefilledMessage==commit)draft=CommitDraft.Empty;
+        prefilledMessage=amendHead=null;
+    }
+    readonly HashSet<string> closedGroups=[];
+    bool InWork=>!home&&page=="work";
+    bool InFileView=>!home&&page is "work" or "stash";
+    bool RailVisible=>(home||merge==null)&&(InFileView?workRail&&!focusDiff:!prefs.HideProjects);
+    void ToggleRail()
+    {
+        if(InFileView)Update(()=>{workRail=!RailVisible;focusDiff=false;});
+        else Update(()=>prefs.HideProjects=!prefs.HideProjects,true);
+    }
+    static (Change? File,bool Index) DefaultPreview(Change[] files,Change? current,bool index)
+    {
+        var change=files.FirstOrDefault(c=>c.Path==current?.Path&&!c.Conflict)
+            ??files.FirstOrDefault(c=>c.Unstaged)??files.FirstOrDefault(c=>c.Staged);
+        return (change,change!=null&&change.Staged&&(!change.Unstaged||change.Path==current?.Path&&index));
+    }
+    static async Task<string> ReadPreview(Repository source,Change change,bool index,CancellationToken ct=default,bool log=true)
+    {
+        try{return await source.Diff(change,index,ct,log);}
+        catch(Exception ex) when(ex is InvalidOperationException or TimeoutException)
+        {
+            // A failed preview must not obscure the outcome of a successful stage or commit.
+            return "无法预览此文件。"+ex.Message;
+        }
+    }
+    async Task PreviewChange(Change? change=null,bool index=false)
+    {
+        if(change==null)(change,index)=DefaultPreview(data!.Changes,picked,stagedSide);
+        if(change==null){picked=null;patch="";focusDiff=false;return;}
+        if(change.Conflict){merge=await MergeSession.Open(repo!,change);return;}
+        string diff=await ReadPreview(repo!,change,index);
+        picked=change;patch=diff;stagedSide=index;
+        closedGroups.Remove(index?"已暂存":"未暂存");
+    }
+    void Stage(Change? change,bool reverse)=>Run(reverse?"取消暂存":"暂存更改",async()=>{
+        if(reverse)await repo!.Unstage(change);else await repo!.Stage(change);
+        await Refresh();
+    });
+    void StageChunk(Change change,int number)=>Run(stagedSide?"取消暂存此块":"暂存此块",async()=>{
+        bool reverse=stagedSide;
+        await repo!.StageHunk(change,reverse,patch,number);
+        await Refresh();
+        notice=reverse?"已取消暂存此块":"已暂存此块";
+    });
+
+    Node ChangeGroup(string title,Change[] files,bool index,bool conflict=false)
+    {
+        bool folded=closedGroups.Contains(title);
+        var duplicateNames=files.GroupBy(f=>f.Name).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
+        void Toggle()=>Update(()=>{if(!closedGroups.Add(title))closedGroups.Remove(title);});
+        Node Row(Change c)
+        {
+            string kind=c.Conflict?"!":c.Index=='?'?"A":(index?c.Index:c.Tree).ToString();
+            bool active=picked?.Path==c.Path&&index==stagedSide&&(!selectionConflict||workSelection.Count==0);
+            bool many=(workSelection.Count>1||conflict)&&selectionIndex==index&&selectionConflict==conflict&&workSelection.Contains(c.Path);
+            var row=Hit("changeItem"+(many?" chosen":active?" pickedFile":""),()=>Run("读取差异",()=>{ClearFileSelection();return PreviewChange(c,index);}),
+                Box("deltaKind kind"+kind,T(kind,"medium")),Hint(c.Path,FileIcon(c.Path)),T(c.Name,"small grow"),
+                duplicateNames.Contains(c.Name)?T(Path.GetDirectoryName(c.Path) is {Length:>0} dir?dir:"/","tiny muted fileDir"):null,
+                c.Conflict?Icon(L.ChevronRight):Tool(index?L.Minus:L.Plus,index?"取消暂存":"暂存",()=>Stage(c,index),"stageFile"));
+            row.Key=c.Path;
+            EnableFileSelection(row,c,files,index);
+            return row;
+        }
+        bool empty=files.Length==0;
+        bool actions=!empty&&!conflict;
+        bool canStash=actions&&data is {Head:not null,Merging:false,Pending:null,Rebase:null}&&!data.Changes.Any(c=>c.Conflict);
+        return Box("fileGroup"+(!empty&&!folded?" groupOpen":""),
+            Box("line changeHead",Hit("line grow changeToggle",Toggle,Icon(folded?L.ChevronRight:L.ChevronDown,13),
+                T(title,conflict?"groupCaption error":"groupCaption"),T(files.Length.ToString(),"groupCountText")),
+                canStash?StashGroup(files,index):null,
+                !actions||index?null:GroupAction("放弃全部","放弃所有未暂存更改","groupDiscard",
+                    ()=>ReviewFiles(files,WorkAction.Discard,true)),
+                !actions?null:GroupAction(index?"取消全部暂存":"暂存全部",index?"取消全部暂存":"暂存全部","groupStage",
+                    ()=>StageTarget(new(files,index))),
+                index||conflict?null:Tool(L.Ellipsis,"管理已忽略的跟踪文件",ManageAssumed,"showAssumed")),
+            folded||empty?null:ListBox("column",files.Select(Row)));
+    }
+
+    static string ConflictGroup(Snapshot s)=>s.Rebase!=null?"变基冲突":s.Pending?.Action switch{
+        CommitAction.CherryPick=>"挑选冲突",CommitAction.Revert=>"回滚冲突",_=>"合并冲突"};
+
+    Node Work()
+    {
+        var s=data!;
+        var conflicts=s.Changes.Where(c=>c.Conflict).ToArray();
+        var staged=s.Changes.Where(c=>c.Staged).ToArray();
+        var unstaged=s.Changes.Where(c=>c.Unstaged).ToArray();
+        bool clean=s.Changes.Length==0;
+        return Box("body",
+            focusDiff?null:Box("workFiles",
+                TrackPanel("workFiles",Box("fileGroups grow scroll",
+                    s.Pending is {} pending?PendingBanner(pending):null,
+                    s.Merging&&s.Rebase==null?Box("line mergeBanner",T("正在合并","accent grow"),Btn("中止",()=>ConfirmGit("中止合并","放弃本次合并中的冲突编辑。","abort"))):null,
+                    conflicts.Length>0?ChangeGroup(ConflictGroup(s),conflicts,false,true):null,
+                    ChangeGroup("未暂存",unstaged,false),ChangeGroup("已暂存",staged,true))),
+                s.Rebase==null&&s.Pending==null?Composer(s,staged.Length):null),
+            picked!=null?DiffView(FileVersion.At(picked,stagedSide,s.Head),patch,picked):
+            clean&&statusUnavailable?Box("empty",Icon(L.RefreshCw,26,"muted"),T("暂时无法读取工作区","headline"),
+                Btn("重新检查",()=>checkWorkspace=true,L.RefreshCw)):
+            Box("empty",Icon(clean?L.CircleCheck:conflicts.Length>0?L.Share2:L.FileCode,32,clean?"accent":"muted"),
+                T(clean?"工作区干净":conflicts.Length>0?"选择文件解决冲突":"选择文件查看差异","headline"),
+                clean?Btn("查看提交历史",()=>Update(ShowHistory),L.Clock):null));
+    }
+
+    void ToggleAmend()=>Run("读取上次提交",async()=>{
+        if(amend){ClearAmend();return;}
+        if(string.IsNullOrWhiteSpace(commit))
+        {
+            draft=CommitDraft.FromMessage(await repo!.HeadMessage());
+            prefilledMessage=commit;
+        }
+        amendHead=data!.Head;
+    });
+    void Submit(bool push)
+    {
+        var s=data!;
+        bool replace=amend&&!s.Merging&&s.Head!=null;
+        var destination=push?s.CurrentPush():null;
+        if(push&&destination==null)
+        {
+            if(s.Remotes.Length==0)RemoteEditor(null);
+            else Update(()=>error="无法确定推送目标。请先检出本地分支并设置远程上游，或单独提交后选择推送目标。");
+            return;
+        }
+        string label=replace?"修补上次提交":"提交";
+        if(push)label+="并推送";
+        async Task ApplyCommit()
+        {
+            if(s.Changes.Any(c=>c.Conflict))throw new InvalidOperationException("请先处理全部冲突。");
+            if(!s.Changes.Any(c=>c.Staged)&&!s.Merging&&!replace)throw new InvalidOperationException("请先暂存需要提交的文件。");
+            if(string.IsNullOrWhiteSpace(summary))throw new InvalidOperationException("请填写提交标题。");
+            if(replace||push)
+            {
+                var current=await repo!.Load();
+                if(current.Head!=s.Head||current.Branch!=s.Branch||push&&current.CurrentPush()!=destination)
+                    throw new InvalidOperationException("当前分支、提交或推送目标已变化，请刷新后重试。");
+            }
+            await repo!.Commit(commit,replace);
+            commit="";ClearAmend();
+            if(push||replace)Dismiss();
+            await Refresh();
+            notice="已完成本地提交";
+            if(destination!=null)
+            {
+                var options=destination with{LocalTip=data!.Head};
+                if(options!=data.CurrentPush())
+                    throw new InvalidOperationException("本地提交已成功，推送目标已变化。请核对后手动推送。");
+                await SendPush(options with{CheckSubmodules=prefs.Sync.CheckSubmodules},committed:true,allowUpdate:!replace);
+            }
+        }
+        if(push||replace)
+        {
+            var hint=(replace?"将改写当前分支的最后一次提交。":"")+
+                (destination==null?"":$"提交后将推送到 {destination.Remote}/{destination.Destination}。")+
+                (push&&prefs.Sync.CheckSubmodules?"推送前将检查子模块提交。":"");
+            Show(label,()=>Box("form",T(s.Branch,"strong"),T(hint,"wrap"),T(commit,"wrap muted small"),
+                !replace&&destination?.SetUpstream==false?PushPolicyHint():null),label,ApplyCommit);
+        }
+        else Run("提交中",ApplyCommit);
+    }
+    Node Composer(Snapshot s,int count)
+    {
+        bool canCommit=(count>0||s.Merging||amend)&&!s.Changes.Any(c=>c.Conflict)&&
+            !string.IsNullOrWhiteSpace(summary);
+        Node ActionButton(bool push)
+        {
+            string label=push?"提交并推送":amend?"修补提交":count>0?$"提交 ({count})":"提交";
+            var icon=push?L.ArrowUp:L.Check;
+            string css="btn "+(push?"pushBtn outline":"submitBtn primary");
+            if(canCommit)return Hit(css,()=>Submit(push),Icon(icon,15),T(label));
+            var button=Box(css+" unavailable",Icon(icon,15),T(label));
+            button.AriaDisabled=true;
+            return button;
+        }
+        var template=Hit("line draftTool",()=>PreferencesPage(3),Icon(L.SquarePen,14),T("模板"));
+        var ai=aiRequest!=null?Hit("line draftTool aiDraft cancelAi",()=>aiRequest?.Cancel(),Icon(L.X,14),T("取消生成")):
+            count>0?Hit("line draftTool aiDraft",()=>GenerateMessage(),Icon(L.Sparkles,14),T("AI 生成")):
+            Box("line draftTool aiDraft mutedTool",Icon(L.Sparkles,14),T("AI 生成"));
+        ai.AriaDisabled=count==0;
+        var editor=Box("messageEditor",
+            Box("line draftHeading",
+                new Input{Class="summaryInput"+(summary.Length==0?" draftHint":""),Placeholder="提交标题",AriaLabel="提交标题",
+                    Key="draftTitle",Value=summary,OnInput=e=>Update(()=>EditDraft(draft with{Title=e.Value}))},
+                T($"{summary.Length} / 72",summary.Length>72?"lengthLabel error":"lengthLabel muted")),
+            new TextArea{Class="bodyInput"+(description.Length==0?" draftHint":""),Placeholder="补充说明（可选）",AriaLabel="提交正文",
+                Key="draftBody",Value=description,OnInput=e=>Update(()=>EditDraft(draft with{Body=e.Value}))});
+        editor.Key="commitEditor:"+repo!.Root;
+        return Box("composer",
+            Box("line draftToolbar",T("提交说明","strong small"),Gap(),Hint("编辑提交模板",template),
+                count>0?Hint(aiRequest!=null?"停止生成并保留原草稿":"将暂存差异发给所选服务，生成提交草稿",ai):Hint("暂存文件后可生成提交说明",ai)),
+            editor,
+            Box("line draftOptions",s.Head!=null&&!s.Merging?Hit("line amendBox",ToggleAmend,
+                Icon(amend?L.CircleCheck:L.Square,14,amend?"accent":"muted"),T("修补上次提交")):null,
+                Gap(),Icon(Graphic("branch"),13,"muted"),Hint(s.Branch,T(s.Branch,"muted currentRef"))),
+            Box("line draftActions",ActionButton(false),ActionButton(true)));
+    }
+}

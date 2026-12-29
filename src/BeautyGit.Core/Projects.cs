@@ -1,0 +1,124 @@
+namespace BeautyGit.Core;
+
+public sealed class ProjectGroup
+{
+    public string Name { get; set; } = "";
+    public string? Folder { get; set; }
+    public int Mark { get; set; }
+    public int Color { get; set; }
+    public bool Folded { get; set; }
+    public List<string> Members { get; set; } = [];
+}
+
+public sealed class Projects(Preferences config)
+{
+    public static readonly StringComparer Paths = OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal;
+    public ProjectGroup? For(string path) => config.Projects.FirstOrDefault(p=>p.Members.Contains(path,Paths));
+
+    public string DisplayName(string path)=>config.RepositoryNames.GetValueOrDefault(path)??Path.GetFileName(path);
+
+    public void SetDisplayName(string path,string value)
+    {
+        var name=value.Trim();
+        if(name.Length>80||name.Any(char.IsControl))throw new ArgumentException("仓库显示名称限 80 个字符，请使用单行文字。");
+        if(name.Length==0||name==Path.GetFileName(path))config.RepositoryNames.Remove(path);
+        else config.RepositoryNames[path]=name;
+    }
+
+    public void Register(string path)
+    {
+        config.Recent.RemoveAll(x=>Paths.Equals(path,x));
+        config.Recent.Insert(0,path);
+        config.LastOpened[path]=DateTime.Now;
+    }
+
+    public void Move(string path,ProjectGroup? group)
+    {
+        foreach(var g in config.Projects)g.Members.RemoveAll(x=>Paths.Equals(path,x));
+        group?.Members.Add(path);
+    }
+
+    public (ProjectGroup Group,int Added,int AlreadyGrouped) Import(ProjectFolder scan,int folderIcon,int color)
+    {
+        var group=config.Projects.FirstOrDefault(g=>Paths.Equals(g.Folder,scan.Folder));
+        var taken=config.Projects.Where(g=>g!=group).SelectMany(g=>g.Members).ToHashSet(Paths);
+        var paths=scan.Repositories.Distinct(Paths).ToArray();
+        var available=paths.Where(p=>!taken.Contains(p)).ToArray();
+        if(group==null)
+        {
+            if(paths.Length==0)throw new InvalidOperationException(scan.Skipped>0
+                ?"没有找到可打开的 Git 仓库，部分目录无法读取。请检查权限或仓库状态。"
+                :"这个文件夹下没有找到 Git 仓库。请选择包含仓库的主文件夹。");
+            if(available.Length==0)throw new InvalidOperationException("找到的仓库都已归入其他项目，原有分组已保留。");
+            group=new ProjectGroup{Name=FolderName(scan.Folder),Folder=scan.Folder,Mark=folderIcon,Color=color};
+            config.Projects.Add(group);
+        }
+
+        // Importing is additive. Keep manual members, favorites and the actual last-opened time.
+        var members=group.Members.ToHashSet(Paths);
+        var known=config.Recent.ToHashSet(Paths);
+        int added=0;
+        foreach(var path in available)
+        {
+            if(!known.TryGetValue(path,out var existing))config.Recent.Add(path);
+            if(members.Add(path)){group.Members.Add(existing??path);added++;}
+        }
+        group.Folded=false;
+        return (group,added,paths.Length-available.Length);
+    }
+
+    string FolderName(string folder)
+    {
+        var stem=Path.GetFileName(folder).Trim();
+        if(stem.Length==0)stem="本地项目";
+        for(int i=1;;i++)
+        {
+            string suffix=i==1?"":$" ({i})";
+            int length=Math.Min(stem.Length,40-suffix.Length);
+            if(char.IsHighSurrogate(stem[length-1]))length--;
+            var name=stem[..length].TrimEnd()+suffix;
+            if(name!="未分组"&&!config.Projects.Any(g=>g.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))return name;
+        }
+    }
+
+    public void Set(ProjectGroup? existing,string name,int icon,int color,IEnumerable<string> members)
+    {
+        name=name.Trim();
+        if(name.Length is 0 or >40 || name=="未分组")throw new ArgumentException("请输入 1 到 40 个字符的项目名，未分组为保留名称。");
+        if(config.Projects.Any(x=>x!=existing&&x.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))throw new ArgumentException("项目名称已存在。");
+        var selected=members.Distinct(Paths).ToArray();
+        var target=existing??new ProjectGroup();
+        if(existing==null)config.Projects.Add(target);
+        target.Name=name;
+        target.Color=color;
+        target.Mark=icon;
+        target.Folded=false;
+        target.Members.Clear();
+        foreach(var path in selected)Move(path,target);
+    }
+
+    public void Forget(string path)
+    {
+        Move(path,null);
+        config.Recent.RemoveAll(x=>Paths.Equals(path,x));
+        config.Favorites.RemoveAll(x=>Paths.Equals(path,x));
+        config.LastOpened.Remove(path);
+        config.RepositoryNames.Remove(path);
+        config.SetRepositoryPull(path,null);
+    }
+}
+
+public record RepoSummary(string Branch,int Changes,Technology Technology,string? Error=null)
+{
+    public static async Task<RepoSummary> Read(string path,CancellationToken token)
+    {
+        var repo=await Repository.Open(path,token);
+        if(!Projects.Paths.Equals(repo.Root,path))throw new InvalidOperationException("该目录已不再是仓库根目录。");
+        var status=(await repo.Run(["status","--porcelain=v1","-z","--branch","--untracked-files=all"],ct:token)).Require();
+        var split=status.IndexOf('\0');
+        string head=status[3..split].Split("...")[0].Split(' ').Last();
+        if(head.EndsWith(')'))head="HEAD";
+        var tech=await TechnologyDetector.Scan(repo,token);
+        return new(head,Repository.ParseStatus(status[(split+1)..]).Length,tech);
+    }
+}

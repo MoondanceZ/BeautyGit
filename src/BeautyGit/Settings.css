@@ -1,0 +1,80 @@
+.prefsSurface {flex-direction:column;align-items:center;padding-top:26px;background-color:#fff;overflow:hidden}
+.prefsPage {width:92%;max-width:997px;height:96%;flex-direction:row}
+.prefsNav,.prefsContent,.templates,.templateChoices,.promptDisplay {flex-direction:column}
+.prefsNav {width:191px;gap:6px;padding-right:24px;border-right:1px solid var(--line)}
+.frame .prefTitle {font-size:21px;font-weight:650;line-height:33px;color:var(--ink)}
+.prefsNav .prefTitle {margin:0 0 17px 11px}
+.prefsContent {padding:0 0 0 34px;gap:19px}
+.prefsChanged {width:6px;height:6px;border-radius:3px;background-color:var(--accent)}
+.prefsActions {border-top:1px solid var(--line);padding-top:15px;gap:10px}
+.prefsActions .cancelPrefs {min-width:78px}
+.prefsActions .savePrefs {min-width:115px}
+.prefsContent .form {gap:21px}
+.prefsContent .aiSettings {gap:16px}
+.syncSettings {gap:14px;padding-right:6px}
+.syncGroup {gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.syncGroup.fetchGroup {padding-bottom:0;border-bottom:none}
+.syncGroup .opMethods {min-height:39px}
+.syncPull .syncScope {width:154px}
+.syncPull .opMethods {flex:1;min-width:0}
+.syncGroup .opOption {min-height:27px}
+.syncTimer {gap:18px;min-height:32px}
+.syncInterval {width:132px}
+.syncInterval .edit {height:31px}
+.gitSettings {gap:10px;padding-right:7px}
+.gitBlock {gap:8px}
+.gitBlock .btn {height:30px;padding:0 9px}
+.gitIdentity {gap:15px;padding-bottom:6px}
+.gitIdentity .edit {height:35px;width:100%;flex:none}
+.gitBlock .identityScope {width:192px;height:34px}
+.gitBlock .identityScope .opMethod {height:26px}
+.identityPreview {background-color:var(--hover);border-radius:6px;padding:6px 10px}
+.repoConfig {border-top:1px solid var(--line);padding-top:9px}
+.modelPicker {flex:1;min-width:0;height:35px;flex-direction:column}
+.modelPicker > div {width:100%;height:35px;border:1px solid #d8dce2;border-radius:7px;background-color:white}
+.modelPicker > div:focus-within {border-color:var(--accent);outline:none;box-shadow:none}
+.modelPicker input,.modelPicker input:focus {flex:1;min-width:0;height:32px;color:#232a34;font-size:13px;padding:0 10px;border:none;outline:none;box-shadow:none}
+.modelPicker .aw-autocomplete-box-button {width:32px;height:31px;padding:0;color:var(--mute);cursor:pointer}
+.modelPicker .aw-autocomplete-box-button span {width:12px;height:8px}
+.aw-autocomplete-box-popup {border:1px solid #d8dce2;border-radius:7px;background-color:white;box-shadow:0 4px 18px #1b29471a}
+.aw-autocomplete-box-item {margin:2px 0;font-size:13px;border-radius:5px;color:#232a34}
+.aw-autocomplete-box-item:hover {background-color:#f5f7f9}
+.modelRow .btn {min-width:132px}
+.prefCheck,.templateSelect {cursor:pointer}
+.templates,.templateFields {gap:15px}
+.templateHeader {align-items:stretch;gap:10px}
+.templateFields {position:relative}
+.templateActions {justify-content:space-between;align-items:flex-start}
+.templateSelect {height:35px;padding:0 12px;border:1px solid #d8dce2;border-radius:7px}
+.templateSelect:hover,.variable:hover {border-color:var(--accent)}
+.templateChoices {position:absolute;top:41px;left:0;width:100%;max-height:255px;background-color:white;z-index:6;border:1px solid var(--line);padding:5px;border-radius:8px;box-shadow:0 4px 20px #1b294721}
+.templateChoices .choice {padding:0 10px}
+.templateChoices .choice.on:hover {background-color:var(--tint)}
+.templateName .edit {width:100%;height:35px;flex:none}
+.defaultCheck {height:35px}
+.templates .promptEditor,.templates .promptDisplay {width:100%;flex:1;min-height:145px;white-space:pre-wrap;padding:15px;font-family:Consolas,"Microsoft YaHei UI";font-size:14px;line-height:24px;border:1px solid #d8dce2;border-radius:8px}
+.templates .promptEditor:focus {border-color:var(--accent)}
+.templates .promptEditor {overflow-y:auto;scrollbar-width:thin;line-height:22px}
+.promptDisplay {background-color:#fafbfc;user-select:text}
+.variable {height:29px;padding:0 10px;background-color:var(--hover);border:1px solid var(--line);font-family:Consolas;font-size:13px;color:var(--green)}
+@media (max-width:1250px){
+    .prefsNav {width:158px;padding-right:15px}
+    .prefsNav .prefTab {gap:8px}
+    .prefsContent {padding-left:26px;gap:13px}
+    .prefsContent .aiSettings {gap:11px}
+    .templates,.templateFields {gap:11px}
+}
+@media (max-height:750px){
+    .prefsSurface {padding-top:15px}
+    .prefsPage {height:96%}
+    .prefsContent {gap:9px}
+    .prefsActions {padding-top:9px}
+    .templates .promptEditor,.templates .promptDisplay {min-height:85px}
+    .syncSettings {gap:8px}
+    .syncGroup {gap:3px;padding-bottom:6px}
+    .syncGroup .opOption {min-height:22px}
+    .gitSettings,.gitBlock {gap:5px}
+    .repoConfig {padding-top:5px}
+    .gitBlock .field {gap:4px}
+    .gitSettings .wrap,.syncSettings .wrap {line-height:19px}
+}

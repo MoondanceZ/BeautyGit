@@ -1,0 +1,120 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    bool draggingFolders;
+
+    static IEnumerable<string> LocalPaths(DataTransfer data)
+    {
+        foreach(var file in data.Files??[])
+            if(file.Path is {Length:>0} path)yield return path;
+        foreach(var uri in data.Uris??[])
+            if(uri.IsAbsoluteUri&&uri.IsFile)yield return uri.LocalPath;
+    }
+
+    void ShowDrop(bool visible)
+    {
+        if(draggingFolders==visible)return;
+        draggingFolders=visible;
+        Invalidate();
+    }
+
+    void BindFolderDrop(Div main)
+    {
+        void Receive(DragEvent e,bool drop)
+        {
+            // Never signal Move. The source owns the files and must leave them in place.
+            var effect=e.AllowedEffects.HasFlag(DragDropEffects.Copy)?DragDropEffects.Copy:
+                e.AllowedEffects&DragDropEffects.Link;
+            var accept=busy==""&&dialog==null&&merge==null&&!MenuVisible&&effect!=DragDropEffects.None&&LocalPaths(e.Data).Any();
+            e.Effect=accept?effect:DragDropEffects.None;
+            ShowDrop(accept&&!drop);
+            if(!accept)return;
+            e.PreventDefault();
+            if(!drop)return;
+            var paths=LocalPaths(e.Data).ToArray();
+            Run("正在识别拖入的文件夹",()=>ImportFolders(ct=>FolderDrop.Discover(paths,ct)));
+        }
+        main.OnDragEnter=e=>Receive(e,false);
+        main.OnDragOver=e=>Receive(e,false);
+        main.OnDragLeave=_=>ShowDrop(false);
+        main.OnDrop=e=>Receive(e,true);
+        if(draggingFolders)
+            main.Children.Add(Box("veil dropVeil",Box("dropHint",
+                Box("dropIcon",Icon(L.FolderPlus,24)),T("松开以添加文件夹","headline"),
+                T("主文件夹会创建项目，Git 仓库会直接打开。","muted"))));
+    }
+
+    Task ImportFolder(string path)=>ImportFolders(async ct=>new FolderDrop([],[await ProjectFolder.Discover(path,ct)],0));
+
+    async Task ImportFolders(Func<CancellationToken,Task<FolderDrop>> discover)
+    {
+        using var source=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        folderScan=source;
+        busy="正在查找 Git 仓库…";Invalidate();
+        FolderDrop drop;
+        try
+        {
+            drop=await discover(source.Token);
+            source.Token.ThrowIfCancellationRequested();
+        }
+        finally{folderScan=null;}
+
+        if(drop.Groups.Length==0&&drop.Repositories.Length==0)
+            throw new InvalidOperationException("没有找到可打开的 Git 仓库。请拖入仓库文件夹或包含仓库的主文件夹。");
+
+        int added=0,taken=0,unreadable=0,ignored=drop.Ignored;
+        var imported=new List<ProjectGroup>();
+        foreach(var scan in drop.Groups)
+        {
+            try
+            {
+                var result=projects.Import(scan,Array.IndexOf(Shapes,L.Folder),prefs.Projects.Count%Colors.Length);
+                imported.Add(result.Group);
+                added+=result.Added;
+                taken+=result.AlreadyGrouped;
+                unreadable+=scan.Skipped;
+            }
+            catch(InvalidOperationException) when(drop.Groups.Length+drop.Repositories.Length>1)
+            {
+                // A group whose repositories all belong elsewhere must not block valid siblings.
+                ignored++;
+            }
+        }
+        if(imported.Count==0&&drop.Repositories.Length==0)
+            throw new InvalidOperationException("找到的仓库都已归入其他项目，原有分组已保留。");
+
+        var messages=new List<string>();
+        var refresh=new HashSet<string>(Projects.Paths);
+        if(imported.Count>0)
+        {
+            filter="";prefs.HideProjects=false;
+            Home(imported[^1]);
+            foreach(var group in imported)refresh.UnionWith(group.Members);
+            if(imported.Count>1)messages.Add($"已导入 {imported.Count} 个项目");
+            messages.Add(added==0?"没有发现新仓库":$"已添加 {added} 个仓库");
+        }
+        else
+        {
+            // Open validates and registers the active tab. Don't persist it if loading fails.
+            busy="正在打开仓库";Invalidate();
+            await Open(drop.Repositories[0]);
+        }
+        if(drop.Repositories.Length>0)
+        {
+            foreach(var path in drop.Repositories.Skip(imported.Count==0?1:0))
+            {
+                if(!tabs.Contains(path,Projects.Paths))tabs.Add(path);
+                projects.Register(path);
+                refresh.Add(path);
+            }
+            messages.Add($"已打开 {drop.Repositories.Length} 个仓库");
+        }
+        if(taken>0)messages.Add($"{taken} 个已归入其他项目");
+        if(unreadable>0)messages.Add($"{unreadable} 个目录无法读取");
+        if(ignored>0)messages.Add($"已跳过 {ignored} 项");
+        if(imported.Count>0||drop.Repositories.Length>1)Save();
+        foreach(var path in refresh)_=Scan(path);
+        notice=string.Join(" · ",messages);
+    }
+}

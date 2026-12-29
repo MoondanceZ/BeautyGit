@@ -1,0 +1,176 @@
+#if DEBUG
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    async Task CheckSyncUi(string output,Func<string,int,Task> click,Func<string,Task> capture,
+        Func<Element,IEnumerable<Element>> walk)
+    {
+        void Check(bool ok,string text)
+        {
+            if(!ok)throw new InvalidOperationException(text+" / "+error+" / "+notice+" / "+title);
+            File.AppendAllText(Path.Combine(output,"sync.log"),text+"\n");
+        }
+        Task Tap(string cls)=>click(cls,0);
+        string LastPush()
+        {
+            lock(commands)return commands.Last(line=>line.Contains("git push "));
+        }
+        async Task Idle()
+        {
+            for(int i=0;i<600&&busy!="";i++)await Task.Delay(50);
+            if(error!=null||busy!="")throw new InvalidOperationException(error??busy);
+            await Task.Delay(200);
+        }
+        string bare=Path.Combine(output,"origin.git");
+        var client=await Repository.Init(Path.Combine(output,"Aurora.UI"));
+        async Task<string> Git(params string[] args)=>(await Runner.Run(client.Root,GitInstallation.Executable,args)).Require().Trim();
+        await Git("config","commit.gpgsign","false");
+        await Git("config","core.autocrlf","false");
+        await Git("config","http.sslVerify","true");
+        await Git("config","core.hooksPath",Path.Combine(output,"nohooks"));
+        await client.SetIdentity("林雨","dev@example.invalid");
+        await Git("init","--bare","-b","main",bare);
+        await client.SaveRemote(null,"origin",bare);
+        async Task StageFile(string file,string text)
+        {
+            File.WriteAllText(Path.Combine(client.Root,file),text+"\n");
+            await client.Stage(null);
+        }
+        async Task<string> Advance(string message)
+        {
+            string id=await Git("commit-tree","HEAD^{tree}","-p","HEAD","-m",message);
+            await Git("push",bare,id+":refs/heads/main");
+            return id;
+        }
+        await StageFile("app.cs","// Aurora");
+        await client.Commit("初始化项目");
+        await client.Push(new("main","origin","main",true));
+        await Open(client.Root);
+        PullDialog();await Idle();
+        await Tap("remoteChoice");await Tap("planRefs");
+        Check(dropdown==Dropdown.None&&title=="拉取分支"&&dialog!=null,"点击外部只收起远程仓库列表");
+        await Tap("pickDestination");
+        var picker=walk(Root!.RootElement).Single(e=>e.HasClass("opPicker"));
+        Root.Input.DispatchClick(walk(picker).Single(e=>e.HasClass("searchInput")));
+        await Idle();
+        Check(dropdown==Dropdown.Destination,"点击分支搜索框不收起列表");
+        await Tap("remoteChoice");
+        Check(dropdown==Dropdown.Remote,"切换下拉时只保留当前列表");
+        await Tap("choice");
+        Check(dropdown==Dropdown.None,"选中远程仓库后收起列表");
+        Dismiss();
+        PushCurrent();await Idle();
+        await Tap("localSource");await Tap("pickDestination");await Tap("remoteChoiceRow");
+        Check(dropdown==Dropdown.None&&title=="推送分支"&&dialog!=null,"从本地分支切换至目标分支并选中");
+        await Tap("localSource");await Tap("targetInfo");
+        Check(dropdown==Dropdown.None,"点击外部收起本地分支列表");
+        Dismiss();
+        Settings();await Task.Delay(180);await Tap("prefsTab1");
+        await Tap("gitSslfalse");
+        await Tap("gitEoltrue");await Tap("gitEolinput");await Tap("prefsTab0");
+        try{await Tap("savePrefs");}
+        catch(Exception) when(error?.Contains("先确认关闭 HTTPS")==true){}
+        Check(InPreferences&&error!=null&&await Git("config","--local","http.sslVerify")=="true"&&
+            await Git("config","--local","core.autocrlf")=="false","从其他页保存时仍要求确认关闭证书验证，校验失败不写入");
+        await capture("ssl-warning");
+        await Tap("confirmInsecure");
+        Check(await Git("config","--local","http.sslVerify")=="true","勾选风险确认不会直接修改仓库");
+        await Tap("gitSsltrue");
+        await Tap("ignoreCr");
+        await capture("git");
+        await Tap("prefsTab4");
+        await Tap("onRejectFollowPull");await Tap("syncTimerCheck");await Tap("syncPrune");await Tap("syncSubmodules");
+        await Tap("syncStash");await Tap("syncBranchStash");await Tap("pullRebase");
+        await capture("sync");
+        HostWindow!.Resize(new Size(1080,660));await capture("compact-sync");
+        Check(!prefs.IgnoreCrAtEol&&Preferences.Load(SettingsPath).Sync==new SyncPreferences()&&
+            await Git("config","--local","core.autocrlf")=="false","切页和调整窗口大小不写入草稿");
+        await Tap("onRejectAsk");await Tap("savePrefs");
+        Check(data?.LocalConfig.AutoCrlf=="input"&&prefs.IgnoreCrAtEol&&data.LocalConfig.SslVerify=="true",
+            "从同步页统一保存配置页和同步页的修改");
+        Check(prefs.Sync is {AutoFetch:true,AutoStash:true,AutoStashBranches:true,Prune:true,CheckSubmodules:true,DefaultPull:PullMode.Rebase}
+            &&Preferences.Load(SettingsPath).Sync==prefs.Sync&&!InPreferences,"保存后退出设置并可重新读取");
+        PreferencesPage(1);await Idle();await capture("compact-git");Dismiss();
+        HostWindow!.Resize(new Size(1440,900));
+        var initial=data!.Head;
+        var first=await Advance("完善搜索条件");
+        commit="添加筛选按钮";
+        nextRemoteFetch=0;
+        for(int i=0;i<400&&data.Behind==0;i++)await Task.Delay(70);
+        Check(data.Behind==1&&data.Head==initial&&commit=="添加筛选按钮","定时抓取更新距离且保留当前分支和草稿");
+        await StageFile("search.cs","// filter");
+        page="work";await Refresh();Invalidate();await Task.Delay(280);
+        await Tap("pushBtn");await Tap("applyDialog");
+        Check(title=="远程分支有新提交"&&dialog!=null&&commit==""&&data.Ahead==1&&data.Behind==1,"提交并推送遇到远程更新时询问");
+        Check(LastPush().Contains("--recurse-submodules=check"),"提交并推送沿用子模块检查选项");
+        await Tap("rememberRetry");await capture("rejected");await Tap("applyDialog");
+        Check(data.Ahead==0&&data.Behind==0&&await Git("rev-parse","HEAD^")==first&&
+            Preferences.Load(SettingsPath).Sync.RejectedPush==PushRejectionMode.Rebase,"记住变基并成功重试推送");
+        var second=await Advance("更新界面文案");
+        await StageFile("list.cs","// list");await client.Commit("显示搜索结果");await Refresh();
+        PushCurrent();await Task.Delay(240);await Tap("applyDialog");
+        Check(dialog==null&&data.Ahead==0&&data.Behind==0&&await Git("rev-parse","HEAD^")==second,
+            "普通推送沿用已记住的更新方式");
+        Check(LastPush().Contains("--recurse-submodules=check"),"普通推送和重试保留子模块检查选项");
+        page="history";await Refresh();await capture("pushed");
+
+        var remoteTip=await Advance("调整搜索排序");
+        await StageFile("filters.cs","// filters");await client.Commit("保存筛选条件");await Refresh();Invalidate();
+        var localTip=data.Head;
+        await Task.Delay(180);await Tap("pullAction");await Tap("pullFF");await Tap("rememberPull");
+        try{await Tap("applyDialog");}
+        catch(Exception) when(error!=null){}
+        Check(error!=null&&dialog!=null&&data.Head==localTip&&Preferences.Load(SettingsPath).RepositoryPull(client.Root)==null,
+            "分叉时仅快进失败，不写入仓库默认方式");
+        Dismiss();await Task.Delay(180);
+        await Tap("pullAction");await Tap("pullMerge");await Tap("rememberPull");await capture("pull-merge");
+        await Tap("applyDialog");
+        Check(dialog==null&&await Git("rev-parse","HEAD^1")==localTip&&await Git("rev-parse","HEAD^2")==remoteTip&&
+            Preferences.Load(SettingsPath).RepositoryPull(client.Root)==PullMode.Merge&&prefs.Sync.DefaultPull==PullMode.Rebase,
+            "工具栏拉取生成合并提交，成功后仅记住本仓库的选择");
+        await client.Push(new("main","origin","main"));
+        PreferencesPage(4);await Idle();await Tap("repoPullInherit");await Tap("cancelPrefs");
+        Check(Preferences.Load(SettingsPath).RepositoryPull(client.Root)==PullMode.Merge,"取消设置保留仓库覆盖");
+        PreferencesPage(4);await Idle();await Tap("onRejectFollowPull");await Tap("repoPullFastForward");await Tap("savePrefs");
+        remoteTip=await Advance("更新默认排序");
+        await StageFile("sort.cs","// sorter");await client.Commit("添加排序");await Refresh();
+        localTip=data.Head;
+        PushCurrent();await Task.Delay(220);
+        try{await Tap("applyDialog");}
+        catch(Exception) when(error!=null){}
+        Check(error!=null&&CurrentPushPolicy==PushRejectionMode.Stop&&data.Head==localTip&&
+            await Git("--git-dir",bare,"rev-parse","main")==remoteTip,"仅快进时拒绝推送不会改变任一侧历史");
+        Dismiss();
+        PreferencesPage(4);await Idle();await Tap("repoPullMerge");await capture("sync-override");await Tap("savePrefs");
+        Check(Preferences.Load(SettingsPath).RepositoryPull(client.Root)==PullMode.Merge,"设置页能为当前仓库单独指定合并");
+        PushCurrent();await Task.Delay(220);await Tap("applyDialog");
+        Check(data.Ahead==0&&data.Behind==0&&await Git("rev-parse","HEAD^2")==remoteTip&&
+            await Git("--git-dir",bare,"rev-parse","main")==data.Head,"推送被拒后按本仓库默认合并并重试");
+        PreferencesPage(4);await Idle();await Tap("repoPullInherit");await Tap("savePrefs");
+        Check(Preferences.Load(SettingsPath).RepositoryPull(client.Root)==null&&CurrentPushPolicy==PushRejectionMode.Rebase,
+            "恢复跟随全局后拉取和推送都使用变基");
+        remoteTip=await Advance("整理筛选项");
+        await StageFile("items.cs","// items");await client.Commit("显示筛选项");await Refresh();
+        localTip=data.Head;
+        PullDialog(data.RemoteByName("origin/main")!);await Task.Delay(220);await capture("pull-rebase");await Tap("applyDialog");
+        Check(data.Head!=localTip&&await Git("rev-parse","HEAD^")==remoteTip&&await Git("rev-list","--count",remoteTip+"..HEAD")=="1",
+            "从远程分支拉取时直接使用全局变基方式");
+        PushCurrent();await Task.Delay(220);await Tap("pushCheck");await Tap("applyDialog");
+        Check(!LastPush().Contains("--recurse-submodules=check")&&prefs.Sync.CheckSubmodules,"本次推送可以临时取消子模块检查");
+
+        await StageFile("app.cs","// remote");
+        var conflicting=await Git("commit-tree",await Git("write-tree"),"-p","HEAD","-m","更新远程配置");
+        await Git("push",bare,conflicting+":refs/heads/main");
+        await StageFile("app.cs","// local");
+        await client.Commit("调整本地配置");await Refresh();
+        PushCurrent();await Task.Delay(250);
+        try{await Tap("applyDialog");}
+        catch(Exception) when(error?.Contains("变基遇到冲突")==true){}
+        Check(dialog==null&&InWork&&data.Rebase!=null&&data.Changes.Any(c=>c.Conflict)&&
+            await Git("--git-dir",bare,"rev-parse","main")==conflicting,"冲突时显示工作区并保留远程提交");
+        await capture("sync-conflict");
+        await client.ResumeRebase(data.Rebase!,RebaseAction.Abort);
+    }
+}
+#endif

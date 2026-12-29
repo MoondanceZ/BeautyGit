@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>BeautyGit.ico</ApplicationIcon>
+    <Version>0.18.1</Version>
+    <AwAUIEnableGenerators>false</AwAUIEnableGenerators>
+    <AwAUIUseMarkup>false</AwAUIUseMarkup>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BeautyGit.Core/BeautyGit.Core.csproj" />
+    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.32" />
+    <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.32" />
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="BeautyGit.ico" />
+    <EmbeddedResource Include="*.css" />
+    <EmbeddedResource Include="Icons/*.svg" LogicalName="Icons.%(Filename)" />
+    <EmbeddedResource Include="Icons/Devicon-LICENSE.txt" LogicalName="DeviconNotice" />
+  </ItemGroup>
+  <!-- The pure C# view uses no markup/source generation. -->
+  <Target Name="SkipMarkupCompiler" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'AwAUI.Generators'" />
+    </ItemGroup>
+  </Target>
+</Project>
+

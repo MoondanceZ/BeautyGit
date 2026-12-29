@@ -1,0 +1,162 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    int selected=-1;
+    string patch="",historyFilter="";
+    Change? picked;
+    bool stagedSide;
+    MergeSession? merge;
+
+    static Node Document(string text,bool diff=true)
+    {
+        var lines=text.Replace("\r\n","\n").Split('\n');
+        return ListBox("doc",lines.Take(600).Select(s=>T(s==""?" ":Shorten(s,600),"code wrap"+(!diff?"":s.StartsWith('+')?" plus":s.StartsWith('-')?" minus":s.StartsWith("@@")?" hunk":"")))
+            .Concat(lines.Length>600?[T("预览仅显示前 600 行","small muted")]:Array.Empty<Text>()));
+    }
+    readonly ScrollController historyScroll=new(){ScrollAnchoring=false};
+    int historyOffset;
+    bool hasOlder;
+    string? locatedBranch,centerCommit;
+    bool locatedRemote;
+    string? locatedReference=>locatedBranch==null?null:Repository.BranchReference(locatedBranch,locatedRemote);
+    void ResetHistory()
+    {
+        visibleSource=null;visibleIndices=[];
+        historyOffset=0;failedPage=null;restoreHistoryY=null;
+        hasOlder=data?.History.Length==Repository.HistoryPageSize;
+        centerCommit=data?.History.FirstOrDefault()?.Id;
+        locatedBranch=null;
+        ClearInspector();
+    }
+    async Task LocateBranch(string branch,CancellationToken ct,bool remote=false)
+    {
+        var current=repo!;
+        var rows=data!.History;
+        int offset=historyOffset;
+        var target=await Task.Run(()=>current.LocateBranch(branch,rows,offset,ct,remote),ct);
+        RevealCommit(target,ct,branch,remote);
+    }
+    async Task GoToCommit(string id)
+    {
+        var current=repo!;
+        var target=await current.LocateCommit(id,data!.History,historyOffset,lifetime.Token);
+        RevealCommit(target,lifetime.Token);
+        if(dialog!=null)Dismiss();
+    }
+    void RevealCommit((Revision[] Items,int Offset,int Index) target,CancellationToken ct,
+        string? branch=null,bool remote=false)
+    {
+        ct.ThrowIfCancellationRequested();
+        var tip=target.Items[target.Index];
+        if(InPreferences)Dismiss();
+        if(!ReferenceEquals(data!.History,target.Items))hasOlder=target.Items.Length==Repository.HistoryPageSize;
+        data=data with{History=target.Items};
+        historyOffset=target.Offset;restoreHistoryY=null;
+        historyFilter="";
+        page="history";
+        ClearInspector();
+        locatedBranch=branch;locatedRemote=remote;
+        selected=target.Index;
+        centerCommit=tip.Id;
+        ReadSingle(tip.Id);
+    }
+    async Task Inspect(int i)
+    {
+        var id=data!.History[i].Id;
+        var d=await ReadDetail(repo!,id,lifetime.Token);
+        i=Array.FindIndex(data.History,r=>r.Id==id);
+        if(i<0)return;
+        ClearInspector();
+        selected=i;details=d;locatedBranch=null;
+        _=WarmNeighbors(id);
+    }
+    async Task Execute(string op,string value="")
+    {
+        try{await repo!.Execute(op,value,lifetime.Token);}
+        finally{await Refresh();if(data!.Changes.Any(x=>x.Conflict))page="work";}
+    }
+    void ConfirmGit(string name,string hint,string op,string value="")=>
+        Show(name,()=>Box("form",T(repo!.Name+"   /   "+data!.Branch,"strong"),T(hint,"wrap")),name,()=>Execute(op,value));
+    void GitInput(string name,string op,string label)
+    {
+        string arg="";
+        Show(name,()=>Field(label,Txt(label,arg,s=>arg=s,"gitArg")),name,()=>Execute(op,arg));
+    }
+    void SelectMergeBranch()
+    {
+        var choices=data!.OrderedBranches.Where(b=>b!=data.Branch).ToArray();
+        Show("合并到 "+data.Branch,()=>choices.Length==0?T("当前没有可选的本地分支。"):
+            ListBox("picker branchPicker",choices.Select(b=>Btn(b,()=>PreviewMerge(b),Graphic("branch"),"flat"))));
+    }
+    Node HeadIndicator()
+    {
+        var s=data!;
+        string name=s.Branch=="HEAD"&&s.Head!=null?"分离 HEAD · "+s.Head[..8]:s.Branch;
+        void Locate()
+        {
+            if(s.Head==null)return;
+            focusDiff=false;
+            if(s.Branch=="HEAD")Run("定位当前提交",()=>GoToCommit(s.Head));
+            else NavigateBranch(s.Branch);
+        }
+        var row=Hit("branchBtn"+(s.Head==null?" unborn":" headLocation"),Locate,
+            s.Branch=="HEAD"?Icon(DetachIcon,17,"accent"):Logo("branch",17),
+            CurrentBranchName(name,s.Head==null?name:name+" · 定位到当前提交"),
+            s.Ahead>0?T("↑"+s.Ahead,"accent"):null,s.Behind>0?T("↓"+s.Behind,"muted"):null);
+        row.AriaLabel=s.Head==null?name:"定位到当前提交 "+name;
+        if(s.Head==null)row.TabIndex=-1;
+        else if(s.LocalRefs.ContainsKey(s.Branch))AttachBranchMenu(row,new(s.Branch));
+        return row;
+    }
+    Node Bar()=>Box("bar",
+        HeadIndicator(),
+        Btn("抓取",()=>Run("正在抓取",()=>WithRefresh(()=>repo!.FetchRemote(null,lifetime.Token,prefs.Sync.Prune))),L.Cloud,"flat"),
+        Hint("默认拉取方式 · "+PullLabel(prefs.PullFor(repo?.Root)),Btn("拉取",()=>PullDialog(),L.Download,"flat pullAction")),
+        Btn("推送",PushCurrent,L.Upload,"flat"),
+        Box("vline"),Btn("分支",()=>GitInput("新建并切换","branch","新分支名"),Graphic("branch"),"flat"),
+        Btn("合并",SelectMergeBranch,L.Share2,"flat"),
+        Btn("储藏",()=>StashDialog(),L.Archive,"flat stashAction"),Gap(),
+        Search("搜索提交",historyFilter,s=>Update(()=>{
+            if(InPreferences)Dismiss();
+            if(selectedCommits.Count>0)ClearInspector();
+            historyFilter=s;page="history";
+        }),"history"),
+        InPreferences?null:Tool(L.User,"提交身份 · 设置全局和当前仓库的用户名、邮箱",()=>PreferencesPage(1),"openIdentity"));
+    Node RepositoryView()
+    {
+        return Box("body",page=="work"&&focusDiff?null:RepositorySidebar(),page switch{"work"=>Work(),"stash"=>Stashes(),_=>HistoryView()});
+    }
+
+    Node HistoryView()
+    {
+        var revisions=data!.History;
+        PrepareGraph(revisions);
+        bool filtered=!string.IsNullOrWhiteSpace(historyFilter);
+        var visible=VisibleHistory(revisions);
+        Node Row(int i)
+        {
+            var r=revisions[i];
+            bool active=commitMenu!=null?commitMenu.Id==r.Id:selectedCommits.Count>0?selectedCommits.Contains(r.Id):selected==i;
+            var row=Hit("rev commitRow"+(active?" activeRev":""),()=>PickCommit(r.Id,KeyModifiers.None,i),
+                filtered?null:DrawGraph(i,active),
+                Subject(r,active,LineHue(graph[i].Color),filtered?0:16+(graph[i].LaneCount-1)*pitch),
+                Box("line author",prefs.Avatars?Avatar(r,22):null,T(r.Author,"grow")),
+                T(Since(r.When.LocalDateTime),"date"),T(r.Short,"hash"));
+            row.OnClick=e=>{
+                e.StopPropagation();
+                if(e.Button is not (PointerButtons.Right or PointerButtons.Middle))PickCommit(r.Id,e.Modifiers,i);
+            };
+            row.Key=r.Id;AttachHistoryMenu(row,r);return row;
+        }
+        var list=Box("grow scroll historyRows");
+        BindHistoryScroll(list,revisions,visible,Row,filtered);
+        return Box("column grow",
+            Box("rev listHead",T(filtered?"提交说明":"提交图与说明","grow"),T("作者","author"),Box("line date",T("提交时间"),Icon(L.ArrowDown,13)),T("哈希","hash")),
+            visible.Count==0?Box("empty",Icon(L.Clock,25),T(revisions.Length==0?"还没有提交":"没有匹配的提交"),Btn("查看工作区",()=>Run("读取工作区",async()=>{page="work";await PreviewChange();}))):
+            list,
+            selectedCommits.Count>=2?SelectionInspector():
+            selected<0||visible.BinarySearch(selected)<0?null:
+            details!=null?Inspector(revisions[selected],details):PendingInspector(revisions[selected]));
+    }
+}

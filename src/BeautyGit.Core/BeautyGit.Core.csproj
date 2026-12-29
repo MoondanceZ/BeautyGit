@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="../../提交模板/*.txt" LogicalName="Prompts.%(Filename)" />
+  </ItemGroup>
+</Project>

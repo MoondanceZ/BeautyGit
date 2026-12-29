@@ -1,0 +1,312 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage : Component
+{
+    internal static string SettingsPath => Environment.GetEnvironmentVariable("BEAUTYGIT_SETTINGS")??Preferences.DataPath;
+    readonly Preferences prefs;
+    readonly Projects projects;
+    readonly List<string> tabs=[];
+    readonly Dictionary<string,RepoSummary> summaries=new(Projects.Paths);
+    readonly CancellationTokenSource lifetime=new();
+    CancellationTokenSource? folderScan;
+    readonly SemaphoreSlim scanners=new(3);
+    readonly Dictionary<string,int> versions=new(Projects.Paths);
+    readonly List<string> commands=[];
+    string? error;
+    string notice="", busy="", title="", accept="";
+    bool showProgress;
+    Func<Node>? dialog;
+    Func<Node>? dialogFooter;
+    Action? onDismiss;
+    enum Dropdown { None, Template, Remote, Destination, LocalBranch }
+    Dropdown dropdown;
+    Func<Task>? confirm;
+    Func<bool>? canConfirm;
+    Repository? repo;
+    Snapshot? data;
+    ProjectGroup? selectedGroup;
+    bool home=true,ungroupedOnly,failedSettings;
+    string query="",filter="",page="history";
+    int homeTab;
+    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css");
+    protected override string? GlobalStyleSheet=>Sheet;
+
+    public MainPage()
+    {
+        try{prefs=Preferences.Load(SettingsPath);}
+        catch(Exception ex){prefs=new();failedSettings=true;error="设置读取失败，已暂停写入。"+ex.Message;}
+        try{GitInstallation.Use(prefs.GitPath);}
+        catch(ArgumentException){error="指定的 Git 不可用，暂用系统 PATH。请在偏好设置中检查 Git 路径。";}
+        projects=new(prefs);
+    }
+    protected override void OnMount()
+    {
+        HostWindow!.Host!.EnableSynchronizationContext();
+        Root!.LayoutCompleted+=LayoutTabs;
+        if(Program.StartPath!=null||prefs.Session?.Paths is {Length:>0})
+        {
+            restoringTabs=true;
+            Run("正在打开仓库",RestoreTabs);
+        }
+        string? startup=Program.StartPath??prefs.Session?.Active;
+        foreach(var path in prefs.Recent.ToArray())
+            if(!Projects.Paths.Equals(path,startup))_=Scan(path);
+#if DEBUG
+        _=Preview();
+#endif
+    }
+    protected override void OnUnmount()
+    {
+        Root!.LayoutCompleted-=LayoutTabs;
+        FlushDrafts();
+        SaveNavigation();
+        StopWorkspaceWatch();
+        lifetime.Cancel();
+        foreach(var item in snapshots)item.Watch.Dispose();
+        snapshots.Clear();
+    }
+
+    Task Scan(string path)=>Scan(path,null);
+    async Task Scan(string path,Repository? known)
+    {
+        var id=versions.GetValueOrDefault(path)+1;
+        versions[path]=id;
+        var token=lifetime.Token;
+        try
+        {
+            await scanners.WaitAsync(token);
+            RepoSummary summary;
+            try
+            {
+                if(versions[path]!=id)return;
+                if(known!=null)
+                {
+                    var technology=await Task.Run(()=>TechnologyDetector.Scan(known,token),token);
+                    if(!summaries.TryGetValue(path,out var prior))return;
+                    summary=prior with{Technology=technology};
+                }
+                else summary=await Task.Run(()=>RepoSummary.Read(path,token),token);
+            }
+            catch(Exception ex) when(!token.IsCancellationRequested){summary=new("—",0,Technology.Empty,ex.Message);}
+            finally{scanners.Release();}
+            if(token.IsCancellationRequested||versions[path]!=id)return;
+            if(IsActiveTab(path)&&data!=null)summary=summary with{Branch=data.Branch,Changes=data.Changes.Length,Error=null};
+            summaries[path]=summary;
+            Invalidate();
+        }
+        catch(OperationCanceledException) when(token.IsCancellationRequested){}
+    }
+    void Save()
+    {
+        if(failedSettings||lifetime.IsCancellationRequested)return;
+        prefs.Session=CurrentSession();
+        try{prefs.Save(SettingsPath);}
+        catch(Exception e){error="无法保存设置。"+e.Message;}
+    }
+    void Update(Action edit,bool save=false)
+    {
+        edit();if(save)Save();Invalidate();
+    }
+    async void Run(string message,Func<Task> action)
+    {
+        if(busy!="")return;
+        if(remoteFetch!=null)_=remoteFetch.CancelAsync();
+        if(branchLookup!=null)_=branchLookup.CancelAsync();
+        using var finished=new CancellationTokenSource();
+        _=DelayedProgress(finished.Token);
+        busy=message;notice="";error=null;Invalidate();
+        try{await action();}
+        catch(OperationCanceledException){notice="已取消";}
+        catch(Exception e){error=e.Message;}
+        finally{finished.Cancel();busy="";showProgress=false;if(IsMounted)Invalidate();}
+    }
+    async Task DelayedProgress(CancellationToken ct)
+    {
+        try{await Task.Delay(450,ct);}
+        catch(OperationCanceledException){return;}
+        if(IsMounted&&!ct.IsCancellationRequested)Update(()=>showProgress=true);
+    }
+    void ToggleDropdown(Dropdown kind)=>Update(()=>dropdown=dropdown==kind?Dropdown.None:kind);
+    void CloseOutsideDropdown(PointerEvent e)
+    {
+        if(dropdown==Dropdown.None)return;
+        for(var node=e.Target;node!=null;node=node.Parent)
+            if(node.HasClass("dropdown"))return;
+        Update(()=>dropdown=Dropdown.None);
+    }
+    void Show(string heading,Func<Node> view,string caption="",Func<Task>? apply=null,Func<bool>? enabled=null,
+        Func<Node>? footer=null,Action? returnTo=null)
+    {
+        dropdown=Dropdown.None;
+        title=heading;dialog=view;dialogFooter=footer;onDismiss=returnTo;
+        accept=caption;confirm=apply;canConfirm=enabled;error=null;Invalidate();
+    }
+    void Dismiss()
+    {
+        var previous=onDismiss;
+        dropdown=Dropdown.None;
+        dialog=null;dialogFooter=null;onDismiss=null;confirm=null;canConfirm=null;error=null;
+        if(previous!=null)previous();
+        else Invalidate();
+    }
+    void Apply()
+    {
+        if(confirm is not {} ok||canConfirm?.Invoke()==false)return;
+        Run("处理中",async()=>{await ok();if(confirm==ok)Dismiss();});
+    }
+    void Home(ProjectGroup? group=null,bool other=false)
+    {
+        if(InPreferences)Dismiss();
+        RememberTab();
+        StopWorkspaceWatch();
+        home=true;selectedGroup=group;ungroupedOnly=other;query="";homeTab=0;
+        notice="";error=null;FlushDrafts();SaveNavigation();Invalidate();
+    }
+    async Task Open(string path,string? restorePage=null)
+    {
+        var tab=await LoadTab(path,restorePage!=null||prefs.Recent.Contains(path,Projects.Paths));
+        RememberTab();
+        var next=tab.Source;
+        next.IgnoreCrAtEol=prefs.IgnoreCrAtEol;
+        var fresh=tab.State;
+        ClearAmend();
+        if(!Projects.Paths.Equals(repo?.Root,next.Root))
+        {
+            FlushDrafts();
+            RestoreDraft(next.Root);
+            merge=null;
+        }
+        repo=next;data=fresh;home=false;
+        filter="";dialog=null;dropdown=Dropdown.None;
+        if(!tabs.Contains(next.Root,Projects.Paths))tabs.Add(next.Root);
+        if(restorePage==null||!prefs.Recent.Contains(next.Root,Projects.Paths))projects.Register(next.Root);
+        if(restorePage==null&&projects.For(next.Root) is {} group)group.Folded=false;
+        ActivateSnapshot(tab);
+        revealTab=next.Root;
+        await RestoreTab(tab,restorePage);
+        Save();UpdateSummary(next,fresh);
+    }
+    async Task Refresh()
+    {
+        if(home){await Task.WhenAll(prefs.Recent.ToArray().Select(Scan));return;}
+        var source=repo!;
+        var active=snapshots.Find(t=>t.Source==source);
+        long version=active?.Watch.Version??0,metadata=active?.Watch.MetadataVersion??0;
+        data=await Task.Run(()=>source.Load(lifetime.Token),lifetime.Token);
+        if(active!=null&&snapshots.Count>0&&snapshots[0]==active)
+            snapshots[0]=new(source,active.Watch,data,version,metadata);
+        statusUnavailable=false;
+        if(amend&&(data.Head!=amendHead||data.Merging||data.Rebase!=null))ClearAmend();
+        ResetHistory();
+        ResetStorage(true);
+        if(page=="work"&&merge==null)await PreviewChange();
+        else {picked=null;patch="";}
+        UpdateSummary(source,data,true);
+        if(page=="history"&&data.History.Length>0)await Inspect(0);
+    }
+    async Task Pick()
+    {
+        var folder=await Platform.Files.OpenFolderAsync(new FilePickerOptions{Title="打开 Git 仓库"});
+        if(folder?.Path is {Length:>0} path)await Open(path);
+    }
+    void AddProjectFolder()=>Run("选择项目文件夹",async()=>{
+        var folder=await Platform.Files.OpenFolderAsync(new FilePickerOptions{Title="选择包含 Git 仓库的项目主文件夹"});
+        if(folder?.Path is {Length:>0} path)await ImportFolder(path);
+    });
+    void Rescan(string path)=>Run("正在查找 Git 仓库",()=>ImportFolder(path));
+    Node Header()
+    {
+        var drag=new Div{Class="drag",OnPointerDown=_=>HostWindow!.BeginDragMove(),OnDoubleClick=_=>HostWindow!.ToggleMaximize()};
+        return Box("top", Hit("word",()=>Home(),Logo("brand",30),T("BeautyGit","brand")),
+            Box("vline"),Tool(L.House,"仓库中心",()=>Home(),home?"on":""),
+            TabStrip(),Tool(L.Plus,"打开仓库",()=>Run("选择仓库",Pick)),drag,
+            Tool(L.RefreshCw,"刷新",()=>Run("刷新中",Refresh)),
+            Tool(L.PanelRight,RailVisible?"收起项目栏":"显示项目栏",ToggleRail),
+            Tool(L.Settings,"偏好设置",Settings),Box("vline"),
+            Hit("windowBtn",()=>HostWindow!.WindowState=WindowState.Minimized,Icon(L.Minus,15)),
+            Hit("windowBtn",()=>HostWindow!.ToggleMaximize(),Icon(L.Square,12)),
+            Hit("windowBtn quit",()=>HostWindow!.Close(),Icon(L.X,16)));
+    }
+    Node Footer()=>Box("foot",Icon(home?L.Folder:Graphic("branch"),14),T(home?$"{prefs.Projects.Count} 个项目    ·    {prefs.Recent.Count} 个仓库":data!.Branch,"tiny"),
+        !home&&data?.Upstream is {} upstream?Box("line",Box("vline"),Icon(L.Cloud,14),Hint(upstream,T(upstream,"tiny statusRef"))):null,
+        T(showProgress?busy:notice,"tiny accent"),
+        folderScan!=null?Btn("取消扫描",()=>folderScan?.Cancel(),L.X,"flat cancelScan"):null,Gap(),
+        !home?Hit("line",()=>{lock(commands){var lines=string.Join("\n",commands);Show("Git 命令日志",()=>Document(lines));}},Icon(L.Terminal,14),T("命令日志","tiny")):null,
+        Icon(L.CircleCheck,14,"accent"),T("BeautyGit","tiny"));
+    bool InPreferences=>dialog!=null&&title==PreferencesTitle;
+    string AccentColor=>System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent,@"^#[0-9A-Fa-f]{6}$")?prefs.Accent:"#00A18B";
+    Node Overlay()
+    {
+        if(title=="比较分支")return Box("veil",dialog!());
+        bool destructive=accept.StartsWith("删除")||accept.StartsWith("强制删除")||accept is "安全强推" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存";
+        var primary=confirm==null?null:busy!=""||canConfirm?.Invoke()==false?
+            Box("btn inactive blockedAction",T(accept)):
+            Btn(accept,Apply,null,destructive?"destructive applyDialog":"primary applyDialog");
+        string css=title switch{
+            "管理项目" or "新建项目"=>"modal projectDialog",
+            "文件历史" or "逐行追溯 (HEAD)"=>"modal fileLogDialog",
+            CatalogTitle=>"modal catalogDialog","交互式变基"=>"modal replayDialog",
+            "合并分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库"=>"modal opDialog",
+            _=>"modal"};
+        return Box("veil",Box(css,
+            Box("line",T(title,"headline grow wrap"),Tool(L.X,"关闭",Dismiss,"modalClose")),Box("modalBody",dialog!()),
+            error!=null?Box("column scroll dialogError",T(error,"error wrap small")):null,
+            Box("line",dialogFooter?.Invoke(),Gap(),Btn(confirm==null?"关闭":"取消",Dismiss),primary)));
+    }
+    protected override Node Build()
+    {
+        var main=Box("frame",Header(),!home&&merge==null?data!.Rebase is {} rebase?RebaseBar(rebase):Bar():null,
+            InPreferences?Box("body",!home&&merge==null?RepositorySidebar():null,Box("prefsSurface grow",dialog!())):
+                restoringTabs&&home?Box("body"):Box("body",home?HomeView():merge!=null?MergeView():RepositoryView(),RailVisible?Rail():null),
+            error!=null&&dialog==null?Box("alert",T(Shorten(error,400),"error grow wrap"),Tool(L.X,"关闭",()=>Update(()=>error=null))):null,
+            Footer(),dialog!=null&&!InPreferences?Overlay():null,MenuVisible?ContextPopup():null);
+        if(HostWindow?.IsMaximized!=true)
+        {
+            foreach(var edge in Enum.GetValues<WindowResizeEdge>())
+                main.Children.Add(new Div{Class="resize "+edge,OnPointerDown=_=>HostWindow!.BeginDragResize(edge)});
+        }
+        main.Style="--accent: "+AccentColor+";";
+        BindFolderDrop(main);
+        // Inline branch lists change the dialog's layout. Close those on click
+        // so the pressed control stays under the pointer until release.
+        main.OnPointerDownCapture=e=>{
+            if(dropdown==Dropdown.Template)CloseOutsideDropdown(e);
+        };
+        main.OnClickCapture=e=>{
+            branchLookup?.Cancel();
+            CloseOutsideDropdown(e);
+            if(busy=="")return;
+            for(var node=e.Target;node!=null;node=node.Parent)
+                if(node.Classes.Contains("windowBtn")||node.Classes.Contains("cancelScan")||node.Classes.Contains("cancelAi"))return;
+            e.PreventDefault();e.StopPropagation();
+        };
+        main.OnKeyDownCapture=e=>{
+            if(tabPress!=null)
+            {
+                if(e.Key=="Escape"){suppressTabClick=true;EndTabPress();}
+                e.PreventDefault();e.StopPropagation();return;
+            }
+            if(MenuVisible){BranchMenuKey(e);return;}
+            if(dropdown!=Dropdown.None&&e.Key=="Escape"&&!e.IsComposing)
+            {
+                e.PreventDefault();e.StopPropagation();
+                Update(()=>dropdown=Dropdown.None);
+                return;
+            }
+            if(busy!="")
+            {
+                if(e.Key=="Escape"){folderScan?.Cancel();aiRequest?.Cancel();}
+                e.PreventDefault();e.StopPropagation();
+            }
+            else if(dialog==null&&!home&&repo!=null&&TabShortcut(e,repo.Root))return;
+            else branchLookup?.Cancel();
+        };
+        main.OnKeyDown=e=>{
+            if(e.Key=="Escape"&&dialog!=null)Dismiss();
+            else if(e.Key=="Escape"&&focusDiff)Update(()=>focusDiff=false);
+            else if(e.Key=="Escape"&&!home&&page=="history"&&selectedCommits.Count>=2)EndSelection();
+            else if(e.Key=="F5"&&dialog==null)Run("刷新中",Refresh);
+        };
+        return main;
+    }
+}

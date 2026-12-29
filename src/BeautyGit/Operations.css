@@ -1,0 +1,128 @@
+.modal.opDialog {width:556px}
+.commitCard {padding:11px 13px;border:1px solid var(--line);border-radius:8px;background-color:#fafbfc;gap:6px}
+.pendingBanner {padding:11px 12px;border:1px solid var(--line);border-radius:8px;gap:7px;margin:10px}
+.pendingBanner .btn {height:30px;padding:0 9px}
+.parentOption {min-height:33px;padding:5px 9px;border-radius:6px;cursor:pointer}
+.parentOption:hover {background-color:var(--hover)}
+.parentOption.parentActive {background-color:var(--tint);color:var(--green)}
+.commitPopup .menuNote,.flyout .menuNote {max-width:112px}
+.branchMenuLayer .flyout {z-index:57}
+.modal.replayDialog {width:850px}
+.dialogError {max-height:95px}
+.btn.destructive {background-color:#c63847;color:white}
+.btn.destructive:hover {background-color:#aa2133}
+.btn.blockedAction,.btn.blockedAction:hover {background-color:#edf0f2;color:#87909c;cursor:default}
+.opForm {gap:14px}
+.roleLabel {width:56px}
+.opOption {cursor:pointer;gap:9px;min-height:29px}
+.opOption:hover text,.opMethod.modeOn text {color:var(--green)}
+.opOption.risky:hover text {color:#c23d42}
+.opMethods {padding:3px;background-color:var(--hover);border:1px solid var(--line);border-radius:8px;gap:2px}
+.opMethod {height:31px;border-radius:6px;justify-content:center;color:var(--mute);cursor:pointer}
+.opMethod:hover {color:var(--green)}
+.pullMethods .opMethod text,.syncGroup .opMethod text {width:100%;text-align:center}
+.opFields {gap:6px}
+.remoteLabel,.remoteChoice {width:158px}
+.remoteChoice,.destinationInput {min-height:35px;border:1px solid #d8dce2;border-radius:7px}
+.remoteChoice {cursor:pointer;padding:4px 9px}
+.destinationInput {gap:1px;padding-right:3px}
+.destinationInput .edit {height:32px;border:none;padding-right:2px}
+.remoteChoice:hover,.destinationInput:hover,.destinationInput:focus-within {border-color:var(--accent)}
+.opPicker {border:1px solid var(--line);padding:5px;gap:5px;border-radius:7px}
+.opPicker .choice {min-height:32px;height:auto}
+.opPicker .find {width:100%}
+.opPicker .picker {max-height:150px}
+.targetInfo {padding:0 1px;color:var(--green)}
+.opChecks {padding-top:8px;border-top:1px solid var(--line);gap:2px}
+.conflictForecast {background-color:#fff4f4;padding:8px 12px;border-radius:7px}
+.conflictPaths {max-height:88px}
+.remoteCards {gap:10px}
+.remoteCard {border-radius:8px;border:1px solid var(--line);padding:9px 13px;gap:4px}
+.remoteCard .tool {width:25px;height:25px}
+.addressLine {padding:0 13px 12px}
+.replayEntry {border-bottom:1px solid var(--line)}
+.replayEntry .replayRow {border-bottom:none;gap:4px}
+.replayMode .tiny {line-height:21px}
+.disabledMode {opacity:.38;cursor:default}
+.rewordBox {padding:2px 11px 12px 66px}
+.rewordBox .multi {height:85px}
+.compareSheet {width:94%;height:90%;border-radius:12px;overflow:hidden;background-color:white;box-shadow:0 8px 38px #1b294732}
+.compareTitle {height:57px;gap:10px;padding:0 16px 0 20px}
+.compareTitle .vline {margin:0 3px}
+.compareDirection {padding:9px 17px;gap:14px;background-color:#fafbfc;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.compareRef {min-height:35px;gap:10px;padding:6px 11px;background-color:white;border:1px solid #e1e6ea;border-radius:7px}
+.swapRefs {color:var(--green)}
+.compareFilesPane {width:27%;min-width:270px;border-right:1px solid var(--line);padding:9px 10px 12px;gap:8px}
+.compareFilesPane .deltaSummary {height:28px}
+.compareFilesPane .find {width:100%;height:32px;background-color:var(--hover);border-color:var(--hover)}
+.comparedFiles {gap:2px}
+.comparedFile {gap:7px;border-radius:6px;min-height:37px;padding:6px 7px;cursor:pointer}
+.comparedFile:hover {background-color:var(--hover)}
+.comparedFile.chosen {background-color:var(--tint)}
+.frame .comparedFile .wrap {line-height:18px}
+.compareSheet .compareHead {height:45px}
+@media (max-width:1250px){
+    .compareSheet {width:97%;height:94%}
+    .compareFilesPane {width:28%}
+    .comparedFile {gap:5px;padding:5px}
+}
+
+/* Inline comparison and stored changes */
+.pairHeader,.manyCommits {color:var(--ink);padding:0 13px;gap:7px}
+.manyCommits {border-top:1px solid var(--line)}
+.pairHeader .strong {color:var(--green);margin-right:5px}
+.pairRef {gap:6px;border-radius:5px;padding:2px 8px;color:#424e65;background-color:var(--hover)}
+.pairRef .mono,.storageActions .mono {font-size:13px}
+.pairHeader .btn {height:30px}
+.flipPair {color:var(--green)}
+.previewFiles,.stashList,.stashChoices {overflow-y:auto}
+.previewFile {padding:6px 7px;gap:7px;border-radius:6px;cursor:pointer}
+.previewFile:hover,.stashChoice:hover,.stashRow:hover {background-color:var(--hover)}
+.previewFile.chosen,.changeItem.chosen {color:var(--green);background-color:var(--tint)}
+.previewFile .wrap,.stashChoice .wrap {line-height:19px}
+.deltaNumbers {gap:4px}
+.storedFiles {width:29%;padding:10px 12px}
+.storedFiles .deltaSummary {height:34px}
+.stashChoice {padding:6px 9px;border-radius:5px;cursor:pointer}
+.stashChoices {max-height:180px;padding:4px;border:1px solid var(--line);border-radius:7px}
+.stashCheckAll {color:var(--green);height:27px}
+.stashHead {height:56px;gap:11px;border-bottom:1px solid var(--line);padding:0 18px}
+.stashHead .find {width:235px;height:32px}
+.stashHead .btn,.storageActions .btn {height:32px}
+.storageTop {max-height:31%;padding:7px 0 6px}
+.stashRow {padding:8px 20px 8px 16px;border-left:3px solid transparent;gap:10px;cursor:pointer}
+.stashRow.activeStash {border-left-color:var(--accent);background-color:color-mix(in srgb,var(--accent) 8%,white)}
+.stashRef {width:87px;color:var(--mute)}
+.activeStash .stashRef {color:var(--green)}
+.stashSource {width:23%;gap:7px;color:var(--mute)}
+.storageActions {gap:7px;height:53px;padding:0 17px;border-bottom:1px solid var(--line);border-top:1px solid var(--line)}
+.storageActions .opMethods {width:162px;height:33px;padding:2px;margin-left:8px}
+.storageActions .opMethod {height:27px}
+.dropStored:hover {color:#be3842;background-color:#fff0f2}
+@media (max-width:1250px) {
+    .pairHeader,.storageActions {gap:4px;padding:0 8px}
+    .pairHeader .pairRef {padding:2px 4px}
+    .storageActions .vline {margin:0 3px}
+    .storageActions .btn {padding:0 8px}
+    .storageActions .labeledTool,.pairHeader .labeledTool {padding:0 4px}
+    .storageActions .btn svg,.pairHeader .labeledTool svg {display:none}
+    .storedFiles {padding:6px;width:32%}
+    .storedFiles .deltaNumbers {display:none}
+}
+
+/* Working copy context actions */
+.workNames,.assumedList {max-height:175px;gap:4px;background-color:#fafbfc;border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+.workName {min-height:24px}
+.workName .btn {height:28px}
+.assumedList {max-height:300px}
+.fileLogDialog {width:875px}
+.fileLogContext {padding:0 4px 11px;gap:9px;border-bottom:1px solid var(--line)}
+.fileLogList {max-height:44vh}
+.logChoice {cursor:pointer;border-bottom:1px solid #f2f4f6}
+.logChoice:hover {background-color:var(--tint)}
+.historyChoice {min-height:38px;padding:7px 6px;gap:12px}
+.blameFilter {padding:9px 2px}
+.blameFilter .find {width:270px;height:32px}
+.blameChoice {padding:3px 5px;min-height:29px}
+.blameNumber {width:45px;text-align:right;margin-right:9px}
+.fileLogAuthor {width:95px}

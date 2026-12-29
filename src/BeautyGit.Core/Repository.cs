@@ -1,0 +1,322 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace BeautyGit.Core;
+
+public sealed partial class Repository
+{
+    public string Root { get; }
+    public string Name => Path.GetFileName(Root);
+    public Action<string>? Record { get; set; }
+    public bool IgnoreCrAtEol {get;set;}
+    // Only display commands use this option. Exports, staging and generated commit input require exact bytes.
+    string[] PreviewFlags=>IgnoreCrAtEol?["--ignore-cr-at-eol"]:[];
+    readonly string gitDirectory;
+    private Repository(string root,string? metadata=null)
+    {
+        Root=root;
+        gitDirectory=metadata??Path.Combine(root,".git");
+    }
+
+    public static async Task<Repository> Open(string path,CancellationToken ct=default)
+    {
+        var dir = Path.GetFullPath(path.Trim().Trim('"'));
+        if (!Directory.Exists(dir)) throw new DirectoryNotFoundException($"目录不存在：{dir}");
+        var paths=Lines((await new Repository(dir).Run(["rev-parse","--show-toplevel","--absolute-git-dir"],ct:ct)).Require());
+        return new Repository(Path.GetFullPath(paths[0]),Path.GetFullPath(paths[1]));
+    }
+
+    public static async Task<Repository> Init(string path)
+    {
+        var dir = Directory.CreateDirectory(Path.GetFullPath(path)).FullName;
+        if (Directory.Exists(Path.Combine(dir, ".git")) || File.Exists(Path.Combine(dir,".git")))
+            throw new InvalidOperationException("目录中已有仓库，请直接打开。");
+        await new Repository(dir).Git("init","--initial-branch=main");
+        return await Open(dir);
+    }
+
+    public static async Task<Repository> Clone(string url, string destination, CancellationToken ct)
+    {
+        var dir = Path.GetFullPath(destination);
+        if (string.IsNullOrWhiteSpace(url)) throw new ArgumentException("请输入仓库地址。");
+        (await Runner.Run(Environment.CurrentDirectory, GitInstallation.Executable, ["clone","--",url.Trim(),dir],ct:ct,timeoutSeconds:900)).Require();
+        return await Open(dir);
+    }
+
+    internal async Task<CommandResult> Run(string[] args, string? stdin = null, CancellationToken ct = default,string? todo=null,string? indexFile=null,bool literalPaths=true,bool log=true,bool background=false)
+    {
+        string[] paths=literalPaths?["--literal-pathspecs"]:[];
+        var r = await Runner.Run(Root, GitInstallation.Executable, ["--no-pager",..paths,"-c","core.quotepath=false","-c","color.ui=false",..args],stdin,ct,300,
+            keepCommitMessage:args is ["rebase","--continue"] or ["rebase","--skip"]||todo!=null,rebaseTodoFile:todo,indexFile:indexFile,
+            invariantOutput:args is ["push","--porcelain",..],background:background,
+            localOnly:background&&args[0]=="show");
+        if(log)Record?.Invoke($"{DateTime.Now:HH:mm:ss}   {r.Code,3}   git {args[0]} {string.Join(' ',args.Skip(1).Where(x=>x.StartsWith('-')))}");
+        return r;
+    }
+    internal async Task<string> Git(params string[] args) => (await Run(args)).Require();
+    private async Task<string?> Optional(params string[] args)
+    {
+        var result = await Run(args);
+        return result.Code == 0 ? result.Output.TrimEnd('\r','\n') : null;
+    }
+    private static string[] Lines(string s) => s.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries);
+
+    public WorkspaceWatch WatchWorkspace()=>new(Root,gitDirectory);
+
+    public async Task<Change[]> ReadChanges(CancellationToken ct=default,bool log=true)=>
+        ParseStatus((await Run(["status","--porcelain=v1","-z","--untracked-files=all"],ct:ct,log:log)).Require());
+
+    public Task<Snapshot> Load()=>Load(CancellationToken.None);
+
+    public async Task<Snapshot> Load(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var status = ReadBranchStatus(ct);
+        var remote = Run(["remote"],ct:ct);
+        var refs = Run(["for-each-ref","--format=%(refname)%09%(symref)%09%(objectname)%09%(upstream)%09%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream:trackshort)%09%(worktreepath)","refs/heads","refs/tags","refs/remotes"],ct:ct);
+        var stashes = ReadStashes(ct);
+        var config = ReadConfiguration(ct);
+        var history = History(ct:ct);
+        await Task.WhenAll((Task)status,remote,refs,stashes,config,history);
+        var (localConfig,inherited,effective,tools)=await config;
+        var locals=new Dictionary<string,LocalRef>(StringComparer.Ordinal);
+        string[] remotes=Lines((await remote).Require());
+        var remoteRefs=new List<(string Name,string Tip)>();
+        List<string> tags=[];
+        foreach(var line in Lines((await refs).Require()))
+        {
+            var fields=line.Split('\t',8);
+            if(fields[0].StartsWith("refs/tags/"))tags.Add(fields[0][10..]);
+            else if(fields[0].StartsWith("refs/remotes/"))
+            {
+                if(fields[1].Length==0)remoteRefs.Add((fields[0][13..],fields[2]));
+            }
+            else locals.Add(fields[0][11..],new(fields[3],fields[4],fields[5],fields[6]=="<",fields[7],fields[2]));
+        }
+        tags.Reverse();
+        var state=await status;
+        var rebase=ReadRebase();
+        string current=state.Branch??rebase?.Branch??"HEAD";
+        return new Snapshot(current,state.Head,state.Upstream,state.Ahead,state.Behind,
+            state.Changes,[..locals.Keys],remotes,[..tags],await stashes,await history,
+            File.Exists(Path.Combine(gitDirectory,"MERGE_HEAD")),effective.UserName??"",effective.Email??"",rebase){
+                LocalConfig=localConfig,InheritedConfig=inherited,EffectiveConfig=effective,
+                Tools=tools,LocalRefs=locals,RemoteTrees=RemoteTree.Build(remotes,remoteRefs),Pending=ReadPendingCommit()};
+    }
+
+    public static Change[] ParseStatus(string raw)
+    {
+        var z=raw.Split('\0');
+        List<Change> result=[];
+        for (int i=0;i<z.Length;i++)
+        {
+            var row=z[i]; if(row.Length<4) continue;
+            var orig = row[0] is 'R' or 'C' || row[1] is 'R' or 'C' ? z[++i] : null;
+            result.Add(new Change(row[3..],row[0],row[1],orig));
+        }
+        return result.ToArray();
+    }
+
+    public const int HistoryPageSize=75;
+    public async Task<Revision[]> History(int skip=0, string? path=null, string? query=null,int count=HistoryPageSize,CancellationToken ct=default)
+    {
+        List<string> args=["log","--exclude=refs/stash","--all","--date-order","--decorate=full","--decorate-refs-exclude=refs/remotes/*/HEAD",
+            "-z","-n",count.ToString(),$"--skip={skip}","--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%D%x00%s"];
+        if (!string.IsNullOrEmpty(query)) args.AddRange(["--fixed-strings","-i","--grep="+query]);
+        if (path!=null) args.AddRange(["--follow","--",path]);
+        var fields=(await Run([..args],ct:ct)).Require().Split('\0');
+        List<Revision> log=[];
+        for(int i=0;i+6<fields.Length;i+=7)
+        {
+            log.Add(new(fields[i],fields[i+1].Split(' ',StringSplitOptions.RemoveEmptyEntries),
+                fields[i+2],fields[i+3],DateTimeOffset.FromUnixTimeSeconds(long.Parse(fields[i+4],CultureInfo.InvariantCulture)).ToLocalTime(),fields[i+5],fields[i+6]));
+        }
+        return log.ToArray();
+    }
+    public async Task<Revision[]> AdjacentHistory(int offset,Revision[] loaded,bool newer,CancellationToken ct=default)
+    {
+        if(loaded.Length==0||newer&&offset==0)return [];
+        int count=newer?Math.Min(HistoryPageSize,offset):HistoryPageSize;
+        // Verify the shared row before joining two pages. The refs may have moved outside the app.
+        int skip=newer?offset-count:offset+loaded.Length-1;
+        var page=await History(skip,count:count+1,ct:ct);
+        if(newer?page.Length!=count+1||page[^1].Id!=loaded[0].Id:page.Length==0||page[0].Id!=loaded[^1].Id)
+            throw new InvalidOperationException("提交历史已发生变化，请按 F5 刷新。");
+        return newer?page[..^1]:page[1..];
+    }
+    public static string BranchReference(string name,bool remote)=>(remote?"refs/remotes/":"refs/heads/")+name;
+    public async Task<(Revision[] Items,int Offset,int Index)> LocateBranch(string name,Revision[] loaded,int offset,CancellationToken ct=default,bool remote=false)
+    {
+        var tip=(await Run(["rev-parse","--verify",BranchReference(name,remote)+"^{commit}"],ct:ct)).Require().Trim();
+        return await LocateCommit(tip,loaded,offset,ct);
+    }
+    public async Task<(Revision[] Items,int Offset,int Index)> LocateCommit(string tip,Revision[] loaded,int offset,CancellationToken ct=default)
+    {
+        CommitId(tip);
+        int local=Array.FindIndex(loaded,r=>r.Id==tip);
+        if(local>=0)return (loaded,offset,local);
+        // Keep the same order as History. Load only IDs until the target page is known.
+        const int batch=8192;
+        for(int skip=0;;skip+=batch)
+        {
+            ct.ThrowIfCancellationRequested();
+            var ids=Lines((await Run(["rev-list","--exclude=refs/stash","--all","--date-order","-n",batch.ToString(),$"--skip={skip}"],ct:ct)).Require());
+            int i=Array.IndexOf(ids,tip);
+            if(i>=0)
+            {
+                int start=Math.Max(0,skip+i-HistoryPageSize/2);
+                var page=await History(start,ct:ct);
+                int at=Array.FindIndex(page,r=>r.Id==tip);
+                if(at>=0)return (page,start,at);
+                break;
+            }
+            if(ids.Length<batch)break;
+        }
+        throw new InvalidOperationException("找不到该提交，请刷新后重试。");
+    }
+    static string[] DetailArguments(string format,string[] hashes)=>["show","--no-walk=unsorted","--no-ext-diff","--no-textconv",
+        "--no-notes","--no-show-signature","--format="+format,"--diff-merges=first-parent","--raw","--numstat","-z","-M",..hashes,"--"];
+    public async Task<CommitDetail> Detail(string hash,CancellationToken ct=default) =>
+        CommitDetail.Parse((await Run(DetailArguments("%b%x00",[hash]),ct:ct)).Require());
+
+    // One local Git process for a small group of neighboring commits. Keep association
+    // by full object ID even if Git changes the output order or skips a duplicate.
+    public async Task<Dictionary<string,CommitDetail>> NeighborDetails(string[] hashes,CancellationToken ct=default)
+    {
+        if(hashes.Length==0)return [];
+        if(hashes.Length>8)throw new ArgumentOutOfRangeException(nameof(hashes));
+        var ids=hashes.Select(CommitId).Distinct(StringComparer.Ordinal).ToArray();
+        ct.ThrowIfCancellationRequested();
+        // Paths and bodies may contain arbitrary punctuation, tabs and line breaks.
+        var boundary=Guid.NewGuid().ToString("N");
+        string format="%x00"+boundary+"%x00%H%x00%b%x00";
+        var raw=(await Run(DetailArguments(format,ids),ct:ct,log:false,background:true)).Require();
+        var result=new Dictionary<string,CommitDetail>();
+        foreach(string record in raw.Split("\0"+boundary+"\0",StringSplitOptions.RemoveEmptyEntries))
+        {
+            ct.ThrowIfCancellationRequested();
+            int end=record.IndexOf('\0');
+            if(end<0||!ids.Contains(record[..end]))throw new InvalidDataException("提交详情与请求不符。");
+            result[record[..end]]=CommitDetail.Parse(record[(end+1)..]);
+        }
+        return result;
+    }
+    public async Task<string> Patch(string hash,FileDelta? file=null)
+    {
+        List<string> args=["show","--no-ext-diff","--no-textconv","--no-show-signature","--format=","--diff-merges=first-parent","-M",hash,"--"];
+        if(file!=null)args.InsertRange(1,PreviewFlags);
+        if(file?.Previous!=null)args.Add(file.Previous);
+        if(file!=null)args.Add(file.Path);
+        return await Git([..args]);
+    }
+    public Task<string> TagInfo(string tag)=>Git("show","-s","--no-show-signature","--format=%h  %an  %as%n%s","refs/tags/"+tag,"--");
+    public async Task<string> PreviewFile(string hash,string file)
+    {
+        var preview=await ReadFile(new(file,hash));
+        return preview.Message??preview.Text;
+    }
+    public async Task<string[]> Files(string hash) => (await Git("ls-tree","-r","--name-only","-z",hash)).Split('\0',StringSplitOptions.RemoveEmptyEntries);
+    public Task<string> FileAt(string hash,string file) => Git("cat-file","blob",hash+":"+file);
+    public Task<string> Blame(string file) => Git("blame","--date=short","--",file);
+    public Task<string> Compare(string name) => Git(["diff",..PreviewFlags,"--no-ext-diff","--no-textconv","HEAD","refs/heads/"+name,"--"]);
+    public async Task<bool> HasLocalChanges()=>(await Git("status","--porcelain=v1","-z","--untracked-files=normal")).Length>0;
+    public async Task EditBranch(string action,string branch,string name="",bool remote=false)
+    {
+        name=name.Trim();
+        if(action!="delete"&&(name.Length==0||name.StartsWith('-')||name.Contains('\n')))
+            throw new ArgumentException("请输入有效名称。");
+        if(remote&&action is not ("new" or "tag"))throw new ArgumentException("请选择本地分支。");
+        string source=BranchReference(branch,remote);
+        switch(action)
+        {
+            case "new":await Git("branch","--no-track","--",name,source);break;
+            case "tag":await Git("tag","--",name,source);break;
+            case "rename":await Git("branch","-m","--",branch,name);break;
+            case "delete":await DeleteLocal(await PrepareDelete(branch));break;
+            default:throw new ArgumentOutOfRangeException(nameof(action));
+        }
+    }
+    public Task<string> StagedPatch() => Git("diff","--cached","--no-ext-diff","--no-textconv","--");
+    public async Task<string> Diff(Change file,bool staged,CancellationToken ct=default,bool log=true,bool exact=false)
+    {
+        if(file.Index=='?')
+        {
+            var r=await Run(["diff","--no-index","--no-ext-diff","--no-textconv","--","/dev/null",file.Path],ct:ct,log:log);
+            return r.Code==1?r.Output:r.Require();
+        }
+        List<string> args=["diff","--no-ext-diff","--no-textconv","--src-prefix=a/","--dst-prefix=b/","--no-color"];
+        if(!exact)args.AddRange(PreviewFlags);
+        if (staged) args.Add("--cached");
+        args.Add("--");args.Add(file.Path);
+        if(file.From!=null) args.Add(file.From);
+        return (await Run([..args],ct:ct,log:log)).Require();
+    }
+
+    public async Task StageHunk(Change file,bool reverse,string displayed,int index)
+    {
+        var fresh=await Diff(file,reverse,exact:true);
+        if(IgnoreCrAtEol&&fresh!=displayed)
+            throw new InvalidOperationException("完整差异与预览不同。请关闭忽略换行差异并刷新后再按块操作。");
+        if(fresh!=displayed)throw new InvalidOperationException("文件已变化，请刷新后重新选择差异块。");
+        var patch=PatchView.Parse(fresh);
+        if(file.Conflict||(reverse?file.Index:file.Tree)!='M'||!patch.SupportsPartial||index<0||index>=patch.Hunks.Length)
+            throw new InvalidOperationException("此文件不支持按块暂存。");
+        List<string> args=["apply","--cached","--whitespace=nowarn"];
+        if(reverse)args.Add("--reverse");
+        (await Run([..args,"-"],patch.Header+patch.Hunks[index].Raw)).Require();
+    }
+
+    public async Task<string> HeadMessage()=>(await Git("log","-1","--format=%B","HEAD","--")).TrimEnd('\r','\n');
+
+    public async Task Stage(Change? file)
+    {
+        if(file==null) { if((await Git("ls-files","-u","-z")).Length>0) throw new InvalidOperationException("请先处理冲突。"); await Git("add","-A","--",".");return; }
+        if(file.Conflict) throw new InvalidOperationException("请在冲突编辑器处理此文件。");
+        await Git("add","--",file.Path);
+    }
+    public async Task Unstage(Change? file)
+    {
+        string[] paths=file==null?["."]:file.From==null?[file.Path]:[file.From,file.Path];
+        if (await Optional("rev-parse","--verify","HEAD")!=null) await Git(["restore","--staged","--",..paths]);
+        else await Git(["rm","--cached","-r","--",..paths]);
+    }
+    public async Task Commit(string message,bool amend=false)
+    {
+        if(string.IsNullOrWhiteSpace(message))throw new InvalidOperationException("提交说明不能为空。");
+        string[] args = amend ? ["commit","--amend","-F","-"] : ["commit","-F","-"];
+        (await Run(args,message.Trim()+"\n")).Require();
+    }
+    public async Task SetIdentity(string name,string email)
+    {
+        if(string.IsNullOrWhiteSpace(name)||!email.Contains('@'))throw new ArgumentException("请填写姓名与邮箱。");
+        await Git("config","--local","user.name",name.Trim());await Git("config","--local","user.email",email.Trim());
+    }
+    public async Task<string> Execute(string op,string value="",CancellationToken ct=default)
+    {
+        value=value.Trim();
+        if(value.StartsWith('-') || value.Contains('\n'))throw new ArgumentException("参数无效。");
+        string[] args=op switch {
+            "fetch"=>["fetch","--all","--prune"],
+            "pull"=>["pull","--ff-only"],
+            "push"=>["push"],
+            "upstream"=>["push","-u","origin","HEAD"],
+            "branch"=>["switch","-c",value],
+            "switch"=>["switch","--no-guess",value],
+            "merge"=>["merge","--no-edit","refs/heads/"+value],
+            "abort"=>["merge","--abort"],
+            "tag"=>["tag","--",value],
+            "pick"=>["cherry-pick",value],
+            "revert"=>["revert","--no-edit",value],
+            "cherry-pick-continue"=>["cherry-pick","--continue"],
+            "revert-continue"=>["revert","--continue"],
+            "remotes"=>["remote","-v"],
+            "worktrees"=>["worktree","list"],
+            "modules"=>["submodule","status"],
+            "lfs"=>["lfs","ls-files"],
+            _=>throw new ArgumentOutOfRangeException(nameof(op))};
+        var r=await Run(args,ct:ct);
+        return r.Require().Trim();
+    }
+}
+

@@ -1,0 +1,106 @@
+Devicon 2.18.0
+https://github.com/devicons/devicon/tree/v2.18.0
+
+The following SVG icons are bundled for identification. Product names and trademarks belong to their respective owners.
+
+The MIT License (MIT)
+
+Copyright (c) 2015 konpa
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Files and upstream paths
+
+android.svg     icons/android/android-original.svg
+arduino.svg     icons/arduino/arduino-original.svg
+astro.svg     icons/astro/astro-original.svg
+awk.svg     icons/awk/awk-original.svg
+blazor.svg     icons/blazor/blazor-original.svg
+clojure.svg     icons/clojure/clojure-original.svg
+cmake.svg     icons/cmake/cmake-original.svg
+cobol.svg     icons/cobol/cobol-original.svg
+coffeescript.svg     icons/coffeescript/coffeescript-original.svg
+crystal.svg     icons/crystal/crystal-original.svg
+dart.svg     icons/dart/dart-original.svg
+delphi.svg     icons/delphi/delphi-original.svg
+django.svg     icons/django/django-plain.svg
+docker.svg     icons/docker/docker-original.svg
+dotnetcore.svg     icons/dotnetcore/dotnetcore-original.svg
+electron.svg     icons/electron/electron-original.svg
+elixir.svg     icons/elixir/elixir-original.svg
+elm.svg     icons/elm/elm-original.svg
+erlang.svg     icons/erlang/erlang-original.svg
+fastapi.svg     icons/fastapi/fastapi-original.svg
+flask.svg     icons/flask/flask-original.svg
+flutter.svg     icons/flutter/flutter-original.svg
+fortran.svg     icons/fortran/fortran-original.svg
+gleam.svg     icons/gleam/gleam-original.svg
+godot.svg     icons/godot/godot-original.svg
+graphql.svg     icons/graphql/graphql-plain.svg
+groovy.svg     icons/groovy/groovy-original.svg
+haskell.svg     icons/haskell/haskell-original.svg
+haxe.svg     icons/haxe/haxe-original.svg
+julia.svg     icons/julia/julia-original.svg
+jupyter.svg     icons/jupyter/jupyter-original.svg
+kt.svg     icons/kotlin/kotlin-original.svg
+laravel.svg     icons/laravel/laravel-original.svg
+latex.svg     icons/latex/latex-original.svg
+less.svg     icons/less/less-plain-wordmark.svg
+lua.svg     icons/lua/lua-original.svg
+luau.svg     icons/luau/luau-original.svg
+matlab.svg     icons/matlab/matlab-original.svg
+nestjs.svg     icons/nestjs/nestjs-original.svg
+nextjs.svg     icons/nextjs/nextjs-original.svg
+ng.svg     icons/angular/angular-original.svg
+nim.svg     icons/nim/nim-original.svg
+nixos.svg     icons/nixos/nixos-original.svg
+nodejs.svg     icons/nodejs/nodejs-original.svg
+nuxt.svg     icons/nuxt/nuxt-original.svg
+objectivec.svg     icons/objectivec/objectivec-plain.svg
+ocaml.svg     icons/ocaml/ocaml-original.svg
+odin.svg     icons/odin/odin-original.svg
+opencl.svg     icons/opencl/opencl-original.svg
+perl.svg     icons/perl/perl-original.svg
+php.svg     icons/php/php-original.svg
+prisma.svg     icons/prisma/prisma-original.svg
+purescript.svg     icons/purescript/purescript-original.svg
+qt.svg     icons/qt/qt-original.svg
+r.svg     icons/r/r-original.svg
+racket.svg     icons/racket/racket-original.svg
+rails.svg     icons/rails/rails-plain.svg
+rb.svg     icons/ruby/ruby-original.svg
+reactnative.svg     icons/reactnative/reactnative-original.svg
+rs.svg     icons/rust/rust-original.svg
+sass.svg     icons/sass/sass-original.svg
+scala.svg     icons/scala/scala-original.svg
+solidity.svg     icons/solidity/solidity-original.svg
+spring.svg     icons/spring/spring-original.svg
+stylus.svg     icons/stylus/stylus-original.svg
+svelte.svg     icons/svelte/svelte-original.svg
+swift.svg     icons/swift/swift-original.svg
+systemverilog.svg     icons/systemverilog/systemverilog-original.svg
+tauri.svg     icons/tauri/tauri-original.svg
+terraform.svg     icons/terraform/terraform-original.svg
+unity.svg     icons/unity/unity-original.svg
+unrealengine.svg     icons/unrealengine/unrealengine-original.svg
+vala.svg     icons/vala/vala-original.svg
+verilog.svg     icons/verilog/verilog-original.svg
+vim.svg     icons/vim/vim-original.svg
+vlang.svg     icons/vlang/vlang-original.svg
+wasm.svg     icons/wasm/wasm-original.svg
+zig.svg     icons/zig/zig-original.svg

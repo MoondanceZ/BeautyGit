@@ -1,0 +1,100 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    void PreviewMerge(string branch,bool remote=false,HistoryTarget? revision=null)=>Run("读取合并信息",async()=>{
+        var s=data!;
+        if(s.Head==null)throw new InvalidOperationException("请先检出本地分支。");
+        var plan=revision!=null?await repo!.PrepareMerge(revision,lifetime.Token):
+            await repo!.PrepareMerge(s.Branch,s.Head,branch,remote,lifetime.Token);
+        var mode=MergeMode.Default;
+        bool stash=prefs.Sync.AutoStashBranches;
+        string message=$"Merge branch '{branch}' into {s.Branch}";
+        string[]? conflicts=null;
+        bool custom=false;
+        Node Choice(MergeMode value,string name)=>Strategy("merge"+value,name,mode==value,()=>Update(()=>mode=value));
+        Node Content()
+        {
+            bool canEdit=mode==MergeMode.NoFastForward||mode==MergeMode.Default&&plan.LocalCount>0;
+            string hint=mode switch{
+                MergeMode.FastForward=>plan.LocalCount==0?"只移动当前分支指针，不生成合并提交。":"两个分支已分叉，无法快进。请选择其他方式。",
+                MergeMode.NoFastForward=>"即使可以快进，也会创建一个合并提交。",
+                MergeMode.Squash=>"将所有变更合成一份放到暂存区，由你在工作区提交。不会记录合并关系。",
+                MergeMode.NoCommit=>"保留合并关系并停在提交前。可以在工作区检查、提交或中止合并。",
+                _=>"按仓库配置执行合并。通常在可快进时直接快进，分叉时创建合并提交。"};
+            return Box("form opForm",
+                Box("column planRefs",FlowRef("合并来源",branch,plan.Tip,remote),FlowRef("当前分支",s.Branch,plan.Head)),
+                Box("line",T($"传入 {plan.Incoming} 个提交","strong small"),T($"当前独有 {plan.LocalCount} 个","small muted"),Gap(),
+                    plan.Incoming==0?null:Btn("检测冲突",()=>Run("检测冲突",async()=>conflicts=await repo.CheckMerge(plan,lifetime.Token)),L.Search,"flat accent testMerge")),
+                conflicts==null?null:conflicts.Length==0?T("未发现提交间的文件冲突。","small accent"):
+                    Box("column conflictForecast",T($"预计有 {conflicts.Length} 个冲突文件","small error"),
+                        ListBox("column scroll conflictPaths",conflicts.Select(n=>T(n,"small wrap")))),
+                plan.Incoming==0?T("当前分支已包含全部来源提交。","small muted"):
+                Field("合并方式",Box("line opMethods",
+                    Choice(MergeMode.Default,"默认"),Choice(MergeMode.FastForward,"仅快进"),Choice(MergeMode.NoFastForward,"禁止快进"),
+                    Choice(MergeMode.Squash,"压缩合并"),Choice(MergeMode.NoCommit,"暂不提交"))),
+                plan.Incoming==0?null:T(hint,"small wrap"+(mode==MergeMode.FastForward&&plan.LocalCount>0?" error":" muted")),
+                plan.Incoming!=0?Option("mergeStash","自动储藏并恢复已跟踪文件的修改",stash,()=>Update(()=>stash=!stash)):null,
+                plan.Incoming!=0&&canEdit?Option("mergeEdit","自定义合并提交说明",custom,()=>Update(()=>custom=!custom)):null,
+                custom&&canEdit?Txt("合并提交说明",message,v=>message=v,"mergeMessage",true):null);
+        }
+        if(plan.Incoming==0)Show("合并分支",Content);
+        else Show("合并分支",Content,"合并",()=>{
+            bool edit=custom&&(mode==MergeMode.NoFastForward||mode==MergeMode.Default&&plan.LocalCount>0);
+            if(edit&&string.IsNullOrWhiteSpace(message))throw new InvalidOperationException("合并提交说明不能为空。");
+            return ApplyIntegration(()=>repo.Merge(plan,mode,edit?message:null,lifetime.Token,stash),
+                mode is MergeMode.Squash or MergeMode.NoCommit);
+        },()=>mode!=MergeMode.FastForward||plan.LocalCount==0);
+    });
+
+    async Task ApplyIntegration(Func<Task> action,bool review=false)
+    {
+        try{await action();}
+        finally
+        {
+            await Refresh();
+            var s=data!;
+            if(s.Merging||s.Rebase!=null||s.Changes.Any(c=>c.Conflict)||review&&s.Changes.Any(c=>c.Staged))
+            {
+                focusDiff=false;
+                if(!InWork){page="work";await PreviewChange();}
+                closedGroups.Remove(s.Rebase!=null?"变基冲突":"合并冲突");
+                closedGroups.Remove("已暂存");
+            }
+        }
+    }
+
+    void ConfirmDeleteLocal(string name)=>Run("检查分支",async()=>{
+        var plan=await repo!.PrepareDelete(name,lifetime.Token);
+        var upstream=data!.LocalRefs[name].TracksRemote?data.RemoteByName(data.LocalRefs[name].TrackingName):null;
+        bool force=false,removeRemote=false;
+        string typed="";
+        void Change(Action apply)=>Update(()=>{
+            apply();typed="";
+            accept=removeRemote?"删除本地和远程分支":force?"强制删除":"删除本地分支";
+        });
+        Show("删除本地分支",()=>Box("form opForm",
+            Box("column planRefs",FlowRef("本地分支",name,plan.Tip)),
+            T(plan.Unique==0?"该分支的提交已全部包含在当前分支中。":
+                $"当前分支未包含其中的 {plan.Unique} 个提交。请确认是否仍需保留这些提交。",
+                plan.Unique==0?"small muted wrap":"small error wrap"),
+            Box("column opChecks",
+                Option("forceDelete","强制删除未合并的本地分支",force,()=>Change(()=>force=!force),true),
+                upstream==null?null:Option("alsoRemote","同时从服务器删除 "+upstream.FullName,removeRemote,
+                    ()=>Change(()=>removeRemote=!removeRemote),true)),
+            removeRemote?T("删除远程分支会影响其他成员。如果远程分支有新提交，远程删除会被拒绝。","small error wrap"):null,
+            force||removeRemote?Field("输入上方的本地分支全名以确认删除",Txt("",typed,v=>Update(()=>typed=v),"deleteName")):null),
+            "删除本地分支",async()=>{
+                if((force||removeRemote)&&typed!=name)throw new InvalidOperationException("输入的分支名不匹配。");
+                await repo.DeleteLocal(plan,force,lifetime.Token);
+                if(Pinned(name)){prefs.PinnedBranches[repo.Root].Remove(name);Save();}
+                // The local step has completed. Never retry it on a remote failure.
+                Dismiss();
+                await WithRefresh(async()=>{
+                    if(!removeRemote||upstream==null)return;
+                    try{await repo.DeleteRemoteBranch(upstream,lifetime.Token);}
+                    catch(Exception ex){throw new InvalidOperationException("本地分支已删除，远程删除未完成。"+ex.Message,ex);}
+                });
+            },()=>(plan.Unique==0||force)&&(!(force||removeRemote)||typed==name));
+    });
+}

@@ -1,0 +1,243 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    const string PreferencesTitle="偏好设置";
+    void Settings()
+    {
+        if(!InPreferences)PreferencesPage(0);
+    }
+
+    void PreferencesPage(int section)
+    {
+        string[] labels=["外观与布局","Git 配置","AI 服务","提交模板","Git 同步"];
+        SvgDocument[] icons=[L.Palette,Graphic("branch"),L.Sparkles,L.SquarePen,L.RefreshCw];
+        var form=prefs.SettingsDraft();
+        var git=new GitDraft(form,home?null:data,home?null:repo);
+        var syncRoot=git.Source?.Root;
+        string interval=form.Sync.FetchMinutes.ToString();
+        var draft=new TemplateDraft(form);
+        string[] originalModels=[prefs.Model,prefs.CodexModel,prefs.AgyModel];
+        string[] originalPaths=[prefs.ApiBase,prefs.Codex,prefs.Agy];
+        string[] models=[..originalModels],paths=[..originalPaths];
+        string key=apiKey;
+        string[] availableModels=[];
+        bool modelListOpen=false,filterModels=false;
+        int start=-1,end=-1,editVersion=0;
+        string? promptPreview=null;
+        bool example=false;
+        void Change(Action change)=>Update(()=>{change();error=null;});
+        void Edit(Action change)=>Change(()=>{
+            change();promptPreview=null;dropdown=Dropdown.None;modelListOpen=filterModels=false;start=end=-1;editVersion++;
+        });
+        bool ServiceChanged(int id)=>paths[id]!=originalPaths[id]||models[id]!=originalModels[id];
+        bool Changed(int id)=>id switch{
+            0=>form.Accent!=prefs.Accent||form.Avatars!=prefs.Avatars,
+            1=>form.GitPath!=prefs.GitPath||form.IgnoreCrAtEol!=prefs.IgnoreCrAtEol||git.ConfigChanged,
+            2=>form.Provider!=prefs.Provider||form.Language!=prefs.Language||key!=apiKey||ServiceChanged(0)||ServiceChanged(1)||ServiceChanged(2),
+            3=>draft.Default!=prefs.Template||!draft.Items.SequenceEqual(prefs.Templates),
+            4=>form.Sync!=prefs.Sync||form.RepositoryPull(syncRoot)!=prefs.RepositoryPull(syncRoot)||interval!=prefs.Sync.FetchMinutes.ToString(),
+            _=>false
+        };
+        bool HasChanges()=>Enumerable.Range(0,labels.Length).Any(Changed);
+        void Insert(string variable)
+        {
+            var text=draft.Current.Prompt;
+            int a=start<0?text.Length:Math.Clamp(start,0,text.Length);
+            int b=Math.Clamp(end,a,text.Length);
+            Edit(()=>draft.Current=draft.Current with{Prompt=text[..a]+variable+text[b..]});
+            start=end=a+variable.Length;
+        }
+        void PreviewPrompt()=>Run("预览提示词",async()=>{
+            if(promptPreview!=null){promptPreview=null;return;}
+            var files=data?.Changes.Where(c=>c.Staged).Select(c=>c.Path).ToArray()??[];
+            example=home||files.Length==0;
+            var diff=example?"diff --git a/src/search.ts b/src/search.ts\n@@ -3 +3 @@\n-const limit = 10\n+const limit = 25":await repo!.StagedPatch();
+            promptPreview=draft.Current.Expand(example?"main":data!.Branch,example?["src/search.ts"]:files,diff,form.Language);
+        });
+        void SaveAll()=>Run("保存设置",async()=>{
+            if(!HasChanges()){Dismiss();return;}
+            if(failedSettings)throw new InvalidOperationException("无法读取原设置，已暂停写入。");
+            var pending=form.SettingsDraft();
+            int tab=0;
+            try
+            {
+                if(Changed(0)&&!System.Text.RegularExpressions.Regex.IsMatch(form.Accent,@"^#[0-9a-fA-F]{6}$"))
+                    throw new ArgumentException("请输入 #RRGGBB 格式的颜色。");
+                tab=4;
+                if(!int.TryParse(interval,out int minutes)||minutes is <1 or >1440)
+                {
+                    if(form.Sync.AutoFetch)throw new ArgumentException("请输入 1 到 1440 之间的整数分钟数。");
+                    minutes=prefs.Sync.FetchMinutes;
+                }
+                pending.Sync=form.Sync with{FetchMinutes=minutes};
+                tab=2;
+                if(Changed(2))
+                {
+                    if(string.IsNullOrWhiteSpace(form.Language))throw new ArgumentException("请填写生成语言。");
+                    for(int i=0;i<paths.Length;i++)
+                    {
+                        bool active=i==form.Provider;
+                        if(!ServiceChanged(i)&&!(active&&(form.Provider!=prefs.Provider||i==0&&key!=apiKey)))continue;
+                        try
+                        {
+                            if(active)CommitGenerator.Validate(i,paths[i],models[i]);
+                            else CommitGenerator.ValidateService(i,paths[i],models[i]);
+                        }
+                        catch{form.Provider=i;availableModels=[];throw;}
+                    }
+                    pending.Language=form.Language.Trim();
+                    (pending.ApiBase,pending.Codex,pending.Agy)=(paths[0].Trim(),paths[1].Trim(),paths[2].Trim());
+                    (pending.Model,pending.CodexModel,pending.AgyModel)=(models[0].Trim(),models[1].Trim(),models[2].Trim());
+                }
+                tab=3;
+                if(Changed(3))draft.SaveTo(pending);
+                tab=1;
+                if(git.ConfirmationNeeded&&!git.ConfirmInsecure)
+                    throw new ArgumentException("请先确认关闭 HTTPS 证书验证的风险。");
+                pending.GitPath=form.GitPath.Trim().Trim('"');
+                if(pending.GitPath!=prefs.GitPath)git.Version=await GitInstallation.Version(pending.GitPath,lifetime.Token);
+                if(git.Source!=null&&git.Source!=repo)throw new InvalidOperationException("当前仓库已切换，请重新打开设置。");
+                await SavePreferences(pending,git,key.Trim());
+            }
+            catch(Exception ex) when(ex is not IOException and not OperationCanceledException)
+            {
+                if(InPreferences)Edit(()=>section=tab);
+                throw;
+            }
+        });
+        Node Appearance()=>Box("form scroll grow",
+            Field("主题色",Box("line",ListBox("line",Colors.Select((c,i)=>Hit("mark hue"+i,
+                ()=>Change(()=>form.Accent=c),Icon(form.Accent.Equals(c,StringComparison.OrdinalIgnoreCase)?L.Check:L.Circle,17)))),
+                Txt("#00A18B",form.Accent,s=>Change(()=>form.Accent=s),"color"))),
+            Field("提交历史",Hit("line prefCheck avatarCheck",()=>Change(()=>form.Avatars=!form.Avatars),
+                Icon(form.Avatars?L.CircleCheck:L.Circle,17,form.Avatars?"accent":"muted"),T("显示作者头像"))),
+            Box("line",Btn("技术栈图标",BrowseTechnologies,L.LayoutGrid,"outline showCatalog")));
+        void ChangeSource(Action change)=>Change(()=>{
+            change();availableModels=[];modelListOpen=filterModels=false;
+        });
+        void FetchModels()=>RunAi("正在获取模型列表",async ct=>{
+            modelListOpen=filterModels=false;
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(25));
+            int id=form.Provider;
+            var items=await generator.ListModels(id,paths[id],id==0?key:"",timeout.Token);
+            ct.ThrowIfCancellationRequested();
+            availableModels=items;modelListOpen=true;
+        });
+        Node Services()
+        {
+            int id=form.Provider;
+            var picker=new AwAUI.Controls.AutoCompleteBox{
+                Key="model"+id,Class="modelPicker",AriaLabel="模型名称",
+                Watermark="选择或手动输入模型名称",Text=models[id],
+                ItemsSource=availableModels,MaxDropDownHeight=170,
+                ItemFilter=(item,query)=>!filterModels||item is string name&&name.Contains(query.Trim(),StringComparison.OrdinalIgnoreCase),
+                IsDropDownOpen=modelListOpen,
+                IsDropDownOpenChanged=open=>Update(()=>{
+                    modelListOpen=open&&availableModels.Length>0;
+                    if(!modelListOpen)filterModels=false;
+                }),
+                TextChanged=value=>{
+                    if(models[id]==value)return;
+                    Change(()=>{models[id]=value;filterModels=availableModels.Length>0;});
+                }
+            };
+            var modelRow=Box("line modelRow",picker,aiRequest==null?
+                Btn("获取模型列表",FetchModels,L.RefreshCw,"outline fetchModels"):
+                Btn("取消获取",()=>aiRequest?.Cancel(),L.X,"outline cancelAi"));
+            modelRow.OnClickCapture=e=>{
+                if(availableModels.Length!=0)return;
+                for(var n=e.Target;n!=null&&n!=e.CurrentTarget;n=n.Parent)
+                    if(n.HasClass("aw-autocomplete-box-button")){e.StopPropagation();FetchModels();return;}
+            };
+            return Box("form scroll grow aiSettings",
+                Field("生成方式",ListBox("line",CommitGenerator.Providers.Select((s,i)=>
+                    Btn(s,()=>{if(i!=id)ChangeSource(()=>form.Provider=i);},null,(i==id?"on":"outline")+" serviceOption")))),
+                Field(id==0?"OpenAI 兼容地址":"本地命令",Txt(id==0?"https://…/v1":"可执行文件",paths[id],v=>ChangeSource(()=>{
+                    // Never send a previous service's session key to an edited address.
+                    if(id==0&&v.Trim()!=paths[0].Trim())key="";
+                    paths[id]=v;
+                }),"service"+id)),
+                id==0?Field("API 密钥 · 仅本次会话有效",Txt("输入 API 密钥",key,v=>ChangeSource(()=>key=v),"key",secret:true)):null,
+                Field("模型名称",modelRow),
+                Field("生成语言",Txt("简体中文",form.Language,v=>Change(()=>form.Language=v),"language")),
+                Box("line",Icon(L.Info,15,"muted"),T("点击「AI 生成」会将暂存差异发送给所选服务，按默认模板填写草稿。","grow wrap small muted")));
+        }
+        Node Templates()
+        {
+            var current=draft.Current;
+            bool isDefault=draft.Selected==draft.Default;
+            void SetText(CommitTemplate value)=>Change(()=>draft.Current=value);
+            var prompt=new TextArea{Class="edit promptEditor",Key="prompt"+editVersion,Value=current.Prompt,
+                Placeholder="写下你的提交规范和格式要求…",
+                OnInput=e=>SetText(draft.Current with{Prompt=e.Value}),
+                OnSelectionChange=e=>{start=e.SelectionStart;end=e.SelectionEnd;}};
+            bool open=dropdown==Dropdown.Template;
+            var fields=Box("column templateFields grow",
+                Hit("templateSelect line dropdown",()=>ToggleDropdown(Dropdown.Template),T(current.Name,"grow"),
+                    isDefault?T("默认","accent small"):null,Icon(open?L.ChevronUp:L.ChevronDown,14)),
+                Box("field templateName",T("模板名称","strong small"),
+                    Txt("填写模板名称",current.Name,v=>SetText(draft.Current with{Name=v}),"tplName"+editVersion)),
+                open?ListBox("templateChoices picker dropdown",draft.Items.Select((t,i)=>
+                    Hit("choice"+(draft.Selected==i?" on":""),()=>Edit(()=>draft.Select(i)),
+                        T(t.Name,"grow"),i==draft.Default?T("默认","small muted"):null))):null);
+            var actions=Box("column templateActions",
+                Box("line",Btn("新建",()=>Edit(()=>draft.Add(false)),L.Plus,"outline newTemplate"),
+                    Btn("复制",()=>Edit(()=>draft.Add(true)),L.Copy,"outline copyTemplate"),
+                    draft.IsPreset?Btn("还原预设",()=>Edit(draft.ResetOrRemove),L.RotateCcw,"outline resetTemplate"):
+                        Btn("删除模板",()=>Edit(draft.ResetOrRemove),L.Trash,"outline error removeTemplate")),
+                Hit("line prefCheck defaultCheck",()=>Edit(draft.SetDefault),
+                    Icon(isDefault?L.CircleCheck:L.Circle,16,isDefault?"accent":"muted"),T("设为默认模板","small")));
+            return Box("templates grow",
+                Box("line templateHeader",fields,actions),
+                Box("line",T(promptPreview==null?"提示词":example?"完整提示词 · 示例数据":"完整提示词 · 暂存差异","strong"),Gap(),
+                    Btn(promptPreview==null?"预览完整提示词":"返回编辑",PreviewPrompt,promptPreview==null?L.Eye:L.Pencil,"flat accent promptPreview")),
+                promptPreview==null?prompt:Box("promptDisplay scroll",T(promptPreview,"code wrap")),
+                promptPreview==null?Box("line",T("插入变量","small muted"),
+                    ListBox("line",new[]{"{{diff}}","{{files}}","{{branch}}","{{language}}"}.Select(v=>Btn(v,()=>Insert(v),null,"variable")))):null,
+                Box("line",Icon(L.Info,15,"muted"),T(promptPreview==null?"未插入 {{diff}} 时，暂存差异会自动附在末尾。":"预览仅在本机生成。","small muted")));
+        }
+        Node Page()
+        {
+            var sidebar=Box("prefsNav",T(PreferencesTitle,"prefTitle"));
+            foreach(int i in new[]{0,1,4,2,3})
+            {
+                int id=i;
+                sidebar.Children.Add(Hit("nav prefTab prefsTab"+id+(section==id?" navHere":""),()=>{
+                    Edit(()=>section=id);
+                    if(id==1&&(git.OriginalGlobal==null||git.Version==null&&form.GitPath==prefs.GitPath))DetectGit(git);
+                },
+                    section==i?Box("navMarker"):null,Icon(icons[i],16),T(labels[i],section==i?"strong grow":"medium grow"),
+                    Changed(i)?Box("prefsChanged"):null));
+            }
+            var content=section switch{
+                0=>Appearance(),
+                1=>GitConfiguration(git),
+                2=>Services(),
+                4=>SyncSettings(form.Sync,v=>Change(()=>form.Sync=v),syncRoot,form.RepositoryPull(syncRoot),
+                    v=>Change(()=>form.SetRepositoryPull(syncRoot!,v)),interval,v=>Change(()=>interval=v)),
+                _=>Templates()
+            };
+            bool dirty=HasChanges();
+            var view=Box("prefsPage",sidebar,Box("prefsContent grow",
+                Box("line",T(labels[section],"prefTitle"),Gap(),Tool(L.X,"关闭设置",Dismiss,"closePrefs")),
+                content,
+                Box("line prefsActions",
+                    error==null?T(dirty?"有未保存的更改":"修改后可统一保存","small muted grow"):
+                        T(Shorten(error,125),"error small wrap grow"),
+                    Btn("取消",Dismiss,null,"outline cancelPrefs"),
+                    Btn(busy=="保存设置"?"保存中…":"保存设置",SaveAll,L.Check,"primary savePrefs"))));
+            view.OnKeyDownCapture=e=>{
+                if(e.Key.Equals("s",StringComparison.OrdinalIgnoreCase)&&e.HasPrimaryModifier&&!e.IsComposing)
+                {
+                    e.PreventDefault();e.StopPropagation();
+                    if(!e.IsRepeat)SaveAll();
+                }
+            };
+            return view;
+        }
+        Show(PreferencesTitle,Page);
+        if(section==1)DetectGit(git);
+    }
+}

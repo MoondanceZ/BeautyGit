@@ -1,0 +1,133 @@
+/* File list and commit form */
+.workFiles {width:330px}
+.fileGroups,.fileGroup,.messageEditor {flex-direction:column}
+.fileGroup {padding:2px 10px;border-bottom:1px solid var(--line)}
+.fileGroup.groupOpen {padding-bottom:5px}
+.fileGroup .column {gap:2px;user-select:none}
+.changeHead {height:28px;padding:0 2px 0 5px;gap:1px}
+.changeToggle {height:28px;gap:5px}
+.frame .groupCaption {font-size:12px;line-height:19px;font-weight:600}
+.frame .groupCountText {font-size:11px;line-height:17px;color:var(--mute);background-color:var(--hover);border-radius:5px;padding:0 5px}
+.changeHead .groupButton {height:25px;padding:0 6px;font-size:12px;border-radius:5px;color:#617083}
+.changeHead .showAssumed {width:24px;height:25px}
+.changeHead .groupButton:hover {color:var(--green);background-color:var(--tint)}
+.changeHead .groupDiscard:hover {color:#c23543;background-color:#fff1f3}
+.changeItem,.compareHead,.modes,.modeBtn,.chunkHead,.codePair,.codeCell {flex-direction:row;align-items:center}
+.changeToggle,.changeItem,.modeBtn,.foldChunk,.amendBox {cursor:pointer}
+.changeItem {height:35px;border-radius:6px;padding:0 6px 0 12px;gap:9px}
+.changeItem:hover,.pickedFile {background-color:var(--hover)}
+.pickedFile {color:var(--green)}
+.fileDir {max-width:40%}
+.mergeBanner {padding:8px 15px}
+.composer {padding:10px 13px 13px;gap:8px}
+.draftToolbar {height:26px;gap:5px}
+.draftTool {border-radius:5px;height:26px;padding:0 8px;gap:5px;font-size:12px;color:var(--mute);cursor:pointer}
+.draftTool:hover {background-color:var(--hover);color:var(--ink)}
+.draftTool.aiDraft {color:var(--green);background-color:var(--tint);font-weight:500}
+.draftTool.aiDraft:hover {background-color:color-mix(in srgb,var(--accent) 16%,white)}
+.draftTool.mutedTool,.draftTool.mutedTool:hover {color:#86919d;background-color:var(--hover);cursor:default}
+.messageEditor {border:1px solid #d9dee5;border-radius:8px;background-color:white;padding:0 10px}
+.messageEditor:focus-within {border-color:var(--accent);box-shadow:0 0 0 2px var(--tint)}
+.draftHeading {height:35px;border-bottom:1px solid var(--line);gap:6px}
+.summaryInput,.bodyInput {font-size:13px;color:var(--ink);background-color:transparent;border:none;outline:none;border-radius:0;padding:0;line-height:21px;caret-color:var(--green)}
+.messageEditor .summaryInput:focus,.messageEditor .bodyInput:focus {outline:none;border:none;box-shadow:none}
+.summaryInput {flex:1;min-width:0;height:32px;font-weight:500}
+.bodyInput {width:100%;box-sizing:border-box;min-height:0;height:58px;white-space:pre-wrap;padding:6px 0;overflow-y:auto;color:#465061}
+.summaryInput.draftHint,.bodyInput.draftHint {font-weight:400;color:#8793a2}
+.frame .lengthLabel {font-size:11px;line-height:18px;text-align:right}
+.draftOptions,.amendBox {font-size:12px;gap:6px;height:22px}
+.amendBox:hover {color:var(--green)}
+.currentRef {max-width:110px}
+.draftActions {gap:8px}
+.submitBtn,.pushBtn {height:33px;gap:6px;padding:0 6px;font-weight:500;border-radius:6px}
+.submitBtn {flex:1}
+.pushBtn {width:43%}
+.submitBtn.unavailable,.submitBtn.unavailable:hover {background-color:#e9edf0;color:#838d9b;cursor:default}
+.pushBtn.unavailable,.pushBtn.unavailable:hover {background-color:white;border-color:var(--line);color:#919aa8;cursor:default}
+.inactive {background-color:#e6e9eb;color:#77808c}
+@media (max-width:1250px) {
+    .workFiles {width:286px}
+    .changeHead .groupButton {padding:0 4px;font-size:11px}
+    .composer {padding:8px 10px 10px;gap:6px}
+    .draftHeading {height:32px}
+    .bodyInput {height:50px;padding:4px 0}
+    .summaryInput {height:30px}
+    .currentRef {max-width:94px}
+    .changeItem {gap:6px;padding:0 3px 0 7px;height:33px}
+}
+
+/* Shared workspace and revision diff */
+.compareHead {height:48px;padding:0 12px 0 18px;border-bottom:1px solid var(--line);gap:9px}
+.diffHeading {gap:6px;overflow:hidden}
+.diffName {max-width:240px;min-width:0;flex-shrink:1}
+.deletedOrigin {flex-shrink:0}
+.changeNav {gap:1px}
+.changePosition {margin-right:5px}
+.changeNav .changeJump {width:28px;height:28px}
+.changeNav .changeJump:hover {color:var(--green);background-color:var(--tint)}
+.modes {gap:1px;border:1px solid var(--line);background-color:var(--hover);height:33px;border-radius:7px;padding:3px}
+.modeBtn {padding:0 10px;border-radius:5px;height:26px;gap:5px;font-size:12px;color:var(--mute)}
+.modeBtn:hover {color:var(--ink)}
+.modeOn {background-color:white;color:var(--ink);font-weight:600;box-shadow:0 1px 4px #1721321c}
+.chunkHead {height:34px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:0 10px 0 16px;color:#657489;background-color:#fafbfc}
+.stageChunk {height:28px;font-size:12px}
+.codeScroll {user-select:text}
+.codePair,.codeCell {align-items:stretch}
+.codePair {width:100%}
+.frame .codeCell {flex:1;min-width:0;min-height:22px;padding-right:6px;color:#193358}
+.frame .sourceLine,.frame .lineNo,.frame .sign {font-family:Consolas,"Microsoft YaHei UI";font-size:13px;line-height:22px}
+.frame .sourceLine {flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
+.lineNo {width:40px;text-align:right;padding-right:9px;color:#8792a0;border-right:1px solid rgba(80,98,123,.09);user-select:none;flex-shrink:0}
+.fileLine {gap:10px}
+.fileLine .lineNo {width:58px}
+.currentChange .lineNo {background-color:var(--tint);color:var(--green);font-weight:600}
+.currentChange .lineNo:first-child {border-left:3px solid var(--accent)}
+.selectedFileLine {background-color:var(--tint)}
+.deletedAbove {border-top:2px solid #d55262}
+.deletedBelow {border-bottom:2px solid #d55262}
+.sign {width:23px;text-align:center;user-select:none;flex-shrink:0}
+.leftCell {border-right:1px solid #d9dfe5}
+.leftCell .lineNo {width:36px}
+.plusCell {background-color:#eaf8f1}
+.minusCell {background-color:#fff0f2}
+.plusCell .sign {color:#00845d;font-weight:700}
+.minusCell .sign {color:#ca344d;font-weight:700}
+.blankCell {background-color:#f9fafb}
+.noteCell {color:var(--mute)}
+.browserPane .changeItem {gap:4px}
+.inspector .compareHead {height:41px;padding:0 8px;gap:6px}
+.inspector .diffName {max-width:125px}
+.inspector .modeBtn {padding:0 6px}
+@media (max-width:1400px) {
+    .compareHead.workWithRail {gap:4px;padding:0 7px}
+    .workWithRail .modeBtn {padding:0 6px}
+    .workWithRail .modeBtn svg,.workWithRail .mono,.workWithRail .changePosition {display:none}
+    .inspector .compareHead .mono {display:none}
+}
+@media (max-width:1250px) {
+    .compareHead {padding:0 7px 0 10px;gap:6px}
+    .diffName {max-width:132px}
+    .inspector .diffName {max-width:80px}
+    .compareHead .modeBtn {padding:0 4px}
+    .compareHead .mono,.changePosition {display:none}
+    .changeNav .changeJump {width:24px;height:26px}
+    .frame .sourceLine,.frame .lineNo {font-size:12px}
+    .lineNo,.leftCell .lineNo {width:31px;padding-right:5px}
+    .sign {width:17px}
+}
+
+.rebaseBar {padding-right:14px;gap:10px}
+.rebaseBar .branchBtn {cursor:default}
+.planRefs {border:1px solid var(--line);border-radius:8px;background-color:#fbfcfd}
+.planRef {min-height:42px;padding:8px 12px;gap:9px}
+.planRef+.planRef {border-top:1px solid var(--line)}
+.planRef svg {color:var(--green)}
+.modal.replayDialog {width:720px}
+.replayList {max-height:32vh;border:1px solid var(--line);border-radius:7px}
+.replayRow {padding:5px 8px;gap:5px;min-height:43px;border-bottom:1px solid var(--line)}
+.replayRow .tool {width:24px;height:26px}
+.replayMode {padding:2px 7px;border-radius:5px;cursor:pointer}
+.replayMode:hover {background-color:var(--hover)}
+.replayMode.chosen text {color:var(--green)}
+.dropMode {background-color:#fff1f1}
+.dropMode text {color:#c23d42}

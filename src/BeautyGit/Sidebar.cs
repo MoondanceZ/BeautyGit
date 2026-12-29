@@ -1,0 +1,161 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    bool showBranches=true,showRemotes=true,showTags;
+    string refQuery="";
+    bool FilteringRefs=>!string.IsNullOrWhiteSpace(refQuery);
+    readonly HashSet<string> searchFolders=new(StringComparer.Ordinal);
+    void FilterRefs(string query){refQuery=query;tagLimit=60;searchFolders.Clear();}
+    int tagLimit=60;
+    readonly Dictionary<string,HashSet<string>> foldedBranches=new(Projects.Paths);
+
+    HashSet<string> BranchFolders()
+    {
+        string root=repo!.Root;
+        if(!foldedBranches.TryGetValue(root,out var folded))
+            foldedBranches[root]=folded=new(StringComparer.Ordinal);
+        return folded;
+    }
+
+    void RevealBranch(string name)
+    {
+        var folded=BranchFolders();
+        for(int slash=name.IndexOf('/');slash>=0;slash=name.IndexOf('/',slash+1))
+            folded.Remove(name[..slash]);
+    }
+
+    Node BranchTree(BranchNode[] roots,RemoteTree? remote=null)
+    {
+        var folded=FilteringRefs?searchFolders:BranchFolders();
+        List<string> pinned=remote==null?prefs.PinnedBranches.GetValueOrDefault(repo!.Root)??[]:[];
+        IEnumerable<BranchNode> Ordered(BranchNode[] nodes)=>pinned.Count==0?nodes:nodes.OrderBy(n=>
+            !n.IsFolder&&(n.Path.Equals("master",StringComparison.OrdinalIgnoreCase)||n.Path.Equals("main",StringComparison.OrdinalIgnoreCase))?0:
+            !n.IsFolder&&pinned.Contains(n.Path)?1:2);
+        bool foldedByDefault=remote!=null&&!FilteringRefs;
+        bool narrow=HostWindow!.ClientSize.Width<=1250;
+        Node Entry(BranchNode node,int depth,bool last)
+        {
+            int left=Math.Min(5,depth)*(narrow?12:15);
+            string name=remote==null?node.Path:remote.Name+"/"+node.Path;
+            string key=remote==null?node.Path:"/folder/"+name;
+            bool closed=foldedByDefault!=folded.Contains(key);
+            bool containsCurrent=remote==null&&closed&&data!.Branch.StartsWith(node.Path+"/",StringComparison.Ordinal);
+            void Toggle()=>Update(()=>{if(!folded.Add(key))folded.Remove(key);});
+            var row=node.IsFolder?
+                Hit("branchRow branchFolder",Toggle,Icon(closed?L.ChevronRight:L.ChevronDown,12,"muted"),
+                    Icon(closed?L.Folder:L.FolderOpen,15,containsCurrent?"accent":"folderInk"),
+                    T(node.Name,"branchName small wrap"+(containsCurrent?" strong accent":" medium")),T($"({node.Count})","tiny muted"),Gap(),
+                    containsCurrent?Icon(L.Check,13,"accent"):null):
+                BranchRow(node,pinned.Contains(node.Path),remote?.Branches[node.Path]);
+            row.AriaLabel=name;
+            int offset=node.IsFolder?(narrow?6:10):(narrow?22:27);
+            row.Style=$"padding-left:{left+offset}px;";
+            var block=Box("column branchBlock",Hint(name,row));
+            block.Key=key;
+            if(!node.IsFolder&&depth>0&&depth<=5)
+            {
+                int line=left+offset-8;
+                block.Children.Add(new Div{Class="branchStem",Style=$"left:{line}px;"+(last?"height:50%;":"bottom:0;")});
+                block.Children.Add(new Div{Class="branchElbow",Style=$"left:{line}px;"});
+            }
+            if(!closed&&node.IsFolder)
+            {
+                int index=0;
+                foreach(var child in Ordered(node.Children))
+                    block.Children.Add(Entry(child,depth+1,++index==node.Children.Length));
+            }
+            return block;
+        }
+        int rootIndex=0;
+        var ordered=remote==null?Ordered(roots):roots.OrderBy(n=>
+            !n.IsFolder&&(n.Name.Equals("master",StringComparison.OrdinalIgnoreCase)||n.Name.Equals("main",StringComparison.OrdinalIgnoreCase))?0:n.IsFolder?1:2);
+        return ListBox("stack",ordered.Select(n=>Entry(n,remote==null?0:1,++rootIndex==roots.Length)));
+    }
+
+    Node RemoteGroup(RemoteTree remote)
+    {
+        var folders=FilteringRefs?searchFolders:BranchFolders();
+        string key="/remote/"+remote.Name;
+        bool openByDefault=FilteringRefs||remote.Name=="origin"||data!.RemoteTrees.Length==1;
+        bool expanded=openByDefault!=folders.Contains(key);
+        void Toggle()=>Update(()=>{if(!folders.Add(key))folders.Remove(key);});
+        var target=new BranchTarget(remote.Name,IsRoot:true);
+        var row=Hit("branchRow remoteRoot"+(menuTarget==target?" branchFocus":""),Toggle,
+            Icon(expanded?L.ChevronDown:L.ChevronRight,12,"muted"),Icon(L.Cloud,15,expanded?"accent":"muted"),
+            T(remote.Name,"branchName small wrap medium"),T($"({remote.Branches.Count})","tiny muted"),Gap());
+        row.AriaLabel=remote.Name;
+        AttachBranchMenu(row,target);
+        var group=Box("column branchBlock",row,!expanded?null:remote.Nodes.Length>0?
+            BranchTree(remote.Nodes,remote):Hit("branchRow emptyRemote",()=>FetchRemote(remote.Name),
+                Icon(L.Download,13,"muted"),T("抓取远程分支","tiny muted")));
+        group.Key=key;
+        return group;
+    }
+
+    Node RepositorySidebar()
+    {
+        var s=data!;
+        PrepareGraph(s.History);
+        Node Nav(string label,string id,SvgDocument icon,int n=0)=>Hit("nav"+(!InPreferences&&page==id?" navHere":""),()=>Update(()=>{
+            if(InPreferences)Dismiss();
+            if(id=="history"){ShowHistory();return;}
+            StopWarmup();
+            page=id;
+            SaveNavigation();
+            if(id=="stash")OpenStashPage();
+            if(id=="work")checkWorkspace=true;
+        }),!InPreferences&&page==id?Box("navMarker"):null,Icon(icon,17),T(label,!InPreferences&&page==id?"strong":"medium"),Gap(),n>0?T(n.ToString(),id=="work"?"count changeCount":"count"):null);
+        Node HeaderRow(string label,SvgDocument icon,bool expanded,Action click,Node? action=null,int count=0)=>
+            Box("line navGroup",Hit("line grow",click,Icon(expanded?L.ChevronDown:L.ChevronRight,13,"muted"),Icon(icon,15),
+                T(label,"medium groupLabel"),count>0?T($"({count})","tiny muted groupCount"):null),action);
+        void ReadInfo(string op,string title)=>Run("读取"+title,async()=>{
+            var result=await repo!.Execute(op,ct:lifetime.Token);
+            Show(title,()=>Document(result.Length==0?"暂无"+title:result,false));
+        });
+        bool filtering=FilteringRefs;
+        bool Expanded(string id,bool original)=>filtering?!searchFolders.Contains("/group/"+id):original;
+        void Toggle(string id,Action normal)=>Update(()=>{
+            if(!filtering)normal();
+            else if(!searchFolders.Add("/group/"+id))searchFolders.Remove("/group/"+id);
+        });
+        bool localsOpen=Expanded("locals",showBranches),remotesOpen=Expanded("remotes",showRemotes),tagsOpen=Expanded("tags",showTags);
+        var locals=filtering?BranchNode.Build(s.Branches.Where(n=>Match(n,refQuery))):s.BranchTree;
+        var remotes=filtering?s.RemoteTrees.Select(r=>new RemoteTree(r.Name,
+            r.Branches.Where(p=>Match(p.Value.FullName,refQuery)).ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal)))
+            .Where(r=>r.Branches.Count>0||Match(r.Name,refQuery)).ToArray():s.RemoteTrees;
+        var tags=filtering?s.Tags.Where(t=>Match(t,refQuery)).ToArray():s.Tags;
+        Node Tag(string tag)
+        {
+            var row=Hit("branchRow tagRow",()=>Run("读取标签",async()=>{
+                var info=await repo!.TagInfo(tag);
+                Show("标签详情",()=>Box("form",Box("line",Icon(L.Tag,16,"gold"),T(tag,"strong grow"),CopyButton(tag,"复制标签名")),Document(info.TrimEnd(),false)));
+            }),Icon(L.Tag,13,"gold"),T(tag,"grow small"));
+            row.Key=tag;
+            return row;
+        }
+        var tree=Box("refTree",
+            filtering&&locals.Length==0&&remotes.Length==0&&tags.Length==0?T("没有匹配的分支或标签","tiny muted navHint"):null,
+            filtering&&locals.Length==0?null:HeaderRow("本地分支",Graphic("branch"),localsOpen,()=>Toggle("locals",()=>showBranches=!showBranches),
+                s.Rebase==null?Tool(L.Plus,"新建分支",()=>GitInput("新建并切换","branch","新分支名")):null,locals.Sum(x=>x.Count)),
+            localsOpen&&locals.Length>0?BranchTree(locals):null,
+            filtering&&remotes.Length==0?null:HeaderRow("远程列表",L.Globe,remotesOpen,()=>Toggle("remotes",()=>showRemotes=!showRemotes),
+                Tool(s.Remotes.Length==0?L.Plus:L.Ellipsis,s.Remotes.Length==0?"添加远程仓库":"管理远程仓库",
+                    ()=>{if(s.Remotes.Length==0)RemoteEditor(null);else ManageRemotes();},"manageRemotes"),remotes.Length),
+            remotesOpen&&remotes.Length>0?ListBox("stack",remotes.Select(RemoteGroup)):
+                remotesOpen&&!filtering?Hit("branchRow",()=>RemoteEditor(null),Icon(L.Plus,14,"muted"),T("添加远程仓库","small muted")):null,
+            filtering&&tags.Length==0?null:HeaderRow("标签",L.Tag,tagsOpen,()=>Toggle("tags",()=>showTags=!showTags),
+                Tool(L.Plus,"新建标签",()=>GitInput("创建标签","tag","标签名称")),tags.Length),
+            tagsOpen&&tags.Length>0?ListBox("stack",tags.Take(tagLimit).Select(Tag)):
+                tagsOpen&&!filtering?T("暂无标签","tiny muted navHint"):null,
+            filtering?null:HeaderRow("子模块",L.Package,false,()=>ReadInfo("modules","子模块")),
+            filtering?null:HeaderRow("工作树",L.Share2,false,()=>ReadInfo("worktrees","工作树")));
+        if(tagsOpen&&tags.Length>tagLimit)GrowAtEnd(tree,()=>tagLimit+=60);
+        TrackPanel("refs",tree);
+        var search=Search("查找分支或标签",refQuery,v=>Update(()=>FilterRefs(v)),"refQuery");
+        search.Class+=" refSearch";
+        return Box("sidebar",
+            Box("navBlock",Nav("提交历史","history",L.Clock),Nav("工作区","work",L.FileCode,s.Changes.Length),Nav("储藏","stash",L.Archive,s.Stashes.Length)),
+            Box("divider"),search,tree);
+    }
+}
