@@ -63,10 +63,7 @@ public sealed partial class MainPage
         var labels=r.Labels.OrderByDescending(label=>
             active&&label.Reference==locatedReference?4:label.Current?3:label.Tag?0:label.Remote?1:2).ToArray();
         // Leave a readable start of the subject beside the refs, including at minimum window size.
-        int window=(int)HostWindow!.ClientSize.Width;
-        bool narrow=window<=1250;
-        int content=window-sidebarWidth-(RailVisible?projectsWidth:0);
-        int available=content-graphWidth-(narrow?282:384);
+        int available=HistoryWidth-graphWidth-(NarrowWindow?282:384);
         int budget=Math.Max(80,available-Math.Clamp(available/4,76,165));
         int shown=0;
         foreach(var value in labels)
@@ -137,8 +134,7 @@ public sealed partial class MainPage
             Box("detailTab under",T("提交详情","accent strong")),
             Box("detailTab",T("文件变更","medium")),Box("detailTab",T("文件树","medium")),Gap(),
                 Tool(expanded?L.Minimize2:L.Maximize2,expanded?"还原高度":"展开面板",()=>Update(()=>expanded=!expanded))),
-        Box("body",Message(r,null),Box("changePane grow",
-            singleRequest!=null?null:Box("empty",Btn("重新读取",()=>PickCommit(r.Id,KeyModifiers.None),L.RefreshCw)))));
+        CommitOverview(r,null));
     Node Inspector(Revision r,CommitDetail d)
     {
         Node Tab(string label,int n)=>Hit("detailTab"+(detailTab==n?" under":"")+" inspect"+n,()=>InspectTab(n,r,d),
@@ -151,13 +147,13 @@ public sealed partial class MainPage
                         Show("文件变更 · "+r.Short,()=>Document(text.Length>0?text:"本次提交没有可显示的差异。"));
                     }),L.FileText,"flat"),
                 Box("vline"),Tool(expanded?L.Minimize2:L.Maximize2,expanded?"还原高度":"展开面板",()=>Update(()=>expanded=!expanded))),
-            detailTab==0?Box("body",Message(r,d),DeltaPane(r,d)):
+            detailTab==0?CommitOverview(r,d):
             Box("body",detailTab==1?DeltaPane(r,d):TreePane(r),
                 Box("column grow",detailPath==null?Box("empty",Icon(L.FileText,22),T(detailTab==2?"选择文件预览内容":"没有文件变更","muted")):
                     detailTab==1?DiffView(detailVersion!,preview):
                     Box("column grow",Box("fileCaption",T(detailPath,"grow small medium"),CopyButton(detailPath,"复制文件路径")),Document(preview,false)))));
     }
-    Node Message(Revision r,CommitDetail? d)
+    Node CommitOverview(Revision r,CommitDetail? d)
     {
         var body=Box("messageBody scroll grow",T(r.Subject,"strong wrap commitSubject"),
             d is {Body.Length:>0}?T(d.Body,"wrap small muted commitBody"):null);
@@ -180,10 +176,13 @@ public sealed partial class MainPage
                 },T(hash[..8],"accent mono"))));
             }
         }
-        return Box("messagePane",
+        var message=Box("messagePane",
             Box("line person",prefs.DetailAvatars?Avatar(r,40):null,
                 Box("column grow",T(r.Author,"strong"),T(r.Mail,"tiny muted")),T(Since(r.When.LocalDateTime),"tiny muted")),
             body,meta);
+        SizeMessage(message);
+        return Box("body",message,Splitter(Panel.Message),d!=null?DeltaPane(r,d):Box("changePane grow",
+            singleRequest!=null?null:Box("empty",Btn("重新读取",()=>PickCommit(r.Id,KeyModifiers.None),L.RefreshCw))));
     }
     static Node DeltaMeter(FileDelta f,int max)
     {

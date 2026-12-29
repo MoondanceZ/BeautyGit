@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    enum Panel { Branches,Projects,Details }
+    enum Panel { Branches,Projects,Details,Message }
     const int MinInspector=174;
     int panelWindowWidth,sidebarWidth,projectsWidth;
     PanelDrag? panelDrag;
@@ -66,10 +66,31 @@ public sealed partial class MainPage
         if(height!=null)pane.Style=$"height:{height}px;min-height:{MinInspector}px;max-height:73%;";
     }
 
+    // Keep the split proportional as the sidebars move, leaving both columns readable.
+    int HistoryWidth=>Math.Max(1,panelWindowWidth-sidebarWidth-projectsWidth);
+    (int Min,int Max) MessageRange
+    {
+        get
+        {
+            int minimum=Math.Min(HistoryWidth*48/100,(NarrowWindow?260:284)+12*ExtraFontSize);
+            return (minimum,HistoryWidth-minimum);
+        }
+    }
+
+    void SizeMessage(Div pane)
+    {
+        int? width=panelDrag is {Panel:Panel.Message} drag?drag.Size:
+            prefs.CommitMessageRatio is {} ratio?(int)Math.Round(HistoryWidth*ratio):null;
+        if(width==null)return;
+        var (min,max)=MessageRange;
+        pane.Style=$"width:{Math.Clamp(width.Value,min,max)}px;";
+    }
+
     int PanelSize(Panel panel,Element handle)=>panel switch
     {
         Panel.Branches=>sidebarWidth,
         Panel.Projects=>projectsWidth,
+        Panel.Message=>(int)Math.Round(handle.PreviousSibling!.BoundingRect.Width),
         _=>(int)Math.Round(handle.NextSibling!.BoundingRect.Height)
     };
 
@@ -77,6 +98,7 @@ public sealed partial class MainPage
     {
         Panel.Branches=>(MinSidebar,SidebarLimit),
         Panel.Projects=>(MinProjects,ProjectsLimit(sidebarWidth)),
+        Panel.Message=>MessageRange,
         _=>(MinInspector,Math.Max(MinInspector,(int)(handle.Parent!.BoundingRect.Height*.73)))
     };
 
@@ -87,6 +109,7 @@ public sealed partial class MainPage
             case Panel.Branches:prefs.SidebarWidth=size;break;
             case Panel.Projects:prefs.ProjectsWidth=size;break;
             case Panel.Details:prefs.InspectorHeight=size;expanded=false;break;
+            case Panel.Message:prefs.CommitMessageRatio=size/(double)HistoryWidth;break;
         }
         Save();Invalidate();
     }
@@ -106,7 +129,8 @@ public sealed partial class MainPage
         handle.Role=Role.Separator;
         handle.TabIndex=0;
         handle.AriaLabel=(panel switch{
-            Panel.Branches=>"调整分支栏宽度",Panel.Projects=>"调整项目栏宽度",_=>"调整提交详情高度"
+            Panel.Branches=>"调整分支栏宽度",Panel.Projects=>"调整项目栏宽度",
+            Panel.Message=>"调整提交说明和文件变更列表的宽度",_=>"调整提交详情高度"
         })+"，方向键调整，双击或按 Home 恢复默认";
         handle.OnPointerDown=e=>{
             if(e.Button!=PointerButtons.Left||busy!=""||panelDrag!=null||tabPress!=null)return;
@@ -120,7 +144,7 @@ public sealed partial class MainPage
         {
             if(panelDrag is not {} drag||drag.Pointer!=e.PointerId||drag.Panel!=panel)return;
             double delta=panel switch{
-                Panel.Branches=>e.Position.X-drag.Start.X,
+                Panel.Branches or Panel.Message=>e.Position.X-drag.Start.X,
                 Panel.Projects=>drag.Start.X-e.Position.X,
                 _=>drag.Start.Y-e.Position.Y
             };
