@@ -2,6 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
+    static readonly SvgDocument DiscardIcon=BranchIcon("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9.5 12l5 5m0-5-5 5");
     bool workRail;
     string? amendHead,prefilledMessage;
     bool amend=>amendHead!=null;
@@ -124,7 +125,7 @@ public sealed partial class MainPage
                 T(title,conflict?"groupCaption error":"groupCaption"),T(files.Length.ToString(),"groupCountText"),
                 filtered&&group.Total!=files.Length?T($"/ {group.Total}","tiny muted"):null),
                 canStash?StashGroup(files,index):null,
-                !actions||index?null:GroupAction(L.Undo2,filtered?"丢弃筛选出的更改":"放弃所有未暂存更改","groupDiscard",
+                !actions||index?null:GroupAction(DiscardIcon,filtered?"丢弃筛选出的更改":"放弃所有未暂存更改","groupDiscard",
                     ()=>ReviewFiles(files,WorkAction.Discard,!filtered)),
                 !actions?null:GroupAction(index?L.Minus:L.Plus,filtered?(index?"取消暂存筛选结果":"暂存筛选结果"):index?"取消全部暂存":"暂存全部","groupStage",
                     ()=>StageTarget(new(files,index))),
@@ -141,12 +142,12 @@ public sealed partial class MainPage
         if(workList?.Source!=s.Changes)workList=new(this,s.Changes);
         var conflicts=workList.Conflicts.Files;
         bool clean=s.Changes.Length==0;
-        bool hidden=picked!=null&&!string.IsNullOrWhiteSpace(fileQuery)&&
-            !(stagedSide?workList.Index:workList.Changes).Files.Contains(picked);
+        bool hidden=!string.IsNullOrWhiteSpace(fileQuery)&&(picked==null||
+            !(stagedSide?workList.Index:workList.Changes).Files.Contains(picked));
         int width=FilesWidth(Panel.WorkFiles);
         var files=focusDiff?null:Box(width<282+12*ExtraFontSize?"workFiles slimWork":"workFiles",
             WorkToolbar(),FileGroups(s,workList),
-            s.Rebase==null&&s.Pending==null?Composer(s,workList.StagedCount):null);
+            s.Rebase==null&&s.Pending==null?Composer(s,workList):null);
         if(files!=null)files.Style=$"width:{width}px";
         return Box("body",files,focusDiff?null:Splitter(Panel.WorkFiles),
             pendingFile!=null?ReadingFile(pendingFile):
@@ -213,13 +214,40 @@ public sealed partial class MainPage
             var hint=(replace?"将改写当前分支的最后一次提交。":"")+
                 (destination==null?"":$"提交后将推送到 {destination.Remote}/{destination.Destination}。")+
                 (push&&prefs.Sync.CheckSubmodules?"推送前将检查子模块提交。":"");
+            var scope=workList?.Source==s.Changes?workList:new WorkList(this,s.Changes);
             Show(label,()=>Box("form",T(s.Branch,"strong"),T(hint,"wrap"),T(commit,"wrap muted small"),
+                scope.HiddenStaged>0?CommitContents(scope):null,
                 !replace&&destination?.SetUpstream==false?PushPolicyHint():null),label,ApplyCommit);
         }
         else Run("提交中",ApplyCommit);
     }
-    Node Composer(Snapshot s,int count)
+    static Node CommitContents(WorkList list)
     {
+        var visible=list.Index.Files.Select(f=>f.Path).ToHashSet(StringComparer.Ordinal);
+        var staged=list.Source.Where(f=>f.Staged).OrderBy(f=>visible.Contains(f.Path));
+        var items=ListBox("column scroll workNames commitPaths",staged.Select(f=>
+            Box("line workName",FileIcon(f.Path),T(f.Path,"small grow wrap"),
+                visible.Contains(f.Path)?null:T("筛选外","tiny scopeWarning"))));
+        items.TabIndex=0;
+        items.AriaLabel="全部已暂存文件";
+        items.OnKeyDown=e=>{
+            if(e.Modifiers!=KeyModifiers.None||e.CurrentTarget is not Element panel||
+                (panel.ScrollController??panel.GetScrollContainer()) is not {} scroll)return;
+            double y=scroll.OffsetY;
+            double page=Math.Max(26,panel.BoundingRect.Height-26);
+            double next=e.Key switch{
+                "ArrowDown" or "Down"=>y+26,"ArrowUp" or "Up"=>y-26,
+                "PageDown"=>y+page,"PageUp"=>y-page,"Home"=>0,"End"=>scroll.MaxOffset.Y,_=>y};
+            if(next==y)return;
+            scroll.JumpTo(0,Math.Clamp(next,0,scroll.MaxOffset.Y));
+            e.PreventDefault();e.StopPropagation();
+        };
+        return Box("column commitContents",T($"将提交全部 {list.StagedCount} 个已暂存文件，其中 {list.HiddenStaged} 个被筛选隐藏","small medium wrap"),items);
+    }
+
+    Node Composer(Snapshot s,WorkList list)
+    {
+        int count=list.StagedCount;
         bool canCommit=(count>0||s.Merging||amend)&&!s.Changes.Any(c=>c.Conflict)&&
             !string.IsNullOrWhiteSpace(summary);
         Node ActionButton(bool push)
@@ -252,6 +280,9 @@ public sealed partial class MainPage
             Box("line draftOptions",s.Head!=null&&!s.Merging?Hit("line amendBox",ToggleAmend,
                 Icon(amend?L.CircleCheck:L.Square,14,amend?"accent":"muted"),T("修补上次提交")):null,
                 Gap(),Icon(Graphic("branch"),13,"muted"),Hint(s.Branch,T(s.Branch,"muted currentRef"))),
+            list.HiddenStaged==0?null:Hit("line commitScope",()=>Show("本次提交的文件",()=>CommitContents(list)),
+                T($"将提交 {count} 个，含 {list.HiddenStaged} 个隐藏项","tiny grow scopeWarning wrap"),
+                T("查看全部","tiny medium accent")),
             Box("line draftActions",ActionButton(false),ActionButton(true)));
     }
 }

@@ -23,6 +23,7 @@ public sealed partial class MainPage
     {
         if(!IsMounted)return;
         if(panelDrag is {} drag&&!drag.Source.HasPointerCapture(drag.Pointer))EndPanelDrag(false);
+        if(!home&&page=="history"&&detailTab!=0)FollowFileRow();
         if(panelWindowWidth!=(int)HostWindow!.ClientSize.Width)Invalidate();
     }
 

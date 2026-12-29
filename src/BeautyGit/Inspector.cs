@@ -13,13 +13,15 @@ public sealed partial class MainPage
     string preview="",treeDir="",treeQuery="";
     string[]? treePaths;
     int treeLimit=150,changeLimit=24;
+    int InitialChangeLimit=>Math.Max(24,(int)((HostWindow?.ClientSize.Height??900)*.73/29)+6);
     void ClearInspector(bool cancelPreview=true)
     {
         if(cancelPreview)CancelPreview();
         ResetSelection();
         selected=-1;details=null;detailTab=0;detailPath=null;detailVersion=null;preview=treeDir=treeQuery="";
         treePaths=null;treeLimit=150;treeDiff=null;focusHistory=revealFile=false;
-        changeLimit=Math.Max(24,(int)((HostWindow?.ClientSize.Height??900)*.73/29)+6);
+        watchedFiles=null;watchedRow=null;
+        changeReview=null;changeLimit=InitialChangeLimit;
     }
     // Use the same fonts as the view. Code-unit counts cannot predict how much
     // space a mixture of Latin, CJK and punctuation will need.
@@ -126,11 +128,8 @@ public sealed partial class MainPage
             mainDiff.Full=null;
             mainDiff.FindOpen=false;mainDiff.FindJump=null;mainDiff.Hits.Clear();
         }
-        if(detailTab!=1)
-        {
-            revealFile=true;
-            changeLimit=Math.Max(changeLimit,Array.IndexOf(details!.Files,f)+1);
-        }
+        Review(details!).Reveal(f.Path);
+        revealFile=true;
         mainDiff.Prepared=(text,result.parsed);
         detailVersion=FileVersion.At(r,f);
         detailTab=1;detailPath=f.Path;preview=text.Length==0&&!prefs.IgnoreCrAtEol?"仅文件属性发生变化":text;
@@ -182,6 +181,10 @@ public sealed partial class MainPage
     Node HistoryFile(Revision r)
     {
         if(pendingDelta!=null)return ReadingFile(pendingDelta);
+        if(detailTab==1&&details is {} d&&d.Files.Length>0&&(detailPath==null||
+            Review(d).Filtered&&!Review(d).List.Contains(detailPath)))
+            return Box("empty",Icon(L.FileText,22),T("选择文件查看差异","muted"),
+                Review(d).List.Files.Count==0?Btn("清除筛选",()=>SetReview(Review(d),Review(d).Clear)):null);
         if(detailPath==null)return Box("empty",Icon(L.FileText,22),T(detailTab==2?"选择文件预览内容":"没有文件变更","muted"));
         if(detailTab==1&&detailVersion!=null)return DiffView(detailVersion,preview,history:true);
         bool missing=detailTab==1||preview.Length==0;
@@ -275,10 +278,10 @@ public sealed partial class MainPage
     }
     Node DeltaPane(Revision r,CommitDetail d)
     {
-        bool compact=detailTab!=0;
-        var labels=HistoryLabels(d.Files);
+        var review=Review(d);
+        if(detailTab==1)return ReviewPane(r,review);
         int overview=HistoryWidth-MessageWidth;
-        int max=d.Files.Select(f=>f.Added+f.Deleted).DefaultIfEmpty(1).Max();
+        int max=review.Max;
         Node Row(FileDelta f)
         {
             string folder=Path.GetDirectoryName(f.Path)?.Replace('\\','/')??"";
@@ -287,37 +290,55 @@ public sealed partial class MainPage
             string status=f.Status.ToString();
             var row=Hit("deltaRow"+(detailPath==f.Path?" chosen":""),()=>SelectDelta(r,f),
                 Box("deltaKind kind"+status,T(status,"medium")),FileIcon(f.Path),
-                compact?FileLabel(f.Path,labels,FilesWidth(Panel.HistoryFiles)-75):
-                    Hint(f.Path,T(FitLabel(Path.GetFileName(f.Path),nameWidth,prefs.Fonts.UiSize-1),"small fileBase")),
-                compact?null:Hint(f.Path,T(FitLabel(directory,overview-156-Math.Min(nameWidth,
+                Hint(f.Path,T(FitLabel(Path.GetFileName(f.Path),nameWidth,prefs.Fonts.UiSize-1),"small fileBase")),
+                Hint(f.Path,T(FitLabel(directory,overview-156-Math.Min(nameWidth,
                     LabelWidth(Path.GetFileName(f.Path),prefs.Fonts.UiSize-1,400)),Math.Max(11,prefs.Fonts.UiSize-2),path:true),"tiny muted grow")),
-                compact?null:DeltaMeter(f,max));
+                DeltaMeter(f,max));
             row.Key=f.Path;row.AriaLabel=f.Path;return row;
         }
         var files=ListBox("scroll deltaFiles grow",d.Files.Take(changeLimit).Select(Row));
         files.Key=r.Id;
         TrackPanel("changes",files);
         if(d.Files.Length>changeLimit)GrowAtEnd(files,()=>changeLimit+=100);
-        if(compact)RevealFileRow(files);
-        var pane=Box(compact?"browserPane":"changePane grow",
-            Box("deltaSummary",T($"{d.Files.Length} 个文件变更","strong small grow"),T("+"+d.Added,"addedText mono"),T("−"+d.Deleted,"deletedText mono")),
+        return Box("changePane grow",
+            Box("deltaSummary",T($"{d.Files.Length} 个文件变更","strong small grow"),T("+"+d.Added,"addedText mono"),T("−"+d.Deleted,"deletedText mono"),
+                d.Files.Length>1?Tool(L.Search,"筛选变更文件 · Ctrl+Shift+F",FocusReview,"openReview"):null),
             files);
-        if(compact)pane.Style=$"width:{FilesWidth(Panel.HistoryFiles)}px";
-        return pane;
     }
+    ScrollController? watchedFiles;
+    Element? watchedRow;
+    double previousHeight,rowTop,rowBottom;
+
     void RevealFileRow(Div list)
     {
-        if(!revealFile)return;
-        revealFile=false;
         var scroll=list.ScrollController!;
         var path=detailPath;
+        bool reveal=revealFile;
+        revealFile=false;
         Root!.RequestAfterLayout(()=>{
-            if(!IsMounted||detailPath!=path||scroll.Element is not {} panel||
-                panel.Children.FirstOrDefault(x=>x.AriaLabel==path) is not {} item)return;
-            var area=panel.BoundingRect;var rect=item.BoundingRect;
-            double delta=rect.Top<area.Top?rect.Top-area.Top:Math.Max(0,rect.Bottom-area.Bottom);
-            if(Math.Abs(delta)>.5)scroll.JumpTo(0,Math.Clamp(scroll.OffsetY+delta,0,scroll.MaxOffset.Y));
+            if(!IsMounted||detailPath!=path||scroll.Element is not {} panel)return;
+            var row=path==null?null:panel.Children.FirstOrDefault(x=>x.AriaLabel==path);
+            if(row!=watchedRow||scroll!=watchedFiles)previousHeight=0;
+            watchedFiles=scroll;watchedRow=row;
+            FollowFileRow(reveal);
         });
+    }
+
+    void FollowFileRow(bool reveal=false)
+    {
+        if(watchedFiles is not {} scroll||scroll.Element is not {} panel||watchedRow is not {} row||
+            row.Parent!=panel||detailPath!=row.AriaLabel)return;
+        var area=panel.BoundingRect;
+        if(area.Height<=0||!reveal&&Math.Abs(previousHeight-area.Height)<.5)return;
+        // A resize must not undo an intentional scroll away from the selected file.
+        bool wasVisible=previousHeight>0&&rowTop>=scroll.OffsetY-1&&rowBottom<=scroll.OffsetY+previousHeight+1;
+        var rect=row.BoundingRect;
+        previousHeight=area.Height;
+        rowTop=scroll.OffsetY+rect.Top-area.Top;
+        rowBottom=rowTop+rect.Height;
+        if(!reveal&&!wasVisible)return;
+        double delta=rect.Top<area.Top?rect.Top-area.Top:Math.Max(0,rect.Bottom-area.Bottom);
+        if(Math.Abs(delta)>.5)scroll.JumpTo(0,Math.Clamp(scroll.OffsetY+delta,0,scroll.MaxOffset.Y));
     }
     Node TreePane(Revision r)
     {
@@ -359,10 +380,16 @@ public sealed partial class MainPage
         list.Key=treeDir+"#"+treeQuery;
         TrackPanel("files",list);
         if(visible.Length>treeLimit)GrowAtEnd(list,()=>treeLimit+=150);
-        if(visible.Length==0)list.Children.Add(T("暂无文件","muted small"));
+        if(visible.Length==0)list.Children.Add(T(search?"当前范围没有匹配项":"暂无文件","muted small wrap"));
         RevealFileRow(list);
+        void WholeVersion()=>Update(()=>{
+            CancelPreview();treeDir="";treeLimit=150;
+            revealFile=detailPath!=null&&Match(detailPath,treeQuery);
+        });
         var pane=Box("browserPane",Box("line treeTop",treeDir==""?null:Tool(L.ArrowLeft,"上级目录",()=>Go(treeDir[..(treeDir.TrimEnd('/').LastIndexOf('/')+1)])),
-                Search(treeDir==""?"搜索版本文件":treeDir,treeQuery,q=>Update(()=>{treeLimit=150;treeQuery=q;}),"treeSearch")),list);
+                Search(treeDir==""?"搜索版本文件":treeDir,treeQuery,q=>Update(()=>{treeLimit=150;treeQuery=q;}),"treeSearch")),
+            search&&treeDir!=""?Box("column treeScope",Hint(treeDir,T(FitLabel(treeDir,FilesWidth(Panel.Tree)-30,
+                Math.Max(11,prefs.Fonts.UiSize-2),path:true),"tiny muted")),Btn("在整个版本中搜索",WholeVersion,null,"flat accent entireTree")):null,list);
         pane.Style=$"width:{FilesWidth(Panel.Tree)}px";
         return pane;
     }

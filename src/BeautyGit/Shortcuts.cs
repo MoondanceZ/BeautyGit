@@ -16,7 +16,7 @@ public sealed partial class MainPage
         return (control?"Ctrl+":"")+(alt?"Alt+":"")+(e.Modifiers.HasFlag(KeyModifiers.Shift)?"Shift+":"")+key;
     }
     static readonly HashSet<string> Reserved=["Ctrl+W","Ctrl+P","Ctrl+C","Ctrl+V","Ctrl+A","Ctrl+Z","Ctrl+X","Ctrl+Y",
-        "Ctrl+E","Ctrl+F","Ctrl+S","Ctrl+Shift+C","Ctrl+Shift+D","Ctrl+Shift+B","Ctrl+Shift+T"];
+        "Ctrl+E","Ctrl+F","Ctrl+S","Ctrl+Shift+C","Ctrl+Shift+D","Ctrl+Shift+B","Ctrl+Shift+T","Ctrl+Shift+F"];
     Node ShortcutSettings(Preferences form,Action<Action> change)
     {
         var panel=Box("scroll grow shortcutSettings",Box("line",T("点击按键框后按下含 Ctrl 或 Alt 的组合键，退格清除。","small muted grow wrap"),

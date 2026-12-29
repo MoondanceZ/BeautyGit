@@ -10,6 +10,7 @@ public sealed partial class MainPage
         public readonly string Message=message;
         public readonly string? Details=details;
         public string? Repository;
+        public Repository.DiscardUndo? Undo;
         public readonly Ref<Element> Element=new();
         public double Shift;
         public (Func<Node> Dialog,string Action)? Retry;
@@ -30,15 +31,15 @@ public sealed partial class MainPage
         Notify(ToastKind.Error,caption,caption==message?null:message,path);
     }
 
-    void Notify(ToastKind kind,string message,string? details=null,string? path=null)
+    void Notify(ToastKind kind,string message,string? details=null,string? path=null,Repository.DiscardUndo? undo=null)
     {
         if(!IsMounted)return;
         path??=!home&&tabs.Count>1?repo?.Root:null;
         (Func<Node>,string)? retry=kind==ToastKind.Error&&dialog!=null&&busy!=""?(dialog,busy):null;
-        int duration=kind switch{
+        int duration=undo!=null?6000:kind switch{
             ToastKind.Success=>2400,ToastKind.Info=>3000,ToastKind.Warning=>4200,_=>5000};
         // A repeated action refreshes its last message without disturbing a hover or a queued item.
-        if(toast is {} last&&last.Kind==kind&&last.Message==message&&last.Details==details&&last.Retry==retry&&last.Repository==path)
+        if(toast is {} last&&last.Kind==kind&&last.Message==message&&last.Details==details&&last.Retry==retry&&last.Repository==path&&last.Undo==undo)
         {
             bool running=last.Timer!=null;
             PauseToast(last);
@@ -46,7 +47,7 @@ public sealed partial class MainPage
             if(running)_=ExpireToast(last);
             return;
         }
-        var item=latestToast=new Toast(kind,message,details){Remaining=duration,Retry=retry,Repository=path};
+        var item=latestToast=new Toast(kind,message,details){Remaining=duration,Retry=retry,Repository=path,Undo=undo};
         if(kind==ToastKind.Error&&toasts.Count>=VisibleToastLimit)
         {
             // Never evict a hovered message. Pause and requeue a low-priority one.
@@ -158,7 +159,14 @@ public sealed partial class MainPage
                 Content=content,ShowDelay=400,Side=AwAUI.Controls.Primitives.Side.Bottom,
                 SideOffset=12,Children=[message]};
         }
-        var view=Box("line toast toast"+item.Kind+(item.Fading?" fading":""),message,close);
+        bool CanUndo()=>item.Undo!=null&&InWork&&dialog==null&&repo!=null&&
+            discardBackups.GetValueOrDefault(repo.Root)==item.Undo;
+        var undo=CanUndo()?Btn("撤销",()=>{
+            if(!CanUndo())return;
+            RemoveToast(item);
+            OfferUndo();
+        },L.Undo2,"flat accent toastUndo"):null;
+        var view=Box("line toast toast"+item.Kind+(item.Fading?" fading":""),message,undo,close);
         view.Key=item;
         view.Ref=item.Element;
         if(item.Shift>.1)view.Style=FormattableString.Invariant($"margin-top:{item.Shift:F2}px");

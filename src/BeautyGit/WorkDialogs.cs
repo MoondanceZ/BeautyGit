@@ -60,11 +60,12 @@ public sealed partial class MainPage
         {
             var changes=await RefreshFiles();
             if(stale)error="文件或暂存内容已变化，未丢弃更改。请检查最新差异。";
-            else if(changes.Length>0)
+            else
             {
                 var targets=review.Files.Select(f=>f.Path).ToHashSet(Projects.Paths);
                 if(changes.Any(c=>c.Unstaged&&targets.Contains(c.Path)))
                     error="所选文件仍有未暂存的更改，请检查最新差异和编辑器的自动保存状态。";
+                else Notify(ToastKind.Success,$"已丢弃 {review.Files.Length} 个文件的更改",undo:discardBackups[source.Root]);
             }
         }
         catch(Exception ex) when(ex is not OperationCanceledException)

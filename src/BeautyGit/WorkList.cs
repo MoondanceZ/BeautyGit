@@ -51,7 +51,8 @@ public sealed partial class MainPage
     sealed class WorkList(MainPage owner,Change[] files)
     {
         public readonly Change[] Source=files;
-        public readonly int StagedCount=files.Count(c=>c.Staged);
+        public int StagedCount=>Index.Total;
+        public int HiddenStaged=>Index.Total-Index.Files.Length;
         public readonly WorkGroup Conflicts=new(owner,files.Where(c=>c.Conflict),"!");
         public readonly WorkGroup Changes=new(owner,files.Where(c=>c.Unstaged),"-");
         public readonly WorkGroup Index=new(owner,files.Where(c=>c.Staged),"+");
@@ -94,7 +95,6 @@ public sealed partial class MainPage
         if(list.Conflicts.Files.Length>0)Add(ConflictGroup(s),list.Conflicts,false,true);
         Add("未暂存",list.Changes,false);
         Add("已暂存",list.Index,true);
-        if(list.Empty&&fileQuery.Length>0)panel.Children.Add(T("没有匹配的文件","small muted noFiles"));
         if(windowed)panel.OnScroll=e=>{
             if(e.Target==e.CurrentTarget&&Math.Abs(e.Offset.Y-y)>280)Invalidate();
         };

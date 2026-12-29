@@ -169,7 +169,8 @@ public sealed partial class MainPage
         bool deleted=state.Version!.Deleted;
         int length=deleted?target.Deleted:target.Added;
         var (before,after)=layout.SyntaxAt(start);
-        bool partial=file!=null&&!state.IgnoreSpace&&diff.SupportsPartial&&(stagedSide?file.Index:file.Tree)=='M';
+        bool canStage=file!=null&&full==null&&state.Original?.SupportsPartial==true&&(stagedSide?file.Index:file.Tree)=='M';
+        bool partial=canStage&&!state.IgnoreSpace;
         for(int i=start;i<end;i++)
         {
             var row=rows[i];
@@ -191,7 +192,8 @@ public sealed partial class MainPage
                         if(!state.Collapsed.Add(h))state.Collapsed.Remove(h);
                         state.Layout=null;state.FindOpen=false;state.Hits.Clear();state.FindJump=null;
                     }),Icon(folded?L.ChevronRight:L.ChevronDown,13),T(diff.Hunks[h].Label,"mono grow")),
-                    partial?Btn(stagedSide?"取消暂存此块":"暂存此块",()=>StageChunk(file!,h),stagedSide?L.Minus:L.Plus,"flat accent stageChunk"):null);
+                    partial?Btn(stagedSide?"取消暂存此块":"暂存此块",()=>StageChunk(file!,h),stagedSide?L.Minus:L.Plus,"flat accent stageChunk"):
+                    canStage?Btn("仅预览 · 恢复操作",()=>ToggleSpace(state),null,"flat accent restoreSpace"):null);
                 before=new(layout.Path);after=new(layout.Path);
             }
             else
@@ -240,12 +242,13 @@ public sealed partial class MainPage
         if(state.FindJump is {} result)
         {
             state.FindJump=null;
-            ScrollToRow(state,layout,result);
+            ScrollToRow(state,layout,result,state.AnchorOffset);
+            state.AnchorOffset=null;
         }
         return body;
     }
 
-    void ScrollToRow(DiffState state,DiffRows layout,int row)
+    void ScrollToRow(DiffState state,DiffRows layout,int row,double? offset=null)
     {
         var scroll=state.ActiveScroll;
         Root!.RequestAfterLayout(()=>{
@@ -253,7 +256,7 @@ public sealed partial class MainPage
             int index=layout.ElementIndex(row);
             if(index>=panel.Children.Count)return;
             double top=scroll.OffsetY+panel.Children[index].BoundingRect.Top-panel.BoundingRect.Top;
-            scroll.JumpTo(0,Math.Clamp(top-Math.Min(66,panel.BoundingRect.Height/4),0,Math.Max(0,scroll.MaxOffset.Y)));
+            scroll.JumpTo(0,Math.Clamp(top-(offset??Math.Min(66,panel.BoundingRect.Height/4)),0,Math.Max(0,scroll.MaxOffset.Y)));
         });
     }
 }

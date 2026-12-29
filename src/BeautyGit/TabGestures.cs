@@ -2,13 +2,15 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
+    readonly record struct TabEdge(string Path,double Width,double Left,double Right);
     sealed class TabRail
     {
         public readonly ScrollController Scroll=new(){ScrollAnchoring=false};
         public bool Left,Right;
         public bool Overflow=>Left||Right;
         public double Viewport,ActiveStart,ActiveWidth;
-        public int Minimum;
+        public int Minimum,WheelVersion;
+        public TabEdge? Leading,Trailing;
     }
 
     readonly TabRail pinnedRail=new(),regularRail=new();
@@ -42,12 +44,12 @@ public sealed partial class MainPage
         var strip=ListBox("tabs",Enumerable.Range(start,count).Select(i=>RepositoryTab(tabs[i],i)));
         strip.Key="repositories";
         strip.ScrollController=group.Scroll;
-        strip.OnScroll=_=>UpdateTabArrows(group);
+        strip.OnScroll=_=>{UpdateTabArrows(group);CheckTabEdges(group);};
         var rail=Box("tabRail",group.Overflow?TabArrow(group,false,group.Left):null,
             strip,group.Overflow?TabArrow(group,true,group.Right):null);
         rail.Key=group==pinnedRail?"pinned":"regular";
         if(count<tabs.Count&&group.Minimum>0)rail.Style=$"min-width:{group.Minimum}px";
-        rail.OnWheel=e=>ScrollTabWheel(group.Scroll,e);
+        rail.OnWheel=e=>ScrollTabWheel(group,e);
         return rail;
     }
 
@@ -74,6 +76,28 @@ public sealed partial class MainPage
         bool right=overflow&&scroll.MaxOffset.X-scroll.OffsetX>.5;
         if(group.Left==left&&group.Right==right)return;
         group.Left=left;group.Right=right;
+        Invalidate();
+    }
+
+    // Preserve the measured width for stepping/dragging, but never expose an orphan close button.
+    void CheckTabEdges(TabRail group)
+    {
+        if(group.Scroll.Element is not {} panel)return;
+        TabEdge? left=null,right=null;
+        var view=panel.BoundingRect;
+        if(group.Overflow&&tabPress?.Moving!=true)
+        {
+            foreach(var tab in panel.Children)
+            {
+                var bounds=tab.BoundingRect;
+                if(bounds.Right<=view.Left||bounds.Left>=view.Right||tab.AriaLabel is not {} path)continue;
+                double start=Math.Max(0,view.Left-bounds.Left),end=Math.Max(0,bounds.Right-view.Right);
+                if(start>1)left=new(path,bounds.Width,start,end);
+                else if(end>1)right=new(path,bounds.Width,start,end);
+            }
+        }
+        if(left==group.Leading&&right==group.Trailing)return;
+        group.Leading=left;group.Trailing=right;
         Invalidate();
     }
 
@@ -109,6 +133,7 @@ public sealed partial class MainPage
         bool hadArrows=group.Overflow;
         UpdateTabArrows(group);
         if(group.Scroll.Element is not {} panel||hadArrows!=group.Overflow)return;
+        CheckTabEdges(group);
         var view=panel.BoundingRect;
         bool resized=Math.Abs(view.Width-group.Viewport)>.5;
         group.Viewport=view.Width;
@@ -116,7 +141,7 @@ public sealed partial class MainPage
         bool requested=revealTab!=null&&pinnedTabs.Contains(revealTab)==(group==pinnedRail);
         var path=requested?revealTab:!home?repo?.Root:null;
         if(path==null)return;
-        if(requested)revealTab=null;
+        if(requested){revealTab=null;group.WheelVersion++;}
         int index=tabs.FindIndex(p=>Projects.Paths.Equals(p,path))-start;
         if(index<0||index>=panel.Children.Count)return;
         var item=panel.Children[index].BoundingRect;
@@ -150,8 +175,9 @@ public sealed partial class MainPage
         }
     }
 
-    void ScrollTabWheel(ScrollController tabScroll,WheelEvent e)
+    void ScrollTabWheel(TabRail group,WheelEvent e)
     {
+        var tabScroll=group.Scroll;
         if(tabScroll.MaxOffset.X<=0||tabPress!=null||e.DefaultPrevented)return;
         double delta=Math.Abs(e.DeltaX)>Math.Abs(e.DeltaY)?e.DeltaX:e.DeltaY;
         if(delta==0||!double.IsFinite(delta))return;
@@ -161,11 +187,53 @@ public sealed partial class MainPage
             WheelDeltaMode.Page=>tabScroll.ViewportSize.Width,
             _=>1
         }));
+        _=SettleTabs(group,++group.WheelVersion);
+    }
+
+    async Task SettleTabs(TabRail group,int version)
+    {
+        // Let a sequence of wheel or touchpad deltas finish before aligning the strip.
+        await Task.Delay(450);
+        var scroll=group.Scroll;
+        if(!IsMounted||group.WheelVersion!=version||tabPress!=null||scroll.Element is not {} panel||
+            scroll.OffsetX<1||scroll.MaxOffset.X-scroll.OffsetX<1)return;
+        var view=panel.BoundingRect;
+        double shift=view.Width;
+        foreach(var child in panel.Children)
+        {
+            var bounds=child.BoundingRect;
+            foreach(double delta in new[]{bounds.Left-view.Left,bounds.Right-view.Right})
+                if(Math.Abs(delta)<Math.Abs(shift))shift=delta;
+        }
+        if(Math.Abs(shift)>1&&Math.Abs(shift)<view.Width)ScrollTabsBy(scroll,shift);
     }
 
     void BindTabGestures(Div tab,string path,int index)
     {
         bool pinned=pinnedTabs.Contains(path);
+        var rail=pinned?pinnedRail:regularRail;
+        var clipped=rail.Leading?.Path==path?rail.Leading:rail.Trailing;
+        if(clipped is {} edge&&edge.Path==path)
+        {
+            // Keep the original box in the scroll layout. Use its visible part for a
+            // short, clickable name and show close/pin only on fully visible tabs.
+            double visible=edge.Width-edge.Left-edge.Right;
+            if(visible<46)tab.Class+=" edgeTab";
+            else
+            {
+                tab.Class+=visible<78?" compactTab captionOnly":" compactTab";
+                tab.Style=FormattableString.Invariant($"width:{edge.Width:0.##}px;padding-left:{edge.Left+5:0.##}px;padding-right:{edge.Right+5:0.##}px");
+            }
+        }
+        tab.OnFocusIn=_=>{
+            if(tabPress!=null||rail.Scroll.Element is not {} panel)return;
+            int offset=index-(pinned?0:pinnedTabs.Count);
+            if(offset<0||offset>=panel.Children.Count)return;
+            var view=panel.BoundingRect;
+            var bounds=panel.Children[offset].BoundingRect;
+            double delta=bounds.Left<view.Left?bounds.Left-view.Left:Math.Max(0,bounds.Right-view.Right);
+            if(Math.Abs(delta)>1){rail.WheelVersion++;ScrollTabsBy(rail.Scroll,delta);}
+        };
         if(tabPress is {Moving:true} drag&&pinnedTabs.Contains(drag.Path)==pinned)
         {
             int end=pinned?pinnedTabs.Count:tabs.Count;

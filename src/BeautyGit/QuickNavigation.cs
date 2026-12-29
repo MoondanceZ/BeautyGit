@@ -141,7 +141,7 @@ public sealed partial class MainPage
     bool QuickKey(KeyEvent e)
     {
         if(e.IsComposing)return false;
-        if(DiffKey(e))return true;
+        if(DiffKey(e)||ReviewKey(e))return true;
         if(dialog!=null||merge!=null)return false;
         if(e.Modifiers==KeyModifiers.Control&&e.Key.ToUpperInvariant()=="P")QuickOpen();
         else if(e.Modifiers==KeyModifiers.Alt&&e.Key is "ArrowLeft" or "ArrowRight"&&!home&&page=="history")
