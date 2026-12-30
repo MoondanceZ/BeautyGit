@@ -10,7 +10,7 @@
 .changeHead {height:28px;padding:0 2px 0 5px;gap:1px}
 .changeToggle {height:28px;gap:5px}
 .frame .groupCaption {font-size:12px;line-height:19px;font-weight:600}
-.frame .groupCountText {font-size:11px;line-height:17px;color:var(--mute);background-color:var(--hover);border-radius:5px;padding:0 5px}
+.changeToggle .numberBadge {width:18px;height:18px;line-height:18px;font-size:11px}
 .changeHead .groupButton {width:25px;height:25px;border-radius:5px;color:#617083}
 .changeHead .groupButton:hover {color:var(--green);background-color:var(--tint)}
 .changeHead .groupDiscard:hover,.changeItem .discardFile:hover {color:#c23543;background-color:#fff1f3}

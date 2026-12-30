@@ -5,22 +5,26 @@ public sealed partial class MainPage : Component
     internal static string SettingsPath => StartupProfile.SettingsPath;
     readonly Preferences prefs;
     readonly Projects projects;
-    readonly List<string> tabs=[];
-    readonly Dictionary<string,RepoSummary> summaries=new(Projects.Paths);
-    readonly CancellationTokenSource lifetime=new();
+    readonly List<string> tabs = [];
+    readonly Dictionary<string, RepoSummary> summaries = new(Projects.Paths);
+    readonly CancellationTokenSource lifetime = new();
     CancellationTokenSource? folderScan;
-    readonly SemaphoreSlim scanners=new(3);
-    readonly Dictionary<string,int> versions=new(Projects.Paths);
+    readonly SemaphoreSlim scanners = new(3);
+    readonly Dictionary<string, int> versions = new(Projects.Paths);
     string? error
     {
         get;
         set
         {
-            field=value;
-            if(value!=null&&IsMounted)NotifyError(value);
+            field = value;
+            if (value != null && IsMounted)
+                NotifyError(value);
         }
     }
-    string notice="", busy="", title="", accept="";
+    string notice = "",
+        busy = "",
+        title = "",
+        accept = "";
     bool showProgress;
     Func<Node>? dialog;
     Func<Node>? dialogFooter;
@@ -30,445 +34,734 @@ public sealed partial class MainPage : Component
     Repository? repo;
     Snapshot? data;
     ProjectGroup? selectedGroup;
-    bool home=true,ungroupedOnly,failedSettings;
-    string query="",filter="",page="history";
+    bool home = true,
+        ungroupedOnly,
+        failedSettings;
+    string query = "",
+        filter = "",
+        page = "history";
     int homeTab;
-    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css")+"\n"+Resource("BeautyGit.CommandLog.css")+"\n"+Resource("BeautyGit.Notifications.css")+"\n"+Resource("BeautyGit.Review.css")+"\n"+Resource("BeautyGit.ImagePreview.css");
-    protected override string? GlobalStyleSheet=>Sheet;
+    static readonly string Sheet =
+        Resource("BeautyGit.App.css")
+        + "\n"
+        + Resource("BeautyGit.History.css")
+        + "\n"
+        + Resource("BeautyGit.Settings.css")
+        + "\n"
+        + Resource("BeautyGit.Changes.css")
+        + "\n"
+        + Resource("BeautyGit.Operations.css")
+        + "\n"
+        + Resource("BeautyGit.CommandLog.css")
+        + "\n"
+        + Resource("BeautyGit.Notifications.css")
+        + "\n"
+        + Resource("BeautyGit.Review.css")
+        + "\n"
+        + Resource("BeautyGit.ImagePreview.css");
+    protected override string? GlobalStyleSheet => Sheet;
 
     public MainPage()
     {
-        var startup=StartupProfile.Take();
-        prefs=startup.Settings;failedSettings=startup.Failed;error=startup.Error;
-        projects=new(prefs);
-        if(Program.StartPath!=null||prefs.Session?.Paths is {Length:>0})
-            PrepareSession(prefs.Session??TabSession.Empty);
+        var startup = StartupProfile.Take();
+        prefs = startup.Settings;
+        failedSettings = startup.Failed;
+        error = startup.Error;
+        projects = new(prefs);
+        if (Program.StartPath != null || prefs.Session?.Paths is { Length: > 0 })
+            PrepareSession(prefs.Session ?? TabSession.Empty);
     }
+
     protected override void OnMount()
     {
         HostWindow!.Host!.EnableSynchronizationContext();
-        Root!.LayoutCompleted+=CheckPanelWidth;
-        Root.Input.PreviewKeyDown+=PreviewShortcuts;
-        Root!.LayoutCompleted+=LayoutTabs;
+        Root!.LayoutCompleted += CheckPanelWidth;
+        Root.Input.PreviewKeyDown += PreviewShortcuts;
+        Root!.LayoutCompleted += LayoutTabs;
         // The constructor can fail to read settings before notifications can render.
-        var startupError=error;
+        var startupError = error;
 #if DEBUG
         // Install the simulated pending read before a prepared session can resume.
-        _=Preview();
+        _ = Preview();
 #endif
-        if(startingSession!=null)
+        if (startingSession != null)
         {
-            restoringSession=true;
-            Run("正在恢复标签页",RestoreTabs);
+            restoringSession = true;
+            Run("正在恢复标签页", RestoreTabs);
         }
-        else ScanRecentRepositories();
-        if(startupError!=null)NotifyError(startupError);
+        else
+            ScanRecentRepositories();
+        if (startupError != null)
+            NotifyError(startupError);
         StartSingleInstance();
-        if(Program.PendingLaunchCommand is { } pendingCommand)
+        if (Program.PendingLaunchCommand is { } pendingCommand)
         {
-            Program.PendingLaunchCommand=null;
-            Root!.RequestAfterLayout(()=>HandleLaunchCommand(pendingCommand));
+            Program.PendingLaunchCommand = null;
+            Root!.RequestAfterLayout(() => HandleLaunchCommand(pendingCommand));
         }
-        _=WatchInactiveTabs(lifetime.Token);
+        _ = WatchInactiveTabs(lifetime.Token);
     }
+
     protected override void OnUnmount()
     {
         StopSingleInstance();
-        Root!.LayoutCompleted-=CheckPanelWidth;
-        Root.Input.PreviewKeyDown-=PreviewShortcuts;
-        Root!.LayoutCompleted-=LayoutTabs;
+        Root!.LayoutCompleted -= CheckPanelWidth;
+        Root.Input.PreviewKeyDown -= PreviewShortcuts;
+        Root!.LayoutCompleted -= LayoutTabs;
         FlushDrafts();
-        if(restoringTabs||failedSettings)DrainNavigation();else Save();
+        SaveNavigation(closing: true);
         StopWorkspaceWatch();
         lifetime.Cancel();
-        foreach(var backup in discardBackups.Values)backup.Dispose();
-        foreach(var item in snapshots)item.Close();
+        foreach (var backup in discardBackups.Values)
+            backup.Dispose();
+        foreach (var item in snapshots)
+            item.Close();
         snapshots.Clear();
     }
 
-    Task Scan(string path)=>Scan(path,null);
-    async Task Scan(string path,Repository? known)
+    Task Scan(string path) => Scan(path, null);
+
+    async Task Scan(string path, Repository? known)
     {
-        var id=versions.GetValueOrDefault(path)+1;
-        versions[path]=id;
-        var token=lifetime.Token;
+        var id = versions.GetValueOrDefault(path) + 1;
+        versions[path] = id;
+        var token = lifetime.Token;
         try
         {
             await scanners.WaitAsync(token);
             RepoSummary summary;
             try
             {
-                if(versions[path]!=id)return;
-                if(known!=null)
+                if (versions[path] != id)
+                    return;
+                if (known != null)
                 {
-                    var technology=await Task.Run(()=>TechnologyDetector.Scan(known,token),token);
-                    if(!summaries.TryGetValue(path,out var prior))return;
-                    summary=prior with{Technology=technology};
+                    var technology = await Task.Run(() => TechnologyDetector.Scan(known, token), token);
+                    if (!summaries.TryGetValue(path, out var prior))
+                        return;
+                    summary = prior with { Technology = technology };
                 }
-                else summary=await Task.Run(()=>RepoSummary.Read(path,token),token);
+                else
+                    summary = await Task.Run(() => RepoSummary.Read(path, token), token);
             }
-            catch(Exception ex) when(!token.IsCancellationRequested){summary=new("—",0,Technology.Empty,ex.Message);}
-            finally{scanners.Release();}
-            if(token.IsCancellationRequested||versions[path]!=id)return;
-            if(IsActiveTab(path)&&data!=null)summary=summary with{Branch=data.Branch,Changes=data.Changes.Length,Error=null};
-            summaries[path]=summary;
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                summary = new("—", 0, Technology.Empty, ex.Message);
+            }
+            finally
+            {
+                scanners.Release();
+            }
+            if (token.IsCancellationRequested || versions[path] != id)
+                return;
+            if (IsActiveTab(path) && data != null)
+                summary = summary with { Branch = data.Branch, Changes = data.Changes.Length, Error = null };
+            summaries[path] = summary;
             Invalidate();
         }
-        catch(OperationCanceledException) when(token.IsCancellationRequested){}
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
-    void Save()=>SaveProfile();
+
+    void Save() => SaveProfile();
 
     bool SaveProfile()
     {
-        if(failedSettings||lifetime.IsCancellationRequested)return false;
-        prefs.Session=CurrentSession();
+        if (failedSettings || lifetime.IsCancellationRequested)
+            return false;
+        prefs.Session = CurrentSession();
         DrainNavigation();
-        try{prefs.Save(SettingsPath);return true;}
-        catch(Exception e){error="无法保存设置。"+e.Message;return false;}
+        try
+        {
+            prefs.Save(SettingsPath);
+            return true;
+        }
+        catch (Exception e)
+        {
+            error = "无法保存设置。" + e.Message;
+            return false;
+        }
     }
-    void Update(Action edit,bool save=false)
+
+    void Update(Action edit, bool save = false)
     {
-        edit();if(save)Save();Invalidate();
+        edit();
+        if (save)
+            Save();
+        Invalidate();
     }
+
     object? busyButton;
-    async void Run(string message,Func<Task> action,object? button=null)
+
+    async void Run(string message, Func<Task> action, object? button = null)
     {
-        if(busy!="")return;
-        if(message!="选择仓库"&&!InPreferences&&AwaitingReferences())return;
-        if(!home&&repo!=null&&Transferring(repo.Root)&&!InPreferences&&(dialog==null||dialog!=retryTransferDialog)&&message!="选择仓库")
-        {Notify(ToastKind.Info,"当前仓库正在同步，请稍后再操作");return;}
+        if (busy != "")
+            return;
+        if (message != "选择仓库" && !InPreferences && AwaitingReferences())
+            return;
+        if (!home && repo != null && Transferring(repo.Root) && !InPreferences && (dialog == null || dialog != retryTransferDialog) && message != "选择仓库")
+        {
+            Notify(ToastKind.Info, "当前仓库正在同步，请稍后再操作");
+            return;
+        }
         CancelPreview();
         CancelTabNavigation();
-        if(dialog!=null&&toasts.Find(t=>t.Retry==(dialog,message)) is {} failure)RemoveToast(failure);
-        if(remoteFetch!=null)_=remoteFetch.CancelAsync();
-        if(branchLookup!=null)_=branchLookup.CancelAsync();
-        using var finished=new CancellationTokenSource();
-        _=DelayedProgress(finished.Token);
-        busy=message;busyButton=button;notice="";error=null;Invalidate();
-        try{await action();}
-        catch(OperationCanceledException){Notify(ToastKind.Info,"已取消");}
-        catch(Exception e){error=e.Message;}
-        finally{finished.Cancel();busy="";busyButton=null;showProgress=false;if(IsMounted)Invalidate();}
+        if (dialog != null && toasts.Find(t => t.Retry == (dialog, message)) is { } failure)
+            RemoveToast(failure);
+        if (remoteFetch != null)
+            _ = remoteFetch.CancelAsync();
+        if (branchLookup != null)
+            _ = branchLookup.CancelAsync();
+        using var finished = new CancellationTokenSource();
+        _ = DelayedProgress(finished.Token);
+        busy = message;
+        busyButton = button;
+        notice = "";
+        error = null;
+        Invalidate();
+        try
+        {
+            await action();
+        }
+        catch (OperationCanceledException)
+        {
+            Notify(ToastKind.Info, "已取消");
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+        }
+        finally
+        {
+            finished.Cancel();
+            busy = "";
+            busyButton = null;
+            showProgress = false;
+            if (IsMounted)
+                Invalidate();
+        }
     }
+
     async Task DelayedProgress(CancellationToken ct)
     {
-        try{await Task.Delay(450,ct);}
-        catch(OperationCanceledException){return;}
-        if(IsMounted&&!ct.IsCancellationRequested)Update(()=>showProgress=true);
+        try
+        {
+            await Task.Delay(450, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (IsMounted && !ct.IsCancellationRequested)
+            Update(() => showProgress = true);
     }
-    void Show(string heading,Func<Node> view,string caption="",Func<Task>? apply=null,Func<bool>? enabled=null,
-        Func<Node>? footer=null,Action? returnTo=null)
+
+    void Show(string heading, Func<Node> view, string caption = "", Func<Task>? apply = null, Func<bool>? enabled = null, Func<Node>? footer = null, Action? returnTo = null)
     {
-        if(apply!=null&&AwaitingReferences())return;
+        if (apply != null && AwaitingReferences())
+            return;
         // A shortcut can cover the hovered control without a pointer move.
-        Root?.Input.UpdateHover(null,default);
+        Root?.Input.UpdateHover(null, default);
         CancelTabNavigation();
         CancelPreview();
-        dropdown=Dropdown.None;
-        title=heading;dialog=view;dialogFooter=footer;onDismiss=returnTo;
-        accept=caption;confirm=apply;canConfirm=enabled;error=null;Invalidate();
+        dropdown = Dropdown.None;
+        title = heading;
+        dialog = view;
+        dialogFooter = footer;
+        onDismiss = returnTo;
+        accept = caption;
+        confirm = apply;
+        canConfirm = enabled;
+        error = null;
+        Invalidate();
     }
+
     void Dismiss()
     {
-        var previous=onDismiss;
-        retryTransferDialog=null;
-        dropdown=Dropdown.None;
-        dialog=null;dialogFooter=null;onDismiss=null;confirm=null;canConfirm=null;error=null;
-        if(previous!=null)previous();
-        else Invalidate();
+        var previous = onDismiss;
+        retryTransferDialog = null;
+        dropdown = Dropdown.None;
+        dialog = null;
+        dialogFooter = null;
+        onDismiss = null;
+        confirm = null;
+        canConfirm = null;
+        error = null;
+        if (previous != null)
+            previous();
+        else
+            Invalidate();
     }
+
     void Apply()
     {
-        if(confirm is not {} ok||canConfirm?.Invoke()==false)return;
-        Run(PendingCaption(accept),async()=>{await ok();if(confirm==ok)Dismiss();},ok);
+        if (confirm is not { } ok || canConfirm?.Invoke() == false)
+            return;
+        Run(
+            PendingCaption(accept),
+            async () =>
+            {
+                await ok();
+                if (confirm == ok)
+                    Dismiss();
+            },
+            ok
+        );
     }
-    void Home(ProjectGroup? group=null,bool other=false)
+
+    void Home(ProjectGroup? group = null, bool other = false)
     {
-        if(InPreferences)Dismiss();
+        if (InPreferences)
+            Dismiss();
         RememberTab();
         CancelPreview();
         StopSearch();
         CancelTabNavigation();
         StopWorkspaceWatch();
-        home=true;selectedGroup=group;ungroupedOnly=other;query="";homeTab=0;
-        notice="";error=null;FlushDrafts();SaveNavigation();Invalidate();
+        home = true;
+        selectedGroup = group;
+        ungroupedOnly = other;
+        query = "";
+        homeTab = 0;
+        notice = "";
+        error = null;
+        FlushDrafts();
+        SaveNavigation();
+        Invalidate();
     }
-    async Task Open(string path,string? restorePage=null,CancellationToken token=default)
+
+    async Task Open(string path, string? restorePage = null, CancellationToken token = default)
     {
-        long started=System.Diagnostics.Stopwatch.GetTimestamp();
-        if(!token.CanBeCanceled)token=lifetime.Token;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (!token.CanBeCanceled)
+            token = lifetime.Token;
         else
         {
-            openingTab=path;
+            openingTab = path;
             Invalidate();
         }
-        var tab=await LoadTab(path,restorePage!=null||prefs.Recent.Contains(path,Projects.Paths),token);
-        bool warm=snapshots.Contains(tab);
-        if(token.IsCancellationRequested&&!snapshots.Contains(tab))tab.Watch.Dispose();
+        var tab = await LoadTab(path, restorePage != null || prefs.Recent.Contains(path, Projects.Paths), token);
+        var warm = snapshots.Contains(tab);
+        if (token.IsCancellationRequested && !snapshots.Contains(tab))
+            tab.Watch.Dispose();
         token.ThrowIfCancellationRequested();
         RememberTab();
-        var next=tab.Source;
-        next.IgnoreCrAtEol=prefs.IgnoreCrAtEol;
-        var fresh=tab.State;
+        var next = tab.Source;
+        next.IgnoreCrAtEol = prefs.IgnoreCrAtEol;
+        var fresh = tab.State;
         ClearAmend();
-        if(!Projects.Paths.Equals(repo?.Root,next.Root))
+        if (!Projects.Paths.Equals(repo?.Root, next.Root))
         {
             FlushDrafts();
             RestoreDraft(next.Root);
-            merge=null;
+            merge = null;
         }
-        repo=next;data=fresh;home=false;
-        filter="";dialog=null;dropdown=Dropdown.None;
-        if(!tabs.Contains(next.Root,Projects.Paths))tabs.Add(next.Root);
-        if(restorePage==null||!prefs.Recent.Contains(next.Root,Projects.Paths))projects.Register(next.Root);
-        if(restorePage==null&&projects.For(next.Root) is {} group)group.Folded=false;
+        repo = next;
+        data = fresh;
+        home = false;
+        filter = "";
+        dialog = null;
+        dropdown = Dropdown.None;
+        if (!tabs.Contains(next.Root, Projects.Paths))
+            tabs.Add(next.Root);
+        if (restorePage == null || !prefs.Recent.Contains(next.Root, Projects.Paths))
+            projects.Register(next.Root);
+        if (restorePage == null && projects.For(next.Root) is { } group)
+            group.Folded = false;
         ActivateSnapshot(tab);
-        revealTab=next.Root;
-        restoringView=tabRead!=null;
-        await RestoreTab(tab,restorePage,token);
+        revealTab = next.Root;
+        restoringView = tabRead != null;
+        await RestoreTab(tab, restorePage, token);
         token.ThrowIfCancellationRequested();
-        SaveSoon();UpdateSummary(next,fresh);
-        Root!.RequestAfterLayout(()=>{
-            if(IsMounted&&!home&&repo==next)performance.Record(warm?"缓存切换首帧":"首次打开首帧",started);
+        SaveSoon();
+        UpdateSummary(next, fresh);
+        Root!.RequestAfterLayout(() =>
+        {
+            if (IsMounted && !home && repo == next)
+                performance.Record(warm ? "缓存切换首帧" : "首次打开首帧", started);
         });
     }
+
     void RefreshCurrent()
     {
-        if(home)RunTabRead(Refresh);
-        else RefreshTab(repo!.Root);
+        if (home)
+            RunTabRead(Refresh);
+        else
+            RefreshTab(repo!.Root);
     }
-    async Task Refresh(CancellationToken token=default)
+
+    async Task Refresh(CancellationToken token = default)
     {
-        if(!token.CanBeCanceled)token=lifetime.Token;
-        if(home){await Task.WhenAll(prefs.Recent.ToArray().Select(Scan));return;}
-        var source=repo!;
-        var active=snapshots.Find(t=>t.Source==source);
-        long version=active?.Watch.Version??0,metadata=active?.Watch.MetadataVersion??0;
-        var fresh=await Task.Run(()=>source.Load(token),token);
+        if (!token.CanBeCanceled)
+            token = lifetime.Token;
+        if (home)
+        {
+            await Task.WhenAll(prefs.Recent.ToArray().Select(Scan));
+            return;
+        }
+        var source = repo!;
+        var active = snapshots.Find(t => t.Source == source);
+        long version = active?.Watch.Version ?? 0,
+            metadata = active?.Watch.MetadataVersion ?? 0;
+        var fresh = await Task.Run(() => source.Load(token), token);
         token.ThrowIfCancellationRequested();
-        bool preserve=active!=null&&data?.Branch==fresh.Branch&&data.Head==fresh.Head&&merge==null&&
-            fresh.Rebase==null&&fresh.Pending==null&&!fresh.Changes.Any(c=>c.Conflict)&&!restoringView;
-        if(preserve)
+        var preserve =
+            active != null
+            && data?.Branch == fresh.Branch
+            && data.Head == fresh.Head
+            && merge == null
+            && fresh.Rebase == null
+            && fresh.Pending == null
+            && !fresh.Changes.Any(c => c.Conflict)
+            && !restoringView;
+        if (preserve)
         {
             RememberTab();
-            if(tabViews.TryGetValue(source.Root,out var view))view.Content=null;
+            if (tabViews.TryGetValue(source.Root, out var view))
+                view.Content = null;
         }
-        data=fresh;
-        if(active!=null&&snapshots.Count>0&&snapshots[0]==active)
-            active.AcceptSnapshot(data,version,metadata);
-        statusUnavailable=false;
-        if(amend&&(data.Head!=amendHead||data.Merging||data.Rebase!=null))ClearAmend();
-        if(preserve)
+        data = fresh;
+        if (active != null && snapshots.Count > 0 && snapshots[0] == active)
+            active.AcceptSnapshot(data, version, metadata);
+        statusUnavailable = false;
+        if (amend && (data.Head != amendHead || data.Merging || data.Rebase != null))
+            ClearAmend();
+        if (preserve)
         {
-            UpdateSummary(source,data);
-            restoringView=tabRead!=null;
-            await RestoreTab(active!,page,token);
+            UpdateSummary(source, data);
+            restoringView = tabRead != null;
+            await RestoreTab(active!, page, token);
             token.ThrowIfCancellationRequested();
-            if(InWork&&picked==null)await PreviewChange(token:token);
+            if (InWork && picked == null)
+                await PreviewChange(token: token);
             return;
         }
         ResetHistory();
         ResetStorage(true);
-        if(page=="work"&&merge==null)await PreviewChange(token:token);
-        else {picked=null;patch="";}
+        if (page == "work" && merge == null)
+            await PreviewChange(token: token);
+        else
+        {
+            picked = null;
+            patch = "";
+        }
         token.ThrowIfCancellationRequested();
-        UpdateSummary(source,data,true);
-        if(page=="history"&&data.History.Length>0)await Inspect(0,token);
+        UpdateSummary(source, data, true);
+        if (page == "history" && data.History.Length > 0)
+            await Inspect(0, token);
     }
+
     async Task Pick()
     {
-        var folder=await Platform.Files.OpenFolderAsync(new FilePickerOptions{Title="打开 Git 仓库"});
-        if(folder?.Path is {Length:>0} path)RunTabRead(token=>Open(path,token:token));
+        var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "打开 Git 仓库" });
+        if (folder?.Path is { Length: > 0 } path)
+            RunTabRead(token => Open(path, token: token));
     }
-    void AddProjectFolder()=>Run("选择项目文件夹",async()=>{
-        var folder=await Platform.Files.OpenFolderAsync(new FilePickerOptions{Title="选择包含 Git 仓库的项目主文件夹"});
-        if(folder?.Path is {Length:>0} path)await ImportFolder(path);
-    });
-    void Rescan(string path)=>Run("正在查找 Git 仓库",()=>ImportFolder(path));
+
+    void AddProjectFolder() => Run("选择项目文件夹", async () =>
+        {
+            var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "选择包含 Git 仓库的项目主文件夹" });
+            if (folder?.Path is { Length: > 0 } path)
+                await ImportFolder(path);
+        });
+
+    void Rescan(string path) => Run("正在查找 Git 仓库", () => ImportFolder(path));
+
     Node Header()
     {
-        var drag=new Div{Class="drag",OnPointerDown=_=>HostWindow!.BeginDragMove(),OnDoubleClick=_=>HostWindow!.ToggleMaximize()};
-        return Box("top", Hit("word",()=>Home(),Logo("brand",30),T("BeautyGit","brand")),
-            Box("vline"),Tool(L.House,"仓库中心",()=>Home(),home?"on":""),
-            TabStrip(),Tool(L.Plus,"打开仓库",()=>Run("选择仓库",Pick)),drag,
-            Tool(L.RefreshCw,"刷新",RefreshCurrent),
-            Tool(L.PanelRight,RailVisible?"收起项目栏":"显示项目栏",ToggleRail),
-            Tool(L.Settings,"偏好设置",Settings),Box("vline"),
-            Hit("windowBtn",()=>HostWindow!.WindowState=WindowState.Minimized,Icon(L.Minus,15)),
-            Hit("windowBtn",()=>HostWindow!.ToggleMaximize(),Icon(L.Square,12)),
-            Hit("windowBtn quit",()=>HostWindow!.Close(),Icon(L.X,16)));
+        var drag = new Div
+        {
+            Class = "drag",
+            OnPointerDown = _ => HostWindow!.BeginDragMove(),
+            OnDoubleClick = _ => HostWindow!.ToggleMaximize(),
+        };
+        return Box(
+            "top",
+            Hit("word", () => Home(), Logo("brand", 30), T("BeautyGit", "brand")),
+            Box("vline"),
+            Tool(L.House, "仓库中心", () => Home(), home ? "on" : ""),
+            TabStrip(),
+            Tool(L.Plus, "打开仓库", () => Run("选择仓库", Pick)),
+            drag,
+            Tool(L.RefreshCw, "刷新", RefreshCurrent),
+            Tool(L.PanelRight, RailVisible ? "收起项目栏" : "显示项目栏", ToggleRail),
+            Tool(L.Settings, "偏好设置", Settings),
+            Box("vline"),
+            Hit("windowBtn", () => HostWindow!.WindowState = WindowState.Minimized, Icon(L.Minus, 15)),
+            Hit("windowBtn", () => HostWindow!.ToggleMaximize(), Icon(L.Square, 12)),
+            Hit("windowBtn quit", () => HostWindow!.Close(), Icon(L.X, 16))
+        );
     }
-    static Node ProgressCaption(string text)=>Box("line footerProgress",
-        Icon(L.LoaderCircle,14,"actionRing accent"),T(text,"tiny accent"));
+
+    static Node ProgressCaption(string text) => Box("line footerProgress", Icon(L.LoaderCircle, 14, "actionRing accent"), T(text, "tiny accent"));
 
     Node Footer()
     {
-        var status=showProgress?ProgressCaption(busy):
-            openingTab!=null&&!tabs.Contains(openingTab,Projects.Paths)?ProgressCaption("正在打开仓库"):
-            TransferStatus()??(notice.Length>0?T(notice,"tiny accent"):null);
-        return Box(status==null?"foot":"foot withStatus",Icon(home?L.Folder:Graphic("branch"),14),
-            home?T($"{prefs.Projects.Count} 个项目    ·    {prefs.Recent.Count} 个仓库","tiny"):
-                Hint(data!.Branch,T(data.Branch,"tiny statusRef")),
-            !home&&data?.Upstream is {} upstream?Box("line",Box("vline"),Icon(L.Cloud,14),Hint(upstream,T(upstream,"tiny statusRef"))):null,
-            status==null?null:Box("line footerStatus",Box("vline"),status),
-            folderScan!=null?Btn("取消扫描",()=>folderScan?.Cancel(),L.X,"flat cancelScan"):null,Gap(),
-            !home||transfers.Count>0?Hit("line openCommandLog",ShowCommandLog,Icon(L.Terminal,14),T("命令日志","tiny")):null,
-            Icon(L.CircleCheck,14,"accent"),T("BeautyGit","tiny"));
+        var status =
+            showProgress ? ProgressCaption(busy)
+            : openingTab != null && !tabs.Contains(openingTab, Projects.Paths) ? ProgressCaption("正在打开仓库")
+            : TransferStatus() ?? (notice.Length > 0 ? T(notice, "tiny accent") : null);
+        return Box(
+            status == null ? "foot" : "foot withStatus",
+            Icon(home ? L.Folder : Graphic("branch"), 14),
+            home ? T($"{prefs.Projects.Count} 个项目    ·    {prefs.Recent.Count} 个仓库", "tiny") : Hint(data!.Branch, T(data.Branch, "tiny statusRef")),
+            !home && data?.Upstream is { } upstream ? Box("line", Box("vline"), Icon(L.Cloud, 14), Hint(upstream, T(upstream, "tiny statusRef"))) : null,
+            status == null ? null : Box("line footerStatus", Box("vline"), status),
+            folderScan != null ? Btn("取消扫描", () => folderScan?.Cancel(), L.X, "flat cancelScan") : null,
+            Gap(),
+            !home || transfers.Count > 0 ? Hit("line openCommandLog", ShowCommandLog, Icon(L.Terminal, 14), T("命令日志", "tiny")) : null,
+            Icon(L.CircleCheck, 14, "accent"),
+            T("BeautyGit", "tiny")
+        );
     }
-    bool InPreferences=>dialog!=null&&title==PreferencesTitle;
-    string AccentColor=>System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent,@"^#[0-9A-Fa-f]{6}$")?prefs.Accent:Preferences.DefaultAccent;
-    readonly Ref<Element> dialogFrame=new();
 
-    static string PendingCaption(string caption)=>caption switch
-    {
-        "确认丢弃"=>"正在丢弃",
-        "开始变基"=>"正在变基",
-        "确认删除" or "强制删除"=>"正在删除",
-        "选择文件夹"=>"正在选择",
-        "恢复检测" or "全部恢复检测"=>"正在恢复检测",
-        _=>"正在"+caption
-    };
+    bool InPreferences => dialog != null && title == PreferencesTitle;
+    string AccentColor => System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent, @"^#[0-9A-Fa-f]{6}$") ? prefs.Accent : Preferences.DefaultAccent;
+    readonly Ref<Element> dialogFrame = new();
+
+    static string PendingCaption(string caption) =>
+        caption switch
+        {
+            "确认丢弃" => "正在丢弃",
+            "开始变基" => "正在变基",
+            "确认删除" or "强制删除" => "正在删除",
+            "选择文件夹" => "正在选择",
+            "恢复检测" or "全部恢复检测" => "正在恢复检测",
+            _ => "正在" + caption,
+        };
 
     // Both states use the progress label's natural width, including the
     // spinner. This keeps the button still even at custom font sizes.
-    Div ActionButton(string caption,Action click,string css,object key,SvgDocument? icon=null,bool disabled=false)
+    Div ActionButton(string caption, Action click, string css, object key, SvgDocument? icon = null, bool disabled = false)
     {
-        bool loading=Equals(busyButton,key);
-        var progress=PendingCaption(caption);
-        var button=Hit("btn actionButton "+css+(loading?" pendingAction":""),
-            click,Box("line "+(loading?"actionSpinner":"actionSizer"),
-                loading?Icon(L.LoaderCircle,14,"actionRing"):Box("ringSpace"),T(progress,"actionText")),
-            loading?null:Box("line buttonCaption",icon==null?null:Icon(icon,16),T(caption)));
-        button.AriaLabel=loading?progress:caption;
-        button.AriaDisabled=disabled||busy!="";
-        if(disabled)button.TabIndex=-1;
+        var loading = Equals(busyButton, key);
+        var progress = PendingCaption(caption);
+        var button = Hit(
+            "btn actionButton " + css + (loading ? " pendingAction" : ""),
+            click,
+            Box("line " + (loading ? "actionSpinner" : "actionSizer"), loading ? Icon(L.LoaderCircle, 14, "actionRing") : Box("ringSpace"), T(progress, "actionText")),
+            loading ? null : Box("line buttonCaption", icon == null ? null : Icon(icon, 16), T(caption))
+        );
+        button.AriaLabel = loading ? progress : caption;
+        button.AriaDisabled = disabled || busy != "";
+        if (disabled)
+            button.TabIndex = -1;
         return button;
     }
 
-    Div DialogTask(string caption,Func<Task> action,SvgDocument? icon,string css,string? id=null)
+    Div DialogTask(string caption, Func<Task> action, SvgDocument? icon, string css, string? id = null)
     {
-        string key=id??caption;
-        return ActionButton(caption,()=>Run(PendingCaption(caption),action,key),css,key,icon);
+        var key = id ?? caption;
+        return ActionButton(caption, () => Run(PendingCaption(caption), action, key), css, key, icon);
     }
 
     Node Overlay()
     {
-        if(title=="比较分支")return DialogScope(dialog!());
-        bool destructive=accept.StartsWith("删除")||accept.StartsWith("强制删除")||accept is "安全强推" or "确认推送" or "移除远程仓库" or
-            "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存" or "确认删除" or "解散" or "移除";
-        bool blocked=busy!=""||canConfirm?.Invoke()==false;
-        var primary=confirm==null?null:ActionButton(accept,Apply,
-            blocked&&!Equals(busyButton,confirm)?"inactive blockedAction":
-            (destructive?"destructive":"primary")+(blocked?" blockedAction":" applyDialog"),confirm,disabled:blocked);
-        string css=title switch{
-            CommandLogTitle=>"modal commandDialog",
-            "管理项目" or "新建项目"=>"modal projectDialog",
-            "文件历史" or "逐行追溯 (HEAD)"=>"modal fileLogDialog",
-            "交互式变基"=>"modal replayDialog",
-            "合并分支" or "获取分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库"=>"modal opDialog",
-            _=>"modal"};
-        var panel=Box(css,
-            Box("line modalHeader",title==CommandLogTitle?Box("logTitleIcon",Icon(L.Terminal,17)):
-                destructive?Box("warningMark",Icon(L.TriangleAlert,17)):null,
-                T(title,"headline grow wrap"),Tool(L.X,"关闭",Dismiss,"modalClose")),Box("modalBody",dialog!()),
-            Box("line modalFooter",dialogFooter?.Invoke(),Gap(),
-                Btn(confirm==null?"关闭":"取消",Dismiss,null,"outline cancelDialog"),primary));
-        panel.Ref=dialogFrame;
-        panel.Role=destructive?Role.AlertDialog:Role.Dialog;
-        panel.AriaLabel=title;
-        panel.TabIndex=-1;
+        if (title == "比较分支")
+            return DialogScope(dialog!());
+        var destructive =
+            accept.StartsWith("删除")
+            || accept.StartsWith("强制删除")
+            || accept is "安全强推" or "确认推送" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存" or "确认删除" or "解散" or "移除";
+        var blocked = busy != "" || canConfirm?.Invoke() == false;
+        var primary =
+            confirm == null
+                ? null
+                : ActionButton(
+                    accept,
+                    Apply,
+                    blocked && !Equals(busyButton, confirm) ? "inactive blockedAction" : (destructive ? "destructive" : "primary") + (blocked ? " blockedAction" : " applyDialog"),
+                    confirm,
+                    disabled: blocked
+                );
+        var css = title switch
+        {
+            CommandLogTitle => "modal commandDialog",
+            "管理项目" or "新建项目" => "modal projectDialog",
+            "文件历史" or "逐行追溯 (HEAD)" => "modal fileLogDialog",
+            "交互式变基" => "modal replayDialog",
+            "合并分支" or "获取分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库" => "modal opDialog",
+            _ => "modal",
+        };
+        var panel = Box(
+            css,
+            Box(
+                "line modalHeader",
+                title == CommandLogTitle ? Box("logTitleIcon", Icon(L.Terminal, 17))
+                    : destructive ? Box("warningMark", Icon(L.TriangleAlert, 17))
+                    : null,
+                T(title, "headline grow wrap"),
+                Tool(L.X, "关闭", Dismiss, "modalClose")
+            ),
+            Box("modalBody", dialog!()),
+            Box("line modalFooter", dialogFooter?.Invoke(), Gap(), Btn(confirm == null ? "关闭" : "取消", Dismiss, null, "outline cancelDialog"), primary)
+        );
+        panel.Ref = dialogFrame;
+        panel.Role = destructive ? Role.AlertDialog : Role.Dialog;
+        panel.AriaLabel = title;
+        panel.TabIndex = -1;
         return DialogScope(panel);
     }
 
     // Loop through the modal, while still allowing a dropdown or a toast to take focus.
-    Node DialogScope(Node panel)=>new AwAUI.Controls.Primitives.FocusScope{
-        Key=dialog,Active=true,Loop=true,Children=[Box("veil",panel)],
-        OnMountAutoFocus=e=>{
-            e.PreventDefault();
-            var frame=e.Container;
-            Root!.RequestAfterLayout(()=>{
-                if(!IsMounted||frame.Root!=Root)return;
-                // Keep keyboard navigation in the dialog without starting text entry.
-                var initial=dialogFrame.Current;
-                if(initial==null||initial.Role==Role.AlertDialog)
-                    initial=Root.FocusManager.GetTabOrder(frame).FirstOrDefault(x=>x.HasClass("cancelDialog")||x.HasClass("closeComparison"));
-                initial?.Focus(new FocusOptions{PreventScroll=true,FocusVisible=false});
-            });
-        }};
+    Node DialogScope(Node panel) =>
+        new AwAUI.Controls.Primitives.FocusScope
+        {
+            Key = dialog,
+            Active = true,
+            Loop = true,
+            Children = [Box("veil", panel)],
+            OnMountAutoFocus = e =>
+            {
+                e.PreventDefault();
+                var frame = e.Container;
+                Root!.RequestAfterLayout(() =>
+                {
+                    if (!IsMounted || frame.Root != Root)
+                        return;
+                    // Keep keyboard navigation in the dialog without starting text entry.
+                    var initial = dialogFrame.Current;
+                    if (initial == null || initial.Role == Role.AlertDialog)
+                        initial = Root.FocusManager.GetTabOrder(frame).FirstOrDefault(x => x.HasClass("cancelDialog") || x.HasClass("closeComparison"));
+                    initial?.Focus(new FocusOptions { PreventScroll = true, FocusVisible = false });
+                });
+            },
+        };
+
     protected override Node Build()
     {
         MeasurePanels();
-        visibleDiff=null;
+        visibleDiff = null;
         // Keep the repository sidebar at the same depth when leaving settings.
-        bool restoringHome=restoringTabs&&home;
-        bool showRail=!InPreferences&&!restoringHome&&RailVisible;
-        var main=Box("frame",Header(),!home&&merge==null?data!.Rebase is {} rebase?RebaseBar(rebase):Bar():null,
-            Box("body",InPreferences?Box("body",!home&&merge==null?RepositorySidebar():null,
-                    !home&&merge==null?Splitter(Panel.Branches):null,Box("prefsSurface grow",dialog!())):
-                    restoringHome?null:home?HomeView():merge!=null?MergeView():RepositoryView(),
-                showRail?Splitter(Panel.Projects):null,showRail?Rail():null),
-            Footer(),dialog!=null&&!InPreferences?Overlay():null,MenuVisible?ContextPopup():null,Notifications());
-        if(HostWindow?.IsMaximized!=true)
+        var restoringHome = restoringTabs && home;
+        var showRail = !InPreferences && !restoringHome && RailVisible;
+        var main = Box(
+            "frame",
+            Header(),
+            !home && merge == null
+                ? data!.Rebase is { } rebase
+                    ? RebaseBar(rebase)
+                    : Bar()
+                : null,
+            Box(
+                "body",
+                InPreferences
+                        ? Box(
+                            "body",
+                            !home && merge == null ? RepositorySidebar() : null,
+                            !home && merge == null ? Splitter(Panel.Branches) : null,
+                            Box("prefsSurface grow", dialog!())
+                        )
+                    : restoringHome ? null
+                    : home ? HomeView()
+                    : merge != null ? MergeView()
+                    : RepositoryView(),
+                showRail ? Splitter(Panel.Projects) : null,
+                showRail ? Rail() : null
+            ),
+            Footer(),
+            dialog != null && !InPreferences ? Overlay() : null,
+            MenuVisible ? ContextPopup() : null,
+            Notifications()
+        );
+        if (HostWindow?.IsMaximized != true)
         {
-            foreach(var edge in Enum.GetValues<WindowResizeEdge>())
-                main.Children.Add(new Div{Class="resize "+edge,OnPointerDown=_=>HostWindow!.BeginDragResize(edge)});
+            foreach (var edge in Enum.GetValues<WindowResizeEdge>())
+                main.Children.Add(new Div { Class = "resize " + edge, OnPointerDown = _ => HostWindow!.BeginDragResize(edge) });
         }
-        main.Style=FrameStyle+$"--sidebar-width:{sidebarWidth}px;--projects-width:{projectsWidth}px;";
+        main.Style = FrameStyle + $"--sidebar-width:{sidebarWidth}px;--projects-width:{projectsWidth}px;";
         BindFolderDrop(main);
-        main.OnPointerDownCapture=e=>{
-            lastInput=Environment.TickCount64;
+        main.OnPointerDownCapture = e =>
+        {
+            lastInput = Environment.TickCount64;
             CloseOutsideDropdown(e.Target);
-            if(e.Button is PointerButtons.X1 or PointerButtons.X2&&dialog==null&&!home&&page=="history")
+            if (e.Button is PointerButtons.X1 or PointerButtons.X2 && dialog == null && !home && page == "history")
             {
-                e.StopPropagation();e.PreventDefault();
-                Travel(e.Button==PointerButtons.X1?-1:1);
+                e.StopPropagation();
+                e.PreventDefault();
+                Travel(e.Button == PointerButtons.X1 ? -1 : 1);
             }
         };
-        main.OnKeyUpCapture=e=>{if(e.Key=="Control"||!e.HasPrimaryModifier)cycle=null;};
-        main.OnFocusIn=e=>CloseOutsideDropdown(e.Target);
-        main.OnClickCapture=e=>{
+        main.OnKeyUpCapture = e =>
+        {
+            if (e.Key == "Control" || !e.HasPrimaryModifier)
+                cycle = null;
+        };
+        main.OnFocusIn = e => CloseOutsideDropdown(e.Target);
+        main.OnClickCapture = e =>
+        {
             branchLookup?.Cancel();
             CloseOutsideDropdown(e.Target);
-            if(busy=="")return;
-            for(var node=e.Target;node!=null;node=node.Parent)
-                if(node.Classes.Contains("windowBtn")||node.Classes.Contains("cancelScan")||node.Classes.Contains("cancelAi")||
-                    node.HasClass("closeToast"))return;
-            e.PreventDefault();e.StopPropagation();
+            if (busy == "")
+                return;
+            for (var node = e.Target; node != null; node = node.Parent)
+                if (node.Classes.Contains("windowBtn") || node.Classes.Contains("cancelScan") || node.Classes.Contains("cancelAi") || node.HasClass("closeToast"))
+                    return;
+            e.PreventDefault();
+            e.StopPropagation();
         };
-        main.OnKeyDownCapture=e=>{
-            lastInput=Environment.TickCount64;
-            if(panelDrag!=null)
+        main.OnKeyDownCapture = e =>
+        {
+            lastInput = Environment.TickCount64;
+            if (panelDrag != null)
             {
-                if(e.Key=="Escape")EndPanelDrag(false);
-                e.PreventDefault();e.StopPropagation();return;
+                if (e.Key == "Escape")
+                    EndPanelDrag(false);
+                e.PreventDefault();
+                e.StopPropagation();
+                return;
             }
-            if(tabPress!=null)
+            if (tabPress != null)
             {
-                if(e.Key=="Escape"){suppressTabClick=true;EndTabPress();}
-                e.PreventDefault();e.StopPropagation();return;
+                if (e.Key == "Escape")
+                {
+                    suppressTabClick = true;
+                    EndTabPress();
+                }
+                e.PreventDefault();
+                e.StopPropagation();
+                return;
             }
-            if(MenuVisible){BranchMenuKey(e);return;}
-            if(dropdown!=Dropdown.None&&e.Key=="Escape"&&!e.IsComposing)
+            if (MenuVisible)
             {
-                e.PreventDefault();e.StopPropagation();
+                BranchMenuKey(e);
+                return;
+            }
+            if (dropdown != Dropdown.None && e.Key == "Escape" && !e.IsComposing)
+            {
+                e.PreventDefault();
+                e.StopPropagation();
                 Update(CloseDropdown);
                 return;
             }
-            if(busy!="")
+            if (busy != "")
             {
-                if(e.Target?.HasClass("closeToast")==true&&e.Key is "Enter" or " ")return;
-                if(e.Key=="Escape"){folderScan?.Cancel();aiRequest?.Cancel();}
-                e.PreventDefault();e.StopPropagation();
+                if (e.Target?.HasClass("closeToast") == true && e.Key is "Enter" or " ")
+                    return;
+                if (e.Key == "Escape")
+                {
+                    folderScan?.Cancel();
+                    aiRequest?.Cancel();
+                }
+                e.PreventDefault();
+                e.StopPropagation();
             }
-            else if(e.DefaultPrevented)return;
-            else if(dialog==null&&!home&&repo!=null&&TabShortcut(e,repo.Root))return;
-            else branchLookup?.Cancel();
+            else if (e.DefaultPrevented)
+                return;
+            else if (dialog == null && !home && repo != null && TabShortcut(e, repo.Root))
+                return;
+            else
+                branchLookup?.Cancel();
         };
-        main.OnKeyDown=e=>{
-            if(e.DefaultPrevented||e.IsComposing)return;
-            if(e.Key=="Escape"&&dialog!=null)Dismiss();
-            else if(e.Key=="Escape"&&!home&&page=="history"&&selectedCommits.Count>=2)EndSelection();
-            else if(e.Key=="F5"&&dialog==null)RefreshCurrent();
+        main.OnKeyDown = e =>
+        {
+            if (e.DefaultPrevented || e.IsComposing)
+                return;
+            if (e.Key == "Escape" && dialog != null)
+                Dismiss();
+            else if (e.Key == "Escape" && !home && page == "history" && selectedCommits.Count >= 2)
+                EndSelection();
+            else if (e.Key == "F5" && dialog == null)
+                RefreshCurrent();
         };
         return main;
     }

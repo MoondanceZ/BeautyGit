@@ -110,13 +110,13 @@
 .railTitle {height:61px;gap:4px}
 .projectActions .btn {padding:0 5px;gap:6px}
 .slimRail .projectActions .btn svg {display:none}
+.projectActions .addFolder {flex:1.15}
 .rail .find {background-color:var(--hover);border-color:var(--hover);width:100%;margin-bottom:11px}
 .groupList,.scroll,.doc,.picker,.sidebar,.modalBody {overflow-y:auto;scrollbar-width:thin}
 .groupList {flex:1;margin-bottom:10px;margin-right:-16px;padding-right:16px}
 /* Leave the window's 4px resize handle outside the scrollbar hit area. */
 .groupList.resizeInset {margin-right:-12px;padding-right:12px}
 .group {padding:8px 0 11px;border-bottom:1px solid var(--line)}
-.projectActions .addFolder {flex:1.15}
 .groupHead {height:43px;gap:1px}
 .groupName {font-size:var(--ui-size);min-width:0}
 .mark {width:30px;height:30px;border-radius:8px}
@@ -131,6 +131,9 @@
 .smallMark {background-color:transparent}
 .count {font-size:12px;padding:2px 6px;border-radius:5px;color:var(--mute);background-color:var(--hover)}
 .frame .count {line-height:19px;flex-shrink:0}
+.frame .numberBadge {width:22px;height:22px;line-height:22px;padding:0;text-align:center;border-radius:22px}
+.frame .numberBadge.largeCount {width:26px;height:26px;line-height:26px;font-size:11px}
+.frame .numberBadge.denseCount {width:28px;height:28px;line-height:28px;font-size:9px}
 .repoRow svg,.repoHeading .tiny {flex-shrink:0}
 .changeCount {background-color:var(--tint);color:var(--green)}
 .twig {height:50px;position:relative;padding-left:29px}
