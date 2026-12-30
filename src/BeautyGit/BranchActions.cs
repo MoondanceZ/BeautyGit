@@ -310,7 +310,7 @@ public sealed partial class MainPage
                 Item("delete", L.Trash2, "删除 " + branch, () => ConfirmDeleteLocal(branch), "Delete", !checkedOut);
             Divider();
             Item("new", Graphic("branch"), "新建分支", () => EditBranch(branch, "new", "新建分支"));
-            Item("tag", L.Tag, "新建标签", () => EditBranch(branch, "tag", "创建标签"));
+            Item("tag", L.Tag, "新建标签", () => CreateTagDialog(Repository.BranchReference(branch, false), branch, Graphic("branch")));
             Divider();
             if (s.Remotes.Length > 0)
                 Item("track", L.Globe, tracking ? "切换上游分支" : "设置上游分支", () => ChooseReference(branch, true));

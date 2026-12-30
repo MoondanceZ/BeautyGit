@@ -2,15 +2,18 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    void PreviewMerge(string branch, bool remote = false, HistoryTarget? revision = null) => Run("读取合并信息", async () =>
+    void PreviewMerge(string branch, bool remote = false, HistoryTarget? revision = null, bool isTag = false) => Run("读取合并信息", async () =>
         {
             var s = data!;
             if (s.Head == null)
                 throw new InvalidOperationException("请先检出本地分支。");
-            var plan = revision != null ? await repo!.PrepareMerge(revision, lifetime.Token) : await repo!.PrepareMerge(s.Branch, s.Head, branch, remote, lifetime.Token);
+            var plan =
+                revision != null ? await repo!.PrepareMerge(revision, lifetime.Token)
+                : isTag ? await repo!.PrepareMergeTag(s.Branch, s.Head, branch, lifetime.Token)
+                : await repo!.PrepareMerge(s.Branch, s.Head, branch, remote, lifetime.Token);
             var mode = MergeMode.Default;
             var stash = prefs.Sync.AutoStashBranches;
-            var message = $"Merge branch '{branch}' into {s.Branch}";
+            var message = isTag ? $"Merge tag '{branch}' into {s.Branch}" : $"Merge branch '{branch}' into {s.Branch}";
             string[]? conflicts = null;
             var custom = false;
             Node Choice(MergeMode value, string name) => Strategy("merge" + value, name, mode == value, () => Update(() => mode = value));
@@ -62,11 +65,12 @@ public sealed partial class MainPage
                     custom && canEdit ? Txt("合并提交说明", message, v => message = v, "mergeMessage", true) : null
                 );
             }
+            var heading = isTag ? "合并标签" : "合并分支";
             if (plan.Incoming == 0)
-                Show("合并分支", Content);
+                Show(heading, Content);
             else
                 Show(
-                    "合并分支",
+                    heading,
                     Content,
                     "合并",
                     () =>

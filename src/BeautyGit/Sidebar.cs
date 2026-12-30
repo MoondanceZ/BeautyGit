@@ -228,6 +228,29 @@ public sealed partial class MainPage
                         );
                     }), Icon(L.Tag, 13, "gold"), T(tag, "grow small"));
             row.Key = tag;
+            AttachActions(row, menu => TagMenu(tag, menu));
+            var onKey = row.OnKeyDown;
+            row.OnKeyDown = e =>
+            {
+                if (dialog == null && !MenuVisible && busy == "")
+                {
+                    if (e.Key == "Delete")
+                    {
+                        e.PreventDefault();
+                        e.StopPropagation();
+                        ConfirmDeleteTag(tag);
+                        return;
+                    }
+                    if (e.HasPrimaryModifier && !e.Modifiers.HasFlag(KeyModifiers.Shift) && e.Key.ToUpperInvariant() == "C")
+                    {
+                        e.PreventDefault();
+                        e.StopPropagation();
+                        CopyBranch(tag);
+                        return;
+                    }
+                }
+                onKey?.Invoke(e);
+            };
             return row;
         }
         var tree = Box(
@@ -275,7 +298,7 @@ public sealed partial class MainPage
                     L.Tag,
                     tagsOpen,
                     () => Toggle("tags", () => showTags = !showTags),
-                    Tool(L.Plus, "新建标签", () => GitInput("创建标签", "tag", "标签名称")),
+                    s.Head != null ? Tool(L.Plus, "新建标签", CreateTagFromHead) : null,
                     tags.Length
                 ),
             tagsOpen && tags.Length > 0 ? ListBox("stack", tags.Take(tagLimit).Select(Tag))

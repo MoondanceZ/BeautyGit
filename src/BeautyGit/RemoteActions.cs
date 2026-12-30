@@ -62,7 +62,7 @@ public sealed partial class MainPage
             Item("delete", L.Trash2, "删除远程分支 " + name, () => DeleteRemote(branch), "Delete");
             Divider();
             Item("new", Graphic("branch"), "新建分支", () => EditBranch(name, "new", "新建分支", true));
-            Item("tag", L.Tag, "新建标签", () => EditBranch(name, "tag", "创建标签", true));
+            Item("tag", L.Tag, "新建标签", () => CreateTagDialog(Repository.BranchReference(name, true), name, L.Cloud));
         }
         Divider();
         Item("archive", L.Archive, "存档 (archive)", () => ExportBranch(name, true));

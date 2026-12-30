@@ -55,47 +55,45 @@ public sealed partial class MainPage
 
     void NewAt(HistoryTarget target, bool tag)
     {
-        string name = "",
-            note = "";
-        bool checkout = false,
-            annotated = false;
+        if (tag)
+        {
+            CreateTagDialog(target.Id, target.Caption, PickCommitIcon, target);
+            return;
+        }
+        var name = "";
+        var checkout = false;
         var canCheckout = target.Head != null && data is { Merging: false, Pending: null, Rebase: null } && !data.Changes.Any(c => c.Conflict);
         Node Form() =>
             Box(
                 "form opForm",
                 CommitCard(target),
-                Field(tag ? "标签名" : "分支名", Txt(tag ? "例如 v1.0.0" : "例如 feature/search", name, v => Update(() => name = v), "createName", submit: true)),
-                tag ? Option("annotate", "创建附注标签", annotated, () => Update(() => annotated = !annotated))
-                    : canCheckout
-                        ? Option("switchAfter", "创建后切换到新分支", checkout, () =>
-                            Update(() =>
-                            {
-                                checkout = !checkout;
-                                accept = checkout ? "创建并切换" : "创建";
-                            })
-                        )
+                Field("分支名", Txt("例如 feature/search", name, v => Update(() => name = v), "createName", submit: true)),
+                canCheckout
+                    ? Option("switchAfter", "创建后切换到新分支", checkout, () =>
+                        Update(() =>
+                        {
+                            checkout = !checkout;
+                            accept = checkout ? "创建并切换" : "创建";
+                        })
+                    )
                     : null,
-                annotated ? Field("标签说明", Txt("", note, v => Update(() => note = v), "annotation", true)) : null,
                 checkout && data!.Changes.Length > 0
                     ? T(prefs.Sync.AutoStashBranches ? CheckoutStashHint : "Git 会保留能带到目标分支的修改，遇到覆盖风险时会停止切换。", "muted small wrap")
                     : null
             );
         Show(
-            tag ? "新建标签" : "新建分支",
+            "新建分支",
             Form,
             "创建",
             async () =>
             {
                 var local = name.Trim();
-                Task Create() => repo!.CreateAt(target, local, tag, checkout, annotated ? note : null, lifetime.Token);
+                Task Create() => repo!.CreateAt(target, local, false, checkout, null, lifetime.Token);
                 if (checkout)
                     await ApplyCheckout(Create, prefs.Sync.AutoStashBranches);
                 else
                     await WithRefresh(Create);
-                if (tag)
-                    showTags = true;
-                else
-                    RevealBranch(local);
+                RevealBranch(local);
                 if (checkout)
                     await LocateBranch(local, lifetime.Token);
                 else
@@ -108,7 +106,7 @@ public sealed partial class MainPage
                     }
                 }
             },
-            () => !string.IsNullOrWhiteSpace(name) && (!annotated || !string.IsNullOrWhiteSpace(note))
+            () => !string.IsNullOrWhiteSpace(name)
         );
     }
 
@@ -261,24 +259,5 @@ public sealed partial class MainPage
                 await repo.SaveCommit(revision, path, archive, lifetime.Token);
         });
 
-    void TagActions(HistoryTarget target, string name, MenuItem add, Action divider)
-    {
-        var s = data!;
-        void Push(string remote) => BranchOperation("推送标签", $"将标签 {name} 推送到 {remote}。", () => repo!.UpdateTagAt(name, target.Id, remote, lifetime.Token));
-        if (s.Remotes.Length > 0)
-            add("pushTag", L.Upload, "推送标签 " + name, () =>
-            {
-                if (s.Remotes.Length == 1)
-                    Push(s.Remotes[0]);
-                else
-                    Show("选择远程仓库", () => ListBox("picker", s.Remotes.Select(n => Btn(n, () => Push(n), L.Cloud, "flat"))));
-            });
-        add("deleteTag", L.Trash2, "删除本地标签 " + name, () =>
-            BranchOperation("删除标签", "将删除本地标签 " + name + "，远程标签会保留。", () => repo!.UpdateTagAt(name, target.Id, null, lifetime.Token))
-        );
-        divider();
-        if (s.Head != null && s.Head != target.Id)
-            add("compareTag", SwitchIcon, "与当前 HEAD 比较", () => CompareRevision(target));
-        add("copyTag", L.Copy, "复制标签名", () => CopyBranch(name));
-    }
+    void TagActions(HistoryTarget target, string name, MenuItem add, Action divider) => PopulateTagMenu(name, target, add, divider, false);
 }

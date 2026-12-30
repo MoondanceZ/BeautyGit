@@ -56,7 +56,7 @@ public sealed partial class MainPage
             );
         });
 
-    void ChooseReference(string branch, bool track, bool remote = false) => Run("读取引用", async () =>
+    void ChooseReference(string branch, bool track, bool remote = false, bool isTag = false) => Run("读取引用", async () =>
         {
             var remotes = await repo!.RemoteBranches();
             var references = remotes.Select(n => (Name: n, Ref: "refs/remotes/" + n, Icon: L.Cloud));
@@ -65,7 +65,8 @@ public sealed partial class MainPage
                     .OrderedBranches.Select(n => (n, "refs/heads/" + n, Graphic("branch")))
                     .Concat(references)
                     .Concat(data.Tags.Select(n => (n, "refs/tags/" + n, L.Tag)));
-            var list = references.Where(i => i.Ref != Repository.BranchReference(branch, remote)).ToArray();
+            var sourceRef = isTag ? "refs/tags/" + branch : Repository.BranchReference(branch, remote);
+            var list = references.Where(i => i.Ref != sourceRef).ToArray();
             var search = "";
             Node Content()
             {
@@ -84,7 +85,12 @@ public sealed partial class MainPage
                                     () =>
                                     {
                                         if (!track)
-                                            CompareBranch(branch, i.Ref, i.Name, remote);
+                                        {
+                                            if (isTag)
+                                                CompareRefs(i.Ref, i.Name, sourceRef, branch);
+                                            else
+                                                CompareBranch(branch, i.Ref, i.Name, remote);
+                                        }
                                         else
                                             BranchOperation("设置上游", $"将 {branch} 的上游设为 {i.Name}。", () => repo.Track(branch, i.Name));
                                     },
