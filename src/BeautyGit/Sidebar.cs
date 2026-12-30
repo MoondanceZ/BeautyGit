@@ -93,7 +93,7 @@ public sealed partial class MainPage
         AttachBranchMenu(row,target);
         var group=Box("column branchBlock",row,!expanded?null:remote.Nodes.Length>0?
             BranchTree(remote.Nodes,remote):Hit("branchRow emptyRemote",()=>FetchRemote(remote.Name),
-                Icon(L.Download,13,"muted"),T("抓取远程分支","tiny muted")));
+                Icon(L.Download,13,"muted"),T("获取远程分支","tiny muted")));
         group.Key=key;
         return group;
     }

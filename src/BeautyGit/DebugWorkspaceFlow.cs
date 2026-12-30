@@ -133,9 +133,9 @@ public sealed partial class MainPage
             HostWindow!.Resize(new Size(1080,660));await Task.Delay(300);await capture("small-files");
             await Mouse(Find("recentDrafts"));await capture("small-recent");await Key(PhysicalKey.Escape);
             int tries=0;
-            StartTransfer(source.Root,"抓取",async(_,ct)=>{
+            StartTransfer(source.Root,"获取",async(_,ct)=>{
                 if(++tries==1)await Task.Delay(Timeout.Infinite,ct);
-                return "抓取完成";
+                return "获取完成";
             });
             await Idle();await Mouse(Find("repoTab",0));
             Check(IsActiveTab(first.Root)&&Transferring(source.Root)&&busy=="","switch while another tab synchronizes");

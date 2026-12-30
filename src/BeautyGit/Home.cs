@@ -48,7 +48,7 @@ public sealed partial class MainPage
                 Tool(L.Ellipsis,"管理项目",()=>GroupEditor(g),"manageProject"),
                 members.Count>0?Tool(folded?L.ChevronRight:L.ChevronDown,folded?"展开":"折叠",Toggle):null);
             AttachActions(header,menu=>{
-                menu.Add("projectFetch",L.Cloud,"抓取项目中的所有仓库",()=>FetchProject(g),enabled:members.Count>0);
+                menu.Add("projectFetch",L.Cloud,"获取项目中所有仓库的更新",()=>FetchProject(g),enabled:members.Count>0);
                 menu.Add("editProject",L.Settings,"管理项目",()=>GroupEditor(g));
             });
             var block=Box("group",header);

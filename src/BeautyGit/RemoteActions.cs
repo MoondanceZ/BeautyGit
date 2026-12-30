@@ -6,7 +6,7 @@ public sealed partial class MainPage
 
     void RemoteMenu(string remote,MenuItem Item,Action Divider)
     {
-        Item("fetch",L.Download,"抓取 (fetch)  "+remote,()=>FetchRemote(remote));
+        Item("fetch",L.Download,"获取 (fetch)  "+remote,()=>FetchRemote(remote));
         Item("prune",L.Trash2,"清理失效的远程引用",()=>NetworkOperation("清理远程引用",
             $"清理本机记录中已经在 {remote} 删除的分支。远程仓库保持不变。",
             (source,ct)=>source.PruneRemote(remote,ct)));

@@ -51,7 +51,7 @@ public sealed partial class Repository
         {
             if(lease.Remote!=options.Remote||lease.Name!=destination||lease.Tip.Length==0||
                 await ResolveCommit(lease.Reference,ct)!=lease.Tip)
-                throw new InvalidOperationException("远程跟踪记录已变化，请抓取后再次确认目标。");
+                throw new InvalidOperationException("远程跟踪记录已变化，请获取远程更新后再次确认目标。");
             args.Add("--force-with-lease="+to+":"+lease.Tip);
         }
         args.AddRange(["--",options.Remote,(pinCommit?actual:from)+":"+to]);

@@ -149,12 +149,12 @@ public sealed partial class MainPage
     {
         bool prune=prefs.Sync.Prune;
         var current=IsActiveTab(path)?repo:null;
-        StartTransfer(path,"抓取",async(_,ct)=>{
+        StartTransfer(path,"获取",async(_,ct)=>{
             var source=current??await Repository.Open(path,ct);
             if(!Projects.Paths.Equals(source.Root,path))throw new InvalidOperationException("仓库路径已经变化。");
             if(!IsActiveTab(path)&&current==null)source.CommandLogged+=RecordCommand;
             await source.FetchRemote(remote,ct,prune);
-            return "抓取完成";
+            return "获取完成";
         },batch,fetchOnly:true);
     }
 
@@ -171,7 +171,7 @@ public sealed partial class MainPage
         await Task.WhenAll(batch.Select(t=>t.Completion));
         if(!IsMounted||lifetime.IsCancellationRequested)return;
         int failed=batch.Count(t=>t.Failed&&!t.Cancelled),cancelled=batch.Count(t=>t.Cancelled);
-        string result=$"{name} · 抓取成功 {batch.Length-failed-cancelled} 个";
+        string result=$"{name} · 获取成功 {batch.Length-failed-cancelled} 个";
         if(failed>0)result+=$"，失败 {failed} 个";
         if(cancelled>0)result+=$"，已取消 {cancelled} 个";
         Notify(failed==0?ToastKind.Info:ToastKind.Warning,result,path:"");

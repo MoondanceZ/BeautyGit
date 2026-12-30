@@ -65,7 +65,7 @@ public sealed partial class Repository
         var cfg=await Run(["config","--get-all",$"remote.{remote}.fetch"],ct:ct);
         if(cfg.Code==1)return;
         if(Lines(cfg.Require()).Any(m=>!TrackingMapping(remote,m)))
-            throw new InvalidOperationException($"{remote} 含自定义抓取映射，修剪可能删除本地分支或标签。请关闭自动修剪后重试。");
+            throw new InvalidOperationException($"{remote} 含自定义获取映射，修剪可能删除本地分支或标签。请关闭自动修剪后重试。");
     }
 
     public async Task FetchInBackground(bool prune,CancellationToken ct)

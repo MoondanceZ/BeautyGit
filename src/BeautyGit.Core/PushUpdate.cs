@@ -23,7 +23,7 @@ public sealed partial class Repository
         var fetch=Lines((await Run(["remote","get-url","--all","--",options.Remote],ct:ct)).Require());
         var push=Lines((await Run(["remote","get-url","--push","--all","--",options.Remote],ct:ct)).Require());
         if(fetch.Length!=1||!fetch.SequenceEqual(push))
-            throw new InvalidOperationException("抓取和推送地址不同或存在多个地址，请手动更新后再推送。");
+            throw new InvalidOperationException("获取地址与推送地址不同或存在多个地址，请手动更新后再推送。");
         return fetch[0];
     }
 

@@ -42,10 +42,10 @@ public sealed partial class MainPage
                 Option("syncSubmodules","推送前检查子模块的提交是否已推送",sync.CheckSubmodules,
                     ()=>edit(sync with{CheckSubmodules=!sync.CheckSubmodules}))),
             Box("column syncGroup fetchGroup",
-                Box("line",Icon(L.Cloud,16,"accent"),T("抓取远程更新","strong")),
-                Option("syncPrune","抓取或拉取时清理远程已删除分支的本地跟踪记录",sync.Prune,()=>edit(sync with{Prune=!sync.Prune})),
-                Box("line syncTimer",Option("syncTimerCheck","定时抓取当前仓库",sync.AutoFetch,()=>edit(sync with{AutoFetch=!sync.AutoFetch})),
+                Box("line",Icon(L.Cloud,16,"accent"),T("获取远程更新","strong")),
+                Option("syncPrune","获取或拉取时清理远程已删除分支的本地跟踪记录",sync.Prune,()=>edit(sync with{Prune=!sync.Prune})),
+                Box("line syncTimer",Option("syncTimerCheck","定时获取当前仓库的更新",sync.AutoFetch,()=>edit(sync with{AutoFetch=!sync.AutoFetch})),
                     sync.AutoFetch?Box("line syncInterval",T("每","small muted"),Txt("10",interval,changeInterval,"fetchMinutes"),T("分钟","small muted")):null),
-                T("定时抓取只刷新远程跟踪记录，不修改工作区，也不会自动合并、变基或推送。","small muted wrap")));
+                T("定时获取只刷新远程跟踪记录，不修改工作区，也不会自动合并、变基或推送。","small muted wrap")));
     }
 }

@@ -125,7 +125,7 @@ public sealed partial class MainPage
     }
     Node Bar()=>Box("bar",
         HeadIndicator(),
-        Btn("抓取",()=>FetchJob(repo!.Root),L.Cloud,"flat"),
+        Btn("获取",()=>FetchJob(repo!.Root),L.Cloud,"flat"),
         Hint("默认拉取方式 · "+PullLabel(prefs.PullFor(repo?.Root)),Btn("拉取",()=>PullDialog(),L.Download,"flat pullAction")),
         Btn("推送",PushCurrent,L.Upload,"flat"),
         Box("vline"),Btn("分支",()=>GitInput("新建并切换","branch","新分支名"),Graphic("branch"),"flat"),

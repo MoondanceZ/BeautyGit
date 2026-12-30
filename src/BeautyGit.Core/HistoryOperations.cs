@@ -148,7 +148,7 @@ public sealed partial class Repository
             await Optional("config","--get","branch."+target.Branch+".remote")!=upstream.Remote||
             await Optional("config","--get","branch."+target.Branch+".merge")!=upstream.Source||
             !await IsAncestor(upstream.Tip,target.Id,ct)||!await IsAncestor(target.Id,target.Head!,ct))
-            throw new InvalidOperationException("上游已变化或无法快进，请先抓取并重新选择提交。");
+            throw new InvalidOperationException("上游已变化或无法快进，请先获取远程更新并重新选择提交。");
         (await Run(["push","--no-follow-tags","--",upstream.Remote,target.Id+":"+upstream.Source],ct:ct)).Require();
     }
 

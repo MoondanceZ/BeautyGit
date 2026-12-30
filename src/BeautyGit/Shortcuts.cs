@@ -5,7 +5,7 @@ public sealed partial class MainPage
     static readonly SvgDocument ShortcutIcon=BranchIcon("M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M9 15h6");
     static readonly (string Id,string Label,string Default)[] Bindings=[
         ("history","提交历史","Alt+1"),("work","工作区","Alt+2"),("stash","储藏","Alt+3"),
-        ("fetch","抓取","Ctrl+Alt+F"),("pull","拉取选项","Ctrl+Alt+L"),("push","推送选项","Ctrl+Alt+P"),
+        ("fetch","获取","Ctrl+Alt+F"),("pull","拉取选项","Ctrl+Alt+L"),("push","推送选项","Ctrl+Alt+P"),
         ("branch","新建分支","Ctrl+Alt+B"),("reflog","引用日志","Ctrl+Alt+R"),("recent","最近提交说明","Ctrl+Alt+M")];
 
     static string Chord(KeyEvent e)

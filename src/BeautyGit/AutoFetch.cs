@@ -49,7 +49,7 @@ public sealed partial class MainPage
         {
             if(!Ready())return;
             notice="";
-            Notify(ToastKind.Error,"定时抓取失败，请手动抓取查看详情");
+            Notify(ToastKind.Error,"定时获取失败，请手动获取以查看详情");
         }
         finally{if(remoteFetch==request)remoteFetch=null;}
     }

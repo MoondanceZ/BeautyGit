@@ -184,8 +184,8 @@ public sealed partial class MainPage
             if(current&&(tracking||s.Remotes.Length>0))
                 Item("pull",L.Download,tracking?"拉取 (pull)  "+upstream:"拉取 (pull) 到 "+branch,()=>PullDialog());
             if(!current&&local.TracksRemote)
-                Item("fetch",L.Download,$"拉取 (fetch)  {upstream} 至 {branch}",()=>NetworkOperation("拉取分支",
-                    $"从 {upstream} 拉取到 {branch}，仅允许快进。",(source,ct)=>source.FetchInto(branch,local,ct)));
+                Item("fetch",L.Download,$"获取 (fetch)  {upstream} 至 {branch}",()=>NetworkOperation("获取分支",
+                    $"从 {upstream} 获取更新并快进本地分支 {branch}，不切换工作区。",(source,ct)=>source.FetchInto(branch,local,ct)));
             if(s.Remotes.Length>0)Item("push",L.Upload,"推送 (push)  "+branch,()=>PushSelected(branch,local));
             if(tracking||s.Remotes.Length>0)Divider();
         }

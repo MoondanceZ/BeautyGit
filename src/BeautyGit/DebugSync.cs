@@ -68,6 +68,25 @@ public sealed partial class MainPage
             return;
         }
         await Open(client.Root);
+        async Task AddRemote(string name,bool uncheck=false)
+        {
+            RemoteEditor(null);await Idle();
+            var modal=walk(Root!.RootElement).Single(e=>e.HasClass("modal"));
+            var fields=walk(modal).OfType<InputElement>().ToArray();
+            fields[0].Focus();Root.Input.DispatchTextInput(name);
+            fields[1].Focus();Root.Input.DispatchTextInput(bare);
+            if(uncheck)await Tap("fetchAfterEdit");
+            await Tap("applyDialog");
+            Check(dialog==null&&data!.Remotes.Contains(name),"保存远程仓库 "+name);
+        }
+        await AddRemote("mirror");
+        Check(await Git("rev-parse","refs/remotes/mirror/main")==data!.Head,"添加远程仓库后默认获取远程分支");
+        await AddRemote("backup",uncheck:true);
+        async Task<bool> NoBackupRefs()=>await Git("for-each-ref","--format=%(refname)","refs/remotes/backup/")=="";
+        Check(await NoBackupRefs(),"取消勾选后只保存远程配置");
+        RemoteEditor("backup");await Idle();await Tap("applyDialog");
+        Check(dialog==null&&await NoBackupRefs(),"编辑远程仓库时默认不获取分支");
+        await Git("remote","remove","backup");await Git("remote","remove","mirror");await Refresh();
         PullDialog();await Idle();
         await Tap("remoteChoice");await Tap("planRefs");
         Check(dropdown==Dropdown.None&&title=="拉取分支"&&dialog!=null,"点击外部只收起远程仓库列表");
@@ -119,13 +138,13 @@ public sealed partial class MainPage
         commit="添加筛选按钮";
         nextRemoteFetch=0;
         for(int i=0;i<400&&data.Behind==0;i++)await Task.Delay(70);
-        Check(data.Behind==1&&data.Head==initial&&commit=="添加筛选按钮","定时抓取更新距离且保留当前分支和草稿");
+        Check(data.Behind==1&&data.Head==initial&&commit=="添加筛选按钮","定时获取后刷新领先与落后数量，保留当前分支和草稿");
         await Git("remote","set-url","origin",Path.Combine(output,"missing.git"));
         try
         {
             await FetchWhileIdle(repo!,lifetime.Token);
-            Check(toast is {Kind:ToastKind.Error,Message:"定时抓取失败，请手动抓取查看详情"}&&notice=="",
-                "定时抓取失败在顶部提示并清除旧的抓取状态");
+            Check(toast is {Kind:ToastKind.Error,Message:"定时获取失败，请手动获取以查看详情"}&&notice=="",
+                "定时获取失败在顶部提示并清除旧的获取状态");
         }
         finally{await Git("remote","set-url","origin",bare);}
         await StageFile("search.cs","// filter");
