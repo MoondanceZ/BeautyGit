@@ -130,7 +130,7 @@ public sealed partial class MainPage
         Btn("推送",PushCurrent,L.Upload,"flat"),
         Box("vline"),Btn("分支",()=>GitInput("新建并切换","branch","新分支名"),Graphic("branch"),"flat"),
         Btn("合并",SelectMergeBranch,L.Share2,"flat"),
-        Btn("储藏",()=>StashDialog(),L.Archive,"flat stashAction"),Gap(),
+        Btn("储藏",()=>StashDialog(),StashIcon,"flat stashAction"),Gap(),
         Search(NarrowWindow?"搜索提交":"搜索提交、作者或哈希",historyFilter,FilterHistory,"history"),
         InPreferences?null:Tool(L.Clock,"引用日志 · Reflog",ShowReflog,"openReflog"),
         InPreferences?null:Tool(L.User,"提交身份 · 设置全局和当前仓库的用户名、邮箱",()=>PreferencesPage(1),"openIdentity"));

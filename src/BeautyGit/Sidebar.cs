@@ -154,7 +154,7 @@ public sealed partial class MainPage
         var search=Search("查找分支或标签",refQuery,v=>Update(()=>FilterRefs(v)),"refQuery");
         search.Class+=" refSearch";
         return Box("sidebar",
-            Box("navBlock",Nav("提交历史","history",L.Clock),Nav("工作区","work",L.FileCode,s.Changes.Length),Nav("储藏","stash",L.Archive,s.Stashes.Length)),
+            Box("navBlock",Nav("提交历史","history",L.Clock),Nav("工作区","work",L.FileCode,s.Changes.Length),Nav("储藏","stash",StashIcon,s.Stashes.Length)),
             Box("divider"),search,tree);
     }
 }

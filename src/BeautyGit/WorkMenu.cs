@@ -111,7 +111,7 @@ public sealed partial class MainPage
             if(!staged)menu.Add("discardFile",L.Undo2,Count(files.All(f=>f.Index=='?')?"移至回收站":"丢弃更改"),
                 ()=>ReviewFiles(files,WorkAction.Discard),"Delete");
             if(s.Head!=null&&!s.Merging&&s.Pending==null&&s.Rebase==null&&!s.Changes.Any(x=>x.Conflict))
-                menu.Add("stashFiles",L.Archive,single?"储藏此文件":$"储藏所选 {files.Length} 个文件",()=>StashDialog(files));
+            menu.Add("stashFiles",StashIcon,single?"储藏此文件":$"储藏所选 {files.Length} 个文件",()=>StashDialog(files));
             menu.Add("saveFilePatch",L.Save,"另存为补丁",()=>ExportFiles(target));
             if(staged)menu.Add("fileAI",L.Sparkles,"为所选文件生成提交说明",()=>GenerateMessage(files));
             if(!staged&&files.All(f=>f.Index=='?'))

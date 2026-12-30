@@ -10,7 +10,8 @@ public sealed partial class MainPage
     {
         workSelection.Clear();workAnchor=null;selectionConflict=false;
     }
-    static readonly SvgDocument StashTray=BranchIcon("M12 2v10m-4-4 4 4 4-4M6 10H5l-3 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3l-3-6h-1M2 15h6l2 3h4l2-3h6");
+    static readonly SvgDocument StashIcon=L.Layers;
+    static readonly SvgDocument StashTray=BranchIcon("M12 3v9m-4-4 4 4 4-4M2 14l3-2 4 4.5h6l4-4.5 3 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z");
     static Node GroupAction(SvgDocument icon,string label,string key,Action action)
     {
         var button=Hit("tool groupButton "+key,action,Icon(icon,15));
@@ -21,7 +22,7 @@ public sealed partial class MainPage
     {
         var selectedFiles=selectionIndex==index&&workSelection.Count>1?group.Where(c=>workSelection.Contains(c.Path)).ToArray():[];
         string label=selectedFiles.Length>1?$"储藏所选 {selectedFiles.Length} 个文件":index?"仅储藏已暂存的更改":"储藏未暂存组的文件";
-        return GroupAction(StashTray,label,"groupStash",()=>{
+        return GroupAction(index?StashIcon:StashTray,label,"groupStash",()=>{
             if(selectedFiles.Length>1)StashDialog(selectedFiles);
             else if(index)StashDialog(staged:true);
             else StashDialog(group);

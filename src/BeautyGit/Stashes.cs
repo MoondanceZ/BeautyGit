@@ -39,7 +39,7 @@ public sealed partial class MainPage
         },prefer);
     }
     static Node StashSummary(StashEntry entry)=>Box("column commitCard",
-        Box("line",Icon(L.Archive,16,"accent"),T(entry.Reference,"mono medium"),T(entry.Branch,"small grow wrap"),
+        Box("line",Icon(StashIcon,16,"accent"),T(entry.Reference,"mono medium"),T(entry.Branch,"small grow wrap"),
             T(entry.When.ToString("yyyy-MM-dd HH:mm"),"tiny muted")),T(entry.Message,"wrap strong"));
     async Task RestoreStash(Func<Task> action)
     {
@@ -109,7 +109,7 @@ public sealed partial class MainPage
         {
             bool selected=item==entry;
             var row=Hit("line stashRow"+(selected?" activeStash":""),()=>{if(!MenuVisible&&item!=entry)SelectStash(item);},
-                Icon(L.Archive,15,selected?"accent":"muted"),T(item.Reference,"mono stashRef"),
+                Icon(StashIcon,15,selected?"accent":"muted"),T(item.Reference,"mono stashRef"),
                 T(item.Message,"small grow wrap"+(selected?" strong":" medium")),
                 Box("line stashSource",Logo("branch",14),T(item.Branch==""?"—":item.Branch,"grow small wrap")),
                 T(item.When.ToString("yyyy-MM-dd HH:mm"),"tiny muted"));
@@ -128,7 +128,7 @@ public sealed partial class MainPage
                     stashFilter=value;stashLimit=100;OpenStashPage();
                 }),"stashSearch"),
                 s.Changes.Length==0?null:Btn("新建储藏",()=>StashDialog(),L.Plus,"outline newStash")),
-            entries.Length==0?Box("empty",Icon(L.Archive,28),T(s.Stashes.Length==0?"暂无储藏":"没有匹配的储藏","medium"),
+            entries.Length==0?Box("empty",Icon(StashIcon,28),T(s.Stashes.Length==0?"暂无储藏":"没有匹配的储藏","medium"),
                 s.Stashes.Length==0?Btn("查看工作区",OpenWorkView,L.FileCode):null):
             top,
             entry==null||stashBrowser==null?null:Box("column grow stashDetail",
