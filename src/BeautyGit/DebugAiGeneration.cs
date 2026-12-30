@@ -26,22 +26,22 @@ public sealed partial class MainPage
             File.WriteAllText(full, content);
         }
 
-        Write("README.md", "# Demo\n");
-        await Git("add", "README.md");
+        Write("src/router/customerService.ts", "export const route = { title: '客服管理' };\n");
+        await Git("add", "-A");
         await Git("commit", "-m", "init");
 
-        // 1. Create a 34-file >120KB staged change + lockfile (reproducing screenshot scenario)
-        Write("src/api/index.ts", "export interface StatusNumberItem { Status: number; StatusText?: string; }\n");
-        Write("package-lock.json", string.Concat(Enumerable.Range(0, 500).Select(i => $"\"pkg-{i}\": {{\"version\": \"1.0.{i}\"}},\n")));
-        for (int i = 0; i < 23; i++)
-            Write($"src/views/item-{i:D2}.ts", $"export const item{i} = {i};\n");
-        for (int i = 0; i < 9; i++)
+        // 1. Create a 34-file >600KB staged change + lockfile (reproducing real-world jsdh_admin_new scenario)
+        Write("src/router/customerService.ts", "export const route = { title: '客服管理', permCode: 'CustomerServiceManage' };\n");
+        Write("package-lock.json", string.Concat(Enumerable.Range(0, 600).Select(i => $"\"pkg-{i}\": {{\"version\": \"1.0.{i}\"}},\n")));
+        for (int i = 0; i < 20; i++)
+            Write($"src/helpers/item-{i:D2}.ts", $"export const item{i} = {i};\n");
+        for (int i = 0; i < 12; i++)
         {
             var sb = new StringBuilder();
-            sb.AppendLine($"// Component {i}");
-            for (int line = 0; line < 260; line++)
-                sb.AppendLine($"export const c_{i}_{line} = 'customer-service-{i}-{line}-{new string('a', 36)}';");
-            Write($"src/components/Panel{i}.vue", sb.ToString());
+            sb.AppendLine($"// Major Component {i}");
+            for (int line = 0; line < 650; line++)
+                sb.AppendLine($"export const c_{i}_{line} = 'customer-service-{i}-{line}-{new string('a', 40)}';");
+            Write($"src/components/Panel{i:D2}.vue", sb.ToString());
         }
         await Git("add", "-A");
 
@@ -82,11 +82,7 @@ public sealed partial class MainPage
                         lock (requests) requests.Add(prompt);
                         int wait = Volatile.Read(ref delayMs);
                         if (wait > 0) await Task.Delay(wait, serverStop.Token);
-                        string reply = prompt.Contains("只总结这批代码变更的技术要点")
-                            ? "- 更新服务模块核心处理逻辑与数据结构"
-                            : prompt.Contains("分批代码差异摘要")
-                                ? "feat(customer-service): 汇总更新客服与多模块服务逻辑"
-                                : "feat(customer-service): 新增客服工作台组件并更新接口类型";
+                        string reply = "feat(customer-service): 新增客服工作台主要组件并补充路由权限";
                         string json = "{\"choices\":[{\"message\":{\"content\":\"" + JsonEncodedText.Encode(reply) + "\"}}]}";
                         byte[] payload = Encoding.UTF8.GetBytes(json);
                         ctx.Response.StatusCode = 200;
@@ -132,6 +128,12 @@ public sealed partial class MainPage
                 var scope = inModal ? walk(Root!.RootElement).First(e => e.HasClass("veil")) : Root!.RootElement;
                 return walk(scope).First(e => e.HasClass(css));
             }
+            bool HasToolTipParent(Element el)
+            {
+                for (var p = el.Parent; p != null; p = p.Parent)
+                    if (p.GetType().Name.Contains("ToolTip", StringComparison.Ordinal)) return true;
+                return false;
+            }
             async Task Tap(string css, bool inModal = false)
             {
                 var point = Find(css, inModal).BoundingRect.Center;
@@ -166,93 +168,52 @@ public sealed partial class MainPage
                 File.AppendAllText(Path.Combine(output, "ai-ui.log"), $"{tag} OK ({panel.BoundingRect.Width:F0}x{panel.BoundingRect.Height:F0})\n");
             }
 
-            // Flow 1: 34 files + lockfile -> direct generation without blocking dialog, compacted toast
+            // Flow 1: Verify enabled AI button & template button have NO hover ToolTip
+            if (HasToolTipParent(Find("aiDraft")))
+                throw new Exception("Enabled AI button should not be wrapped in a hover ToolTip");
+            if (walk(Find("draftToolbar")).Where(e => e.HasClass("draftTool")).Any(HasToolTipParent))
+                throw new Exception("Labeled draft toolbar buttons should not show hover ToolTips");
+            File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow1-no-tooltips OK\n");
+
+            // Flow 2: 34 files >600KB -> direct 1-click generation with ZERO large-diff popup!
             await Tap("aiDraft");
             await Idle(allowDialog: false);
-            if (requests.Count != 1 || requests[0].Length > 100_100 || !requests[0].Contains("变更概览") || requests[0].Contains("pkg-100"))
-                throw new Exception($"Flow 1 prompt mismatch: count={requests.Count}, len={requests.FirstOrDefault()?.Length}");
-            if (!commit.Contains("客服工作台") || toasts.All(t => !t.Message.Contains("已精简")))
-                throw new Exception($"Flow 1 draft/toast mismatch: commit={commit}, toasts={string.Join('|', toasts.Select(t => t.Message))}");
+            if (requests.Count != 1 || requests[0].Length > 36_000 || !requests[0].Contains("变更概览") ||
+                !requests[0].Contains("CustomerServiceManage") || requests[0].Contains("pkg-100"))
+                throw new Exception($"Flow 2 prompt mismatch: count={requests.Count}, len={requests.FirstOrDefault()?.Length}");
+            if (!commit.Contains("客服工作台") || toasts.All(t => !t.Message.Contains("已聚焦")))
+                throw new Exception($"Flow 2 draft/toast mismatch: commit={commit}, toasts={string.Join('|', toasts.Select(t => t.Message))}");
             using (var snap = Root!.CaptureSnapshot()!)
-                AwAUI.Imaging.PngCodec.Save(snap, Path.Combine(output, "flow1-34files-normal.png"));
-            File.AppendAllText(Path.Combine(output, "ai-ui.log"), $"flow1-34files OK: {toasts.Last().Message} | {toasts.Last().Details}\n");
+                AwAUI.Imaging.PngCodec.Save(snap, Path.Combine(output, "flow2-34files-direct-normal.png"));
+            File.AppendAllText(Path.Combine(output, "ai-ui.log"), $"flow2-direct-600kb OK: len={requests[0].Length} | {toasts.Last().Message}\n");
 
-            // Flow 2: Add extreme mega-commit (>360KB across 5 modules) -> triggers "暂存差异较大" dialog
-            string[] modules = ["src/orders", "src/billing", "src/support", "src/analytics", "src/settings"];
-            for (int i = 0; i < 18; i++)
-            {
-                var sb = new StringBuilder();
-                for (int line = 0; line < 260; line++)
-                    sb.AppendLine($"export function service_{i}_{line}(x: number) {{ return x + {line} + '{new string('m', 42)}'; }}");
-                Write($"{modules[i % modules.Length]}/Service{i:D2}.ts", sb.ToString());
-            }
-            await Git("add", "-A");
-            await Refresh();
-            await Idle(allowDialog: false);
-
-            // Check normal (1440x900) and compact (1080x660) layouts, mouse clicks, keyboard Tab/Space/Esc
+            // Flow 3: Existing draft -> direct generation opens only "预览 AI 提交说明" (normal & compact 1080x660)
             foreach (var compact in new[] { false, true })
             {
                 string sz = compact ? "compact" : "normal";
                 HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
                 await Task.Delay(200);
-                int beforeReq = requests.Count;
+                Update(() => commit = "chore: 已有草稿");
                 await Tap("aiDraft");
                 await Idle();
-                if (title != "暂存差异较大") throw new Exception($"Expected large diff dialog, got {title}");
-                await InspectModal($"{sz}-largeDiff-compact");
-
-                // Mouse click switching across all 3 modes
-                await Tap("aiModeBatch", inModal: true);
-                await InspectModal($"{sz}-largeDiff-batch");
-                await Tap("aiModeSummaryOnly", inModal: true);
-                await InspectModal($"{sz}-largeDiff-summary");
-
-                // Keyboard: focus mode button, press Enter/Space to switch back to Compact, then Escape to cancel
-                var compactBtn = Find("aiModeCompact", inModal: true);
-                compactBtn.Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
-                await Key(PhysicalKey.Enter);
-                await Idle();
-                if (!Find("aiModeCompact", inModal: true).HasClass("modeOn"))
-                    throw new Exception("Keyboard Enter did not select Compact mode");
-                await Key(PhysicalKey.Escape);
-                await Idle(allowDialog: false);
-                if (requests.Count != beforeReq) throw new Exception("Cancelled dialog should not send AI request");
-                File.AppendAllText(Path.Combine(output, "ai-ui.log"), $"{sz}-keyboard-cancel OK\n");
+                if (title != "预览 AI 提交说明") throw new Exception($"Expected preview dialog, got {title}");
+                await InspectModal($"{sz}-preview-draft");
+                if (!compact)
+                {
+                    await Key(PhysicalKey.Escape);
+                    await Idle(allowDialog: false);
+                    if (commit != "chore: 已有草稿") throw new Exception("Escape did not preserve original draft");
+                }
+                else
+                {
+                    await Tap("applyDialog", inModal: true);
+                    await Idle(allowDialog: false);
+                    if (!commit.Contains("客服工作台")) throw new Exception("Replace draft failed");
+                }
             }
+            File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow3-preview-normal-and-compact OK\n");
 
-            // Flow 3: Map-Reduce (Batch) generation + existing draft preview dialog ("预览 AI 提交说明")
-            HostWindow!.Resize(new Size(1080, 660));
-            await Task.Delay(200);
-            int preBatch = requests.Count;
-            await Tap("aiDraft");
-            await Idle();
-            await Tap("aiModeBatch", inModal: true);
-            await Tap("applyDialog", inModal: true);
-            await Idle();
-            if (title != "预览 AI 提交说明") throw new Exception($"Expected preview dialog with existing draft, got {title}");
-            if (requests.Count - preBatch < 3) throw new Exception($"Expected batch + reduce calls, got {requests.Count - preBatch}");
-            await InspectModal("compact-preview-after-batch");
-            await Tap("applyDialog", inModal: true);
-            await Idle(allowDialog: false);
-            if (!commit.Contains("汇总更新客服")) throw new Exception($"Batch merge draft not applied: {commit}");
-            File.AppendAllText(Path.Combine(output, "ai-ui.log"), $"flow3-batch-preview OK: requests={requests.Count - preBatch}\n");
-
-            // Flow 4: SummaryOnly mode (empty draft -> direct fill)
-            Update(() => commit = "");
-            int preSummary = requests.Count;
-            await Tap("aiDraft");
-            await Idle();
-            await Tap("aiModeSummaryOnly", inModal: true);
-            await Tap("applyDialog", inModal: true);
-            await Idle(allowDialog: false);
-            if (requests.Count != preSummary + 1 || requests.Last().Contains("@@ ") || !requests.Last().Contains("变更概览"))
-                throw new Exception("SummaryOnly sent diff hunks or wrong request count");
-            if (toasts.All(t => !t.Message.Contains("按文件清单")))
-                throw new Exception("SummaryOnly toast missing");
-            File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow4-summaryOnly OK\n");
-
-            // Flow 5: Sensitive file + large diff -> excludes .env.local cleanly
+            // Flow 4: Sensitive file (.env.local) still triggers "检查 AI 提交内容" and excludes cleanly
             Write(".env.local", "SECRET_TOKEN=demo-secret-123456\n");
             await Git("add", ".env.local");
             await Refresh();
@@ -260,18 +221,15 @@ public sealed partial class MainPage
             int preSens = requests.Count;
             await Tap("aiDraft");
             await Idle();
-            if (title != "暂存差异较大") throw new Exception("Expected large diff dialog before sensitive review");
-            await Tap("applyDialog", inModal: true);
-            await Idle();
             if (title != "检查 AI 提交内容") throw new Exception($"Expected sensitive review dialog, got {title}");
             await InspectModal("compact-sensitive-review");
             await Tap("applyDialog", inModal: true);
             await Idle(allowDialog: false);
             if (requests.Count != preSens + 1 || requests.Last().Contains(".env.local") || requests.Last().Contains("demo-secret-123456"))
                 throw new Exception("Excluded sensitive file leaked into AI prompt");
-            File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow5-sensitive-exclude OK\n");
+            File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow4-sensitive-exclude OK\n");
 
-            // Flow 6: Cancel in-flight request via Escape and via cancelAi button
+            // Flow 5: In-flight cancel (verify cancelAi has no tooltip + cancel via Escape and cancelAi button)
             await Git("restore", "--staged", ".env.local");
             File.Delete(source.WorkPath(".env.local"));
             await Refresh();
@@ -281,18 +239,17 @@ public sealed partial class MainPage
             {
                 Update(() => commit = "keep-original");
                 await Tap("aiDraft");
-                await Idle();
-                await Tap("aiModeSummaryOnly", inModal: true);
-                await Tap("applyDialog", inModal: true);
                 for (int i = 0; i < 80 && aiRequest == null; i++) await Task.Delay(30);
                 if (aiRequest == null) throw new Exception("Expected active AI request to cancel");
+                var cancelBtn = Find("cancelAi");
+                if (HasToolTipParent(cancelBtn)) throw new Exception("cancelAi button should not be wrapped in a hover ToolTip");
                 if (useButton) await Tap("cancelAi");
                 else await Key(PhysicalKey.Escape);
                 await Idle(allowDialog: false);
                 if (commit != "keep-original" || toasts.All(t => t.Message != "已取消"))
                     throw new Exception($"Cancel mid-flight ({(useButton ? "button" : "esc")}) failed: commit={commit}");
             }
-            File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow6-cancel-inflight OK (esc + cancelAi button)\n");
+            File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow5-cancel-no-tooltip OK\n");
         }
         finally
         {

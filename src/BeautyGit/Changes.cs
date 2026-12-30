@@ -286,8 +286,8 @@ public sealed partial class MainPage
                 Key="draftBody",Value=description,OnInput=e=>Update(()=>EditDraft(draft with{Body=e.Value}))}));
         editor.Key="commitEditor:"+repo!.Root;
         return Box("composer",
-            Box("line draftToolbar",T("提交说明","strong small"),Gap(),s.Head==null?null:Tool(L.Clock,"最近提交说明",PriorDrafts,"recentDrafts"),Hint("编辑提交模板",template),
-                count>0?Hint(aiRequest!=null?"停止生成并保留原草稿":"将暂存差异发给所选服务，生成提交草稿",ai):Hint("暂存文件后可生成提交说明",ai)),
+            Box("line draftToolbar",T("提交说明","strong small"),Gap(),s.Head==null?null:Tool(L.Clock,"最近提交说明",PriorDrafts,"recentDrafts"),template,
+                count>0?ai:Hint("暂存文件后可生成提交说明",ai)),
             editor,
             Box("line draftOptions",s.Head!=null&&!s.Merging?Hit("line amendBox",ToggleAmend,
                 Icon(amend?L.CircleCheck:L.Square,14,amend?"accent":"muted"),T("修补上次提交")):null,

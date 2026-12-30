@@ -79,7 +79,7 @@ public static class Runner
             catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
         var stdout = stdoutSpan==null?Read(proc.StandardOutput,maxChars):ReadRecords(proc.StandardOutput,maxChars,stdoutSpan,nulDelimited?'\0':'\n');
-        var stderr = Read(proc.StandardError, 64_000);
+        var stderr = Read(proc.StandardError, 64_000, truncate: true);
         try
         {
             if (!string.IsNullOrEmpty(input)) await proc.StandardInput.WriteAsync(input.AsMemory(), limit.Token);
@@ -145,7 +145,7 @@ public static class Runner
 
     // Small commands usually fit one rental. Keep larger outputs in fixed-size
     // blocks and copy once into the returned string, never into a growing array.
-    private static async Task<string> Read(StreamReader stream, int limit)
+    private static async Task<string> Read(StreamReader stream, int limit, bool truncate = false)
     {
         var buffer=ArrayPool<char>.Shared.Rent(8192);
         List<char[]>? blocks=null;
@@ -158,8 +158,19 @@ public static class Runner
                 if(n==0)break;
                 if(n>limit-total)
                 {
-                    while(await stream.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)>0){}
-                    throw new InvalidOperationException("输出超过大小限制，请缩小变更范围后重试。");
+                    if(!truncate)
+                    {
+                        while(await stream.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)>0){}
+                        throw new InvalidOperationException("输出超过大小限制，请缩小变更范围后重试。");
+                    }
+                    int keep=limit-total;
+                    total+=keep;
+                    used+=keep;
+                    if(used>0&&char.IsHighSurrogate(buffer[used-1])){used--;total--;}
+                    var drain=ArrayPool<char>.Shared.Rent(8192);
+                    try{while(await stream.ReadAsync(drain.AsMemory()).ConfigureAwait(false)>0){}}
+                    finally{ArrayPool<char>.Shared.Return(drain,clearArray:true);}
+                    break;
                 }
                 total+=n;
                 used+=n;
