@@ -20,6 +20,11 @@ public sealed partial class MainPage
         var refresh = globalChanged || localChanged || pathChanged || pending.IgnoreCrAtEol != prefs.IgnoreCrAtEol;
         var timerChanged = pending.Sync.AutoFetch != prefs.Sync.AutoFetch || pending.Sync.FetchMinutes != prefs.Sync.FetchMinutes;
         var previousGit = GitInstallation.Executable;
+        var previousExplorer = prefs.ExplorerMenu.Normalize();
+        var nextExplorer = pending.ExplorerMenu.Normalize();
+        var explorerStatus = OperatingSystem.IsWindows() ? ExplorerContextMenu.Inspect(CurrentExecutablePath) : null;
+        var explorerChanged = previousExplorer != nextExplorer;
+        var syncExplorer = OperatingSystem.IsWindows() && (explorerChanged || (nextExplorer.Active && explorerStatus?.State != ExplorerMenuState.Active));
 
         if ((pathChanged || globalChanged) && transfers.Any(t => t.Running) || localChanged && git.Source != null && Transferring(git.Source.Root))
             throw new InvalidOperationException("请等网络任务完成后再修改 Git 配置。");
@@ -27,6 +32,7 @@ public sealed partial class MainPage
             defaults.Validate(git.OriginalGlobal!);
         bool wroteLocal = false,
             wroteGlobal = false,
+            wroteExplorer = false,
             savingProfile = false;
         try
         {
@@ -42,6 +48,11 @@ public sealed partial class MainPage
                 await GitIdentity.SaveGlobal(git.OriginalGlobal!, defaults, lifetime.Token);
                 wroteGlobal = true;
             }
+            if (syncExplorer)
+            {
+                ExplorerContextMenu.Apply(nextExplorer, CurrentExecutablePath);
+                wroteExplorer = true;
+            }
             savingProfile = true;
             DrainNavigation();
             prefs.SaveSettings(pending, CurrentSession(), SettingsPath);
@@ -50,6 +61,18 @@ public sealed partial class MainPage
         {
             // Each scope checks for intervening edits before restoring its old values.
             var issues = new List<string>();
+            try
+            {
+                if (wroteExplorer)
+                {
+                    var restoreExe = explorerStatus?.RegisteredExecutable ?? CurrentExecutablePath;
+                    ExplorerContextMenu.Apply(explorerStatus?.State == ExplorerMenuState.Disabled ? new() : previousExplorer, restoreExe);
+                }
+            }
+            catch (Exception ex)
+            {
+                issues.Add("右键菜单：" + ex.Message);
+            }
             try
             {
                 if (wroteGlobal)

@@ -222,35 +222,72 @@ public sealed partial class MainPage
         );
     }
 
-    void LocationDialog(bool clone)
+    void LocationDialog(bool clone, string? initialPath = null)
     {
-        string url = "",
-            path = "";
+        var baseFolder = string.IsNullOrWhiteSpace(initialPath) ? null : LaunchCommand.NormalizePath(initialPath);
+        var url = "";
+        var path = baseFolder ?? "";
+        var autoDerived = clone && baseFolder != null;
         Show(
             clone ? "克隆仓库" : "新建仓库",
             () =>
                 Box(
                     "form",
-                    clone ? Field("仓库地址", Txt("输入仓库 URL 或本地路径", url, s => Update(() => url = s), "url")) : null,
+                    clone
+                        ? Field(
+                            "仓库地址",
+                            Txt(
+                                "输入仓库 URL 或本地路径",
+                                url,
+                                s =>
+                                    Update(() =>
+                                    {
+                                        url = s;
+                                        if (autoDerived && baseFolder != null)
+                                        {
+                                            var name = LaunchCommand.InferCloneFolderName(url);
+                                            path = name != null ? Path.Combine(baseFolder, name) : baseFolder;
+                                        }
+                                    }),
+                                "url"
+                            )
+                        )
+                        : null,
                     Field(
                         "目标文件夹",
                         Box(
                             "line",
-                            Txt("输入完整的本地路径", path, s => Update(() => path = s), "path"),
+                            Txt(
+                                "输入完整的本地路径",
+                                path,
+                                s =>
+                                    Update(() =>
+                                    {
+                                        path = s;
+                                        autoDerived = false;
+                                    }),
+                                "path"
+                            ),
                             DialogTask(
                                 "选择文件夹",
                                 async () =>
                                 {
                                     var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "选择目标文件夹" });
                                     if (folder?.Path != null)
+                                    {
                                         path = folder.Path;
+                                        autoDerived = false;
+                                    }
                                 },
                                 L.FolderOpen,
                                 "outline browseDestination"
                             )
                         )
                     ),
-                    T("路径需包含仓库文件夹名，例如 D:\\Projects\\my-app。", "muted small wrap")
+                    T(
+                        clone && baseFolder != null ? "填写仓库地址后会自动拼接子文件夹名，也可手动修改目标路径。" : "路径需包含仓库文件夹名，例如 D:\\Projects\\my-app。",
+                        "muted small wrap"
+                    )
                 ),
             clone ? "克隆" : "创建",
             async () =>

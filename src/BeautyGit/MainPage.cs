@@ -63,10 +63,17 @@ public sealed partial class MainPage : Component
         }
         else ScanRecentRepositories();
         if(startupError!=null)NotifyError(startupError);
+        StartSingleInstance();
+        if(Program.PendingLaunchCommand is { } pendingCommand)
+        {
+            Program.PendingLaunchCommand=null;
+            Root!.RequestAfterLayout(()=>HandleLaunchCommand(pendingCommand));
+        }
         _=WatchInactiveTabs(lifetime.Token);
     }
     protected override void OnUnmount()
     {
+        StopSingleInstance();
         Root!.LayoutCompleted-=CheckPanelWidth;
         Root.Input.PreviewKeyDown-=PreviewShortcuts;
         Root!.LayoutCompleted-=LayoutTabs;

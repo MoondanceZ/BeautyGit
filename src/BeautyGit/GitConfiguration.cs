@@ -15,6 +15,7 @@ public sealed partial class MainPage
         public bool Custom = state?.LocalConfig is { UserName: not null } or { Email: not null };
         public string? Version;
         public bool ConfirmInsecure;
+        public ExplorerMenuStatus ExplorerStatus = ExplorerContextMenu.Inspect(CurrentExecutablePath);
         public string Eol => (Local.AutoCrlf == Original?.AutoCrlf ? state?.EffectiveConfig.AutoCrlf : Local.AutoCrlf) ?? Inherited.AutoCrlf ?? "false";
         public bool Insecure => ((Local.SslVerify == Original?.SslVerify ? state?.EffectiveConfig.SslVerify : Local.SslVerify) ?? Inherited.SslVerify) == "false";
         public bool ConfirmationNeeded => Insecure && Local.SslVerify != Original?.SslVerify;
@@ -47,6 +48,7 @@ public sealed partial class MainPage
                 Version = Version,
                 Global = global,
                 OriginalGlobal = OriginalGlobal == null ? null : global,
+                ExplorerStatus = ExplorerContextMenu.Inspect(CurrentExecutablePath),
             };
         }
 
@@ -192,7 +194,103 @@ public sealed partial class MainPage
                     !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GIT_SSL_NO_VERIFY"))
                         ? T("检测到 GIT_SSL_NO_VERIFY 环境变量，可能覆盖仓库的证书验证设置。", "tiny error wrap")
                         : T("继承使用上级配置。地址专属设置和环境变量可能覆盖此处的选择。", "tiny muted wrap")
+                ),
+            OperatingSystem.IsWindows() ? ExplorerMenuSection(d, Change) : null
+        );
+    }
+
+    Node ExplorerMenuSection(GitDraft d, Action<Action> change)
+    {
+        var menu = d.Form.ExplorerMenu;
+        var status = d.ExplorerStatus;
+        var savedActive = prefs.ExplorerMenu.Active;
+        var stale = status.State == ExplorerMenuState.Outdated;
+        var missing = savedActive && status.State == ExplorerMenuState.Disabled;
+        var (badgeText, badgeClass) = (status.State, menu.Active, savedActive) switch
+        {
+            (ExplorerMenuState.Outdated, true, _) => ("指向旧路径", "tiny error"),
+            (ExplorerMenuState.Active, false, _) => ("保存后移除", "tiny muted"),
+            (ExplorerMenuState.Active, true, _) => ("已启用", "tiny accent"),
+            (ExplorerMenuState.Disabled, true, true) => ("未注册到系统", "tiny error"),
+            _ => ("未启用", "tiny muted"),
+        };
+
+        void SetMenu(ExplorerMenuPreferences next) => change(() => d.Form.ExplorerMenu = next);
+
+        void ToggleEnabled() =>
+            SetMenu(
+                menu.Enabled ? menu with { Enabled = false }
+                : menu.AnyAction ? menu with { Enabled = true }
+                : new(true, menu.Submenu, true, true)
+            );
+
+        void ToggleAction(bool open)
+        {
+            var next = open ? menu with { ShowOpen = !menu.ShowOpen } : menu with { ShowClone = !menu.ShowClone };
+            SetMenu(next.AnyAction ? next : next with { Enabled = false });
+        }
+
+        void Repair() => Run("更新右键菜单", () =>
+            {
+                var target = menu.Active ? menu.Normalize() : prefs.ExplorerMenu.Normalize();
+                ExplorerContextMenu.Apply(target, CurrentExecutablePath);
+                d.ExplorerStatus = ExplorerContextMenu.Inspect(CurrentExecutablePath);
+                Notify(ToastKind.Success, stale ? "已更新为当前程序路径" : "已重新注册右键菜单");
+                return Task.CompletedTask;
+            });
+
+        Node ActionRow(string css, string label, string tag, bool active, Action toggle)
+        {
+            var row = Hit(
+                "line displayRow displayToggle " + css,
+                toggle,
+                Icon(active ? OptionChecked : L.Square, 16, active ? "accent" : "muted"),
+                T(label, "small grow wrap"),
+                T(tag, "tiny muted")
+            );
+            row.AriaLabel = label;
+            return row;
+        }
+
+        var styleControl =
+            menu.Active && menu.ShowOpen && menu.ShowClone
+                ? Box(
+                    "line opMethods explorerStyleChoices",
+                    Strategy("explorerSubmenu", "收进子菜单", menu.Submenu, () => SetMenu(menu with { Submenu = true })),
+                    Strategy("explorerFlat", "直接平铺", !menu.Submenu, () => SetMenu(menu with { Submenu = false }))
                 )
+                : null;
+
+        var headerToggle = Hit(
+            "line grow explorerToggle explorerEnabled",
+            ToggleEnabled,
+            Icon(menu.Enabled ? OptionChecked : L.Square, 16, menu.Enabled ? "accent" : "muted"),
+            T("在文件夹右键菜单中显示 BeautyGit", "small grow wrap")
+        );
+        headerToggle.AriaLabel = "在文件夹右键菜单中显示 BeautyGit";
+
+        return Box(
+            "column gitBlock repoConfig explorerConfig",
+            Box(
+                "line",
+                T("文件资源管理器右键菜单", "strong"),
+                T(badgeText, badgeClass + " explorerStatusBadge"),
+                Gap(),
+                menu.Active && (stale || missing) ? Btn(stale ? "更新为当前程序" : "重新注册", Repair, L.RefreshCw, "flat repairExplorer") : null
+            ),
+            Box(
+                "column displayCard explorerCard",
+                Box("line displayRow explorerHeaderRow", headerToggle, styleControl),
+                menu.Enabled ? ActionRow("explorerOpen", "用 BeautyGit 打开", "文件夹与空白处", menu.ShowOpen, () => ToggleAction(true)) : null,
+                menu.Enabled ? ActionRow("explorerClone", "在此克隆仓库", "预填目标路径", menu.ShowClone, () => ToggleAction(false)) : null
+            ),
+            stale && status.RegisteredExecutable is { Length: > 0 } oldExe ? T("当前注册路径：" + oldExe, "tiny error wrap") : null,
+            T(
+                menu.Active && !(menu.ShowOpen && menu.ShowClone)
+                    ? "仅勾选一项时自动单行显示，不额外折叠子菜单。仅写入当前用户，无需管理员权限。"
+                    : "仅写入当前用户配置，无需管理员权限。Win10 显示在一级菜单，Win11 位于「显示更多选项」或经典右键菜单。",
+                "tiny muted wrap"
+            )
         );
     }
 }

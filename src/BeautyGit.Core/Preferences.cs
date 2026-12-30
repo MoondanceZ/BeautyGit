@@ -74,6 +74,7 @@ public sealed class Preferences
     public Dictionary<string, PullMode> RepositoryPullModes { get; set; } = new(BeautyGit.Core.Projects.Paths);
     public string GitPath { get; set; } = "";
     public bool IgnoreCrAtEol { get; set; }
+    public ExplorerMenuPreferences ExplorerMenu { get; set; } = new();
 
     public PullMode? RepositoryPull(string? root) => root != null && RepositoryPullModes.TryGetValue(root, out var mode) ? mode : null;
 
@@ -122,6 +123,7 @@ public sealed class Preferences
         Sync = draft.Sync;
         GitPath = draft.GitPath;
         IgnoreCrAtEol = draft.IgnoreCrAtEol;
+        ExplorerMenu = draft.ExplorerMenu.Normalize();
         RepositoryPullModes = new(draft.RepositoryPullModes, BeautyGit.Core.Projects.Paths);
         Provider = draft.Provider;
         Language = draft.Language;
@@ -154,6 +156,7 @@ public sealed class Preferences
         p.AvatarCacheDays = Math.Clamp(p.AvatarCacheDays, 1, 365);
         p.Fonts = p.Fonts?.Normalize() ?? new();
         p.Sync = p.Sync?.Normalize() ?? new();
+        p.ExplorerMenu = p.ExplorerMenu?.Normalize() ?? new();
         var overrides = p.RepositoryPullModes;
         p.RepositoryPullModes = new(BeautyGit.Core.Projects.Paths);
         if (overrides != null)

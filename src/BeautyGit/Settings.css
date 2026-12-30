@@ -79,6 +79,15 @@
 .gitBlock .identityScope .opMethod {height:26px}
 .identityPreview {background-color:var(--hover);border-radius:6px;padding:6px 10px}
 .repoConfig {border-top:1px solid var(--line);padding-top:9px}
+.explorerConfig {padding-bottom:6px}
+.explorerHeaderRow {gap:12px}
+.explorerToggle {gap:10px;cursor:pointer;min-height:24px}
+.explorerToggle:hover {color:var(--ink)}
+.frame .explorerToggle:focus-visible {outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.gitBlock .explorerStyleChoices {width:192px;height:34px;flex-shrink:0}
+.gitBlock .explorerStyleChoices .opMethod {height:26px}
+.shellGuide {gap:12px}
+.shellGuideActions {gap:8px;flex-wrap:wrap}
 .modelPicker {flex:1;min-width:0;height:35px;flex-direction:column}
 .modelPicker > div {width:100%;height:35px;border:1px solid #d8dce2;border-radius:7px;background-color:white}
 .modelPicker > div:focus-within {border-color:var(--accent);outline:none;box-shadow:none}
@@ -132,5 +141,7 @@
     .gitSettings,.gitBlock {gap:5px}
     .repoConfig {padding-top:5px}
     .gitBlock .field {gap:4px}
+    .gitBlock .explorerStyleChoices {height:30px}
+    .gitBlock .explorerStyleChoices .opMethod {height:22px}
     .gitSettings .wrap,.syncSettings .wrap {line-height:19px}
 }

@@ -70,7 +70,10 @@ public sealed partial class MainPage
                     || form.AvatarStyle != prefs.AvatarStyle
                     || form.AvatarUrls != prefs.AvatarUrls
                     || cacheDays != prefs.AvatarCacheDays.ToString(),
-                1 => form.GitPath != prefs.GitPath || form.IgnoreCrAtEol != prefs.IgnoreCrAtEol || git.ConfigChanged,
+                1 => form.GitPath != prefs.GitPath
+                    || form.IgnoreCrAtEol != prefs.IgnoreCrAtEol
+                    || form.ExplorerMenu.Normalize() != prefs.ExplorerMenu.Normalize()
+                    || git.ConfigChanged,
                 2 => form.Provider != prefs.Provider || form.Language != prefs.Language || key != apiKey || ServiceChanged(0) || ServiceChanged(1) || ServiceChanged(2),
                 3 => draft.Default != prefs.Template || !draft.Items.SequenceEqual(prefs.Templates),
                 4 => form.Sync != prefs.Sync || form.RepositoryPull(syncRoot) != prefs.RepositoryPull(syncRoot) || interval != prefs.Sync.FetchMinutes.ToString(),

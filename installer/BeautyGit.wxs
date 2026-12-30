@@ -78,6 +78,12 @@
                      Type="integer"
                      Value="1"
                      KeyPath="yes" />
+      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\shell\BeautyGit" />
+      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\shell\BeautyGitOpen" />
+      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\shell\BeautyGitClone" />
+      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\Background\shell\BeautyGit" />
+      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\Background\shell\BeautyGitOpen" />
+      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\Background\shell\BeautyGitClone" />
     </Component>
 
     <!-- Keep the remembered folder in HKCU so reinstalling after uninstall also defaults to it. -->

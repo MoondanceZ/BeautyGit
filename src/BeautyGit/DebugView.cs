@@ -292,6 +292,17 @@ public sealed partial class MainPage
                 return;
             }
             if (
+                Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_EXPLORER_MENU") == "1"
+                && repo == null
+                && prefs.Recent.Count == 0
+                && Projects.Paths.Equals(Path.GetDirectoryName(Path.GetFullPath(output)), Path.GetFullPath(".work/explorer-ui"))
+                && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))
+            )
+            {
+                await CheckExplorerMenuUi(output, Click, Capture, Walk);
+                return;
+            }
+            if (
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_PREFS") == "1"
                 && repo == null
                 && prefs.Recent.Count == 0

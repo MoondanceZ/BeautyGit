@@ -11,6 +11,7 @@ namespace BeautyGit;
 internal static class Program
 {
     internal static string? StartPath;
+    internal static LaunchCommand? PendingLaunchCommand;
 
     static AwAUI.Graphics.Bitmap LoadWindowIcon()
     {
@@ -23,7 +24,13 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        StartPath = args.FirstOrDefault(Directory.Exists);
+        var launch = LaunchCommand.Parse(args);
+        if (launch != null && SingleInstance.TryForward(StartupProfile.SettingsPath, launch))
+            return 0;
+        if (launch is { Action: LaunchAction.Open } open && MainPage.HasGitAncestor(open.Path))
+            StartPath = open.Path;
+        else
+            PendingLaunchCommand = launch;
         StartupProfile.Begin();
         using var icon = LoadWindowIcon();
         return AwAppBuilder
