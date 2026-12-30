@@ -66,18 +66,8 @@ public sealed partial class Repository
         var names=WorkBatches(files,unstage).SelectMany(x=>x);
         (await Run([..operation,"--pathspec-from-file=-","--pathspec-file-nul"],PathsInput(names),ct)).Require();
     }
-    public async Task<string> SelectedPatch(Change[] files,CancellationToken ct=default)
-    {
-        await VerifyFiles(files,ct);
-        if(files.Any(c=>!c.Staged))throw new InvalidOperationException("只允许使用所选文件的已暂存修改。");
-        StringBuilder text=new();
-        foreach(var paths in WorkBatches(files,true))
-        {
-            text.Append((await Run(["diff","--cached","--no-ext-diff","--no-textconv","--",..paths],ct:ct)).Require());
-            if(text.Length>100_000)throw new InvalidOperationException("所选暂存差异过大，请分批生成。");
-        }
-        return text.ToString();
-    }
+    public async Task<string> SelectedPatch(Change[] files,CancellationToken ct=default)=>
+        (await PrepareCommitPatch(files,CommitPatchPlanner.DefaultDiffBudget,ct)).CompactDiff;
     public async Task ExportWorkPatch(Change[] files,bool staged,string destination,CancellationToken ct=default)
     {
         await VerifyFiles(files,ct);

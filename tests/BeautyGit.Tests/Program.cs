@@ -35,6 +35,7 @@ try
     await HistoryPerformanceChecks.Run(dir,Test);
     await WorkspaceReviewChecks.Run(dir,Test);
     await CommitGeneratorChecks.Run(Test);
+    await CommitPatchChecks.Run(dir,Test);
     await AvatarChecks.Run(dir,Test);
     TechnologyChecks.Run(dir,Test);
     TabSessionChecks.Run(dir,Test);
