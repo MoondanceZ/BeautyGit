@@ -18,6 +18,8 @@ public sealed partial class MainPage
             Trace(message);
         }
         int clock=10000;
+        void Hover(string cls)=>Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,
+            Find(cls)!.BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,TimeSpan.FromMilliseconds(clock+=600),0,0,0,false));
         void Tap(string cls,int n=0,PointerButtons button=PointerButtons.Left)
         {
             var pt=(Find(cls,n)??throw new Exception($"Missing {cls}")).BoundingRect.Center;
@@ -131,6 +133,13 @@ public sealed partial class MainPage
         Tap("changeItem",0,PointerButtons.Right);await Idle();
         Tap("cmd-discardFile");await Idle();
         Check(dialog!=null&&title=="丢弃未暂存的更改","Open discard from file menu");
+        await Escape();
+        Hover("changeHead");await Idle();
+        Check(Find("discardFile") is {BoundingRect.Width:0}&&Find("discardFile",1)==null,"Only the unstaged row has a hidden discard button");
+        Hover("changeItem");await Idle();
+        Check(Find("discardFile") is {BoundingRect.Width:>0},"Hover reveals discard");
+        Tap("discardFile");await Idle();
+        Check(dialog!=null&&title=="丢弃未暂存的更改"&&Find("workName")!=null&&Find("workName",1)==null,"Review one file from its row");
         Tap("applyDialog");await Idle();
         Check(dialog==null&&error==null&&data!.Changes is [{Staged:true,Unstaged:false}]&&
             stagedSide&&picked?.Path==path&&File.ReadAllText(file)=="// staged\r\n","Partial staging survives a file discard");

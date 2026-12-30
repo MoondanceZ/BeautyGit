@@ -13,11 +13,14 @@
 .frame .groupCountText {font-size:11px;line-height:17px;color:var(--mute);background-color:var(--hover);border-radius:5px;padding:0 5px}
 .changeHead .groupButton {width:25px;height:25px;border-radius:5px;color:#617083}
 .changeHead .groupButton:hover {color:var(--green);background-color:var(--tint)}
-.changeHead .groupDiscard:hover {color:#c23543;background-color:#fff1f3}
+.changeHead .groupDiscard:hover,.changeItem .discardFile:hover {color:#c23543;background-color:#fff1f3}
 .changeItem,.compareHead,.modes,.modeBtn,.chunkHead,.codePair,.codeCell {flex-direction:row;align-items:center}
 .changeToggle,.changeItem,.modeBtn,.foldChunk,.amendBox {cursor:pointer}
 .changeItem {position:relative;height:35px;border-radius:6px;padding:0 6px 0 12px;gap:9px}
 .changeItem:hover {background-color:var(--hover)}
+.changeActions {gap:1px}
+.changeActions .discardFile {display:none;width:26px;height:26px}
+.changeItem:hover .discardFile,.changeItem:focus-visible .discardFile,.changeItem .discardFile:focus-visible {display:flex}
 .frame .changeItem.pickedFile,.frame .changeItem.chosen,.frame .deltaRow.chosen,.frame .treeEntry.chosen {background-color:var(--tint);color:var(--green)}
 .changeItem .fileMarker {position:absolute;top:7px;bottom:7px;left:0;width:3px;border-radius:2px;background-color:var(--accent);pointer-events:none}
 .frame .changeItem:focus-visible,.frame .deltaRow:focus-visible,.frame .treeEntry:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
