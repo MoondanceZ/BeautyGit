@@ -8,7 +8,7 @@ static class GitSettingsChecks
         File.WriteAllText(profile, "{}");
         var prefs = Preferences.Load(profile);
         test(
-            prefs.SidebarWidth == null && prefs.ProjectsWidth == null && prefs.InspectorHeight == null && prefs.CommitMessageRatio == null,
+            prefs.SidebarWidth == null && prefs.ProjectsWidth == null && prefs.InspectorHeight == null && prefs.CommitEditorHeight == null && prefs.CommitMessageRatio == null,
             "existing profiles keep responsive panel sizes"
         );
         test(prefs.Fonts == new FontPreferences(), "existing profiles keep the original interface and code fonts");
@@ -88,6 +88,7 @@ static class GitSettingsChecks
         loaded.SidebarWidth = 265;
         loaded.ProjectsWidth = 345;
         loaded.InspectorHeight = 320;
+        loaded.CommitEditorHeight = 176;
         loaded.CommitMessageRatio = .57;
         var session = new TabSession([other], other, "work");
         var writeFailed = false;
@@ -109,7 +110,7 @@ static class GitSettingsChecks
         var saved = Preferences.Load(profile);
         test(loaded.ShowReviewMarks && saved.ShowReviewMarks && saved.SettingsDraft().ShowReviewMarks, "explicitly enabled review marks survive saving and reopening settings");
         test(
-            saved.SidebarWidth == 265 && saved.ProjectsWidth == 345 && saved.InspectorHeight == 320 && saved.CommitMessageRatio == .57,
+            saved.SidebarWidth == 265 && saved.ProjectsWidth == 345 && saved.InspectorHeight == 320 && saved.CommitEditorHeight == 176 && saved.CommitMessageRatio == .57,
             "saving settings preserves panel sizes adjusted after opening the form"
         );
         test(

@@ -28,6 +28,7 @@
 .frame .changeItem:focus-visible,.frame .deltaRow:focus-visible,.frame .treeEntry:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
 .mergeBanner {padding:8px 15px}
 .composer {padding:10px 13px 13px;gap:8px}
+.frame .composer,.frame .messageEditor,.frame .draftScroll {flex-shrink:1}
 .draftToolbar {height:26px;gap:5px}
 .draftTool {border-radius:5px;height:26px;padding:0 8px;gap:5px;font-size:12px;color:var(--mute);cursor:pointer}
 .draftTool:hover {background-color:var(--hover);color:var(--ink)}

@@ -105,6 +105,7 @@ public sealed partial class MainPage
                     : null
             )
         );
+        panel.Style = $"min-height:{MinWorkListHeight}px;";
         var scroll = panelScrolls["workFiles"].Scroll;
         double y = scroll.OffsetY,
             height = Math.Max(800, scroll.ViewportSize.Height);

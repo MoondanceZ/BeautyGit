@@ -19,6 +19,7 @@ public sealed class Preferences
     public int? SidebarWidth { get; set; }
     public int? ProjectsWidth { get; set; }
     public int? WorkFilesWidth { get; set; }
+    public int? CommitEditorHeight { get; set; }
     public int? HistoryFilesWidth { get; set; }
     public int? TreeWidth { get; set; }
     public int? InspectorHeight { get; set; }

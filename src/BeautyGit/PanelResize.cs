@@ -7,6 +7,7 @@ public sealed partial class MainPage
         Branches,
         Projects,
         Details,
+        Composer,
         Message,
         WorkFiles,
         HistoryFiles,
@@ -15,6 +16,9 @@ public sealed partial class MainPage
     }
 
     const int MinInspector = 174;
+    const int MinWorkListHeight = 144; // Both group headers and a file row in each group.
+    const int MinCommitEditorHeight = 60;
+    readonly Ref<Element> commitViewport = new();
     int panelWindowWidth,
         sidebarWidth,
         projectsWidth,
@@ -95,6 +99,21 @@ public sealed partial class MainPage
             : prefs.InspectorHeight;
         if (height != null)
             pane.Style = $"height:{height}px;min-height:{MinInspector}px;max-height:73%;";
+    }
+
+    void SizeCommitEditor(Div viewport)
+    {
+        viewport.Ref = commitViewport;
+        var height = panelDrag is { Panel: Panel.Composer } drag && drag.Size != drag.Initial ? drag.Size : prefs.CommitEditorHeight;
+        if (height is int preferred)
+            viewport.Style = $"height:{Math.Max(preferred, MinCommitEditorHeight)}px;";
+    }
+
+    // Only the editor and the file list trade space. The filter warning and buttons keep their natural heights.
+    (int Min, int Max) ComposerRange(Element handle)
+    {
+        var available = commitViewport.Current!.BoundingRect.Height + handle.PreviousSibling!.BoundingRect.Height;
+        return (MinCommitEditorHeight, Math.Max(MinCommitEditorHeight, (int)Math.Round(available) - MinWorkListHeight));
     }
 
     // Keep the split proportional as the sidebars move, leaving both columns readable.
@@ -180,6 +199,7 @@ public sealed partial class MainPage
         {
             Panel.Branches => sidebarWidth,
             Panel.Projects => projectsWidth,
+            Panel.Composer => (int)Math.Round(commitViewport.Current!.BoundingRect.Height),
             Panel.DiffSplit => DiffSplitWidth(diffSplitTotal = DiffStageWidth(handle)),
             Panel.Message or Panel.WorkFiles or Panel.HistoryFiles or Panel.Tree => (int)Math.Round(handle.PreviousSibling!.BoundingRect.Width),
             _ => (int)Math.Round(handle.NextSibling!.BoundingRect.Height),
@@ -191,6 +211,7 @@ public sealed partial class MainPage
             Panel.Branches => (MinSidebar, SidebarLimit),
             Panel.Projects => (MinProjects, ProjectsLimit(sidebarWidth)),
             Panel.Message => MessageRange,
+            Panel.Composer => ComposerRange(handle),
             Panel.DiffSplit => DiffSplitRange(diffSplitTotal = DiffStageWidth(handle)),
             Panel.WorkFiles or Panel.HistoryFiles or Panel.Tree => FilesRange(panel),
             _ => (MinInspector, Math.Max(MinInspector, (int)(handle.Parent!.BoundingRect.Height * .73))),
@@ -212,6 +233,9 @@ public sealed partial class MainPage
                 break;
             case Panel.WorkFiles:
                 prefs.WorkFilesWidth = size;
+                break;
+            case Panel.Composer:
+                prefs.CommitEditorHeight = size;
                 break;
             case Panel.HistoryFiles:
                 prefs.HistoryFilesWidth = size;
@@ -255,6 +279,7 @@ public sealed partial class MainPage
                     Panel.Branches => "调整分支栏宽度",
                     Panel.Projects => "调整项目栏宽度",
                     Panel.WorkFiles => "调整工作区文件列表宽度",
+                    Panel.Composer => "调整提交说明输入框高度",
                     Panel.HistoryFiles => "调整文件变更列表宽度",
                     Panel.Tree => "调整文件树宽度",
                     Panel.Message => "调整提交说明和文件变更列表的宽度",
@@ -276,9 +301,9 @@ public sealed partial class MainPage
         {
             if (panelDrag is not { } drag || drag.Pointer != e.PointerId || drag.Panel != panel)
                 return;
-            double delta = panel switch
+            var delta = panel switch
             {
-                Panel.Details => drag.Start.Y - e.Position.Y,
+                Panel.Details or Panel.Composer => drag.Start.Y - e.Position.Y,
                 Panel.Projects => drag.Start.X - e.Position.X,
                 _ => e.Position.X - drag.Start.X,
             };
@@ -311,20 +336,19 @@ public sealed partial class MainPage
                 SavePanel(panel, null);
             else
             {
-                var delta =
-                    panel == Panel.Details
-                        ? e.Key switch
-                        {
-                            "ArrowUp" or "Up" => 10,
-                            "ArrowDown" or "Down" => -10,
-                            _ => 0,
-                        }
-                        : e.Key switch
-                        {
-                            "ArrowLeft" or "Left" => -10,
-                            "ArrowRight" or "Right" => 10,
-                            _ => 0,
-                        };
+                var delta = panel is Panel.Details or Panel.Composer
+                    ? e.Key switch
+                    {
+                        "ArrowUp" or "Up" => 10,
+                        "ArrowDown" or "Down" => -10,
+                        _ => 0,
+                    }
+                    : e.Key switch
+                    {
+                        "ArrowLeft" or "Left" => -10,
+                        "ArrowRight" or "Right" => 10,
+                        _ => 0,
+                    };
                 if (delta == 0)
                     return;
                 var source = e.CurrentTarget!;

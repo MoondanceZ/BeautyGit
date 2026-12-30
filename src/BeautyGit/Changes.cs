@@ -262,13 +262,15 @@ public sealed partial class MainPage
         var hidden = !string.IsNullOrWhiteSpace(fileQuery) && (picked == null || !(stagedSide ? workList.Index : workList.Changes).Files.Contains(picked));
         var width = FilesWidth(Panel.WorkFiles);
         var toolbar = focusDiff ? null : WorkToolbar();
+        var showComposer = s.Rebase == null && s.Pending == null;
         var files = focusDiff
             ? null
             : Box(
                 width < 282 + 12 * ExtraFontSize ? "workFiles slimWork" : "workFiles",
                 toolbar,
                 FileGroups(s, workList),
-                s.Rebase == null && s.Pending == null ? Composer(s, workList) : null
+                showComposer ? Splitter(Panel.Composer) : null,
+                showComposer ? Composer(s, workList) : null
             );
         if (files != null)
             files.Style = $"width:{width}px";
@@ -455,21 +457,20 @@ public sealed partial class MainPage
             : count > 0 ? Hit("line draftTool aiDraft", () => GenerateMessage(), Icon(L.Sparkles, 14), T("AI 生成"))
             : Box("line draftTool aiDraft mutedTool", Icon(L.Sparkles, 14), T("AI 生成"));
         ai.AriaDisabled = count == 0;
-        var editor = Box(
-            "messageEditor",
-            ScrollEditor(
-                "draftScroll",
-                new TextArea
-                {
-                    Class = "editorText commitInput" + (commit.Length == 0 ? " draftHint" : ""),
-                    Placeholder = "输入提交说明",
-                    AriaLabel = "提交说明",
-                    Key = "draftMessage",
-                    Value = commit,
-                    OnInput = e => Update(() => commit = e.Value),
-                }
-            )
+        var viewport = ScrollEditor(
+            "draftScroll",
+            new TextArea
+            {
+                Class = "editorText commitInput" + (commit.Length == 0 ? " draftHint" : ""),
+                Placeholder = "输入提交说明",
+                AriaLabel = "提交说明",
+                Key = "draftMessage",
+                Value = commit,
+                OnInput = e => Update(() => commit = e.Value),
+            }
         );
+        SizeCommitEditor(viewport);
+        var editor = Box("messageEditor", viewport);
         editor.Key = "commitEditor:" + repo!.Root;
         return Box(
             "composer",

@@ -303,13 +303,63 @@ public sealed partial class MainPage
         Root.Input.DispatchClick(Find("changeItem", 1));
         await Idle();
         Check(picked?.Name == "Small.cs" && busy == "", "superseded diff ignored");
-        void CheckWorkspaceLayout()
+        async Task CheckWorkspaceLayout()
         {
             Check(Math.Abs(Find("workToolbar").BoundingRect.Bottom - Find("compareHead").BoundingRect.Bottom) < 1, "file and diff toolbars align");
             Check(Find("draftScroll").ScrollController?.MaxOffset.Y < 1, "empty commit body has no scrollbar");
             Check(walk(Find("pickedFile")).Any(e => e.HasClass("fileMarker")), "selected file has a marker");
+
+            double Height() => Find("draftScroll").BoundingRect.Height;
+            var initial = Height();
+            var buttonsBottom = Find("draftActions").BoundingRect.Bottom;
+            var draft = commit;
+            void Send(RawPointerEventType type, Point point, PointerButtons button, PointerButtons pressed) =>
+                Root!.Input.DispatchPointer(
+                    new RawPointerEvent(type, PointerType.Mouse, 1, point, button, pressed, KeyModifiers.None, TimeSpan.FromMilliseconds(clock += 35), 0, 0, 0, false)
+                );
+            async Task Drag(int dy, bool cancel = false)
+            {
+                var start = Find("splitComposer").BoundingRect.Center;
+                var end = new Point(start.X, start.Y + dy);
+                clock += 650;
+                Send(RawPointerEventType.Down, start, PointerButtons.Left, PointerButtons.Left);
+                Send(RawPointerEventType.Move, end, PointerButtons.None, PointerButtons.Left);
+                await Idle();
+                Check(panelDrag?.Panel == Panel.Composer && Math.Abs(Find("draftActions").BoundingRect.Bottom - buttonsBottom) < 1, "composer drag keeps buttons in place");
+                if (cancel)
+                    await Key(PhysicalKey.Escape);
+                Send(RawPointerEventType.Up, end, PointerButtons.Left, PointerButtons.None);
+                await Idle();
+            }
+            await Drag(-64);
+            Check(
+                Math.Abs(Height() - initial - 64) <= 1 && Math.Abs((Preferences.Load(SettingsPath).CommitEditorHeight ?? 0) - Height()) <= 1,
+                "drag grows and saves the commit editor"
+            );
+            await Drag(36, cancel: true);
+            Check(Math.Abs(Height() - initial - 64) <= 1 && panelDrag == null, "Escape cancels composer resize");
+            await Drag(-1000);
+            Check(Math.Abs(Find("fileGroups").BoundingRect.Height - MinWorkListHeight) <= 1, "composer leaves room for files");
+            var divider = Find("splitComposer").BoundingRect.Center;
+            clock += 650;
+            for (var i = 0; i < 2; i++)
+            {
+                Send(RawPointerEventType.Down, divider, PointerButtons.Left, PointerButtons.Left);
+                await Idle();
+                Check(Find("splitComposer").BoundingRect.Center.Y == divider.Y, "pressing the divider does not move it");
+                Send(RawPointerEventType.Up, divider, PointerButtons.Left, PointerButtons.None);
+            }
+            await Idle();
+            Check(prefs.CommitEditorHeight == null && Math.Abs(Height() - initial) <= 1, "double click resets the commit editor");
+            await Drag(1000);
+            Check(Math.Abs(Height() - MinCommitEditorHeight) <= 1, "commit editor keeps its minimum height");
+            Find("splitComposer").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
+            await Key(PhysicalKey.ArrowUp);
+            Check(Math.Abs(Height() - MinCommitEditorHeight - 10) <= 1, "arrow resizes the commit editor");
+            await Key(PhysicalKey.Home);
+            Check(prefs.CommitEditorHeight == null && Math.Abs(Height() - initial) <= 1 && commit == draft, "Home restores the responsive height without changing the draft");
         }
-        CheckWorkspaceLayout();
+        await CheckWorkspaceLayout();
         await Mouse(Find("changeItem"));
         Check(mainDiff.Layout is { Virtual: true } && All("codePair").Length < 220, "bounded 20k row diff");
         await Mouse(Find("selectableLine", 0));
@@ -323,6 +373,7 @@ public sealed partial class MainPage
         Check(mainDiff.Selected.Count == 3, "range selection");
         await capture("stage-lines");
         await click("stageLines", 0);
+        await Idle();
         Check(data!.Changes.Any(c => c.Staged) && data.Changes.Any(c => c.Unstaged), "stage selected lines");
         await Key(PhysicalKey.KeyF, KeyModifiers.Control);
         Root.Input.DispatchTextInput("find-me-");
@@ -353,7 +404,7 @@ public sealed partial class MainPage
         Check(commit == "原有草稿" && dialog == null, "AI preview cancel");
         HostWindow!.Resize(new Size(1080, 660));
         await Task.Delay(350);
-        CheckWorkspaceLayout();
+        await CheckWorkspaceLayout();
         await OfferDraft(data!, "AI 新草稿", lifetime.Token);
         await Idle();
         await capture("ai-preview");
