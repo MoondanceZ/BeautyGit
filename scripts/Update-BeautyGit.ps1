@@ -1,4 +1,4 @@
-#Requires -Version 7.2
+﻿#Requires -Version 7.2
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Message,
@@ -19,6 +19,18 @@ function Invoke-BeautyGitCommand {
     param([string]$Command, [string[]]$Arguments)
     & $Command @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Command $($Arguments[0]) 失败，退出码 $LASTEXITCODE" }
+}
+
+function Get-BeautyGitVersion {
+    $raw = (& git describe --tags --abbrev=0 --match 'v*' 2>$null)
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($raw)) {
+        return [pscustomobject]@{ Release = '0.0.0'; Numeric = '0.0.0' }
+    }
+    $clean = $raw.Trim().TrimStart('v', 'V')
+    if ($clean -notmatch '^(?<num>\d+\.\d+\.\d+(?:\.\d+)?)(?<pre>-[0-9A-Za-z.-]+)?$') {
+        throw "最近的 Git 标签版本号格式无效：$raw（应为 vX.Y.Z 或 vX.Y.Z-rc.1）"
+    }
+    return [pscustomobject]@{ Release = $clean; Numeric = $Matches['num'] }
 }
 
 function Get-BeautyGitInstance {
@@ -61,13 +73,15 @@ try {
     $head = Invoke-BeautyGitCommand git @('rev-parse','HEAD')
     New-Item -ItemType Directory -Path $source -Force | Out-Null
     Invoke-BeautyGitCommand git @('checkout-index','--all',('--prefix=' + $source.Replace('\','/') + '/'))
-    $flags = @('-c','Release','--artifacts-path',(Join-Path $run 'build'),'-p:NuGetAudit=false','-p:IncludeSourceRevisionInInformationalVersion=false')
+    $verInfo = Get-BeautyGitVersion
+    $versionFlags = @("-p:Version=$($verInfo.Release)", "-p:FileVersion=$($verInfo.Numeric)", "-p:AssemblyVersion=$($verInfo.Numeric)")
+    $flags = @('-c','Release','--artifacts-path',(Join-Path $run 'build'),'-p:NuGetAudit=false','-p:IncludeSourceRevisionInInformationalVersion=false') + $versionFlags
     Invoke-BeautyGitCommand dotnet (@('build',(Join-Path $source 'BeautyGit.slnx')) + $flags)
     $publishRoot = $source
     if ($PublishWorkspace) {
         Write-Host '发布已验证的本地工作区，提交仍限于核对过的暂存内容。'
         $publishRoot = $root
-        $flags = @('-c','Release','--artifacts-path',(Join-Path $run 'integrated'),'-p:NuGetAudit=false','-p:IncludeSourceRevisionInInformationalVersion=false')
+        $flags = @('-c','Release','--artifacts-path',(Join-Path $run 'integrated'),'-p:NuGetAudit=false','-p:IncludeSourceRevisionInInformationalVersion=false') + $versionFlags
     }
     Invoke-BeautyGitCommand dotnet (@('publish',(Join-Path $publishRoot 'src/BeautyGit')) + $flags + @(
         '-r','win-x64','-p:PublishAot=true','-p:DebugType=None','-o',$publish))

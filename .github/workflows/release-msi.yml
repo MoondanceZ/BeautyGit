@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: '可选版本号（如 0.20.1，留空则读取 BeautyGit.csproj 中的 Version）'
+        description: '可选版本号（如 0.20.1，留空则读取最近的 v* Git 标签）'
         required: false
         default: ''
       skip_tests:
@@ -45,8 +45,9 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace('${{ inputs.version }}')) {
             '${{ inputs.version }}'
           } else {
-            [xml]$proj = Get-Content -LiteralPath 'src/BeautyGit/BeautyGit.csproj'
-            ($proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+            git fetch --tags --force --quiet 2>$null
+            $tag = (git describe --tags --abbrev=0 --match 'v*' 2>$null)
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($tag)) { $tag.Trim() } else { '0.0.0' }
           }
 
           $releaseVersion = $raw.Trim().TrimStart('v', 'V')

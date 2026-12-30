@@ -9,7 +9,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$csproj = Join-Path $root 'src/BeautyGit/BeautyGit.csproj'
 $icon = Join-Path $root 'src/BeautyGit/BeautyGit.ico'
 $installerDir = Join-Path $root 'installer'
 $artifacts = Join-Path $root 'artifacts'
@@ -30,13 +29,18 @@ try {
     }
 
     if ([string]::IsNullOrWhiteSpace($Version)) {
-        [xml]$proj = Get-Content -LiteralPath $csproj
-        $Version = ($proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+        $tag = (& git describe --tags --abbrev=0 --match 'v*' 2>$null)
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($tag)) {
+            $Version = $tag.Trim()
+        } else {
+            $Version = '0.0.0'
+        }
     }
-    if ([string]::IsNullOrWhiteSpace($Version)) { throw '无法从 BeautyGit.csproj 读取版本号。' }
-    if ($Version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
-        throw "MSI 版本号必须为数字格式（如 0.20.0），当前值：$Version"
+    $releaseVersion = $Version.Trim().TrimStart('v', 'V')
+    if ($releaseVersion -notmatch '^(?<num>\d+\.\d+\.\d+(?:\.\d+)?)(?<pre>-[0-9A-Za-z.-]+)?$') {
+        throw "版本号格式无效：$Version（应为 X.Y.Z、vX.Y.Z 或 vX.Y.Z-rc.1）"
     }
+    $msiVersion = $Matches['num']
 
     $exePath = $BinaryPath
     if ([string]::IsNullOrWhiteSpace($exePath)) {
@@ -53,7 +57,9 @@ try {
                 '-p:DebugType=None',
                 '-p:NuGetAudit=false',
                 '-p:IncludeSourceRevisionInInformationalVersion=false',
-                "-p:Version=$Version",
+                "-p:Version=$releaseVersion",
+                "-p:FileVersion=$msiVersion",
+                "-p:AssemblyVersion=$msiVersion",
                 '--artifacts-path', $buildDir,
                 '-o', $publishDir
             )
@@ -67,7 +73,7 @@ try {
 
     if ([string]::IsNullOrWhiteSpace($OutputPath)) {
         New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
-        $OutputPath = Join-Path $artifacts "BeautyGit-$Version-win-x64.msi"
+        $OutputPath = Join-Path $artifacts "BeautyGit-$releaseVersion-win-x64.msi"
     } else {
         $parent = Split-Path -Parent $OutputPath
         if ($parent) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
@@ -85,7 +91,7 @@ try {
         '-culture', 'zh-CN',
         '-ext', 'WixToolset.UI.wixext',
         '-ext', 'WixToolset.Util.wixext',
-        '-d', "ProductVersion=$Version",
+        '-d', "ProductVersion=$msiVersion",
         '-d', "ExePath=$exePath",
         '-d', "IconPath=$icon",
         '-intermediatefolder', $intermediate,
