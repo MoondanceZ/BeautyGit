@@ -10,7 +10,7 @@
 .frame div { box-sizing:border-box;display:flex;min-width:0;min-height:0;flex-shrink:0; }
 .frame text {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:22px}
 .grow {flex:1;min-height:0;min-width:0;}
-.line,.top,.word,.tab,.tabs,.foot,.bar,.branchBtn,.nav,.branchRow,.rev,.sectionTitle,.file,.mergeLine,.mergeSide,.homeNav,.homeTab,.tableHead,.repoLine,.railTitle,.groupHead,.repoRow,.twig,.choice,.find {
+.line,.top,.word,.tab,.tabs,.foot,.bar,.branchBtn,.nav,.branchRow,.rev,.sectionTitle,.file,.mergeLine,.mergeSide,.homeNav,.homeTab,.tableHead,.repoLine,.railTitle,.groupHead,.twig,.choice,.find {
     flex-direction:row;align-items:center;gap:8px;
 }
 .column,.home,.rail,.groupList,.group,.names,.empty,.scroll,.stack,.sidebar,.workFiles,.inspector,.doc,.composer,.modal,.modalBody,.field,.form,.picker {flex-direction:column}
@@ -131,18 +131,17 @@
 .smallMark {background-color:transparent}
 .count {font-size:12px;padding:2px 6px;border-radius:5px;color:var(--mute);background-color:var(--hover)}
 .frame .count {line-height:19px;flex-shrink:0}
-.repoRow svg,.repoRow .branchText {flex-shrink:0}
+.repoRow svg,.repoHeading .tiny {flex-shrink:0}
 .changeCount {background-color:var(--tint);color:var(--green)}
-.twig {height:40px;position:relative;padding-left:29px}
-.stem,.elbow {position:absolute;top:0;left:15px;height:40px;border-left:1px solid #dce1e7}
-.elbow {height:20px;width:13px;border-bottom:1px solid #dce1e7;border-bottom-left-radius:8px}
-.repoRow {height:37px;padding:0 7px;border-radius:7px;flex:1;gap:6px}
+.twig {height:50px;position:relative;padding-left:29px}
+.stem,.elbow {position:absolute;top:0;left:15px;border-left:1px solid #dce1e7}
+.stem {bottom:0}
+.elbow {height:16px;width:13px;border-bottom:1px solid #dce1e7;border-bottom-left-radius:8px}
+.repoRow {height:48px;padding:0 7px;border-radius:7px;flex:1;justify-content:center}
+.repoHeading {gap:6px}
 .repoName {font-size:var(--ui-small);min-width:0;flex-shrink:1}
-.stackedRepo {height:54px}
-.stackedRepo .repoRow {height:51px}
-.stackedRepo .elbow {height:27px}
-.stackedRepo .stem {height:54px}
-.stackedRepo .repoBranch {gap:4px}
+.frame .rail .count {width:auto;min-width:16px;height:16px;line-height:16px;padding:0 4px;border-radius:4px;font-size:11px;text-align:center}
+.repoBranch {gap:4px;padding-left:23px}
 .frame .repoBranch .branchText {line-height:18px;flex-shrink:1}
 .frame .branchCol text {line-height:18px}
 .frame .statusRef {max-width:32vw;text-overflow:clip}
@@ -261,7 +260,7 @@
     .groupList {margin-right:-11px;padding-right:11px}
     .groupList.resizeInset {margin-right:-7px;padding-right:7px}
     .home {padding:20px 24px 0}
-    .repoRow {padding:0 5px;gap:5px}
+    .repoRow {padding:0 5px}
     .bar .btn {padding:0 5px}
     .bar .find {width:161px}
     .author,.date {width:73px}

@@ -30,6 +30,9 @@ public sealed partial class MainPage
     Node Rail()
     {
         var blocks=new List<Node>();
+        // Allow for the rail, tree and scrollbar, then both icons and their gaps.
+        int branchWidth=projectsWidth-(NarrowWindow?70:84)-(17+6)-(12+4);
+        int branchSize=Math.Max(11,prefs.Fonts.UiSize-2);
         bool canFold=false,anyOpen=false;
         foreach(var g in prefs.Projects)
         {
@@ -61,18 +64,13 @@ public sealed partial class MainPage
                     var repoName=projects.DisplayName(p);
                     var changes=count>0?T(count.ToString(),"count changeCount"):null;
                     var status=Transferring(p)?Icon(L.LoaderCircle,13,"actionRing accent"):ProjectState(item,active?data:null);
-                    int content=projectsWidth-(NarrowWindow?66:78)-(status==null?0:51);
-                    int size=prefs.Fonts.UiSize;
-                    bool stack=LabelWidth(repoName,size-1,500)+LabelWidth(branch,Math.Max(11,size-2),400)
-                        +52+(count>0?34:0)>content;
                     var label=Hint(repoName,T(repoName,"repoName"));
-                    var reference=Hint(branch,T(stack?BranchLabel(branch,content-45,Math.Max(11,size-2)):branch,"branchText"));
-                    var row=Hit("repoRow"+(active?" chosen":""),()=>SelectTab(p),BadgeIcon(p,17),
-                        stack?Box("column grow",Box("line",label,changes,status),
-                            Box("line repoBranch",Icon(Graphic("branch"),12,"muted"),reference)):label,
-                        stack?null:changes,stack?null:Gap(),stack?null:status,stack?null:Icon(Graphic("branch"),12,"muted"),stack?null:reference);
+                    var reference=Hint(branch,T(BranchLabel(branch,branchWidth,branchSize),"branchText"));
+                    var row=Hit("column repoRow"+(active?" chosen":""),()=>SelectTab(p),
+                        Box("line repoHeading",BadgeIcon(p,17),label,changes,status),
+                        Box("line repoBranch",Icon(Graphic("branch"),12,"muted"),reference));
                     row.AriaLabel=repoName+" · "+branch;
-                    var tree=Box(stack?"twig stackedRepo":"twig",Box("elbow"),p!=shown.Last()?Box("stem"):null,row);
+                    var tree=Box("twig",Box("elbow"),p!=shown.Last()?Box("stem"):null,row);
                     tree.Key=p;block.Children.Add(tree);
                 }
             }
