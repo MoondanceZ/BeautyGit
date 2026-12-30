@@ -4,12 +4,13 @@ public sealed partial class MainPage
 {
     static readonly SvgDocument OptionChecked = BranchIcon("M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM7.5 12l3 3 6-6");
 
-    static Node Option(string key, string label, bool active, Action toggle, bool danger = false) =>
+    static Node Option(string key, string label, bool active, Action toggle, bool danger = false, string? note = null) =>
         Hit(
             "line opOption " + key + (danger ? " risky" : ""),
             toggle,
             Icon(active ? OptionChecked : L.Square, 16, active ? (danger ? "error" : "accent") : "muted"),
-            T(label, "small grow wrap" + (danger && active ? " error" : ""))
+            T(label, "small" + (note == null ? " grow wrap" : "") + (danger && active ? " error" : "")),
+            note == null ? null : T(note, "tiny muted wrap grow optionNote")
         );
 
     static Node FlowRef(string label, string name, string? tip = null, bool remote = false, bool singleLine = false) =>
@@ -276,10 +277,10 @@ public sealed partial class MainPage
                                     force = !force;
                                     accept = force ? "安全强推" : "推送";
                                 }),
-                            true
+                            danger: true,
+                            note: "可能覆盖远程历史。远程分支变动时，Git 会拒绝推送。"
                         )
-                ),
-                force ? T("可能覆盖远程历史。远程分支发生变化时，Git 会拒绝推送。", "small error wrap") : null
+                )
             );
         }
         Show("推送分支", Content, "推送", () =>
