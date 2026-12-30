@@ -1336,7 +1336,7 @@ public sealed partial class MainPage
                         await Capture("push");
                         Tap("pushForce");
                         await Idle();
-                        Check(accept == "确认推送", "Lease requires an explicit confirmation");
+                        Check(accept == "安全强推", "Force-with-lease labels the push action");
                         await Capture("lease");
                         Tap("pickDestination");
                         await Idle();

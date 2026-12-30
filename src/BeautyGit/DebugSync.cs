@@ -98,9 +98,24 @@ public sealed partial class MainPage
         Check(dialog == null && await NoBackupRefs(), "编辑远程仓库时默认不获取分支");
         await Git("remote", "remove", "backup");
         await Git("remote", "remove", "mirror");
+        var leaseTip = await Advance("远程待替换的提交");
+        await Git("fetch", "origin");
         await Refresh();
+        PushCurrent();
+        await Tap("pushForce");
+        await Tap("cancelDialog");
+        Check(dialog == null && await Git("--git-dir", bare, "rev-parse", "main") == leaseTip, "取消安全强推保留远程提交");
 
         HostWindow!.Resize(new Size(1080, 660));
+        PushCurrent();
+        await Tap("pushForce");
+        Check(accept == "安全强推", "勾选安全强推后显示对应的执行按钮");
+        await Tap("applyDialog");
+        Check(
+            dialog == null && LastPush().Contains("--force-with-lease") && await Git("--git-dir", bare, "rev-parse", "main") == data!.Head,
+            "安全强推一次点击即更新远程分支，无二次确认"
+        );
+
         await StageFile("readme.md", "Aurora");
         page = "work";
         commit = "补充项目介绍";

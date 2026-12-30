@@ -274,7 +274,7 @@ public sealed partial class MainPage
                                 Update(() =>
                                 {
                                     force = !force;
-                                    accept = force ? "确认推送" : "推送";
+                                    accept = force ? "安全强推" : "推送";
                                 }),
                             true
                         )
@@ -284,28 +284,12 @@ public sealed partial class MainPage
                     : null
             );
         }
-        Task Send(PushOptions options) => SendPush(options);
         Show("推送分支", Content, "推送", () =>
         {
             var lease = force ? target.Known(s) : null;
-            var options = new PushOptions(name, target.Remote, target.Branch.Trim(), tracking, tags, check, lease, local.Tip);
-            if (!force)
-                return Send(options);
-            if (lease == null)
+            if (force && lease == null)
                 throw new InvalidOperationException("安全强推需要有效的远程跟踪记录，请先获取远程更新。");
-            Show(
-                "确认安全强推",
-                () =>
-                    Box(
-                        "form",
-                        Box("column planRefs", FlowRef("本地分支", name, local.Tip), FlowRef("远程目标", lease.FullName, lease.Tip, true)),
-                        T("将使用本地分支替换远程分支的历史，其他成员的提交可能不再可见。", "error wrap small"),
-                        tags ? T("本次还会推送全部标签。", "small wrap") : null
-                    ),
-                "安全强推",
-                () => Send(options)
-            );
-            return Task.CompletedTask;
+            return SendPush(new PushOptions(name, target.Remote, target.Branch.Trim(), tracking, tags, check, lease, local.Tip));
         });
     }
 

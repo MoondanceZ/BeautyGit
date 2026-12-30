@@ -598,7 +598,7 @@ public sealed partial class MainPage : Component
         var destructive =
             accept.StartsWith("删除")
             || accept.StartsWith("强制删除")
-            || accept is "安全强推" or "确认推送" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存" or "确认删除" or "解散" or "移除";
+            || accept is "安全强推" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存" or "确认删除" or "解散" or "移除";
         var blocked = busy != "" || canConfirm?.Invoke() == false;
         var primary =
             confirm == null
