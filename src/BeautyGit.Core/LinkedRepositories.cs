@@ -56,6 +56,40 @@ public sealed partial class Repository
         return [.. result];
     }
 
+    public string DefaultWorktreeFolder(string branch)
+    {
+        var name = branch.Trim().Replace('/', '-').Replace('\\', '-');
+        return name is "" or "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? "" : Path.Combine(Root, ".worktree", name);
+    }
+
+    // Apply only after Git has created the checkout. Keep sibling files visible
+    // and leave the project's tracked .gitignore untouched.
+    public async Task<bool> TryExcludeDefaultWorktree(string branch, CancellationToken token = default)
+    {
+        try
+        {
+            var folder = DefaultWorktreeFolder(branch);
+            if (folder.Length == 0 || !File.Exists(Path.Combine(folder, ".git")))
+                return false;
+            var relative = Path.GetRelativePath(Root, folder).Replace('\\', '/') + "/";
+            async Task<bool> Ignored() => (await Run(["check-ignore", "-q", "--", relative], ct: token, literalPaths: false, log: false)).Code == 0;
+            if (await Ignored())
+                return true;
+            var path = (await Run(["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"], ct: token, log: false)).Require().TrimEnd('\r', '\n');
+            var info = Path.GetDirectoryName(path);
+            if (info == null || !Path.IsPathFullyQualified(path) || new DirectoryInfo(info).LinkTarget != null || new FileInfo(path).LinkTarget != null)
+                return false;
+            Directory.CreateDirectory(info);
+            await AppendIgnoreRules(path, ["/" + IgnoreLiteral(relative)], token);
+            return await Ignored();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            // The worktree exists even if the local exclude file is read-only.
+            return false;
+        }
+    }
+
     public async Task CreateWorktree(string branch, string folder, bool createBranch, CancellationToken token = default)
     {
         branch = branch.Trim();

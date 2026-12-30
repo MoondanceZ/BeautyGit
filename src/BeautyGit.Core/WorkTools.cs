@@ -51,16 +51,20 @@ public sealed partial class Repository
     {
         await VerifyFiles(files, ct);
         var rules = IgnoreRules(files, scope);
-        var path = CheckedFile(".gitignore");
+        await AppendIgnoreRules(CheckedFile(".gitignore"), rules, ct);
+    }
+
+    static async Task AppendIgnoreRules(string path, string[] rules, CancellationToken ct)
+    {
         var utf8 = new UTF8Encoding(false, true);
         await using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
         if (stream.Length > 4_194_304)
-            throw new InvalidOperationException(".gitignore 过大，请手动编辑。");
+            throw new InvalidOperationException($"{Path.GetFileName(path)} 过大，请手动编辑。");
         var bytes = new byte[stream.Length];
         await stream.ReadExactlyAsync(bytes, ct);
         var old = utf8.GetString(bytes);
         if (old.Contains('\0'))
-            throw new InvalidOperationException("请先将 .gitignore 保存为 UTF-8。");
+            throw new InvalidOperationException($"请先将 {Path.GetFileName(path)} 保存为 UTF-8。");
         var ending = old.Contains("\r\n") ? "\r\n" : "\n";
         var last = old.TrimStart('\uFEFF').TrimEnd('\r', '\n').Split('\n').Select(x => x.TrimEnd('\r')).TakeLast(rules.Length);
         if (last.SequenceEqual(rules))

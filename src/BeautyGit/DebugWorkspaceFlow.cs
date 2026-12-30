@@ -209,6 +209,9 @@ public sealed partial class MainPage
             await Git("update-ref", "refs/remotes/origin/team", "HEAD");
             await Open(source.Root);
             await Idle();
+            var defaults = Path.Combine(source.Root, ".worktree");
+            var custom = Path.Combine(output, "custom checkout");
+            InputElement FolderInput() => walk(Find("modalBody")).OfType<InputElement>().Last();
             async Task ScrollDown()
             {
                 var scroll = panelScrolls["refs"].Scroll;
@@ -226,14 +229,23 @@ public sealed partial class MainPage
                 await Mouse(Find("addTree"));
                 Check(title == "新建工作树" && All("applyDialog").Length == 0, "blank form disabled");
                 await Mouse(Find("treeLocal"));
+                Check(FolderInput().Value == Path.Combine(defaults, "feature-existing"), "local branch suggests checkout inside .worktree");
                 await Mouse(Find("treeSource"));
                 Check(All("treeSourceOption").Length == 1, "occupied branches excluded");
                 await Key(PhysicalKey.Escape);
                 Check(dialog != null && dropdown == Dropdown.None, "escape closes only the picker");
                 await Mouse(Find("treeRemote"));
+                Check(FolderInput().Value == Path.Combine(defaults, "team"), "remote branch uses the local tracking name under .worktree");
                 await capture(compact ? "compact-new" : "normal-new");
+                FolderInput().Focus();
+                FolderInput().SelectAll();
+                Root!.Input.DispatchTextInput(custom);
+                await Idle();
+                await Mouse(Find("treeLocal"));
+                Check(FolderInput().Value == custom, "manually entered worktree folder survives branch selection");
                 await Key(PhysicalKey.Escape);
                 Check(dialog == null && showWorktrees && data!.Worktrees.Length == 1, "cancel preserves expansion");
+                Check(!Directory.Exists(defaults) && !Directory.Exists(custom), "cancel creates no worktree directories");
                 Find("toggleTrees").Focus();
                 await Key(PhysicalKey.Enter);
                 Check(!showWorktrees && All("worktreeRow").Length == 0, "keyboard collapse");
@@ -247,7 +259,11 @@ public sealed partial class MainPage
             await Mouse(Find("applyDialog"));
             Check(data!.Worktrees.Length == 2 && showWorktrees && dialog == null && data.Branch == "main", "create expands without switching the original checkout");
             var linked = data.Worktrees.Single(t => !t.Main);
-            Check(linked.Branch == "feature/login" && Directory.Exists(linked.Folder), "new branch and suggested directory");
+            Check(
+                linked.Branch == "feature/login" && linked.Folder == Path.Combine(defaults, "feature-login") && Directory.Exists(linked.Folder),
+                "new branch and suggested directory"
+            );
+            Check(data.Changes.Length == 0, "nested checkout leaves the parent workspace clean");
             await ScrollDown();
             await Mouse(Find("worktreeRow"));
             Check(IsActiveTab(source.Root) && dialog == null, "single click does not switch tabs");
@@ -293,6 +309,10 @@ public sealed partial class MainPage
             Check(Find("treeRemote").HasClass("modeOn"), "remote worktree menu preselects branch");
             await Mouse(Find("applyDialog"));
             Check(data.Worktrees.Any(t => t.Branch == "team") && data.LocalRefs["team"].TrackingName == "origin/team", "remote worktree tracks remote branch");
+            Check(
+                data.Changes.Length == 0 && data.Worktrees.Where(t => !t.Main).All(t => Path.GetDirectoryName(t.Folder) == defaults),
+                "all creation modes use the default folder without adding untracked files"
+            );
             FilterRefs("feature-existing");
             Invalidate();
             await Idle();

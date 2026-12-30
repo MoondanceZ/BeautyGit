@@ -115,6 +115,31 @@ static class WorkspaceFlowChecks
             cleaned.Worktrees.Length == 1 && cleaned.LocalRefs["feature/demo"].Worktree == "" && Directory.Exists(moved),
             "cleaning a stale record preserves the branch and moved files"
         );
+        var nested = await Create("worktree defaults");
+        var ignoreFile = nested.WorkPath(".gitignore");
+        File.WriteAllText(ignoreFile, "/.worktree/already-ignored/\n");
+        await nested.Stage(null);
+        await nested.Commit("initial");
+        var suggested = nested.DefaultWorktreeFolder("feature/登录");
+        var container = Path.Combine(nested.Root, ".worktree");
+        test(suggested == Path.Combine(container, "feature-登录") && !Directory.Exists(container), "suggest a directory inside the checkout without writing on preview");
+        var excludes = (await Git(nested, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude")).Trim();
+        Directory.CreateDirectory(Path.GetDirectoryName(excludes)!);
+        File.WriteAllText(excludes, "/existing-rule");
+        await nested.CreateWorktree("feature/登录", suggested, true);
+        test(await nested.TryExcludeDefaultWorktree("feature/登录") && !await nested.HasLocalChanges(), "default worktree stays out of the parent status");
+        var saved = File.ReadAllText(excludes);
+        test(
+            saved.StartsWith("/existing-rule\n") && await nested.TryExcludeDefaultWorktree("feature/登录") && File.ReadAllText(excludes) == saved,
+            "local exclude preserves existing rules and does not duplicate"
+        );
+        File.WriteAllText(Path.Combine(container, "keep.txt"), "visible");
+        test((await nested.ReadWorkspace()).Changes.Single().Path == ".worktree/keep.txt", "unrelated files in .worktree remain visible");
+        await nested.CreateWorktree("already-ignored", nested.DefaultWorktreeFolder("already-ignored"), true);
+        test(
+            await nested.TryExcludeDefaultWorktree("already-ignored") && File.ReadAllText(excludes) == saved && File.ReadAllText(ignoreFile) == "/.worktree/already-ignored/\n",
+            "honor existing project ignore rules without edits"
+        );
         var child = await Create("child-library");
         File.WriteAllText(child.WorkPath("readme.md"), "module");
         await child.Stage(null);

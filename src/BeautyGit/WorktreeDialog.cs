@@ -24,7 +24,6 @@ public sealed partial class MainPage
         var newName = "";
         var trackingName = remote == null ? "" : TrackingName(remote);
         string? customFolder = null;
-        var main = s.Worktrees.FirstOrDefault(t => t.Main)?.Folder ?? source.Root;
 
         string Branch() =>
             mode switch
@@ -34,15 +33,7 @@ public sealed partial class MainPage
                 _ => newName.Trim(),
             };
 
-        string Folder()
-        {
-            if (customFolder != null)
-                return customFolder.Trim();
-            var name = Branch().Replace('/', '-').Replace('\\', '-');
-            if (name is "" or "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || Path.GetDirectoryName(main) is not { } parent)
-                return "";
-            return Path.Combine(parent, Path.GetFileName(main) + "-worktrees", name);
-        }
+        string Folder() => customFolder?.Trim() ?? source.DefaultWorktreeFolder(Branch());
 
         string? Issue()
         {
@@ -150,18 +141,24 @@ public sealed partial class MainPage
             {
                 var name = Branch();
                 var path = Folder();
+                var excluded = true;
                 await WithRefresh(async () =>
                 {
                     if (mode == TreeSource.Remote)
                         await source.CheckoutRemote(remote!, name, lifetime.Token, path);
                     else
                         await source.CreateWorktree(name, path, mode == TreeSource.New, lifetime.Token);
+                    if (Projects.Paths.Equals(path, source.DefaultWorktreeFolder(name)))
+                        excluded = await source.TryExcludeDefaultWorktree(name, lifetime.Token);
                     showWorktrees = true;
                     FilterRefs("");
                     Dismiss();
                 });
                 RevealGroup(worktreeGroup);
-                Notify(ToastKind.Success, "已创建工作树 " + name);
+                if (excluded)
+                    Notify(ToastKind.Success, "已创建工作树 " + name);
+                else
+                    Notify(ToastKind.Info, "工作树已创建，未能在本地忽略该目录，请检查 Git 忽略规则。");
             },
             () => Branch().Length > 0 && Folder().Length > 0 && Issue() == null
         );
