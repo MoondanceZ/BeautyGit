@@ -26,7 +26,14 @@ public sealed partial class MainPage
         OnClick=e=>{e.StopPropagation();click();},
         OnKeyDown=e=>{if(e.Key=="Enter"||e.Key==" "){e.StopPropagation();click();}}
     };
-    static Node Hint(string title,Node child)=>new AwAUI.Controls.ToolTip{Content=title,ShowDelay=400,Children=[child is ElementNode?child:Box("line",child)]};
+    static ElementNode HintTarget(Node child)
+    {
+        var target=child as ElementNode??Box("line",child);
+        // FocusScope restores focus after a dialog closes. Don't let that reopen the tooltip.
+        target.OnFocus+=static e=>{if(e.Origin==FocusOrigin.Programmatic)e.PreventDefault();};
+        return target;
+    }
+    static Node Hint(string title,Node child)=>new AwAUI.Controls.ToolTip{Content=title,ShowDelay=400,Children=[HintTarget(child)]};
     static Node Tool(SvgDocument icon,string name,Action click,string css="",int? rightOffset=null)
     {
         var button=Hit("tool "+css,click,Icon(icon,16));

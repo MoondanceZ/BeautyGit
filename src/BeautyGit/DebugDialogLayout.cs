@@ -64,9 +64,12 @@ public sealed partial class MainPage
             }
             if(!frame.Task.IsCompleted)throw new TimeoutException("Layout "+title);
         }
-        void Tap(string key)
+        void Tap(string key)=>Click(Find(key));
+        void Hover(Element target)=>Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,
+            target.BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,TimeSpan.FromMilliseconds(time+=700),0,0,0,false));
+        void Click(Element target)
         {
-            var point=Find(key).BoundingRect.Center;
+            var point=target.BoundingRect.Center;
             time+=700;
             foreach(var type in new[]{RawPointerEventType.Down,RawPointerEventType.Up})
                 Root!.Input.DispatchPointer(new RawPointerEvent(type,PointerType.Mouse,1,point,PointerButtons.Left,
@@ -220,10 +223,20 @@ public sealed partial class MainPage
                     TimeSpan.FromMilliseconds(time+=45)),key.ToString());
             await Idle();
         }
-        async Task CheckKeyboard()
+        async Task CheckBranchDialog()
         {
             var trigger=walk(Root!.RootElement).First(e=>e.AriaLabel=="新建分支");
+            bool HintOpen()=>!string.IsNullOrEmpty(trigger.GetAttribute("aria-describedby"));
+            async Task CheckReturn()
+            {
+                await Idle();
+                if(dialog!=null||!trigger.IsFocused||HintOpen())throw new Exception("Expected focus back on New Branch without reopening its tooltip");
+            }
+            // The preceding dialog may have already returned focus to this button.
+            Root!.FocusManager.ClearFocus();
             trigger.Focus(new FocusOptions{Origin=FocusOrigin.Keyboard});
+            await Idle();
+            if(!HintOpen())throw new Exception("Keyboard focus should show the branch tooltip");
             await Key(PhysicalKey.Enter);
             if(!Find("edit").IsFocused||canConfirm?.Invoke()!=false)throw new Exception("Missing initial name focus or validation");
             await Key(PhysicalKey.Tab);
@@ -235,8 +248,16 @@ public sealed partial class MainPage
             Root.Input.DispatchTextInput("test/preview");await Idle();
             if(!Find("edit").IsFocused||canConfirm?.Invoke()!=true)throw new Exception("Branch name input");
             await Key(PhysicalKey.Escape);
-            if(dialog!=null||!trigger.IsFocused)throw new Exception("Escape did not return focus");
-            File.AppendAllText(Path.Combine(output,"dialogs.log"),size+"/keyboard 分支输入与取消\n");
+            await CheckReturn();
+
+            Hover(trigger);
+            for(int i=0;i<40&&!HintOpen();i++)await Task.Delay(40);
+            if(!HintOpen())throw new Exception("Hover should still show the branch tooltip after Escape");
+            Click(trigger);await Idle();
+            var cancel=Find("cancelDialog");
+            Hover(cancel);Click(cancel);await Idle();
+            await CheckReturn();
+            File.AppendAllText(Path.Combine(output,"dialogs.log"),size+"/keyboard 分支输入、取消与悬停提示\n");
         }
         async Task Check(string key,Action show,params string[] steps)
         {
@@ -260,7 +281,7 @@ public sealed partial class MainPage
         {
             size=compact?"compact":"normal";
             HostWindow!.Resize(compact?new Size(1080,660):new Size(1440,900));await Task.Delay(200);
-            await CheckKeyboard();
+            await CheckBranchDialog();
             await Check("merge",()=>PreviewMerge(topic),"mergeFastForward","mergeNoFastForward","mergeEdit","testMerge","mergeSquash","mergeNoCommit");
             await Check("conflict",()=>PreviewMerge("feat/conflict"),"mergeEdit","testMerge");
             await Check("mergePicker",SelectMergeBranch);

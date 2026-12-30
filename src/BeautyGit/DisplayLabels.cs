@@ -112,7 +112,7 @@ public sealed partial class MainPage
     // Keep path popups away from the file immediately above the pointer.
     static Node FileHint(string path,Node child,int offset=12)=>new AwAUI.Controls.ToolTip{
         Content=path,Side=AwAUI.Controls.Primitives.Side.Right,SideOffset=offset,ShowDelay=700,
-        Children=[child is ElementNode?child:Box("line",child)]};
+        Children=[HintTarget(child)]};
 
     Node FileLabel(string path,Dictionary<string,string> labels,int width)
     {
