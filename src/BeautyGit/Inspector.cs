@@ -92,6 +92,7 @@ public sealed partial class MainPage
     static readonly Dictionary<string,string> FileIcons=new();
     static Node FileIcon(string path)
     {
+        if(ImageFiles.IsRasterImage(path))return Icon(L.Image,14,"muted");
         string key=Path.GetExtension(path).ToLowerInvariant();
         if(key.Length==0||key.Length>12)return Icon(L.File,14,"muted");
         if(!FileIcons.TryGetValue(key,out var id))
@@ -179,7 +180,7 @@ public sealed partial class MainPage
             Box("fileCaption",Hint(detailPath,T(FitLabel(detailPath,width-102,prefs.Fonts.UiSize-1,500,true),"grow small medium")),
                 CopyButton(detailPath,"复制文件路径"),missing?null:HistoryZoom()),
             missing?Box("empty",Icon(L.FileText,22),T(detailTab==1?"本次提交未修改此文件":"此文件已从该版本删除","muted small")):
-                TreeDocument(r));
+                ImageFiles.IsRasterImage(detailPath)?ImageTreeBody(new FileVersion(detailPath,r.Id)):TreeDocument(r));
     }
 
     static readonly SvgDocument FocusCodeIcon=BranchIcon("M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6");

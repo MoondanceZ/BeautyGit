@@ -3,32 +3,50 @@ using System.Text;
 
 namespace BeautyGit.Core;
 
+public sealed record FileRef(string Path,string? Tree);
+
 // Tree is a fixed revision, Git's stage-zero index prefix, or null for the working file.
-public sealed record FileVersion(string Path,string? Tree,bool Deleted=false,bool Binary=false)
+public sealed record FileVersion(string Path,string? Tree,bool Deleted=false,bool Binary=false,FileRef? Before=null,bool Added=false)
 {
     public const string Index=":0";
 
-    public static FileVersion At(Revision revision,FileDelta file)=>
-        new(file.Path,file.Status=='D'?revision.Parents[0]:revision.Id,file.Status=='D',file.Binary);
+    public static FileVersion At(Revision revision,FileDelta file)
+    {
+        bool deleted=file.Status=='D';
+        bool added=file.Status=='A'||revision.Parents.Length==0;
+        string tree=deleted?revision.Parents[0]:revision.Id;
+        FileRef? before=!added&&!deleted&&revision.Parents.Length>0?new(file.Previous??file.Path,revision.Parents[0]):null;
+        return new(file.Path,tree,deleted,file.Binary,before,added);
+    }
 
     public static FileVersion At(BranchComparison pair,FileDelta file)
     {
-        var side=file.Status=='D'?pair.Left:pair.Right;
-        return new(file.Path,side.WorkingTree?null:side.Id,file.Status=='D',file.Binary);
+        bool deleted=file.Status=='D';
+        bool added=file.Status=='A';
+        var side=deleted?pair.Left:pair.Right;
+        FileRef? before=!added&&!deleted?new(file.Previous??file.Path,pair.Left.WorkingTree?null:pair.Left.Id):null;
+        return new(file.Path,side.WorkingTree?null:side.Id,deleted,file.Binary,before,added);
     }
 
     public static FileVersion At(StashPreview stash,FileDelta file)
     {
+        bool deleted=file.Status=='D';
+        bool added=file.Status=='A';
         var entry=stash.Entry;
-        string tree=file.Status=='D'?entry.Parents[0]:stash.Index?entry.Parents[1]:
-            file.Status=='A'&&stash.Untracked.Contains(file.Path)?entry.Parents[2]:entry.Id;
-        return new(file.Path,tree,file.Status=='D',file.Binary);
+        string tree=deleted?entry.Parents[0]:stash.Index?entry.Parents[1]:
+            added&&stash.Untracked.Contains(file.Path)?entry.Parents[2]:entry.Id;
+        FileRef? before=!added&&!deleted?new(file.Previous??file.Path,entry.Parents[0]):null;
+        return new(file.Path,tree,deleted,file.Binary,before,added);
     }
 
     public static FileVersion At(Change file,bool staged,string? head)
     {
-        bool deleted=(staged?file.Index:file.Tree)=='D';
-        return new(file.Path,staged?(deleted?head??"HEAD":Index):(deleted?Index:null),deleted);
+        char status=staged?file.Index:file.Index=='?'?'?':file.Tree;
+        bool deleted=status=='D';
+        bool added=status is 'A' or '?' or 'C';
+        string? tree=staged?(deleted?head??"HEAD":Index):(deleted?Index:null);
+        FileRef? before=!added&&!deleted&&(!staged||head!=null)?new(staged?file.From??file.Path:file.Path,staged?head:Index):null;
+        return new(file.Path,tree,deleted,false,before,added);
     }
 }
 

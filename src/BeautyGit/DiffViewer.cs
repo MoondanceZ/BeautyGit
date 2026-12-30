@@ -127,6 +127,7 @@ public sealed partial class MainPage
             state.FindOpen=false;state.Hits.Clear();state.FindJump=null;state.Query="";
             collapsedHunks.Clear();state.Limit=400;
         }
+        if(TryImageDiffView(version,state,file,history,workToolbar) is {} imageView)return imageView;
         var diff=state.Patch;
         var full=state.Full;
         state.ChangeRows.Clear();

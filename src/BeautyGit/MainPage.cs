@@ -33,7 +33,7 @@ public sealed partial class MainPage : Component
     bool home=true,ungroupedOnly,failedSettings;
     string query="",filter="",page="history";
     int homeTab;
-    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css")+"\n"+Resource("BeautyGit.CommandLog.css")+"\n"+Resource("BeautyGit.Notifications.css")+"\n"+Resource("BeautyGit.Review.css");
+    static readonly string Sheet=Resource("BeautyGit.App.css")+"\n"+Resource("BeautyGit.History.css")+"\n"+Resource("BeautyGit.Settings.css")+"\n"+Resource("BeautyGit.Changes.css")+"\n"+Resource("BeautyGit.Operations.css")+"\n"+Resource("BeautyGit.CommandLog.css")+"\n"+Resource("BeautyGit.Notifications.css")+"\n"+Resource("BeautyGit.Review.css")+"\n"+Resource("BeautyGit.ImagePreview.css");
     protected override string? GlobalStyleSheet=>Sheet;
 
     public MainPage()

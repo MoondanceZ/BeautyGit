@@ -4,9 +4,72 @@ using System.Text;
 
 namespace BeautyGit.Core;
 
+public sealed record BinaryCommandResult(int Code, byte[] Output, string Error);
+
 /// <summary>Runs a child with explicit arguments, bounded output and no shell parsing.</summary>
 public static class Runner
 {
+    public static async Task<BinaryCommandResult> RunBytes(string cwd, string exe, IEnumerable<string> args,
+        CancellationToken ct = default, int timeoutSeconds = 30, int maxBytes = 20 * 1024 * 1024, bool localOnly = false)
+    {
+        var utf8 = new UTF8Encoding(false);
+        var info = new ProcessStartInfo(exe) {
+            WorkingDirectory = cwd, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
+            StandardInputEncoding = utf8, StandardErrorEncoding = utf8
+        };
+        foreach (var arg in args) info.ArgumentList.Add(arg);
+        foreach (var name in new[]{"GIT_DIR","GIT_WORK_TREE","GIT_INDEX_FILE","GIT_COMMON_DIR","GIT_OBJECT_DIRECTORY","GIT_PREFIX"})
+            info.Environment.Remove(name);
+        info.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        info.Environment["GIT_OPTIONAL_LOCKS"] = "0";
+        info.Environment["GIT_FLUSH"] = "0";
+        if (localOnly) info.Environment["GIT_NO_LAZY_FETCH"] = "1";
+        Process Start() => Process.Start(info) ?? throw new InvalidOperationException($"未能启动 {exe}");
+        using var proc = await Task.Run(Start, ct).ConfigureAwait(false);
+        proc.StandardInput.Close();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        using var registration = limit.Token.Register(() => {
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        });
+        var stdout = ReadBytes(proc.StandardOutput.BaseStream, maxBytes, limit.Token);
+        var stderr = Read(proc.StandardError, 64_000, truncate: true);
+        try
+        {
+            await proc.WaitForExitAsync(limit.Token);
+            var result = new BinaryCommandResult(proc.ExitCode, await stdout, await stderr);
+            limit.Token.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException($"运行 {Path.GetFileName(exe)} 超时");
+        }
+    }
+
+    static async Task<byte[]> ReadBytes(Stream stream, int limit, CancellationToken ct)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(16384);
+        using var output = new MemoryStream();
+        try
+        {
+            while (true)
+            {
+                int n = await stream.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false);
+                if (n == 0) break;
+                if (n > limit - output.Length)
+                {
+                    while (await stream.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false) > 0) { }
+                    throw new InvalidOperationException("文件超过预览大小限制。");
+                }
+                output.Write(buffer, 0, n);
+            }
+            return output.ToArray();
+        }
+        finally { ArrayPool<byte>.Shared.Return(buffer); }
+    }
     public static async Task<CommandResult> Run(string cwd, string exe, IEnumerable<string> args,
         string? input = null, CancellationToken ct = default, int timeoutSeconds = 90, int maxChars = 8_000_000,
         bool keepCommitMessage = false,string? rebaseTodoFile=null,string? indexFile=null,bool invariantOutput=false,bool background=false,bool localOnly=false,
