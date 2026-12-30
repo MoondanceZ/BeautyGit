@@ -22,14 +22,15 @@ public sealed partial class MainPage
         public string Text=>$"{Entry.CompletedAt:yyyy-MM-dd HH:mm:ss}  {RepositoryName}  {Duration}  退出码 {Entry.ExitCode}  {Command}";
     }
 
-    void ShowCommandLog()
+    void ShowCommandLog()=>ShowCommandLog(false);
+    void ShowCommandLog(bool showPerformance)
     {
         GitCommandEntry[] snapshot;
         lock(commands)snapshot=[..commands];
         var rows=snapshot.Select(e=>new LogRow(e,projects.DisplayName(e.Root))).OrderByDescending(r=>r.Entry.CompletedAt).ToArray();
         var matches=rows;
         int nonzero=rows.Count(r=>r.Entry.ExitCode!=0);
-        bool onlyNonzero=false,newestFirst=true,showPerformance=false;
+        bool onlyNonzero=false,newestFirst=true;
         string search="";
         int limit=50;
 

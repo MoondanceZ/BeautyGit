@@ -108,13 +108,14 @@ public sealed partial class MainPage
             if(!open.Contains(key))trails.Remove(key);
         foreach(var item in snapshots.ToArray())
             if(!open.Contains(item.Source.Root))EvictSnapshot(item.Source.Root);
-        if(preloading is {} pending&&!open.Contains(pending.Path))CancelTabRead(pending.Path);
+        foreach(var pending in pendingTabs)
+            if(!open.Contains(pending.Path))CancelTabRead(pending.Path);
         BalanceTabCache(changed:true);
     }
 
     async Task<TabSnapshot> LoadTab(string path,bool exactRoot,CancellationToken token)
     {
-        if(preloading is {} pending&&Projects.Paths.Equals(path,pending.Path))
+        if(PendingFor(path) is {} pending)
             await pending.Ready.WaitAsync(token);
         token.ThrowIfCancellationRequested();
         var hit=snapshots.Find(t=>Projects.Paths.Equals(t.Source.Root,path));
@@ -163,8 +164,32 @@ public sealed partial class MainPage
         StopWorkspaceWatch();
         if(!snapshots.Remove(tab))EvictSnapshot(tab.Source.Root);
         snapshots.Insert(0,tab);
+        // Saved folder choices always win, including an explicitly empty set.
+        // Don't materialize thousands of off-screen branch rows on first open.
+        var root=tab.Source.Root;
+        if(tab.State.Branches.Length>200&&!tabViews.ContainsKey(root)&&!foldedBranches.ContainsKey(root))
+            foldedBranches[root]=InitialBranchFolds(tab.State.BranchTree,tab.State.Branch,
+                prefs.PinnedBranches.GetValueOrDefault(root)??[]);
         TrimSnapshots();
         StartWorkspaceWatch(tab);
+    }
+
+    static HashSet<string> InitialBranchFolds(BranchNode[] roots,string current,IEnumerable<string> pinned)
+    {
+        var folded=new HashSet<string>(StringComparer.Ordinal);
+        void Visit(BranchNode node)
+        {
+            if(!node.IsFolder)return;
+            // Keep the hierarchy browsable. Fold only directories with a
+            // screenful of direct branch rows, not their common ancestors.
+            if(node.Children.Count(child=>!child.IsFolder)>=20)folded.Add(node.Path);
+            foreach(var child in node.Children)Visit(child);
+        }
+        foreach(var node in roots)Visit(node);
+        foreach(string path in pinned.Prepend(current))
+            for(int slash=path.IndexOf('/');slash>=0;slash=path.IndexOf('/',slash+1))
+                folded.Remove(path[..slash]);
+        return folded;
     }
 
     void UpdateSummary(Repository source,Snapshot state,bool scanTechnology=false)

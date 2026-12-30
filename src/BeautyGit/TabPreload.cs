@@ -3,12 +3,15 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     sealed record PendingTab(string Path,CancellationTokenSource Stop,Task Ready);
-    PendingTab? preloading;
+    readonly List<PendingTab> pendingTabs=[];
+    PendingTab? PendingFor(string path)=>pendingTabs.Find(t=>Projects.Paths.Equals(t.Path,path));
+    long foregroundUntil;
+    string? pointedTab;
 
     // Verify only the next root while Git reads the current one. No watcher,
     // working files or mutable repository data are kept by this lookahead.
     sealed record RootProbe(string Path,string Git,long Started,Task<Repository?> Ready);
-    RootProbe? nextRoot;
+    RootProbe? nextRoot,pointedRoot;
     static RootProbe ProbeRoot(string path,CancellationToken token)
     {
         async Task<Repository?> Probe()
@@ -23,10 +26,31 @@ public sealed partial class MainPage
 
     Task<Repository?>? TakeProbe(string path)
     {
-        var probe=nextRoot;
-        if(probe==null||!Projects.Paths.Equals(path,probe.Path))return null;
-        nextRoot=null;
+        var probe=pointedRoot;
+        if(probe!=null&&Projects.Paths.Equals(path,probe.Path))pointedRoot=null;
+        else
+        {
+            probe=nextRoot;
+            if(probe==null||!Projects.Paths.Equals(path,probe.Path))return null;
+            nextRoot=null;
+        }
         return probe.Git==GitInstallation.Executable&&Environment.TickCount64-probe.Started<2000?probe.Ready:null;
+    }
+
+    async Task PointAtTab(string path)
+    {
+        pointedTab=path;
+        if(IsActiveTab(path)||snapshots.Exists(t=>Projects.Paths.Equals(t.Source.Root,path)))return;
+        try{await Task.Delay(45,lifetime.Token);}
+        catch(OperationCanceledException){return;}
+        // Do not open a repository on hover. Only resolve its root; the
+        // click or the next available preload slot can share this probe.
+        if(!IsMounted||pointedTab!=path||busy!=""||tabRead!=null||tabPress!=null||
+            !tabs.Contains(path,Projects.Paths)||PendingFor(path)!=null||nextRoot?.Path==path||
+            snapshots.Exists(t=>Projects.Paths.Equals(t.Source.Root,path))||
+            pointedRoot is {} previous&&(!previous.Ready.IsCompleted||
+                previous.Path==path&&Environment.TickCount64-previous.Started<2000))return;
+        pointedRoot=ProbeRoot(path,lifetime.Token);
     }
 
     void ScanRecentRepositories()
@@ -42,7 +66,7 @@ public sealed partial class MainPage
 
     void CancelTabRead(string path)
     {
-        if(preloading is {} pending&&Projects.Paths.Equals(path,pending.Path))
+        if(PendingFor(path) is {} pending)
             _=pending.Stop.CancelAsync();
     }
 
@@ -61,40 +85,55 @@ public sealed partial class MainPage
 
     async Task PreloadPass()
     {
-        // Load already runs several Git commands in parallel. Allow one extra
-        // repository at a time and give explicit opens priority over the queue.
+        // A snapshot fans out to several Git processes. Bound parallelism,
+        // pause dispatch on a foreground read and shrink under memory pressure.
         var token=lifetime.Token;
         var tried=new HashSet<string>(Projects.Paths);
+        long parallelAfter=Environment.TickCount64+350;
         try
         {
             while(true)
             {
                 token.ThrowIfCancellationRequested();
-                while(busy!=""||tabRead!=null||HostWindow?.WindowState==WindowState.Minimized)
+                while(busy!=""||tabRead!=null||Environment.TickCount64<foregroundUntil||
+                    HostWindow?.WindowState==WindowState.Minimized)
                     await Task.Delay(HostWindow?.WindowState==WindowState.Minimized?1000:60,token);
-                // Re-evaluate after a switch or reorder. Give both neighbours
-                // priority, then the most recently visited open repositories.
+                int slots=Environment.ProcessorCount>=8&&tabCacheBudget>=64L<<20&&
+                    Environment.TickCount64>=parallelAfter?2:1;
                 var loaded=snapshots.Select(t=>t.Source.Root).ToHashSet(Projects.Paths);
                 int active=tabs.FindIndex(IsActiveTab);
                 var candidates=tabs.Select((path,i)=>(path,i))
                     .Where(x=>!tried.Contains(x.path)&&!loaded.Contains(x.path))
-                    .OrderByDescending(x=>active>=0&&Math.Abs(x.i-active)==1)
+                    .OrderByDescending(x=>x.path==pointedTab)
                     .ThenByDescending(x=>prefs.LastOpened.GetValueOrDefault(x.path))
-                    .ThenBy(x=>Math.Abs(x.i-active)).Select(x=>x.path).Take(2).ToArray();
-                if(candidates.Length==0)break;
-                var path=candidates[0];
-                tried.Add(path);
-                using var stop=CancellationTokenSource.CreateLinkedTokenSource(token);
-                stop.CancelAfter(TimeSpan.FromSeconds(12));
-                preloading=new(path,stop,PreloadTab(path,stop.Token));
-                if(candidates.Length==2&&!Projects.Paths.Equals(nextRoot?.Path,candidates[1]))
-                    nextRoot=ProbeRoot(candidates[1],token);
-                await preloading.Ready;
-                preloading=null;
+                    .ThenByDescending(x=>pinnedTabs.Contains(x.path))
+                    .ThenBy(x=>Math.Abs(x.i-active)).Select(x=>x.path).Take(slots+1).ToArray();
+                int i=0;
+                while(i<candidates.Length&&pendingTabs.Count<slots)
+                {
+                    string path=candidates[i++];
+                    tried.Add(path);
+                    var stop=CancellationTokenSource.CreateLinkedTokenSource(token);
+                    stop.CancelAfter(TimeSpan.FromSeconds(12));
+                    pendingTabs.Add(new(path,stop,PreloadTab(path,stop.Token)));
+                }
+                if(pendingTabs.Count==0)break;
+                if(i<candidates.Length&&nextRoot?.Path!=candidates[i]&&pointedRoot?.Path!=candidates[i])
+                    nextRoot=ProbeRoot(candidates[i],token);
+                var done=await Task.WhenAny(pendingTabs.Select(t=>t.Ready));
+                var item=pendingTabs.First(t=>t.Ready==done);
+                pendingTabs.Remove(item);
+                item.Stop.Dispose();
+                await done;
             }
         }
         catch(OperationCanceledException) when(token.IsCancellationRequested){}
-        finally{preloading=null;nextRoot=null;}
+        finally
+        {
+            foreach(var item in pendingTabs){await item.Stop.CancelAsync();item.Stop.Dispose();}
+            pendingTabs.Clear();
+            nextRoot=null;
+        }
     }
 
     async Task PreloadTab(string path,CancellationToken token)

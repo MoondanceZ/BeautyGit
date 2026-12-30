@@ -93,6 +93,44 @@ public sealed partial class MainPage
         });
     }
 
+    // Git's date ordering walks the ancestry even for a short page. Amortize
+    // that cost across a scroll, but only expose one page at a time to layout.
+    sealed record HistoryBuffer(WorkspaceWatch Watch,long Metadata,bool Newer,int Edge,
+        Revision Boundary,ArraySegment<Revision> Remaining,long Expires);
+    HistoryBuffer? historyBuffer;
+
+    async Task<Revision[]> ReadHistoryPage(Revision[] rows,bool newer,CancellationToken ct)
+    {
+        const int size=Repository.HistoryPageSize;
+        var source=repo!;
+        var tab=ActiveSnapshot;
+        var watch=tab?.Watch;
+        long version=watch?.MetadataVersion??-1;
+        int edge=newer?historyOffset:historyOffset+rows.Length;
+        bool buffer=watch is {CoversRepository:true}&&tab!.MetadataVersion==version&&
+            !tab.NetworkChanged&&tabCacheBudget>=8L<<20;
+        var saved=historyBuffer;
+        historyBuffer=null;
+        ArraySegment<Revision> batch;
+        if(buffer&&saved!=null&&saved.Watch==watch&&saved.Metadata==version&&saved.Newer==newer&&
+            saved.Edge==edge&&ReferenceEquals(saved.Boundary,newer?rows[0]:rows[^1])&&
+            Environment.TickCount64<saved.Expires)
+            batch=saved.Remaining;
+        else
+        {
+            batch=await source.AdjacentHistory(historyOffset,rows,newer,ct,buffer?8:1);
+            ct.ThrowIfCancellationRequested();
+            if(watch!=null&&watch.MetadataVersion!=version)
+                throw new InvalidOperationException("提交历史已发生变化，请按 F5 刷新。");
+        }
+        if(batch.Count<=size)return batch.ToArray();
+        var page=(newer?batch.Slice(batch.Count-size):batch.Slice(0,size)).ToArray();
+        if(data?.History==rows&&tab==ActiveSnapshot)
+            historyBuffer=new(watch!,version,newer,newer?edge-size:edge+size,newer?page[0]:page[^1],
+                newer?batch.Slice(0,batch.Count-size):batch.Slice(size),Environment.TickCount64+15000);
+        return page;
+    }
+
     async void ReadNearEdge(Revision[] revisions)
     {
         if(readingHistory||revisions.Length==0||failedPage==revisions||data?.History!=revisions||
@@ -102,9 +140,10 @@ public sealed partial class MainPage
         bool newer=historyOffset>0&&historyScroll.OffsetY<=threshold;
         if(!newer&&(!hasOlder||historyScroll.MaxOffset.Y-historyScroll.OffsetY>threshold))return;
         readingHistory=true;
+        var ct=workspaceSession?.Token??lifetime.Token;
         try
         {
-            var extra=await repo!.AdjacentHistory(historyOffset,revisions,newer,lifetime.Token);
+            var extra=await ReadHistoryPage(revisions,newer,ct);
             if(!IsMounted||data?.History!=revisions||home||page!="history"||branchLookup!=null||
                 busy!=""||!string.IsNullOrWhiteSpace(historyFilter))return;
             if(!newer)hasOlder=extra.Length==Repository.HistoryPageSize;
@@ -117,7 +156,7 @@ public sealed partial class MainPage
             }
             data=data with{History=newer?[..extra,..revisions]:[..revisions,..extra]};
         }
-        catch(OperationCanceledException) when(lifetime.IsCancellationRequested){}
+        catch(OperationCanceledException) when(ct.IsCancellationRequested){}
         catch(Exception ex)
         {
             if(data?.History==revisions){failedPage=revisions;error=ex.Message;}

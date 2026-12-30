@@ -6,6 +6,14 @@ public sealed class WorkspaceWatch : IDisposable
     readonly List<FileSystemWatcher> watchers=[];
     long version,metadataVersion,lastSignal,lastFullChange;
     readonly object gate=new();
+    // One pending wake-up per repository. Event storms only advance the
+    // counters, never enqueue a UI callback for every filesystem event.
+    readonly SemaphoreSlim signal=new(0,1);
+    public Task<bool> WaitForChange(int timeoutMs,CancellationToken ct)=>signal.WaitAsync(timeoutMs,ct);
+    public void Wake()
+    {
+        lock(gate)if(signal.CurrentCount==0)signal.Release();
+    }
     string? previewPath;
     long previewVersion;
     public long Version=>Interlocked.Read(ref version);
@@ -125,6 +133,7 @@ public sealed class WorkspaceWatch : IDisposable
                     previewVersion++;
             }
             Interlocked.Increment(ref version);
+            if(signal.CurrentCount==0)signal.Release();
         }
     }
 

@@ -5,6 +5,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
+    PendingTab? preloading=>pendingTabs.FirstOrDefault();
     async Task CheckWarmTabs(string output,string step,Func<Element,IEnumerable<Element>> walk,Func<string,Task> capture)
     {
         var log=Path.Combine(output,step+".log");
@@ -42,10 +43,10 @@ public sealed partial class MainPage
             // second click must complete before that read is allowed to finish.
             using var stop=new CancellationTokenSource();
             var startup=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            preloading=new(prefs.Session!.Active!,stop,startup.Task);
+            pendingTabs.Add(new(prefs.Session!.Active!,stop,startup.Task));
             await WaitFor(()=>busy==""&&Find("openingTab")!=null&&Find("repoTab",2)!=null);
             Check(restoringTabs&&repo==null,"Startup exposes the tab strip before Git returns");
-            preloading=null;
+            pendingTabs.Clear();
             await Switch(2);
             startup.SetResult();
             await WaitFor(()=>!restoringTabs&&preloading==null&&snapshots.Count==tabs.Count);
@@ -60,7 +61,7 @@ public sealed partial class MainPage
             {
                 if(compact){HostWindow!.Resize(new Size(1080,660));await Task.Delay(240);}
                 var pending=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                preloading=new(tabs[1],stop,pending.Task);
+                pendingTabs.Add(new(tabs[1],stop,pending.Task));
                 void Begin()=>Root!.Input.DispatchClick(Find("repoTab",1)!);
                 Begin();
                 await WaitFor(()=>Find("openingTab")!=null);
@@ -96,7 +97,7 @@ public sealed partial class MainPage
                 if(compact)CloseTab(tabs[1]);
                 else Show("新建分支",()=>T("main"));
                 pending.SetResult();
-                preloading=null;
+                pendingTabs.Clear();
                 await Task.Delay(250);
                 Check(IsActiveTab(current)&&openingTab==null&&toast==null&&
                     (compact?tabs.Count==10&&snapshots.Count==10:dialog!=null),

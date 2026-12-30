@@ -60,7 +60,7 @@ public sealed partial class Repository
         var r = await Runner.Run(Root, GitInstallation.Executable, ["--no-pager",..paths,"-c","core.quotepath=false","-c","color.ui=false",..args],stdin,ct,300,
             keepCommitMessage:args is ["rebase","--continue"] or ["rebase","--skip"]||todo!=null,rebaseTodoFile:todo,indexFile:indexFile,
             invariantOutput:args is ["push","--porcelain",..],background:preload||background,
-            localOnly:preload||background&&args[0] is "show" or "log",stdoutSpan:stdoutLine,repositoryRead:read,nulDelimited:nulDelimited);
+            localOnly:preload||background&&args[0] is "show" or "log" or "commit-graph",stdoutSpan:stdoutLine,repositoryRead:read,nulDelimited:nulDelimited);
         if(log&&(CommandLogged!=null||Record!=null))
         {
             var elapsed=Stopwatch.GetElapsedTime(started);
@@ -174,8 +174,9 @@ public sealed partial class Repository
     }
 
     public const int HistoryPageSize=75;
-    static readonly string[] HistoryArgs=["log","--exclude=refs/stash","--all","--date-order","--decorate=full",
+    static readonly string[] HistoryFormat=["--decorate=full",
         "--decorate-refs-exclude=refs/remotes/*/HEAD","--no-show-signature","--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%D%x00%s"];
+    static readonly string[] HistoryArgs=["log","--exclude=refs/stash","--all","--date-order",..HistoryFormat];
     static Revision ReadRevision(ReadOnlySpan<char> text,ReadOnlySpan<Range> fields)
     {
         var parents=text[fields[1]];
@@ -189,7 +190,10 @@ public sealed partial class Repository
         List<string> args=[..HistoryArgs,"-z","-n",count.ToString(),$"--skip={skip}"];
         if (!string.IsNullOrEmpty(query)) args.AddRange(["--fixed-strings","-i","--grep="+query]);
         if (path!=null) args.AddRange(["--follow","--",path]);
-        var text=(await Run([..args],ct:ct)).Require().AsSpan();
+        return ParseHistory((await Run([..args],ct:ct)).Require());
+    }
+    static Revision[] ParseHistory(ReadOnlySpan<char> text)
+    {
         Span<Range> fields=stackalloc Range[7];
         int field=0;
         List<Revision> log=[];
@@ -202,10 +206,11 @@ public sealed partial class Repository
         }
         return log.ToArray();
     }
-    public async Task<Revision[]> AdjacentHistory(int offset,Revision[] loaded,bool newer,CancellationToken ct=default)
+    public async Task<Revision[]> AdjacentHistory(int offset,Revision[] loaded,bool newer,CancellationToken ct=default,int pages=1)
     {
         if(loaded.Length==0||newer&&offset==0)return [];
-        int count=newer?Math.Min(HistoryPageSize,offset):HistoryPageSize;
+        int count=HistoryPageSize*Math.Clamp(pages,1,8);
+        if(newer)count=Math.Min(count,offset);
         // Verify the shared row before joining two pages. The refs may have moved outside the app.
         int skip=newer?offset-count:offset+loaded.Length-1;
         var page=await History(skip,count:count+1,ct:ct);
@@ -224,32 +229,40 @@ public sealed partial class Repository
         CommitId(tip);
         int local=Array.FindIndex(loaded,r=>r.Id==tip);
         if(local>=0)return (loaded,offset,local);
-        // --skip walks the skipped history again. Grow the search window for
-        // distant targets, but stream only IDs and keep memory independent of depth.
-        int skip=0,batch=16_384;
-        while(true)
+        // One ordered walk for the IDs. A fixed-size ring retains just the
+        // target page, including the rows before a hit at a batch boundary.
+        var window=new char[HistoryPageSize*tip.Length];
+        int seen=0,start=-1,found=-1;
+        void Accept(ReadOnlySpan<char> line)
         {
-            ct.ThrowIfCancellationRequested();
-            int count=0,found=-1;
-            void Accept(ReadOnlySpan<char> line)
+            if(line.IsEmpty||start>=0&&seen-start==HistoryPageSize)return;
+            if(line.Length!=tip.Length)
+                throw new InvalidDataException("Git 返回了无效的提交编号。");
+            line.CopyTo(window.AsSpan(seen%HistoryPageSize*tip.Length));
+            if(found<0&&line.SequenceEqual(tip))
             {
-                if(line.IsEmpty)return;
-                if(found<0&&line.SequenceEqual(tip))found=count;
-                count++;
+                found=seen;
+                start=Math.Max(0,seen-HistoryPageSize/2);
             }
-            (await Run(["rev-list","--exclude=refs/stash","--all","--date-order","-n",batch.ToString(),$"--skip={skip}"],
+            seen++;
+        }
+        // Bound speculative output on very large repositories. Materializing
+        // the selected IDs with --no-walk avoids traversing --skip a second time.
+        for(int batch=131072;;batch=524288)
+        {
+            int prior=seen;
+            (await Run(["rev-list","--exclude=refs/stash","--all","--date-order","-n",batch.ToString(),$"--skip={prior}"],
                 ct:ct,stdoutLine:Accept)).Require();
-            if(found>=0)
-            {
-                int start=Math.Max(0,skip+found-HistoryPageSize/2);
-                var page=await History(start,ct:ct);
-                int at=Array.FindIndex(page,r=>r.Id==tip);
-                if(at>=0)return (page,start,at);
-                break;
-            }
-            if(count<batch)break;
-            skip+=count;
-            batch=Math.Min(batch*4,262_144);
+            if(seen-prior<batch||found>=0&&seen-start==HistoryPageSize)break;
+        }
+        if(found>=0)
+        {
+            var ids=new string[seen-start];
+            for(int i=0;i<ids.Length;i++)
+                ids[i]=CommitId(new string(window,(start+i)%HistoryPageSize*tip.Length,tip.Length));
+            var page=ParseHistory((await Run(["log","--no-walk=unsorted",..HistoryFormat,"-z",..ids,"--"],ct:ct)).Require());
+            if(page.Length==ids.Length&&page.Select(row=>row.Id).SequenceEqual(ids))
+                return (page,start,found-start);
         }
         throw new InvalidOperationException("找不到该提交，请刷新后重试。");
     }

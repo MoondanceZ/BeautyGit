@@ -57,7 +57,7 @@ public sealed partial class MainPage
         // Repository watchers cannot see a global config change outside the repository.
         if(globalChanged||pathChanged)
         {
-            if(preloading is {} activeRead)_=activeRead.Stop.CancelAsync();
+            foreach(var activeRead in pendingTabs)_=activeRead.Stop.CancelAsync();
             foreach(var tab in snapshots.ToArray())
                 if(home||tab.Source!=repo)EvictSnapshot(tab.Source.Root);
         }

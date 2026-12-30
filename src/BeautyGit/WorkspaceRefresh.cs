@@ -3,7 +3,16 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     CancellationTokenSource? workspaceSession;
-    bool checkWorkspace,statusUnavailable;
+    bool statusUnavailable;
+    bool checkWorkspace
+    {
+        get;
+        set
+        {
+            if(value&&!field&&workspaceSession!=null)ActiveSnapshot?.Watch.Wake();
+            field=value;
+        }
+    }
 
     // One local-only reader for signalled inactive tabs. The foreground can
     // join a pending read without waiting for the rest of this queue.
@@ -67,6 +76,7 @@ public sealed partial class MainPage
 
     void StopWorkspaceWatch()
     {
+        historyBuffer=null;
         StopWarmup();
         if(workspaceSession!=null)_=workspaceSession.CancelAsync();
         workspaceSession=null;
@@ -89,7 +99,8 @@ public sealed partial class MainPage
     {
         var ct=session.Token;
         long seen=ActiveSnapshot!.FileVersion,lastRead=0,nextPoll=Environment.TickCount64+8000;
-        bool first=true,immediate=checkWorkspace,active=HostWindow?.IsActive==true,work=false;
+        bool first=true,active=HostWindow?.IsActive==true,work=false;
+        int delay=checkWorkspace?16:0;
         int failures=0;
         bool Ready()=>!ct.IsCancellationRequested&&IsMounted&&repo==source&&!home&&!Transferring(source.Root)&&busy==""&&tabRead==null&&
             dialog==null&&!MenuVisible&&merge==null&&branchLookup==null&&previewRead==null;
@@ -97,9 +108,11 @@ public sealed partial class MainPage
         {
             while(true)
             {
-                await Task.Delay(HostWindow?.WindowState==WindowState.Minimized?1200:
-                    immediate?16:HostWindow?.IsActive!=true?350:Idle?240:InWork?100:200,ct);
-                immediate=false;
+                if(HostWindow?.WindowState==WindowState.Minimized)await Task.Delay(1200,ct);
+                else if(delay>0)await Task.Delay(delay,ct);
+                else if(await watch.WaitForChange(HostWindow?.IsActive!=true?350:Idle?300:200,ct))
+                    await Task.Delay(checkWorkspace?1:32,ct);
+                delay=0;
                 if(!Ready()||HostWindow is not {} window)continue;
                 if(window.WindowState==WindowState.Minimized){active=false;checkWorkspace=true;continue;}
                 long now=Environment.TickCount64;
@@ -127,7 +140,10 @@ public sealed partial class MainPage
                     if(now<nextPoll&&version==seen&&(!reload||failures>0))continue;
                     // Coalesce editor saves and Git's atomic renames. Continuous writes
                     // must not starve refreshes, even during long builds.
-                    if(now-lastRead<250||now-watch.LastSignal<120&&now-lastRead<900)continue;
+                    long sinceRead=now-lastRead;
+                    long quiet=(work?40:90)-(now-watch.LastSignal);
+                    long wait=Math.Max((work?110:250)-sinceRead,Math.Min(quiet,700-sinceRead));
+                    if(wait>0){delay=(int)wait;continue;}
                 }
                 checkWorkspace=false;
                 lastRead=now;

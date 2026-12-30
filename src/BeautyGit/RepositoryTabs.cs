@@ -62,6 +62,7 @@ public sealed partial class MainPage
             if(InPreferences)Dismiss();
             return;
         }
+        foregroundUntil=Environment.TickCount64+300;
         RunTabRead(token=>Open(path,token:token));
     }
 
@@ -98,6 +99,8 @@ public sealed partial class MainPage
             Hint(name+"\n"+path,T(name,"medium tabCaption")),
             changes>0?Hint(conflict?"有未解决的冲突":$"{changes} 个文件有更改",Box("tabDirty"+(conflict?" tabConflict":""))):null,action);
         tab.Key=path;
+        tab.OnPointerEnter=e=>_=PointAtTab(path);
+        tab.OnPointerLeave=e=>{if(pointedTab==path)pointedTab=null;};
         tab.AriaLabel=path;
         AttachActions(tab,items=>TabActions(items,path));
         BindTabGestures(tab,path,index);

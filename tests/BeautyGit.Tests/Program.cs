@@ -32,6 +32,7 @@ try
     ChangeListingChecks.Run(Test);
     ReviewChecks.Run(Test);
     TabCacheBudgetChecks.Run(Test);
+    await HistoryPerformanceChecks.Run(dir,Test);
     await WorkspaceReviewChecks.Run(dir,Test);
     await CommitGeneratorChecks.Run(Test);
     await AvatarChecks.Run(dir,Test);

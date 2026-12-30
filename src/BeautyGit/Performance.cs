@@ -22,6 +22,41 @@ public sealed partial class MainPage
     long lastInput=Environment.TickCount64;
     bool Idle=>Environment.TickCount64-lastInput>=60000;
 
+    string? indexingRoot;
+    async Task UpdateCommitGraph(Repository source)
+    {
+        long start=Stopwatch.GetTimestamp();
+        indexingRoot=source.Root;
+        try
+        {
+            await Task.Run(()=>source.WriteCommitGraph(lifetime.Token),lifetime.Token);
+            if(!IsMounted)return;
+            performance.Record("更新提交图索引",start);
+            Notify(ToastKind.Success,"提交图索引已更新",path:source.Root);
+        }
+        catch(OperationCanceledException) when(lifetime.IsCancellationRequested){}
+        catch(Exception ex){if(IsMounted)NotifyError(ex.Message,source.Root);}
+        finally{indexingRoot=null;if(IsMounted)Invalidate();}
+    }
+
+    Node? CommitGraphAction()
+    {
+        if(home||repo is not {} source||data?.Head==null)return null;
+        void Confirm()=>Show("更新提交图索引",()=>Box("form",
+            T(projects.DisplayName(source.Root),"strong wrap"),
+            T("Git 将在本地生成或更新 commit-graph，加速历史翻页和分支定位。工作区、暂存区和提交内容保持不变。","wrap"),
+            T("索引在后台生成，期间可以继续切换标签。","small muted")),
+            "更新索引",()=>{
+                if(indexingRoot==null)_=UpdateCommitGraph(source);
+                return Task.CompletedTask;
+            },returnTo:()=>ShowCommandLog(true));
+        return Box("line",
+            Box("column grow",T("提交图索引","strong"),T("加速当前仓库的历史翻页和分支定位","small muted")),
+            indexingRoot==null?Btn("更新索引",Confirm,L.RefreshCw,"outline graphUpdate"):
+                Box("line btn blockedAction",Icon(L.LoaderCircle,14,"actionRing"),
+                    T(Projects.Paths.Equals(indexingRoot,source.Root)?"正在更新索引":"其他仓库正在更新")));
+    }
+
     Node PerformancePanel()
     {
         static string Ratio(int hits,int misses)=>hits+misses==0?"—":$"{100d*hits/(hits+misses):0}%";
@@ -48,6 +83,7 @@ public sealed partial class MainPage
                 Stat("跳过差异读取",stats.Skipped.ToString())),
             Box("column listGroup logTable",
                 Row("操作","次数","中位数","P95","≥ 100 ms","最慢",true),
-                ListBox("column scroll logList",stats.Samples.Select(Sample))));
+                ListBox("column scroll logList",stats.Samples.Select(Sample))),
+            CommitGraphAction());
     }
 }

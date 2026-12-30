@@ -11,6 +11,11 @@ public sealed partial class MainPage
         if(tabs.Count!=11||!File.Exists(Path.Combine(output,"performance-fixture"))||
             tabs.Where((path,i)=>!Projects.Paths.Equals(path,Path.Combine(output,"Tab"+(i+1)))).Any())
             throw new InvalidOperationException("Use the isolated performance fixture.");
+        var dense=BranchNode.Build(Enumerable.Range(0,240).Select(i=>$"feature/group{i/40}/task{i}")
+            .Append("small/new"));
+        check(InitialBranchFolds(dense,"feature/group1/task40",["feature/group2/task80"])
+            .SetEquals(["feature/group0","feature/group3","feature/group4","feature/group5"]),
+            "Dense branch defaults keep the current and pinned branches visible");
         Element Find(string css,int index=0)=>walk(Root!.RootElement).Where(e=>e.HasClass(css)).ElementAt(index);
         TabSnapshot Tab(int index)=>snapshots.Single(t=>Projects.Paths.Equals(t.Source.Root,tabs[index]));
         async Task Git(int i,params string[] args)=>(await Runner.Run(tabs[i],GitInstallation.Executable,args)).Require();
@@ -216,6 +221,23 @@ public sealed partial class MainPage
             check(Find("perfRow").BoundingRect.Height>0&&Find("commandDialog").BoundingRect.Bottom<=HostWindow!.ClientSize.Height,
                 small?"Compact keyboard performance panel":"Regular mouse performance panel");
             await capture(small?"compact":"regular");
+            var indexAction=Find("graphUpdate");
+            check(indexAction.BoundingRect.Bottom<=Find("modalBody").BoundingRect.Bottom+1,
+                "Commit graph action fits the performance panel");
+            Root.Input.DispatchClick(indexAction);await Frame();
+            check(title=="更新提交图索引","Open commit graph confirmation");
+            if(small)Root.Input.DispatchClick(Find("cancelDialog"));else Key(PhysicalKey.Escape);
+            await Frame();
+            check(title==CommandLogTitle&&indexingRoot==null,"Cancel returns without starting maintenance");
+            var build=Find("graphUpdate");
+            if(small){build.Focus();Key(PhysicalKey.Enter);}else Root.Input.DispatchClick(build);
+            await Frame();
+            var apply=Find("applyDialog");
+            if(small){apply.Focus();Key(PhysicalKey.Enter);}else Root.Input.DispatchClick(apply);
+            await wait(()=>title==CommandLogTitle&&indexingRoot==null);
+            await Frame();
+            check(performance.Samples.TryGetValue("更新提交图索引",out var runs)&&runs.Count==(small?2:1),
+                "Explicit commit graph maintenance finishes in the background");
             Key(PhysicalKey.Escape);await Frame();
             check(dialog==null,"Escape returns to the same tab");
         }
