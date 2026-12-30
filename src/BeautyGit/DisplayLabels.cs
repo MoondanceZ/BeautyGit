@@ -119,6 +119,6 @@ public sealed partial class MainPage
         var label=labels.TryGetValue(path,out var unique)?unique:Path.GetFileName(path);
         int size=prefs.Fonts.UiSize-1;
         if(label.Length*size>width)label=FitLabel(label,width,size);
-        return FileHint(path,T(label,"small grow"),54);
+        return T(label,"small grow");
     }
 }

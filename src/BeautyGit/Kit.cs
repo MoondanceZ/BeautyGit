@@ -27,11 +27,11 @@ public sealed partial class MainPage
         OnKeyDown=e=>{if(e.Key=="Enter"||e.Key==" "){e.StopPropagation();click();}}
     };
     static Node Hint(string title,Node child)=>new AwAUI.Controls.ToolTip{Content=title,ShowDelay=400,Children=[child is ElementNode?child:Box("line",child)]};
-    static Node Tool(SvgDocument icon,string name,Action click,string css="")
+    static Node Tool(SvgDocument icon,string name,Action click,string css="",int? rightOffset=null)
     {
         var button=Hit("tool "+css,click,Icon(icon,16));
         button.AriaLabel=name;
-        return Hint(name,button);
+        return rightOffset is int offset?FileHint(name,button,offset):Hint(name,button);
     }
     static Node LabeledTool(SvgDocument icon,string label,Action click,string css="",string? hint=null)
     {

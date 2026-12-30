@@ -136,10 +136,19 @@ public sealed partial class MainPage
         await Escape();
         Hover("changeHead");await Idle();
         Check(Find("discardFile") is {BoundingRect.Width:0}&&Find("discardFile",1)==null,"Only the unstaged row has a hidden discard button");
+        Check(Find("stageFile") is {BoundingRect.Width:0}&&Find("groupStage") is {BoundingRect.Width:>0},"Hide single-file staging but keep group staging visible");
         Hover("changeItem");await Idle();
-        Check(Find("discardFile") is {BoundingRect.Width:>0},"Hover reveals discard");
+        Check(Find("discardFile") is {BoundingRect.Width:>0}&&Find("stageFile") is {BoundingRect.Width:>0},"Hover reveals discard and stage together");
+        Hover("changeHead");await Idle();
+        Check(Find("stageFile") is {BoundingRect.Width:0},"Leaving the row hides stage again");
+        Hover("changeItem");await Idle();
         Tap("discardFile");await Idle();
         Check(dialog!=null&&title=="丢弃未暂存的更改"&&Find("workName")!=null&&Find("workName",1)==null,"Review one file from its row");
+        Tap("cancelDialog");await Idle();
+        Hover("changeHead");await Idle();
+        Check(dialog==null&&Find("stageFile") is {BoundingRect.Width:0},"Cancel by mouse does not pin the stage button");
+        Hover("changeItem");await Idle();
+        Tap("discardFile");await Idle();
         Tap("applyDialog");await Idle();
         Check(dialog==null&&error==null&&data!.Changes is [{Staged:true,Unstaged:false}]&&
             stagedSide&&picked?.Path==path&&File.ReadAllText(file)=="// staged\r\n","Partial staging survives a file discard");

@@ -113,14 +113,16 @@ public sealed partial class MainPage
             string kind=c.Conflict?"!":c.Index=='?'?"A":(index?c.Index:c.Tree).ToString();
             bool active=(pendingFile!=null?pendingFile==c.Path&&index==pendingIndex:picked?.Path==c.Path&&index==stagedSide)&&(!selectionConflict||workSelection.Count==0);
             bool many=(workSelection.Count>1||conflict)&&selectionIndex==index&&selectionConflict==conflict&&workSelection.Contains(c.Path);
+            // Keep hints beyond the 26px discard and 30px stage buttons, clear of adjacent rows.
             var row=Hit("changeItem"+(many?" chosen":active?" pickedFile":""),()=>{ClearFileSelection();ViewChange(c,index);},
                 active?Box("fileMarker"):null,
                 Box("deltaKind kind"+kind,T(kind,"medium")),FileIcon(c.Path),
-                fileTree?FileHint(c.Path,T(c.Name,"small grow"),54):FileLabel(c.Path,labels,FilesWidth(Panel.WorkFiles)-(NarrowWindow?117:136)),
-                c.Conflict?Icon(L.ChevronRight):Box("line changeActions",
+                FileHint(c.Path,fileTree?T(c.Name,"small grow"):FileLabel(c.Path,labels,FilesWidth(Panel.WorkFiles)-(NarrowWindow?117:136)),
+                    index||c.Conflict?54:78),
+                c.Conflict?Icon(L.ChevronRight):Box("line changeActions"+(index?"":" unstagedActions"),
                     index?null:Tool(DiscardIcon,c.Index=='?'?"放弃更改（移至回收站）":"放弃更改",
-                        ()=>ReviewFiles([c],WorkAction.Discard),"discardFile"),
-                    Tool(index?L.Minus:L.Plus,index?"取消暂存":"暂存",()=>Stage(c,index),"stageFile")));
+                        ()=>ReviewFiles([c],WorkAction.Discard),"discardFile",rightOffset:43),
+                    Tool(index?L.Minus:L.Plus,index?"取消暂存":"暂存",()=>Stage(c,index),"stageFile",rightOffset:12)));
             row.Key=c.Path;row.AriaLabel=c.Path;
             EnableFileSelection(row,c,group.Visible,index);
             if(!c.Conflict)PrepareOnHover(row,new(c,index,null,null,repo!.IgnoreCrAtEol));
