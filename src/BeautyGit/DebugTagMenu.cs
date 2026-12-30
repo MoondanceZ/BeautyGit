@@ -83,7 +83,17 @@ public sealed partial class MainPage
         Check(page == "history" && locatedTag == "v1.0.0", "Clicking tag highlights tag in sidebar");
         Check(selected >= 0 && data!.History[selected].Id == tagMeta.CommitId, "Clicking tag selects tagged commit in history");
         Check(ByClass("tagRow").First().HasClass("branchFocus"), "Clicked tag row has branchFocus style");
+        void CheckBadgeOrder()
+        {
+            var branches = data!.History[selected].Labels.Where(label => !label.Tag).Select(label => label.Name).ToHashSet();
+            var badges = walk(ByClass("activeRev").Single()).Where(e => e.HasClass("refPill")).Select(e => e.TextContent).ToArray();
+            Check(badges.Length > 0 && badges.Take(branches.Count).All(branches.Contains), "Local and remote branches precede the located tag");
+        }
+        CheckBadgeOrder();
         await capture("tag-located");
+        await SendKey(PhysicalKey.F5);
+        await Idle();
+        CheckBadgeOrder();
 
         // 2. Sidebar tag right-click menu (SourceGit style)
         var tagRow = ByClass("tagRow").First();
@@ -116,6 +126,10 @@ public sealed partial class MainPage
         await capture("delete-tag-compact");
         await SendKey(PhysicalKey.Escape);
         Check(dialog == null, "Esc closes delete dialog");
+        await click("tagRow", 0);
+        await Idle();
+        CheckBadgeOrder();
+        await capture("tag-located-compact");
 
         // Compact window right-click menu bounds check
         tagRow = ByClass("tagRow").First();

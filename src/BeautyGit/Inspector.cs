@@ -123,13 +123,14 @@ public sealed partial class MainPage
     Node Subject(Revision r, bool active, int graphWidth)
     {
         var row = Box("line grow subject");
+        var located = active ? locatedReference : null;
         var labels = r
-            .Labels.OrderByDescending(label =>
-                active && label.Reference == locatedReference ? 4
-                : label.Current ? 3
-                : label.Tag ? 0
-                : label.Remote ? 1
-                : 2
+            .Labels.OrderBy(label => label.Tag)
+            .ThenByDescending(label =>
+                label.Reference == located ? 3
+                : label.Current ? 2
+                : label.Remote ? 0
+                : 1
             )
             .ToArray();
         var extraDate = prefs.CommitTimeFormat == CommitTimeFormat.Absolute ? (NarrowWindow ? 64 : 48) : 0;
