@@ -515,11 +515,18 @@ public sealed partial class MainPage
             await Key(PhysicalKey.Escape);
             return;
         }
+        const string codeSubject = "rev 87: fix `UserService` and ``Get`User``";
+        const string codeBody = "Call `Open()` here.\nUnmatched `marker\nnext` and ```fence```";
         var imports = new System.Text.StringBuilder();
         for (var i = 0; i < 90; i++)
+        {
+            var message = i == 87 ? codeSubject + "\n\n" + codeBody : $"rev {i:D2}";
             imports.Append(
-                $"commit refs/heads/main\ncommitter Local <test@example.invalid> {1800000000 + i} +0000\ndata 6\nrev {i:D2}\n" + (i == 0 ? "from refs/heads/main^0\n" : "") + "\n"
+                $"commit refs/heads/main\ncommitter Local <test@example.invalid> {1800000000 + i} +0000\ndata {System.Text.Encoding.UTF8.GetByteCount(message)}\n{message}\n"
+                    + (i == 0 ? "from refs/heads/main^0\n" : "")
+                    + "\n"
             );
+        }
         (await Runner.Run(source.Root, "git", ["fast-import", "--quiet"], imports.ToString())).Require();
         var sample = source.WorkPath("Example.cs");
         var lines = Enumerable.Range(1, 20000).Select(i => i % 200 == 0 ? $"// find-me-{i}" : $"int item{i} = {i};");
@@ -551,7 +558,21 @@ public sealed partial class MainPage
         Check(selected == last && Root.FocusManager.FocusedElement?.AriaLabel == ViewedCommit, "End focuses the last loaded commit");
         await Key(PhysicalKey.Home);
         Check(selected == 0 && Root.FocusManager.FocusedElement?.AriaLabel == ViewedCommit, "Home returns focus to the first commit");
+        string[] Codes(Element item) => walk(item).Where(e => e.HasClass("messageCode")).Select(e => e.TextContent).ToArray();
+        Check(Codes(Find("commitRow", 2)) is ["UserService", "Get`User"], "history recognizes single and double backticks");
         await Mouse(Find("commitRow", 2));
+        var rowStyle = walk(Find("commitRow", 2)).Single(e => e.HasClass("richMessage")).ComputedStyle!;
+        var titleStyle = Find("commitSubject").ComputedStyle!;
+        Check(
+            titleStyle.FontSize == rowStyle.FontSize && titleStyle.FontWeight == rowStyle.FontWeight && titleStyle.Color.Equals(rowStyle.Color),
+            "commit detail title matches the selected history subject"
+        );
+        Check(
+            Codes(Find("commitSubject")) is ["UserService", "Get`User"] && Codes(Find("commitBody")) is ["Open()"],
+            "commit details only style paired inline markers on the same line"
+        );
+        Check(Root!.Selection.Select(Find("commitSubject"), 0, codeSubject.Length) && Root.Selection.SelectedText == codeSubject, "selection preserves the original backticks");
+        Root.Selection.Clear();
         await Mouse(Find("commitSubject"), twice: true);
         Check(Root!.Selection.SelectedText == "rev", "commit details still support word selection");
         var a = ViewedCommit;

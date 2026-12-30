@@ -73,6 +73,53 @@ public sealed partial class MainPage
         return Box("grow currentName", Hint(hint ?? name, T(label, "strong branchPart wrap")));
     }
 
+    static Text MessageText(string value, string css)
+    {
+        static int RunEnd(string text, int start)
+        {
+            var end = start + 1;
+            while (end < text.Length && text[end] == '`')
+                end++;
+            return end;
+        }
+
+        Text? rich = null;
+        var plain = 0;
+        for (var start = value.IndexOf('`'); start >= 0; )
+        {
+            var content = RunEnd(value, start);
+            var length = content - start;
+            var next = content;
+            // Match whole runs of the same length on one line. Double ticks can enclose a literal single tick.
+            for (var pos = content; length <= 2 && pos < value.Length; )
+            {
+                var offset = value.AsSpan(pos).IndexOfAny('`', '\r', '\n');
+                if (offset < 0 || value[pos + offset] != '`')
+                    break;
+                var close = pos + offset;
+                pos = RunEnd(value, close);
+                if (pos - close != length)
+                    continue;
+
+                rich ??= new Text { Class = css + " richMessage" };
+                if (start > plain)
+                    rich.Children.Add(new TextNode(value[plain..start]));
+                // Keep the markers in the selectable text so copying preserves the original message.
+                rich.Children.Add(new Span(value[start..content]) { Class = "codeMarker" });
+                rich.Children.Add(new Span(value[content..close]) { Class = "messageCode" });
+                rich.Children.Add(new Span(value[close..pos]) { Class = "codeMarker" });
+                plain = next = pos;
+                break;
+            }
+            start = value.IndexOf('`', next);
+        }
+        if (rich == null)
+            return T(value, css);
+        if (plain < value.Length)
+            rich.Children.Add(new TextNode(value[plain..]));
+        return rich;
+    }
+
     Node Subject(Revision r, bool active, int graphWidth)
     {
         var row = Box("line grow subject");
@@ -119,13 +166,13 @@ public sealed partial class MainPage
         if (labels.Length > shown)
             row.Children.Add(Hint(string.Join("\n", labels.Skip(shown).Select(x => x.Display)), T("+" + (labels.Length - shown), "tiny muted")));
         var prefix = r.Subject.IndexOfAny([':', '：']);
-        if (prefix > 0 && prefix < 24 && !active && available > 320 && remaining >= 144)
+        if (prefix > 0 && prefix < 24 && !active && available > 320 && remaining >= 144 && !r.Subject.AsSpan(0, prefix).Contains('`'))
         {
             row.Children.Add(T(r.Subject[..(prefix + 1)], "strong prefix"));
-            row.Children.Add(T(r.Subject[(prefix + 1)..].TrimStart(), "grow"));
+            row.Children.Add(MessageText(r.Subject[(prefix + 1)..].TrimStart(), "grow"));
         }
         else
-            row.Children.Add(Hint(r.Subject, T(r.Subject, "grow" + (active ? " strong" : ""))));
+            row.Children.Add(Hint(r.Subject, MessageText(r.Subject, "grow" + (active ? " strong" : ""))));
         return row;
     }
 
@@ -383,7 +430,11 @@ public sealed partial class MainPage
 
     Node CommitOverview(Revision r, CommitDetail? d)
     {
-        var body = Box("messageBody scroll grow", T(r.Subject, "wrap small muted commitSubject"), d is { Body.Length: > 0 } ? T(d.Body, "wrap small muted commitBody") : null);
+        var body = Box(
+            "messageBody scroll grow",
+            MessageText(r.Subject, "wrap small strong commitSubject"),
+            d is { Body.Length: > 0 } ? MessageText(d.Body, "wrap small muted commitBody") : null
+        );
         body.Key = r.Id;
         TrackPanel("message", body);
         var meta = Box("commitMeta", T("提交", "tiny muted"), T(r.Short, "mono"), CopyButton(r.Id, "复制完整提交哈希"));
