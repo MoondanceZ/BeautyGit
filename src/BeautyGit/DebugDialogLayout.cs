@@ -595,11 +595,15 @@ public sealed partial class MainPage
             await Idle();
             Click(walk(Find("branchResults")).Single(e => e.HasClass("branchResult") && e.TextContent == topic));
             await InspectDialog("rebaseSelected");
-            if (Find("branchActive").TextContent != topic || walk(Find("modalFooter")).Any(e => e.HasClass("cancelDialog")))
+            if (Find("branchActive").TextContent != topic)
                 throw new Exception("Rebase target should stay selected until confirmed");
-            await Key(PhysicalKey.Escape);
+            var cancel = Find("cancelDialog");
+            if (cancel.TextContent != "取消" || cancel.BoundingRect.Right >= Find("applyDialog").BoundingRect.Left)
+                throw new Exception("Cancel should appear to the left of Confirm");
+            Click(cancel);
+            await Idle();
             if (dialog != null)
-                throw new Exception("Escape should cancel the selection");
+                throw new Exception("Cancel should close the picker without opening a rebase preview");
             ChooseRebaseTarget();
             await Idle();
             Find("branchQuery").Focus();

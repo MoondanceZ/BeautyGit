@@ -694,13 +694,7 @@ public sealed partial class MainPage : Component
                 Tool(L.X, "关闭", RequestDismiss, "modalClose")
             ),
             Box("modalBody", dialog!()),
-            Box(
-                "line modalFooter",
-                dialogFooter?.Invoke(),
-                Gap(),
-                dialogNext == null ? Btn(confirm == null ? "关闭" : "取消", RequestDismiss, null, "outline cancelDialog") : null,
-                primary
-            )
+            Box("line modalFooter", dialogFooter?.Invoke(), Gap(), Btn(primary == null ? "关闭" : "取消", RequestDismiss, null, "outline cancelDialog"), primary)
         );
         panel.Ref = dialogFrame;
         panel.Role = destructive ? Role.AlertDialog : Role.Dialog;
