@@ -135,24 +135,6 @@ $exe = Get-Item '.\artifacts\win-x64\BeautyGit.exe'
 
 复用 EXE 时，`-Version` 只设置安装包版本。请确保它与所选 EXE 的版本一致。
 
-### 开发更新与发布说明
-
-[Update-BeautyGit.ps1](scripts/Update-BeautyGit.ps1) 用于本地开发。它核对暂存文件，从暂存区构建，成功后**自动提交并重启便携版** `artifacts/win-x64/BeautyGit.exe`。脚本本身不推送分支、不创建标签，也不安装 MSI。
-
-```powershell
-# 仅当暂存区恰好包含下列两个文件时使用此示例
-git diff --cached --name-only
-.\scripts\Update-BeautyGit.ps1 -Message 'fix: 统一下拉框交互' -StagedFiles @('src/BeautyGit/Dropdowns.cs', 'src/BeautyGit/App.css')
-```
-
-需要在本机验证包含未提交改动的集成版时，可加 `-PublishWorkspace`。脚本仍单独编译并提交暂存内容，运行的程序则来自整个工作区。
-
-[New-ReleaseNotes.ps1](scripts/New-ReleaseNotes.ps1) 根据提交历史生成 Markdown 发布说明。省略 `-OutputPath` 时直接显示在终端，`-TargetRef` 默认使用 `HEAD`。该脚本不会创建标签或发布到 GitHub。
-
-```powershell
-.\scripts\New-ReleaseNotes.ps1 -Tag v0.21.0 -TargetRef HEAD -OutputPath '.\artifacts\release-notes.md'
-```
-
 ### 目录结构
 
 - `src/BeautyGit`：桌面界面、样式与内置 SVG 资源
