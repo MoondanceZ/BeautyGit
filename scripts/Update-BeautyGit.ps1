@@ -148,4 +148,10 @@ try {
         $run.StartsWith($work + '\update-', [StringComparison]::OrdinalIgnoreCase)) {
         Remove-Item -LiteralPath $run -Recurse -Force
     }
+    if (Test-Path -LiteralPath $work) {
+        Get-ChildItem -LiteralPath $work -Filter 'BeautyGit-before-*.bak' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -Skip 2 |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+    }
 }

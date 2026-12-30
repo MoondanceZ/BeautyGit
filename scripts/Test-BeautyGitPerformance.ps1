@@ -1,23 +1,21 @@
-#Requires -Version 7.2
+﻿#Requires -Version 7.2
 # Run from a new pwsh process so Git settings and debug switches stay isolated.
 [CmdletBinding()]
-param([switch]$NativeAot)
+param(
+    [switch]$NativeAot,
+    [switch]$KeepBuild
+)
 
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$run=Join-Path $root ('.work/performance-'+[guid]::NewGuid().ToString('N'))
+$work=Join-Path $root '.work'
+$run=Join-Path $work ('performance-'+[guid]::NewGuid().ToString('N'))
 $out=Join-Path $run '.work/tabwarm22/lab'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 $build=Join-Path $run 'build'
+$publish=Join-Path $run 'native'
+$seed=Join-Path $run 'Seed'
 $project=Join-Path $root 'src/BeautyGit'
-if ($NativeAot) {
-    # Keep the isolated UI probes in this test binary only.
-    $publish=Join-Path $run 'native'
-    dotnet publish $project -c Debug -r win-x64 -p:PublishAot=true -p:Optimize=true -p:DebugType=None --artifacts-path $build -p:NuGetAudit=false --nologo -o $publish
-} else {
-    dotnet build $project -c Debug --artifacts-path $build -p:NuGetAudit=false --nologo
-}
-if ($LASTEXITCODE) { throw '性能测试构建失败。' }
 
 $environment=@{}
 foreach ($name in @('GIT_CONFIG_GLOBAL','GIT_CONFIG_NOSYSTEM','GIT_INDEX_FILE','GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR',
@@ -26,11 +24,18 @@ foreach ($name in @('GIT_CONFIG_GLOBAL','GIT_CONFIG_NOSYSTEM','GIT_INDEX_FILE','
     [Environment]::SetEnvironmentVariable($name,[NullString]::Value)
 }
 try {
+    if ($NativeAot) {
+        # Keep the isolated UI probes in this test binary only.
+        dotnet publish $project -c Debug -r win-x64 -p:PublishAot=true -p:Optimize=true -p:DebugType=None --artifacts-path $build -p:NuGetAudit=false --nologo -o $publish
+    } else {
+        dotnet build $project -c Debug --artifacts-path $build -p:NuGetAudit=false --nologo
+    }
+    if ($LASTEXITCODE) { throw '性能测试构建失败。' }
+
     $env:GIT_CONFIG_GLOBAL=Join-Path $run 'local.config'
     $env:GIT_CONFIG_NOSYSTEM='1'
     @('[user]','  name = UI Test','  email = local@example.invalid','[core]','  autocrlf = false') |
         Set-Content -LiteralPath $env:GIT_CONFIG_GLOBAL -Encoding ascii
-    $seed=Join-Path $run 'Seed'
     git init -q -b main $seed
     if ($LASTEXITCODE) { throw '创建临时仓库失败。' }
     foreach ($i in 1..5) {
@@ -70,4 +75,12 @@ try {
 }
 finally {
     foreach ($name in $environment.Keys) { [Environment]::SetEnvironmentVariable($name,($environment[$name] ?? [NullString]::Value)) }
+    if (!$KeepBuild -and (Test-Path -LiteralPath $run) -and (Resolve-Path -LiteralPath $run).Path -eq $run -and
+        $run.StartsWith($work + '\performance-', [StringComparison]::OrdinalIgnoreCase)) {
+        foreach ($tempDir in @($build, $publish, $seed)) {
+            if (Test-Path -LiteralPath $tempDir) {
+                Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
 }
