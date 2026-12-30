@@ -2,6 +2,9 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
+    static readonly SvgDocument WorkspaceIcon=BranchIcon(
+        "M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5c1.8 0 2.2 3 4 3h7a2 2 0 0 1 2 2v1"+
+        "M12 21v-3l6.5-6.5a2.12 2.12 0 0 1 3 3L15 21zM17 13l3 3");
     bool showBranches=true,showRemotes=true,showTags;
     string refQuery="";
     bool FilteringRefs=>!string.IsNullOrWhiteSpace(refQuery);
@@ -154,7 +157,7 @@ public sealed partial class MainPage
         var search=Search("查找分支或标签",refQuery,v=>Update(()=>FilterRefs(v)),"refQuery");
         search.Class+=" refSearch";
         return Box("sidebar",
-            Box("navBlock",Nav("提交历史","history",L.Clock),Nav("工作区","work",L.FileCode,s.Changes.Length),Nav("储藏","stash",StashIcon,s.Stashes.Length)),
+            Box("navBlock",Nav("提交历史","history",L.Clock),Nav("工作区","work",WorkspaceIcon,s.Changes.Length),Nav("储藏","stash",StashIcon,s.Stashes.Length)),
             Box("divider"),search,tree);
     }
 }
