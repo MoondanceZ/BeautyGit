@@ -226,11 +226,13 @@ public sealed partial class MainPage
             string? FamilyOf(string name) => Find(name).ComputedStyle!.FontFamily.Families[0].Name;
             async Task ScrollAppearance(bool bottom)
             {
+                await AfterLayout();
                 var panel = Find("appearance");
                 var scroller = panel.ScrollController ?? panel.GetScrollContainer();
                 if (scroller != null)
                     scroller.JumpTo(0, bottom ? scroller.MaxOffset.Y : 0);
                 await Task.Delay(150);
+                await AfterLayout();
             }
             string TextOf(string cls) => Find(cls).TextContent;
             if (prefs.Fonts != new FontPreferences())
@@ -254,7 +256,30 @@ public sealed partial class MainPage
             await Key(PhysicalKey.Enter);
             await capture("appearance-default");
             Check(Find("prefsTab0").IsFocused && string.IsNullOrEmpty(settings.GetAttribute("aria-describedby")), "键盘打开设置后聚焦当前分类并收起按钮提示");
-            Check(walk(Find("prefsNav")).Count(e => e.HasClass("prefTab")) == 7 && !walk(Find("prefsNav")).Any(e => e.HasClass("prefsTab5")), "左侧设置导航包含关于软件共七项");
+            Check(
+                walk(Find("prefsNav")).Count(e => e.HasClass("prefTab")) == 6
+                    && !walk(Find("prefsNav")).Any(e => e.HasClass("prefsTab5") || e.HasClass("prefsTab3"))
+                    && Find("prefsTab2").TextContent.Contains("AI 提交")
+                    && Find("prefsTab7").TextContent.Contains("关于软件"),
+                "左侧设置导航已合并 AI 与模板为 AI 提交并保留关于软件共六项"
+            );
+            await Tap("prefsTab2");
+            var providerButtons = walk(Find("aiProviderChoices")).Where(e => e.HasClass("serviceOption")).ToArray();
+            var providers = providerButtons.Select(e => e.TextContent.Trim()).ToArray();
+            Check(
+                providers.SequenceEqual(["API", "Codex CLI", "Antigravity CLI"])
+                    && providerButtons[1].BoundingRect.Width >= 78
+                    && providerButtons[2].BoundingRect.Width >= 108
+                    && providerButtons[2].BoundingRect.Right <= Find("prefsContent").BoundingRect.Right + 1,
+                "生成方式完整显示 API、Codex CLI 与 Antigravity CLI 且无省略"
+            );
+            await capture("ai-api");
+            await Tap("serviceOption1");
+            await capture("ai-codex");
+            await Tap("serviceOption2");
+            await capture("ai-antigravity");
+            await Tap("serviceOption0");
+            await Tap("prefsTab0");
             await ScrollAppearance(true);
             await capture("appearance-default-bottom");
             await Mouse("timeAbsolute");
@@ -456,13 +481,13 @@ public sealed partial class MainPage
         await Tap("pullFF");
         await Tap("savePrefs");
         Check(SavedOn(4) && Disk().Sync.DefaultPull == PullMode.FastForward, "直接在当前页再次保存");
-        await Tap("prefsTab3");
+        await Tap("prefsTab2");
         await Tap("templateSelect");
         await Tap("choice", 1);
-        Type("  新名称  ");
+        Type("  新名称  ", 0, "templateName");
         await Tap("savePrefs");
         Check(
-            SavedOn(3) && Disk().Template == 0 && Disk().Templates[1].Name == "新名称" && walk(Find("templateName")).OfType<InputElement>().Single().Value == "新名称",
+            SavedOn(2) && Disk().Template == 0 && Disk().Templates[1].Name == "新名称" && walk(Find("templateName")).OfType<InputElement>().Single().Value == "新名称",
             "保存后保留非默认模板并清除首尾空格"
         );
         await Tap("closePrefs");
@@ -490,17 +515,16 @@ public sealed partial class MainPage
         Type("https://example.invalid/v1");
         Type("private-session", 1);
         Type("demo-model", 0, "modelPicker");
-        await Tap("prefsTab3");
         await Tap("newTemplate");
         await Tap("defaultCheck");
         await Task.Delay(850);
         Check(
-            walk(Find("prefsNav")).Count(e => e.HasClass("prefsChanged")) == 5
+            walk(Find("prefsNav")).Count(e => e.HasClass("prefsChanged")) == 4
                 && prefs.Avatars
                 && apiKey == ""
                 && File.ReadAllText(path) == originalFile
                 && (await source.ReadGitSettings()).Local == original,
-            "五页同时编辑，停顿、失焦和切页均不写入"
+            "四页同时编辑，停顿、失焦和切页均不写入"
         );
         await Tap("cancelPrefs");
         await Tap("discardPrefs");
@@ -546,10 +570,17 @@ public sealed partial class MainPage
         await Key(PhysicalKey.Escape);
         await Tap("discardPrefs");
         Check(!InPreferences && File.ReadAllText(path) == originalFile, "确认丢弃不写入");
+        void ScrollAiCommitTo(bool bottom)
+        {
+            var aiPanel = Find("aiCommitPage");
+            var scroller = aiPanel.ScrollController ?? aiPanel.GetScrollContainer();
+            if (scroller != null)
+                scroller.JumpTo(0, bottom ? scroller.MaxOffset.Y : 0);
+        }
         Settings();
         await Task.Delay(220);
         double bottom = Find("savePrefs").BoundingRect.Bottom;
-        foreach (var tab in new[] { 0, 1, 2, 3, 4 })
+        foreach (var tab in new[] { 0, 1, 2, 4, 6, 7 })
         {
             await Tap("prefsTab" + tab);
             var save = Find("savePrefs").BoundingRect;
@@ -562,6 +593,7 @@ public sealed partial class MainPage
                 "最小窗口固定底栏 · " + tab
             );
         }
+        await Tap("prefsTab4");
         var panel = Find("syncSettings");
         var scroll = panel.ScrollController ?? panel.GetScrollContainer()!;
         scroll.JumpTo(0, scroll.MaxOffset.Y);
@@ -583,14 +615,17 @@ public sealed partial class MainPage
         Type("Editor", 0, "repoUser");
         Type("unfinished@", 0, "repoEmail");
         await Tap("ignoreCr");
-        await Tap("prefsTab3");
-        await Tap("newTemplate");
-        Type(prefs.Templates[0].Name);
-        await Tap("defaultCheck");
-        await Rejected("模板名称重复", 3);
-        Type("团队模板");
-        Type("按以下差异编写说明", 0, "promptEditor");
         await Tap("prefsTab2");
+        ScrollAiCommitTo(true);
+        await Task.Delay(120);
+        await Tap("newTemplate");
+        Type(prefs.Templates[0].Name, 0, "templateName");
+        await Tap("defaultCheck");
+        await Rejected("模板名称重复", 2);
+        Type("团队模板", 0, "templateName");
+        Type("按以下差异编写说明", 0, "promptEditor");
+        ScrollAiCommitTo(false);
+        await Task.Delay(120);
         Type("https://example.invalid/v1");
         Type("private-session", 1);
         await Rejected("模型", 2);
@@ -599,7 +634,10 @@ public sealed partial class MainPage
         await Rejected("邮箱", 1);
         Check(File.ReadAllText(path) == originalFile && (await source.ReadGitSettings()).Local == original, "有校验错误时，其他页及 Git 身份均不写入");
         Type("editor@example.invalid", 0, "repoEmail");
-        await Tap("prefsTab3");
+        await Tap("prefsTab2");
+        await capture("compact-ai-top");
+        ScrollAiCommitTo(true);
+        await Task.Delay(120);
         await capture("compact-templates");
         await Tap("prefsTab0");
         await capture("compact-appearance");
@@ -617,7 +655,7 @@ public sealed partial class MainPage
                 && saved.Model == "demo-model"
                 && saved.ApiBase == "https://example.invalid/v1"
                 && (await source.ReadGitSettings()).Local is { UserName: "Editor", Email: "editor@example.invalid" },
-            "从外观页一次保存五个页面并重新读取"
+            "从外观页一次保存四个分类并重新读取"
         );
         Check(apiKey == "private-session" && !File.ReadAllText(path).Contains(apiKey), "密钥仅保留在当前会话");
         await capture("compact-success");

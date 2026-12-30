@@ -1791,8 +1791,6 @@ public sealed partial class MainPage
                 Settings();
                 await Capture("appearance");
                 await Click("prefsTab2");
-                await Capture("services");
-                await Click("prefsTab3");
                 await Capture("templates");
                 await CheckTemplatePicker(output, Walk, Capture);
                 await Click("promptPreview");

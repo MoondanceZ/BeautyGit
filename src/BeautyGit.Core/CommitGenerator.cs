@@ -8,7 +8,7 @@ namespace BeautyGit.Core;
 
 public sealed partial class CommitGenerator(HttpClient client)
 {
-    public static readonly string[] Providers = ["第三方 API", "Codex CLI", "agy"];
+    public static readonly string[] Providers = ["API", "Codex CLI", "Antigravity CLI"];
 
     sealed record ChatMessage(string Role, string Content);
 

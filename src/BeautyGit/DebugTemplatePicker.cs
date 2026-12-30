@@ -40,13 +40,24 @@ public sealed partial class MainPage
             }
             await Task.Delay(150);
         }
+        var aiPanel = Find("aiCommitPage");
+        var aiScroll = aiPanel.ScrollController ?? aiPanel.GetScrollContainer();
+        if (aiScroll != null && aiScroll.MaxOffset.Y > 0)
+        {
+            aiScroll.JumpTo(0, aiScroll.MaxOffset.Y);
+            await Task.Delay(150);
+        }
         var button = Find("templateSelect").BoundingRect;
         var name = Name().BoundingRect;
         var check = Find("defaultCheck").BoundingRect;
         bool Aligned(Rect rect) => Math.Abs(button.Left - rect.Left) < 1 && Math.Abs(button.Right - rect.Right) < 1;
         Check(
-            Aligned(name) && Math.Abs(button.Height - name.Height) < 1 && check.Left - name.Right is > 0 and <= 14 && Math.Abs(check.Center.Y - name.Center.Y) < 1,
-            "选择框和名称框对齐，默认选项紧随输入框"
+            Math.Abs(button.Center.Y - name.Center.Y) < 1
+                && Math.Abs(check.Center.Y - name.Center.Y) < 1
+                && name.Left > button.Right
+                && check.Left > name.Right
+                && Math.Abs(button.Height - name.Height) < 1,
+            "选择框、名称框和默认开关在同一行对齐"
         );
         var before = Name().Value;
         await Tap(button.Center);

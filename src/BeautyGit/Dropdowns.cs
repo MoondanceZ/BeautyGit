@@ -163,7 +163,7 @@ public sealed partial class MainPage
                 // once there, without closing the preferences page as well.
                 AutoFocus = false,
                 DismissOnPointerDownOutside = false,
-                DismissOnEscape = kind is not (Dropdown.UiFont or Dropdown.CodeFont or Dropdown.AvatarSource or Dropdown.AvatarStyle),
+                DismissOnEscape = kind is not (Dropdown.UiFont or Dropdown.CodeFont or Dropdown.AvatarSource or Dropdown.AvatarStyle or Dropdown.Template),
                 IsOpenChanged = open =>
                 {
                     if (!open && dropdown == kind)

@@ -9,6 +9,7 @@ static class CommitGeneratorChecks
         var api = new CatalogApi();
         using var http = new HttpClient(api);
         var generator = new CommitGenerator(http);
+        test(CommitGenerator.Providers.SequenceEqual(["API", "Codex CLI", "Antigravity CLI"]), "provider labels use API, Codex CLI and Antigravity CLI");
         var prefs = new Preferences { ApiBase = "https://example.invalid/custom/v1/chat/completions/" };
         const string key = "session-key";
         foreach (var provider in new[] { 0, 1, 2 })

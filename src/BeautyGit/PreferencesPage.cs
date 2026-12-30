@@ -40,10 +40,14 @@ public sealed partial class MainPage
 
     void PreferencesPage(int section)
     {
+        var focusTemplates = section == 3;
         if (section == 5)
             section = 0;
-        string[] labels = ["外观设置", "Git 配置", "AI 服务", "提交模板", "Git 同步", "作者头像", "快捷键", "关于软件"];
+        if (section == 3)
+            section = 2;
+        string[] labels = ["外观设置", "Git 配置", "AI 提交", "提交模板", "Git 同步", "作者头像", "快捷键", "关于软件"];
         SvgDocument[] icons = [L.Palette, Graphic("branch"), L.Sparkles, L.SquarePen, L.RefreshCw, L.User, ShortcutIcon, L.Info];
+        var aiCommitScroll = new Ref<Element>();
         var showDeviconNotice = false;
         var form = prefs.SettingsDraft();
         var git = new GitDraft(form, home ? null : data, home ? null : repo);
@@ -86,6 +90,9 @@ public sealed partial class MainPage
                 editVersion++;
             });
         bool ServiceChanged(int id) => paths[id] != savedServices.Paths[id] || models[id] != savedServices.Models[id];
+        bool ServicesChanged() =>
+            form.Provider != prefs.Provider || form.Language != prefs.Language || key != apiKey || ServiceChanged(0) || ServiceChanged(1) || ServiceChanged(2);
+        bool TemplatesChanged() => draft.Default != prefs.Template || !draft.Items.SequenceEqual(prefs.Templates);
         bool Changed(int id) =>
             id switch
             {
@@ -103,8 +110,7 @@ public sealed partial class MainPage
                     || form.IgnoreCrAtEol != prefs.IgnoreCrAtEol
                     || form.ExplorerMenu.Normalize() != prefs.ExplorerMenu.Normalize()
                     || git.ConfigChanged,
-                2 => form.Provider != prefs.Provider || form.Language != prefs.Language || key != apiKey || ServiceChanged(0) || ServiceChanged(1) || ServiceChanged(2),
-                3 => draft.Default != prefs.Template || !draft.Items.SequenceEqual(prefs.Templates),
+                2 => ServicesChanged() || TemplatesChanged(),
                 4 => form.Sync != prefs.Sync || form.RepositoryPull(syncRoot) != prefs.RepositoryPull(syncRoot) || interval != prefs.Sync.FetchMinutes.ToString(),
                 6 => !form.Shortcuts.OrderBy(v => v.Key).SequenceEqual(prefs.Shortcuts.OrderBy(v => v.Key)),
                 _ => false,
@@ -162,7 +168,7 @@ public sealed partial class MainPage
                     }
                     pending.Sync = form.Sync with { FetchMinutes = minutes };
                     tab = 2;
-                    if (Changed(2))
+                    if (ServicesChanged())
                     {
                         if (string.IsNullOrWhiteSpace(form.Language))
                             throw new ArgumentException("请填写生成语言。");
@@ -189,8 +195,7 @@ public sealed partial class MainPage
                         (pending.ApiBase, pending.Codex, pending.Agy) = (paths[0].Trim(), paths[1].Trim(), paths[2].Trim());
                         (pending.Model, pending.CodexModel, pending.AgyModel) = (models[0].Trim(), models[1].Trim(), models[2].Trim());
                     }
-                    tab = 3;
-                    if (Changed(3))
+                    if (TemplatesChanged())
                         draft.SaveTo(pending);
                     tab = 1;
                     if (git.ConfirmationNeeded && !git.ConfirmInsecure)
@@ -273,7 +278,7 @@ public sealed partial class MainPage
                 if (items.Length > 0)
                     dropdown = Dropdown.Model;
             });
-        Node Services()
+        Node AiCommit()
         {
             var id = form.Provider;
             var picker = new AwAUI.Controls.AutoCompleteBox
@@ -327,53 +332,78 @@ public sealed partial class MainPage
                         return;
                     }
             };
-            return Box(
-                "form scroll grow aiSettings",
-                Field(
-                    "生成方式",
-                    ListBox(
-                        "line",
-                        CommitGenerator.Providers.Select(
-                            (s, i) =>
-                                Btn(
-                                    s,
-                                    () =>
-                                    {
-                                        if (i != id)
-                                            ChangeSource(() => form.Provider = i);
-                                    },
-                                    null,
-                                    (i == id ? "on" : "outline") + " serviceOption"
-                                )
-                        )
-                    )
-                ),
-                Field(
-                    id == 0 ? "OpenAI 兼容地址" : "本地命令",
-                    Txt(
-                        id == 0 ? "https://…/v1" : "可执行文件",
-                        paths[id],
-                        v =>
-                            ChangeSource(() =>
-                            {
-                                // Never send a previous service's session key to an edited address.
-                                if (id == 0 && v.Trim() != paths[0].Trim())
-                                    key = "";
-                                paths[id] = v;
-                            }),
-                        "service" + id
-                    )
-                ),
-                id == 0 ? Field("API 密钥 · 仅本次会话有效", Txt("输入 API 密钥", key, v => ChangeSource(() => key = v), "key", secret: true)) : null,
-                Field("模型名称", modelRow),
-                Field("生成语言", Txt("简体中文", form.Language, v => Change(() => form.Language = v), "language")),
-                Box("line", Icon(L.Info, 15, "muted"), T("点击「AI 生成」会将暂存差异发送给所选服务，按默认模板填写草稿。", "grow wrap small muted"))
+
+            var addressInput = Txt(
+                id == 0 ? "https://…/v1"
+                    : id == 1 ? "codex"
+                    : "agy",
+                paths[id],
+                v =>
+                    ChangeSource(() =>
+                    {
+                        // Never send a previous service's session key to an edited address.
+                        if (id == 0 && v.Trim() != paths[0].Trim())
+                            key = "";
+                        paths[id] = v;
+                    }),
+                "service" + id
             );
-        }
-        Node Templates()
-        {
+            var languageInput = Txt("简体中文", form.Language, v => Change(() => form.Language = v), "language");
+
+            var serviceFields =
+                id == 0
+                    ? new Node[]
+                    {
+                        Box(
+                            "line aiFieldRow",
+                            Box("column field aiFieldWide", T("OpenAI 兼容地址", "medium small"), addressInput),
+                            Box(
+                                "column field grow",
+                                Box("line aiLabelRow", T("API 密钥", "medium small"), T("· 仅本次会话有效", "tiny muted")),
+                                Txt("输入 API 密钥", key, v => ChangeSource(() => key = v), "key", secret: true)
+                            )
+                        ),
+                        Box(
+                            "line aiFieldRow",
+                            Box("column field aiFieldWide", T("模型名称", "medium small"), modelRow),
+                            Box("column field aiFieldLang", T("生成语言", "medium small"), languageInput)
+                        ),
+                    }
+                    : new Node[]
+                    {
+                        Box(
+                            "line aiFieldRow",
+                            Box(
+                                "column field aiFieldWide",
+                                Box("line aiLabelRow", T("本地命令", "medium small"), T($"· {CommitGenerator.Providers[id]} 可执行文件", "tiny muted")),
+                                addressInput
+                            ),
+                            Box("column field aiFieldLang", T("生成语言", "medium small"), languageInput)
+                        ),
+                        Box("column field", T("模型名称", "medium small"), modelRow),
+                    };
+
+            var serviceSection = Box(
+                "column appearanceSection firstSection aiServiceSection",
+                Box(
+                    "line aiSectionHead",
+                    T("AI 服务", "strong"),
+                    Gap(),
+                    ListBox("line opMethods aiProviderChoices", CommitGenerator.Providers.Select((s, i) => Strategy($"serviceOption serviceOption{i}", s, i == id, () =>
+                                {
+                                    if (i != id)
+                                        ChangeSource(() => form.Provider = i);
+                                })))
+                )
+            );
+            foreach (var row in serviceFields)
+                serviceSection.Children.Add(row);
+
             var current = draft.Current;
             var isDefault = draft.Selected == draft.Default;
+            var defaultLabel = draft.Items[draft.Default].Name.Trim();
+            if (defaultLabel.Length == 0)
+                defaultLabel = "未命名";
             void SetText(CommitTemplate value) => Change(() => draft.Current = value);
             var prompt = ScrollEditor(
                 "edit promptEditor",
@@ -391,78 +421,97 @@ public sealed partial class MainPage
                     },
                 }
             );
-            var open = dropdown == Dropdown.Template;
-            var fields = Box(
-                "column templateFields grow",
-                DropdownButton(Dropdown.Template, "templateSelect", current.Name, trailing: isDefault ? T("默认", "accent small") : null),
-                Box("field templateName", T("模板名称", "strong small"), Txt("填写模板名称", current.Name, v => SetText(draft.Current with { Name = v }), "tplName" + editVersion)),
-                open
-                    ? DropdownOptions(
-                        ListBox(
-                            "templateChoices picker",
-                            draft.Items.Select(
-                                (t, i) =>
-                                    Hit(
-                                        "choice" + (draft.Selected == i ? " on" : ""),
-                                        () =>
-                                        {
-                                            CloseDropdown();
-                                            Edit(() => draft.Select(i));
-                                        },
-                                        T(t.Name, "grow"),
-                                        i == draft.Default ? T("默认", "small muted") : null
-                                    )
-                            )
+            var selectorButton = DropdownButton(Dropdown.Template, "templateSelect", current.Name, trailing: isDefault ? T("默认", "accent small") : null);
+            selectorButton.AriaLabel = "选择模板";
+            var selector = DropdownField(
+                Dropdown.Template,
+                selectorButton,
+                () =>
+                    ListBox(
+                        "templateChoices picker",
+                        draft.Items.Select(
+                            (t, i) =>
+                                Hit(
+                                    "choice" + (draft.Selected == i ? " on" : ""),
+                                    () =>
+                                    {
+                                        CloseDropdown();
+                                        Edit(() => draft.Select(i));
+                                    },
+                                    T(t.Name, "grow"),
+                                    i == draft.Default ? T("默认", "small muted") : null
+                                )
                         )
-                    )
-                    : null
+                    ),
+                "grow templatePicker"
             );
-            var actions = Box(
-                "column templateActions",
-                Box(
-                    "line",
-                    Btn("新建", () => Edit(() => draft.Add(false)), L.Plus, "outline newTemplate"),
-                    Btn("复制", () => Edit(() => draft.Add(true)), L.Copy, "outline copyTemplate"),
-                    draft.IsPreset
-                        ? Btn("还原预设", () => Edit(draft.ResetOrRemove), L.RotateCcw, "outline resetTemplate")
-                        : Btn("删除模板", () => Edit(draft.ResetOrRemove), L.Trash, "outline error removeTemplate")
-                ),
-                Hit(
-                    "line prefCheck defaultCheck",
-                    () => Edit(draft.SetDefault),
-                    Icon(isDefault ? L.CircleCheck : L.Circle, 16, isDefault ? "accent" : "muted"),
-                    T("设为默认模板", "small")
-                )
+            var nameInput = Txt("填写模板名称", current.Name, v => SetText(draft.Current with { Name = v }), "tplName" + editVersion);
+            if (nameInput is Input tplInput)
+                tplInput.AriaLabel = "模板名称";
+            var defaultToggle = Hit(
+                "line prefCheck defaultCheck" + (isDefault ? " isDefault" : ""),
+                () => Edit(draft.SetDefault),
+                Icon(isDefault ? L.CircleCheck : L.Circle, 15, isDefault ? "accent" : "muted"),
+                T(isDefault ? "当前默认" : "设为默认", "small")
             );
-            return Box(
-                "templates grow",
-                Box("line templateHeader", fields, actions),
+            defaultToggle.AriaLabel = isDefault ? "当前默认模板" : "设为默认模板";
+
+            var promptCard = Box(
+                "column promptCard",
                 Box(
-                    "line",
+                    "line promptCardTop",
                     T(
                         promptPreview == null ? "提示词"
                             : example ? "完整提示词 · 示例数据"
                             : "完整提示词 · 暂存差异",
-                        "strong"
+                        "small medium"
                     ),
                     Gap(),
                     Btn(promptPreview == null ? "预览完整提示词" : "返回编辑", PreviewPrompt, promptPreview == null ? L.Eye : L.Pencil, "flat accent promptPreview")
                 ),
                 promptPreview == null ? prompt : Box("promptDisplay scroll", T(promptPreview, "code wrap")),
-                promptPreview == null
-                    ? Box(
-                        "line",
-                        T("插入变量", "small muted"),
-                        ListBox("line", new[] { "{{diff}}", "{{files}}", "{{branch}}", "{{language}}" }.Select(v => Btn(v, () => Insert(v), null, "variable")))
-                    )
-                    : null,
-                Box("line", Icon(L.Info, 15, "muted"), T(promptPreview == null ? "未插入 {{diff}} 时，暂存差异会自动附在末尾。" : "预览仅在本机生成。", "small muted"))
+                Box(
+                    "line promptCardFoot",
+                    promptPreview == null
+                        ? Box(
+                            "line varChips",
+                            T("插入变量", "tiny muted"),
+                            ListBox("line varChipList", new[] { "{{diff}}", "{{files}}", "{{branch}}", "{{language}}" }.Select(v => Btn(v, () => Insert(v), null, "variable")))
+                        )
+                        : Box("line", Icon(L.Info, 13, "muted"), T("预览仅在本机生成。", "tiny muted")),
+                    Gap(),
+                    promptPreview == null ? T("未含 {{diff}} 时自动附在末尾", "tiny muted promptCardHint") : null
+                )
             );
+
+            var templateSection = Box(
+                "column appearanceSection aiTemplateSection",
+                Box(
+                    "line aiSectionHead",
+                    T("提交模板", "strong"),
+                    T("默认：" + defaultLabel, "tiny aiDefaultPill"),
+                    Gap(),
+                    Box(
+                        "line aiTemplateActions",
+                        Btn("新建", () => Edit(() => draft.Add(false)), L.Plus, "outline newTemplate"),
+                        Btn("复制", () => Edit(() => draft.Add(true)), L.Copy, "outline copyTemplate"),
+                        draft.IsPreset
+                            ? Btn("还原预设", () => Edit(draft.ResetOrRemove), L.RotateCcw, "outline resetTemplate")
+                            : Btn("删除模板", () => Edit(draft.ResetOrRemove), L.Trash, "outline error removeTemplate")
+                    )
+                ),
+                Box("line aiTemplateControls", selector, Box("grow templateName", nameInput), defaultToggle),
+                promptCard
+            );
+
+            var page = Box("column scroll grow aiCommitPage", serviceSection, templateSection);
+            page.Ref = aiCommitScroll;
+            return page;
         }
         Node Page()
         {
             var sidebar = Box("prefsNav", T(PreferencesTitle, "prefTitle"));
-            foreach (var i in new[] { 0, 1, 4, 2, 3, 6, 7 })
+            foreach (var i in new[] { 0, 1, 4, 2, 6, 7 })
             {
                 var id = i;
                 sidebar.Children.Add(
@@ -487,7 +536,7 @@ public sealed partial class MainPage
                 6 => ShortcutSettings(form, Change),
                 7 => AboutView(showDeviconNotice, () => Update(() => showDeviconNotice = !showDeviconNotice)),
                 1 => GitConfiguration(git),
-                2 => Services(),
+                2 => AiCommit(),
                 4 => SyncSettings(
                     form.Sync,
                     v => Change(() => form.Sync = v),
@@ -497,7 +546,7 @@ public sealed partial class MainPage
                     interval,
                     v => Change(() => interval = v)
                 ),
-                _ => Templates(),
+                _ => AiCommit(),
             };
             var dirty = HasChanges();
             var view = Box(
@@ -546,5 +595,12 @@ public sealed partial class MainPage
         preferencesGuard = ConfirmLeave;
         if (section == 1)
             DetectGit(git);
+        if (focusTemplates)
+            Root?.RequestAfterLayout(() =>
+            {
+                var scroller = aiCommitScroll.Current?.ScrollController ?? aiCommitScroll.Current?.GetScrollContainer();
+                if (scroller != null && scroller.MaxOffset.Y > 0)
+                    scroller.JumpTo(0, scroller.MaxOffset.Y);
+            });
     }
 }
