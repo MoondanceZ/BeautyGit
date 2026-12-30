@@ -894,10 +894,13 @@ public sealed partial class MainPage
                     Update(()=>FilterRefs("customerservice"));await Idle();
                     await HitRef("localBranch","MoondanceZ/customerservice");await Capture("search");
                     Check(Names("remoteBranch").Length==2&&Names("localBranch").Length==1&&
-                        Names("refPill").Contains("MoondanceZ/customerservice"),"Search reveals nested matches and full history branch labels");
+                        Walk(Root!.RootElement).Any(e=>e.HasClass("refPill")&&e.TextContent=="MoondanceZ/customerservice"),
+                        "Search reveals nested matches and full history branch labels");
                     await HitRef("remoteBranch","origin/feature/MoondanceZ/customerservice",true);await Capture("long-menu");
                     CloseBranchMenu();await Idle();
                     HostWindow!.Resize(new Size(1080,660));await Task.Delay(450);await Capture("compact");
+                    var badges=Walk(Root!.RootElement).Where(e=>e.HasClass("refPill")).ToArray();
+                    Check(badges.Length>0&&badges.All(e=>e.TextContent==e.AriaLabel),"Compact history keeps full ref names");
                     Update(()=>FilterRefs("LongFeatureName"));await Idle();
                     await HitRef("remoteBranch",Names("remoteBranch").Single(),true);await Capture("wrap");
                     Check(Find("branchPopup").BoundingRect.Right<1080&&Find("cmd-merge").BoundingRect.Height>26,"Wrap long menu rows within window");

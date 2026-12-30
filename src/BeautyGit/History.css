@@ -67,7 +67,7 @@
 .frame .refPill.headBadge {background-color:var(--tint);border-color:var(--accent);color:var(--green)}
 .refPill.headBadge text {color:var(--green)}
 .rev .author,.rev .date {margin-right:6px}
-.frame .refPill text {line-height:19px;text-overflow:ellipsis;flex-shrink:1}
+.frame .refPill text {line-height:19px;text-overflow:clip;flex-shrink:0}
 .refPill {overflow:hidden;gap:4px;padding:0 5px;height:22px;border:1px solid transparent;border-radius:5px;
     font-size:var(--ui-tiny);background-color:#f0f3f6;color:#566273}
 

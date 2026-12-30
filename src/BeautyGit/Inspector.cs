@@ -54,33 +54,33 @@ public sealed partial class MainPage
         var row=Box("line grow subject");
         var labels=r.Labels.OrderByDescending(label=>
             active&&label.Reference==locatedReference?4:label.Current?3:label.Tag?0:label.Remote?1:2).ToArray();
-        // Leave a readable start of the subject beside the refs, including at minimum window size.
         int available=HistoryWidth-graphWidth-(NarrowWindow?282:384);
         int size=Math.Max(11,prefs.Fonts.UiSize-2);
-        int budget=Math.Clamp(available-144-8*ExtraFontSize,0,Math.Max(160,available*2/5));
-        int shown=0;
+        int remaining=available,shown=0;
         foreach(var value in labels)
         {
+            // Keep the primary ref intact. Only add another if it fits beside the subject.
+            int width=LabelWidth(value.Name,size,value.Current?600:500)+34;
+            int more=shown+1<labels.Length?26:0;
+            int room=remaining-more-(shown==0?48:144+8*ExtraFontSize);
+            if(shown>0&&width>room)break;
             var icon=value.Reference=="HEAD"?DetachIcon:value.Tag?L.Tag:value.Current?L.Check:value.Remote?L.Cloud:Graphic("branch");
-            int weight=value.Current?600:500;
-            int limit=Math.Min(NarrowWindow?142:204,budget-(shown+1<labels.Length?26:0));
-            if(limit<62||shown>0&&LabelWidth(value.Name,size,weight)+34>limit)break;
-            string caption=BranchLabel(value.Name,limit-34,size,weight);
             var pill=Box("line refPill"+(value.Current?" headBadge":""),Icon(icon,12),
-                T(caption,value.Current?"strong":"medium"));
+                T(value.Name,value.Current?"strong":"medium"));
+            if(width>room)pill.Style=$"max-width:{Math.Max(80,room)}px;overflow-x:auto;scrollbar-width:thin";
             pill.AriaLabel=value.Name;
             if(value.Remote&&data!.RemoteByName(value.Name) is {} remote)
                 AttachBranchMenu(pill,new(value.Name,remote));
             else if(value.Reference.StartsWith("refs/heads/",StringComparison.Ordinal)&&data!.LocalRefs.ContainsKey(value.Name))
                 AttachBranchMenu(pill,new(value.Name));
             row.Children.Add(Hint(value.Display,pill));
-            budget-=LabelWidth(caption,size,weight)+34;
+            remaining-=width;
             shown++;
         }
         if(labels.Length>shown)row.Children.Add(Hint(string.Join("\n",labels.Skip(shown).Select(x=>x.Display)),
             T("+"+(labels.Length-shown),"tiny muted")));
         int prefix=r.Subject.IndexOfAny([':','：']);
-        if(prefix>0&&prefix<24&&!active&&available>320)
+        if(prefix>0&&prefix<24&&!active&&available>320&&remaining>=144)
         {
             row.Children.Add(T(r.Subject[..(prefix+1)],"strong prefix"));
             row.Children.Add(T(r.Subject[(prefix+1)..].TrimStart(),"grow"));
