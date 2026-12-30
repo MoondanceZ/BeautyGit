@@ -157,7 +157,7 @@ public sealed partial class MainPage
         check(InPreferences && error?.Contains("365") == true && images.Calls == authors, "非法天数阻止保存和额外请求");
         Days("20");
         await Tap("savePrefs");
-        check(InPreferences && toast?.Kind == ToastKind.Success && Rows("prefsChanged").Length == 0, "保存后仍在外观与布局页");
+        check(InPreferences && toast?.Kind == ToastKind.Success && Rows("prefsChanged").Length == 0, "保存后仍在外观设置页");
         await Tap("closeToast");
         check(InPreferences && toast == null, "鼠标关闭提示不影响设置页面");
         await Tap("closePrefs");

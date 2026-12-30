@@ -42,7 +42,7 @@ public sealed partial class MainPage
     {
         if (section == 5)
             section = 0;
-        string[] labels = ["外观与布局", "Git 配置", "AI 服务", "提交模板", "Git 同步", "作者头像", "快捷键"];
+        string[] labels = ["外观设置", "Git 配置", "AI 服务", "提交模板", "Git 同步", "作者头像", "快捷键"];
         SvgDocument[] icons = [L.Palette, Graphic("branch"), L.Sparkles, L.SquarePen, L.RefreshCw, L.User, ShortcutIcon];
         var form = prefs.SettingsDraft();
         var git = new GitDraft(form, home ? null : data, home ? null : repo);
