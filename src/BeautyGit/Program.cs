@@ -42,7 +42,7 @@ internal static class Program
                 w.Size = new Size(1440, 900);
                 w.MinWidth = 1080;
                 w.MinHeight = 660;
-                w.Decorations = WindowDecorations.None;
+                w.Decorations = WindowDecorations.ExtendClientArea;
             });
     }
 }

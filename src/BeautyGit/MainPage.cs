@@ -75,6 +75,7 @@ public sealed partial class MainPage : Component
     protected override void OnMount()
     {
         HostWindow!.Host!.EnableSynchronizationContext();
+        BindWindowChrome();
         Root!.LayoutCompleted += CheckPanelWidth;
         Root.Input.PreviewKeyDown += PreviewShortcuts;
         Root!.LayoutCompleted += LayoutTabs;
@@ -104,6 +105,7 @@ public sealed partial class MainPage : Component
 
     protected override void OnUnmount()
     {
+        UnbindWindowChrome();
         StopSingleInstance();
         Root!.LayoutCompleted -= CheckPanelWidth;
         Root.Input.PreviewKeyDown -= PreviewShortcuts;
@@ -471,10 +473,26 @@ public sealed partial class MainPage : Component
         var drag = new Div
         {
             Class = "drag",
-            OnPointerDown = _ => HostWindow!.BeginDragMove(),
-            OnDoubleClick = _ => HostWindow!.ToggleMaximize(),
+            OnPointerDown = e =>
+            {
+                if (e.Button == PointerButtons.Left && e.ClickCount == 1)
+                    HostWindow!.BeginDragMove();
+            },
+            OnDoubleClick = e =>
+            {
+                if (e.Button == PointerButtons.Left)
+                    HostWindow!.ToggleMaximize();
+            },
         };
-        return Box(
+        var maximized = HostWindow?.IsMaximized == true;
+        var minBtn = Hit("windowBtn minBtn", () => HostWindow!.WindowState = WindowState.Minimized, Icon(L.Minus, 15));
+        minBtn.AriaLabel = "最小化";
+        var maxBtn = Hit("windowBtn maxBtn", () => HostWindow!.ToggleMaximize(), Icon(maximized ? RestoreWindowIcon : L.Square, 12));
+        maxBtn.AriaLabel = maximized ? "还原" : "最大化";
+        maxBtn.Ref = maxButtonRef;
+        var closeBtn = Hit("windowBtn quit", () => HostWindow!.Close(), Icon(L.X, 16));
+        closeBtn.AriaLabel = "关闭";
+        var top = Box(
             "top",
             Hit("word", () => Home(), Logo("brand", 30), T("BeautyGit", "brand")),
             Box("vline"),
@@ -486,10 +504,12 @@ public sealed partial class MainPage : Component
             Tool(L.PanelRight, RailVisible ? "收起项目栏" : "显示项目栏", ToggleRail),
             Tool(L.Settings, "偏好设置", Settings),
             Box("vline"),
-            Hit("windowBtn", () => HostWindow!.WindowState = WindowState.Minimized, Icon(L.Minus, 15)),
-            Hit("windowBtn", () => HostWindow!.ToggleMaximize(), Icon(L.Square, 12)),
-            Hit("windowBtn quit", () => HostWindow!.Close(), Icon(L.X, 16))
+            minBtn,
+            maxBtn,
+            closeBtn
         );
+        top.Ref = headerRef;
+        return top;
     }
 
     static Node ProgressCaption(string text) => Box("line footerProgress", Icon(L.LoaderCircle, 14, "actionRing accent"), T(text, "tiny accent"));
@@ -663,7 +683,7 @@ public sealed partial class MainPage : Component
             MenuVisible ? ContextPopup() : null,
             Notifications()
         );
-        if (HostWindow?.IsMaximized != true)
+        if (HostWindow?.UsesClientSideDecorations == true && HostWindow.IsMaximized != true)
         {
             foreach (var edge in Enum.GetValues<WindowResizeEdge>())
                 main.Children.Add(new Div { Class = "resize " + edge, OnPointerDown = _ => HostWindow!.BeginDragResize(edge) });
