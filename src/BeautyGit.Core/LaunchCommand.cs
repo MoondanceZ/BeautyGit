@@ -5,12 +5,15 @@ namespace BeautyGit.Core;
 
 public enum LaunchAction
 {
+    Activate,
     Open,
     Clone,
 }
 
 public sealed record LaunchCommand(LaunchAction Action, string Path)
 {
+    public static LaunchCommand ActivateOnly { get; } = new(LaunchAction.Activate, "");
+
     public static LaunchCommand? Parse(string[] args)
     {
         if (args.Length == 0)
@@ -51,12 +54,20 @@ public sealed record LaunchCommand(LaunchAction Action, string Path)
         }
     }
 
-    public static string PipeNameFor(string settingsPath)
+    static string InstanceKey(string settingsPath)
     {
         var normalized = System.IO.Path.GetFullPath(settingsPath);
         var identity = $"{Environment.UserName}\n{normalized.ToLowerInvariant()}";
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(identity));
-        return "BeautyGit.Instance." + Convert.ToHexString(hash.AsSpan(0, 8)).ToLowerInvariant();
+        return Convert.ToHexString(hash.AsSpan(0, 8)).ToLowerInvariant();
+    }
+
+    public static string PipeNameFor(string settingsPath) => "BeautyGit.Instance." + InstanceKey(settingsPath);
+
+    public static string MutexNameFor(string settingsPath)
+    {
+        var key = InstanceKey(settingsPath);
+        return OperatingSystem.IsWindows() ? @"Local\BeautyGit.Mutex." + key : "BeautyGit.Mutex." + key;
     }
 
     public static string? InferCloneFolderName(string? url)
@@ -82,13 +93,24 @@ public sealed record LaunchCommand(LaunchAction Action, string Path)
         return name;
     }
 
-    public string Serialize() => $"{(Action == LaunchAction.Clone ? "clone" : "open")}\n{Path}\n";
+    public string Serialize() =>
+        Action switch
+        {
+            LaunchAction.Activate => "activate\n\n",
+            LaunchAction.Clone => $"clone\n{Path}\n",
+            _ => $"open\n{Path}\n",
+        };
 
     public static LaunchCommand? Deserialize(string? actionLine, string? pathLine)
     {
-        if (string.IsNullOrWhiteSpace(actionLine) || string.IsNullOrWhiteSpace(pathLine))
+        if (string.IsNullOrWhiteSpace(actionLine))
             return null;
-        var action = actionLine.Trim().ToLowerInvariant() switch
+        var verb = actionLine.Trim().ToLowerInvariant();
+        if (verb == "activate")
+            return ActivateOnly;
+        if (string.IsNullOrWhiteSpace(pathLine))
+            return null;
+        var action = verb switch
         {
             "open" => LaunchAction.Open,
             "clone" => LaunchAction.Clone,

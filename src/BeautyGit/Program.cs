@@ -25,24 +25,31 @@ internal static class Program
     static int Main(string[] args)
     {
         var launch = LaunchCommand.Parse(args);
-        if (launch != null && SingleInstance.TryForward(StartupProfile.SettingsPath, launch))
+        var settingsPath = StartupProfile.SettingsPath;
+        if (!SingleInstance.TryAcquireLock(settingsPath, out var instanceLock))
+        {
+            SingleInstance.TryForwardWithRetry(settingsPath, launch ?? LaunchCommand.ActivateOnly);
             return 0;
-        if (launch is { Action: LaunchAction.Open } open && MainPage.HasGitAncestor(open.Path))
-            StartPath = open.Path;
-        else
-            PendingLaunchCommand = launch;
-        StartupProfile.Begin();
-        using var icon = LoadWindowIcon();
-        return AwAppBuilder
-            .Create()
-            .Run<MainPage>([], w =>
-            {
-                w.Title = "BeautyGit";
-                w.Icon = icon;
-                w.Size = new Size(1440, 900);
-                w.MinWidth = 1080;
-                w.MinHeight = 660;
-                w.Decorations = WindowDecorations.ExtendClientArea;
-            });
+        }
+        using (instanceLock)
+        {
+            if (launch is { Action: LaunchAction.Open } open && MainPage.HasGitAncestor(open.Path))
+                StartPath = open.Path;
+            else
+                PendingLaunchCommand = launch;
+            StartupProfile.Begin();
+            using var icon = LoadWindowIcon();
+            return AwAppBuilder
+                .Create()
+                .Run<MainPage>([], w =>
+                {
+                    w.Title = "BeautyGit";
+                    w.Icon = icon;
+                    w.Size = new Size(1440, 900);
+                    w.MinWidth = 1080;
+                    w.MinHeight = 660;
+                    w.Decorations = WindowDecorations.ExtendClientArea;
+                });
+        }
     }
 }

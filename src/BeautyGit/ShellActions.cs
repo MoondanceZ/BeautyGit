@@ -67,6 +67,8 @@ public sealed partial class MainPage
     void HandleLaunchCommand(LaunchCommand command)
     {
         ActivateMainWindow();
+        if (command.Action == LaunchAction.Activate)
+            return;
         if (dialog != null)
             Dismiss();
         if (command.Action == LaunchAction.Clone)

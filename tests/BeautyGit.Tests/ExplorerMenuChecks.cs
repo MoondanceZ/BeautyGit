@@ -30,10 +30,21 @@ static class ExplorerMenuChecks
         var roundTrip = LaunchCommand.Deserialize(wire[0], wire[1]);
         test(roundTrip == new LaunchCommand(LaunchAction.Clone, repoDir), "launch command wire serialize and deserialize");
 
+        var activateWire = LaunchCommand.ActivateOnly.Serialize().Split('\n');
+        test(LaunchCommand.Deserialize(activateWire[0], activateWire[1]) == LaunchCommand.ActivateOnly, "activate-only command wire round trip");
+
         var pipeA = LaunchCommand.PipeNameFor(Path.Combine(dir.FullName, "A", "settings.json"));
         var pipeA2 = LaunchCommand.PipeNameFor(Path.Combine(dir.FullName, "a", "SETTINGS.JSON"));
         var pipeB = LaunchCommand.PipeNameFor(Path.Combine(dir.FullName, "B", "settings.json"));
         test(pipeA == pipeA2 && pipeA != pipeB && pipeA.StartsWith("BeautyGit.Instance.", StringComparison.Ordinal), "pipe name isolates distinct settings paths");
+
+        var mutexA = LaunchCommand.MutexNameFor(Path.Combine(dir.FullName, "A", "settings.json"));
+        var mutexA2 = LaunchCommand.MutexNameFor(Path.Combine(dir.FullName, "a", "SETTINGS.JSON"));
+        var mutexB = LaunchCommand.MutexNameFor(Path.Combine(dir.FullName, "B", "settings.json"));
+        test(
+            mutexA == mutexA2 && mutexA != mutexB && mutexA.StartsWith(OperatingSystem.IsWindows() ? @"Local\BeautyGit.Mutex." : "BeautyGit.Mutex.", StringComparison.Ordinal),
+            "mutex name isolates distinct settings paths"
+        );
 
         var prefs = new Preferences();
         test(prefs.ExplorerMenu == new ExplorerMenuPreferences(false, true, true, true), "explorer menu defaults disabled with submenu and two actions");
