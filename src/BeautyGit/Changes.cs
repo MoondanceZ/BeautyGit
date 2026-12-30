@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    static readonly SvgDocument DiscardIcon=BranchIcon("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9.5 12l5 5m0-5-5 5");
+    static readonly SvgDocument DiscardIcon=BranchIcon("M3 3v9h9M3 12l6-6a6.36 6.36 0 0 1 9 9l-6 6");
     bool workRail;
     string? amendHead,prefilledMessage;
     bool amend=>amendHead!=null;
