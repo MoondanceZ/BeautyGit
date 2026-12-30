@@ -7,7 +7,6 @@ public sealed partial class MainPage
         historyFilter = "";
     Change? picked;
     bool stagedSide;
-    MergeSession? merge;
 
     static Div Document(string text, bool diff = true, string? path = null)
     {
@@ -181,6 +180,15 @@ public sealed partial class MainPage
         return row;
     }
 
+    static Node ToolbarHint(string label, Div button) =>
+        new AwAUI.Controls.ToolTip
+        {
+            Content = label,
+            Side = AwAUI.Controls.Primitives.Side.Bottom,
+            ShowDelay = 400,
+            Children = [HintTarget(button)],
+        };
+
     Node? HeadLocator()
     {
         if (data?.Head == null)
@@ -188,14 +196,7 @@ public sealed partial class MainPage
         var label = data.Branch == "HEAD" ? "定位到当前提交" : "定位到当前分支";
         var button = Hit("tool locateHead", LocateHead, Icon(LocateIcon, 18));
         button.AriaLabel = label;
-        var hint = new AwAUI.Controls.ToolTip
-        {
-            Content = label,
-            Side = AwAUI.Controls.Primitives.Side.Bottom,
-            ShowDelay = 400,
-            Children = [HintTarget(button)],
-        };
-        return Box("line headLocator", Box("vline"), hint);
+        return Box("line headLocator", Box("vline"), ToolbarHint(label, button));
     }
 
     Node Bar() =>

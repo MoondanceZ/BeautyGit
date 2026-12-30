@@ -2,6 +2,64 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
+    readonly Ref<Element> conflictRows = new();
+    int currentConflict = -1;
+    MergeSession? merge
+    {
+        get;
+        set
+        {
+            field = value;
+            currentConflict = -1;
+        }
+    }
+
+    void JumpConflict(bool next)
+    {
+        if (merge is not { } session || conflictRows.Current is not { IsAttached: true } panel || (panel.ScrollController ?? panel.GetScrollContainer()) is not { } scroll)
+            return;
+        var ranges = session.Ranges;
+        if (panel.Children.Count != ranges.Length)
+            return;
+
+        var view = panel.BoundingRect;
+        var index = currentConflict;
+        // After manual scrolling, resume from the first visible row.
+        if (index < 0 || panel.Children[index].BoundingRect.Bottom <= view.Top || panel.Children[index].BoundingRect.Top >= view.Bottom)
+        {
+            index = 0;
+            while (index < ranges.Length && panel.Children[index].BoundingRect.Bottom <= view.Top)
+                index++;
+            if (next)
+                index--;
+        }
+        for (var i = 0; i < ranges.Length; i++)
+        {
+            index = (index + (next ? 1 : -1) + ranges.Length) % ranges.Length;
+            if (ranges[index].Resolved)
+                continue;
+            var y = scroll.OffsetY + panel.Children[index].BoundingRect.Top - view.Top - Math.Min(66, view.Height / 4);
+            scroll.JumpTo(0, Math.Clamp(y, 0, Math.Max(0, scroll.MaxOffset.Y)));
+            Update(() => currentConflict = index);
+            return;
+        }
+    }
+
+    Node ConflictNavigation(int pending)
+    {
+        Node Arrow(bool next)
+        {
+            var label = next ? "下一个冲突" : "上一个冲突";
+            var css = "tool conflictJump " + (next ? "nextConflict" : "prevConflict");
+            var icon = Icon(next ? L.ArrowDown : L.ArrowUp, 16);
+            var button = pending > 0 ? Hit(css, () => JumpConflict(next), icon) : Box(css + " disabled", icon);
+            button.AriaLabel = label;
+            button.AriaDisabled = pending == 0;
+            return pending > 0 ? ToolbarHint(label, button) : button;
+        }
+        return Box("line conflictNav", T($"剩余 {pending} 处冲突", pending > 0 ? "pendingConflicts" : "accent"), Arrow(false), Arrow(true), Box("vline"));
+    }
+
     Node MergeView()
     {
         var m = merge!;
@@ -11,6 +69,13 @@ public sealed partial class MainPage
             if (!r.Conflict)
                 return Box("mergeLine", T(r.Base.TrimEnd('\n'), "snippet"), T(r.Base.TrimEnd('\n'), "snippet"), T(r.Base.TrimEnd('\n'), "snippet"));
 
+            void Change(MergeRange value) =>
+                Update(() =>
+                {
+                    currentConflict = i;
+                    m.Change(i, value);
+                });
+
             Node Choice(bool left, bool take)
             {
                 void Choose(KeyModifiers modifiers)
@@ -18,7 +83,7 @@ public sealed partial class MainPage
                     var current = m.Ranges[i];
                     if ((left ? current.TakeLeft : current.TakeRight).HasValue)
                         return;
-                    Update(() => m.Change(i, current.Choose(left, take, take && modifiers.HasFlag(KeyModifiers.Control))));
+                    Change(current.Choose(left, take, take && modifiers.HasFlag(KeyModifiers.Control)));
                 }
 
                 var label = take ? "采用" : "忽略";
@@ -65,7 +130,7 @@ public sealed partial class MainPage
                     Class = "editorText result",
                     AriaLabel = "合并结果",
                     Value = r.Result,
-                    OnInput = e => Update(() => m.Change(i, m.Ranges[i] with { Result = e.Value, Manual = true })),
+                    OnInput = e => Change(m.Ranges[i] with { Result = e.Value, Manual = true }),
                 }
             );
             return Box(
@@ -74,16 +139,18 @@ public sealed partial class MainPage
                     "mergeLine",
                     Side(true),
                     Box(
-                        "mergeSide middle",
+                        i == currentConflict && !r.Resolved ? "mergeSide middle activeConflict" : "mergeSide middle",
                         T(r.Resolved ? "已处理" : "合并结果", "medium"),
                         Gap(),
-                        LabeledTool(L.RotateCcw, "重置此块", () => Update(() => m.Change(i, r.Reset())), "resetRange")
+                        LabeledTool(L.RotateCcw, "重置此块", () => Change(r.Reset()), "resetRange")
                     ),
                     Side(false)
                 ),
                 Box("mergeLine", T(r.Left!.TrimEnd('\n'), "snippet local"), result, T(r.Right!.TrimEnd('\n'), "snippet incoming"))
             );
         }
+        var rows = ListBox("scroll grow editorScroll", m.Ranges.Select(Section));
+        rows.Ref = conflictRows;
         return Box(
             "column grow",
             Box(
@@ -102,7 +169,7 @@ public sealed partial class MainPage
                 ),
                 T("解决冲突", "headline"),
                 T(m.PathName, "small muted grow"),
-                T($"剩余 {m.Pending} 处冲突", "accent"),
+                ConflictNavigation(m.Pending),
                 Tool(L.Undo2, "撤销", () => Update(m.Undo)),
                 Tool(L.Redo2, "重做", () => Update(m.Redo))
             ),
@@ -112,7 +179,7 @@ public sealed partial class MainPage
                 T("合并结果   可编辑", "mergeLabel"),
                 T(rebasing ? data.Branch + "   正在重放的提交" : "传入更改", "mergeLabel")
             ),
-            ListBox("scroll grow editorScroll", m.Ranges.Select(Section)),
+            rows,
             Box(
                 "sectionTitle",
                 Btn("其余采用左侧", () => Update(() => m.ChooseRest(true)), L.ChevronsRight),

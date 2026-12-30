@@ -58,7 +58,9 @@ public sealed partial class MainPage
             await Git("push", bare, id + ":refs/heads/main");
             return id;
         }
-        await StageFile("app.cs", "// Aurora");
+        var shared = string.Concat(Enumerable.Range(1, 40).Select(i => $"// 共同内容 {i}\n"));
+        var originalTail = shared + "// end\n";
+        await StageFile("app.cs", "// Aurora\n" + originalTail.TrimEnd('\n'));
         await client.Commit("初始化项目");
         await client.Push(new("main", "origin", "main", true));
         if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_DROPDOWNS") == "1")
@@ -390,10 +392,10 @@ public sealed partial class MainPage
         Check(!LastPush().Contains("--recurse-submodules=check") && prefs.Sync.CheckSubmodules, "本次推送可以临时取消子模块检查");
 
         var longLine = string.Concat(Enumerable.Repeat("任务索引里的长文本需要自动换行。", 10));
-        await StageFile("app.cs", "// remote " + longLine);
+        await StageFile("app.cs", "// remote " + longLine + "\n" + shared + "// remote end");
         var conflicting = await Git("commit-tree", await Git("write-tree"), "-p", "HEAD", "-m", "更新远程配置");
         await Git("push", bare, conflicting + ":refs/heads/main");
-        await StageFile("app.cs", "// local " + longLine);
+        await StageFile("app.cs", "// local " + longLine + "\n" + shared + "// local end");
         await client.Commit("调整本地配置");
         await Refresh();
         PushCurrent();
@@ -414,15 +416,31 @@ public sealed partial class MainPage
         Invalidate();
         await Idle();
         Element[] Controls(string cls) => walk(Root!.RootElement).Where(x => x.HasClass(cls)).ToArray();
-        var range = merge!.Ranges.Single(r => r.Conflict);
+        bool Located(int i)
+        {
+            var view = Controls("editorScroll").Single().BoundingRect;
+            var header = Controls("middle")[i];
+            return header.HasClass("activeConflict") && header.BoundingRect.Top >= view.Top && header.BoundingRect.Bottom <= view.Bottom;
+        }
+        var range = merge!.Ranges.First(r => r.Conflict);
+        await Tap("nextConflict");
+        Check(merge.Pending == 2 && Located(0) && Controls("pendingConflicts").Length == 1, "向下定位首个未处理冲突并显示警告色");
+        await Tap("prevConflict");
+        Check(Located(1) && !merge.CanUndo, "向上循环到末尾冲突，跳转不写入撤销记录");
+        await click("ignoreSide", 2);
+        await click("ignoreSide", 2);
+        await Tap("nextConflict");
+        Check(Located(0) && merge.Pending == 1, "跳过已处理的冲突");
         await Tap("takeSide");
-        var singleHeight = Controls("result").Single().BoundingRect.Height;
+        var singleHeight = Controls("result")[0].BoundingRect.Height;
         Check(Controls("pick").Length == 2 && merge.Pending == 1, "仅未处理的一侧保留采用和忽略");
         await Tap("takeSide");
-        Check(Controls("pick").Length == 0 && merge.Pending == 0 && merge.Result == range.Left + range.Right, "双边采用保留两侧全文并收起操作");
-        Check(Controls("result").Single().BoundingRect.Height > singleHeight + prefs.Fonts.CodeSize * 2, "合并结果随长行折行增高");
+        Check(Controls("pick").Length == 0 && merge.Pending == 0 && merge.Result == range.Left + range.Right + originalTail, "双边采用保留两侧全文并收起操作");
+        Check(Controls("result")[0].BoundingRect.Height > singleHeight + prefs.Fonts.CodeSize * 2, "合并结果随长行折行增高");
+        Check(Controls("pendingConflicts").Length == 0 && Controls("conflictJump").Count(e => e.HasClass("disabled")) == 2, "冲突清零时停用两个跳转按钮");
         await Tap("resetRange");
-        Check(Controls("pick").Length == 4 && merge.Pending == 1 && merge.Result == range.Base, "重置冲突块恢复两侧操作和原文");
+        await Tap("prevConflict");
+        Check(Controls("pick").Length == 4 && merge.Pending == 1 && merge.Result == range.Base + originalTail && Located(0), "重置冲突块恢复跳转、两侧操作和原文");
         merge = null;
         await client.ResumeRebase(data.Rebase!, RebaseAction.Abort);
     }

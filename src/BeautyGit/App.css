@@ -179,6 +179,13 @@
 .file {padding:0 11px;height:34px}
 .composer {padding:13px;gap:10px;border-top:1px solid var(--line)}
 .blank {height:0}
+.conflictNav {gap:5px}
+.conflictNav .vline {margin:0 3px 0 6px}
+.conflictNav .prevConflict {margin-left:4px}
+.pendingConflicts {color:#c47008}
+.conflictJump:hover,.conflictJump:focus-visible {color:var(--accent);background-color:var(--tint)}
+.conflictJump:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
+.conflictJump.disabled,.conflictJump.disabled:hover {color:#c6ccd4;background-color:transparent;cursor:default}
 .mergeLine {align-items:stretch;gap:0}
 .mergeSide,.mergeLabel,.snippet,.resultCell {flex:none;width:33.3333%;box-sizing:border-box}
 .mergeSide,.mergeLabel,.snippet {padding:8px 11px;border-right:1px solid var(--line);white-space:pre-wrap}
@@ -188,6 +195,7 @@
 .local {background-color:#eef5ff;color:#346add}
 .incoming {background-color:#f4effe;color:#864dc8}
 .middle,.resultCell {background-color:#fffbf4}
+.middle.activeConflict {background-color:#fff0d6;color:#995600}
 .frame .resultCell {position:relative;min-height:86px}
 .frame .resultCell .editorText {padding:7px 10px;border:1px solid #dce0e5;border-radius:6px}
 .frame .resultCell .result:focus {border-color:var(--accent)}
