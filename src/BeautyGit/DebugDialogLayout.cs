@@ -528,11 +528,22 @@ public sealed partial class MainPage
                 throw new Exception("Branch picker should navigate before focusing the query");
             await Key(PhysicalKey.Escape);
             var names = Enumerable.Range(0, 30).Select(i => $"feature/customer-service-update-and-improve-new-status-bar-for-many-branches-{i:00}").ToArray();
-            BranchPicker("选择变基目标", names, _ => { });
+            names[0] = "master";
+            names[1] = "qyk/迁移招聘V2";
+            string? selectedBranch = null;
+            BranchPicker("选择变基目标", names, name => selectedBranch = name);
             await InspectDialog("manyBranches", "branchResults");
+            var rows = walk(Find("branchResults")).Where(e => e.HasClass("branchResult")).ToArray();
+            if (rows.Any(row => Math.Abs(row.BoundingRect.Height - rows[0].BoundingRect.Height) > 1) || rows[1].TextContent != names[1] || !rows[^1].TextContent.Contains('…'))
+                throw new Exception("Expected single-line, equal-height branches with long names abbreviated");
             await Key(PhysicalKey.ArrowUp);
             if (Find("branchActive").AriaLabel != names[^1])
                 throw new Exception("Expected last matching branch");
+            // The scroll offset changes after layout. Wait for the row's new hit bounds.
+            await Idle();
+            Tap("branchActive");
+            if (selectedBranch != names[^1])
+                throw new Exception("Clicking a shortened name must select the full branch");
             await Key(PhysicalKey.Escape);
             DescribeBranch(topic);
             await Idle();

@@ -52,10 +52,10 @@
 .opChecks {gap:2px}
 .modalBody .branchResults {max-height:320px;gap:3px}
 .branchResults.manyBranches {height:320px}
-.branchResult {padding:6px 10px;min-height:36px;cursor:pointer;border-radius:6px}
+.branchResult {padding:0 10px;height:36px;cursor:pointer;border-radius:6px}
 .branchResult:hover {background-color:var(--hover)}
 .branchResult.branchActive {background-color:var(--tint);color:var(--green)}
-.branchResult .tiny {line-height:18px}
+.branchCaption {gap:0}
 .branchResult svg {flex-shrink:0}
 @media (max-height:750px){
     .modalBody .branchResults {max-height:250px}

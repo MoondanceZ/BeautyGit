@@ -166,12 +166,15 @@ public sealed partial class MainPage
         }
         Div Row(string name, bool active)
         {
-            var slash = name.LastIndexOf('/');
+            // Keep the same text width when the selection arrow moves between rows.
+            var label = FitLabel(name, 390, prefs.Fonts.UiSize - 1, 500);
+            var slash = label.LastIndexOf('/');
+            var caption = Box("line grow branchCaption", slash < 0 ? null : T(label[..(slash + 1)], "small muted"), T(label[(slash + 1)..], "small medium grow"));
             return Hit(
                 "line branchResult" + (active ? " branchActive" : ""),
                 () => select(name),
                 Icon(Graphic("branch"), 15, active ? "accent" : "muted"),
-                Box("column grow", slash < 0 ? null : T(name[..(slash + 1)], "tiny wrap"), T(name[(slash + 1)..], "small medium wrap")),
+                label == name ? caption : Hint(name, caption),
                 active ? Icon(L.ChevronRight, 15, "accent") : null
             );
         }
