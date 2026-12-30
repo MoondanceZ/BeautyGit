@@ -114,6 +114,7 @@ public sealed partial class MainPage : Component
         SaveNavigation(closing: true);
         StopWorkspaceWatch();
         lifetime.Cancel();
+        CloseUpdates();
         foreach (var backup in discardBackups.Values)
             backup.Dispose();
         foreach (var item in snapshots)
@@ -264,6 +265,7 @@ public sealed partial class MainPage : Component
         if (ProtectPreferences(() => Show(heading, view, caption, apply, enabled, footer, returnTo)))
             return;
         preferencesGuard = null;
+        showUpdates = null;
         // A shortcut can cover the hovered control without a pointer move.
         Root?.Input.UpdateHover(null, default);
         CancelTabNavigation();
@@ -290,6 +292,7 @@ public sealed partial class MainPage : Component
         if (ProtectPreferences())
             return;
         preferencesGuard = null;
+        showUpdates = null;
         var previous = onDismiss;
         retryTransferDialog = null;
         dropdown = Dropdown.None;
@@ -532,18 +535,20 @@ public sealed partial class MainPage : Component
 
     Node Footer()
     {
+        var updating = UpdateFooter();
         var status =
             showProgress ? ProgressCaption(busy)
             : openingTab != null && !tabs.Contains(openingTab, Projects.Paths) ? ProgressCaption("正在打开仓库")
             : TransferStatus() ?? (notice.Length > 0 ? T(notice, "tiny accent") : null);
         return Box(
-            status == null ? "foot" : "foot withStatus",
+            (status == null ? "foot" : "foot withStatus") + (updating == null ? "" : " withUpdate"),
             Icon(home ? L.Folder : Graphic("branch"), 14),
             home ? T($"{prefs.Projects.Count} 个项目    ·    {prefs.Recent.Count} 个仓库", "tiny") : Hint(data!.Branch, T(data.Branch, "tiny statusRef")),
             !home && data?.Upstream is { } upstream ? Box("line", Box("vline"), Icon(L.Cloud, 14), Hint(upstream, T(upstream, "tiny statusRef"))) : null,
             status == null ? null : Box("line footerStatus", Box("vline"), status),
             folderScan != null ? Btn("取消扫描", () => folderScan?.Cancel(), L.X, "flat cancelScan") : null,
             Gap(),
+            updating,
             !home || transfers.Count > 0 ? Hit("line openCommandLog", ShowCommandLog, Icon(L.Terminal, 14), T("命令日志", "tiny")) : null,
             Icon(L.CircleCheck, 14, "accent"),
             T("BeautyGit", "tiny")

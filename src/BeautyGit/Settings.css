@@ -151,6 +151,14 @@
 .aboutUpdateStatus,.aboutDownloads {gap:8px}
 .aboutUpdate .btn {height:30px;padding:0 10px;font-size:var(--ui-small);flex-shrink:0}
 .aboutUpdate .aboutReleaseLink {height:26px;color:var(--green)}
+.updateTrack,.updateMini {background-color:var(--tint)}
+.updateFill {background-color:var(--accent)}
+.footerUpdate {height:24px;gap:6px;padding:0 6px;border-radius:5px;cursor:pointer}
+.footerUpdate:hover,.footerUpdate:focus-visible {background-color:var(--tint)}
+.footerUpdate .updateMini {width:64px}
+.updateMini,.updateMini .updateFill {height:4px;border-radius:2px}
+.foot.withUpdate .statusRef {max-width:18vw;text-overflow:ellipsis}
+.foot.withUpdate .footerStatus,.foot.withUpdate .openTransfers,.foot.withUpdate .footerProgress {flex-shrink:1}
 .aboutStackRow {align-items:center;gap:12px}
 .aboutStackInfo {gap:2px}
 .aboutStackHead {gap:8px}

@@ -3,9 +3,28 @@ using System.Text.Json;
 
 namespace BeautyGit.Core;
 
-public sealed record ReleaseUpdate(string Tag, bool IsNewer, string? InstallerUrl, string? PortableUrl)
+public sealed class ReleaseAsset
+{
+    internal ReleaseAsset(string url, long size, string? digest)
+    {
+        Url = url;
+        Size = size;
+        if (digest is { Length: 71 } && digest.StartsWith("sha256:", StringComparison.Ordinal) && digest[7..].All(char.IsAsciiHexDigit))
+            Sha256 = digest[7..];
+    }
+
+    public string Url { get; }
+    public long Size { get; }
+    public string? Sha256 { get; }
+    public bool CanDownload => Size is > 0 and <= 512 * 1024 * 1024 && Sha256 != null;
+    public bool IsInstaller => Url.EndsWith(".msi", StringComparison.Ordinal);
+}
+
+public sealed record ReleaseUpdate(string Tag, bool IsNewer, ReleaseAsset? Installer, ReleaseAsset? Portable)
 {
     public string ReleaseUrl => ReleaseChecker.ReleasesUrl + "/tag/" + Tag;
+    public string? InstallerUrl => Installer?.Url;
+    public string? PortableUrl => Portable?.Url;
 }
 
 public sealed class ReleaseChecker(HttpClient? client = null)
@@ -61,7 +80,7 @@ public sealed class ReleaseChecker(HttpClient? client = null)
         var newer = latest > current || latest == current && local.Length == 2;
 
         // Only open the exact files produced by release-msi.yml for this tag.
-        string? Asset(string extension)
+        ReleaseAsset? Asset(string extension)
         {
             if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
                 return null;
@@ -69,7 +88,10 @@ public sealed class ReleaseChecker(HttpClient? client = null)
             var url = $"{ReleasesUrl}/download/{tag}/{name}";
             foreach (var asset in assets.EnumerateArray())
                 if (Text(asset, "name") == name && Text(asset, "state") == "uploaded" && Text(asset, "browser_download_url") == url)
-                    return url;
+                {
+                    var length = asset.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Number && size.TryGetInt64(out var bytes) ? bytes : 0;
+                    return new ReleaseAsset(url, length, Text(asset, "digest"));
+                }
             return null;
         }
 

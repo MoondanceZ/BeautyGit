@@ -24,6 +24,9 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args is ["--apply-update", ..])
+            return UpdateInstaller.Apply(args);
+        UpdateInstaller.CleanupPrevious();
         var launch = LaunchCommand.Parse(args);
         var settingsPath = StartupProfile.SettingsPath;
         if (!SingleInstance.TryAcquireLock(settingsPath, out var instanceLock))

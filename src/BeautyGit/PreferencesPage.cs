@@ -5,6 +5,7 @@ public sealed partial class MainPage
     const string PreferencesTitle = "偏好设置";
     Func<Action?, bool>? preferencesGuard;
     Func<Node>? preferencesPrompt;
+    Action? showUpdates;
 
     bool ProtectPreferences(Action? resume = null) => InPreferences && preferencesGuard?.Invoke(resume) == true;
 
@@ -49,7 +50,6 @@ public sealed partial class MainPage
         SvgDocument[] icons = [L.Palette, Graphic("branch"), L.Sparkles, L.SquarePen, L.RefreshCw, L.User, ShortcutIcon, L.Info];
         var aiCommitScroll = new Ref<Element>();
         var showDeviconNotice = false;
-        var updates = new UpdateCheck();
         var form = prefs.SettingsDraft();
         var git = new GitDraft(form, home ? null : data, home ? null : repo);
         var syncRoot = git.Source?.Root;
@@ -521,7 +521,7 @@ public sealed partial class MainPage
                         () =>
                         {
                             if (id != 7)
-                                updates.Cancel();
+                                updates.CancelCheck();
                             Edit(() => section = id);
                             if (id == 1 && (git.OriginalGlobal == null || git.Version == null && form.GitPath == prefs.GitPath))
                                 DetectGit(git);
@@ -537,7 +537,7 @@ public sealed partial class MainPage
             {
                 0 => Appearance(form, Change, cacheDays, v => Change(() => cacheDays = v), ClearAvatars),
                 6 => ShortcutSettings(form, Change),
-                7 => AboutView(updates, showDeviconNotice, () => Update(() => showDeviconNotice = !showDeviconNotice)),
+                7 => AboutView(showDeviconNotice, () => Update(() => showDeviconNotice = !showDeviconNotice)),
                 1 => GitConfiguration(git),
                 2 => AiCommit(),
                 4 => SyncSettings(
@@ -588,7 +588,7 @@ public sealed partial class MainPage
                 },
                 OnUnmountAutoFocus = e =>
                 {
-                    updates.Cancel();
+                    updates.CancelCheck();
                     // A sidebar or tab click can already have moved focus outside settings.
                     if (Root?.FocusManager.FocusedElement != null)
                         e.PreventDefault();
@@ -596,6 +596,7 @@ public sealed partial class MainPage
             };
         }
         Show(PreferencesTitle, Page);
+        showUpdates = () => Edit(() => section = 7);
         preferencesGuard = ConfirmLeave;
         if (section == 1)
             DetectGit(git);

@@ -37,14 +37,23 @@ public sealed partial class MainPage
 
     static string RuntimeSummary() => $"{RuntimeInformation.FrameworkDescription} · {RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
 
+    readonly UpdateCheck updates = new();
+
     sealed class UpdateCheck
     {
         public CancellationTokenSource? Request;
         public ReleaseUpdate? Release;
         public string? Error;
         public bool Finished;
+        public CancellationTokenSource? Download;
+        public UpdateProgress Progress;
+        public DownloadedUpdate? Ready;
+        public string? DownloadError;
+        public bool Preparing;
+        public Process? Worker;
+        public bool Active => Download != null || Ready != null;
 
-        public void Cancel()
+        public void CancelCheck()
         {
             var pending = Request;
             Request = null;
@@ -54,10 +63,11 @@ public sealed partial class MainPage
 
     async Task CheckForUpdates(UpdateCheck state)
     {
-        if (state.Request != null)
+        if (state.Request != null || state.Active)
             return;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         state.Request = request;
+        state.DownloadError = null;
         state.Finished = false;
         Invalidate();
         ReleaseUpdate? release = null;
@@ -104,42 +114,27 @@ public sealed partial class MainPage
     Node UpdateResult(UpdateCheck state)
     {
         var release = state.Release;
-        var available = release?.IsNewer == true;
-        var message = state.Error
-            ?? (
-                release == null ? "GitHub 上暂无正式版。"
-                : available ? $"发现新版本 {release.Tag}"
-                : $"当前无需更新，最新正式版为 {release.Tag}。"
-            );
+        if (release is { IsNewer: true })
+            return AvailableUpdate(release);
+        var message = state.Error ?? (release == null ? "GitHub 上暂无正式版。" : $"当前无需更新，最新正式版为 {release.Tag}。");
         var status = Box(
             "line aboutUpdateStatus",
             Icon(
                 state.Error != null ? L.CircleAlert
                     : release == null ? L.Info
-                    : available ? L.Package
                     : L.CircleCheck,
                 16,
                 state.Error != null ? "error"
                     : release == null ? "muted"
                     : "accent"
             ),
-            T(message, "grow small wrap" + (available ? " strong" : "")),
+            T(message, "grow small wrap"),
             Btn(release == null ? "查看发布页" : "更新说明", () => OpenGitHub(release?.ReleaseUrl ?? ReleaseChecker.ReleasesUrl), L.ExternalLink, "flat aboutReleaseLink")
         );
-        var result = Box("column aboutUpdate", status);
-        if (release is { IsNewer: true })
-        {
-            var downloads = Box("line aboutDownloads");
-            if (release.InstallerUrl is { } msi)
-                downloads.Children.Add(Btn("下载 MSI 安装包", () => OpenGitHub(msi), L.Download, "primary downloadInstaller"));
-            if (release.PortableUrl is { } zip)
-                downloads.Children.Add(Btn("下载 ZIP 便携版", () => OpenGitHub(zip), L.Download, "outline downloadPortable"));
-            result.Children.Add(downloads.Children.Count > 0 ? downloads : T("安装包暂未就绪，请稍后再试。", "small muted wrap"));
-        }
-        return result;
+        return Box("column aboutUpdate", status);
     }
 
-    Node AboutView(UpdateCheck updates, bool showDeviconNotice, Action toggleDeviconNotice)
+    Node AboutView(bool showDeviconNotice, Action toggleDeviconNotice)
     {
         (string Name, string License, string Description, bool HasNotice)[] stacks =
         [
@@ -194,7 +189,7 @@ public sealed partial class MainPage
                         T("基于 .NET 10 与 AwAUI 构建的 Windows 轻量级原生 Git 客户端", "small muted wrap"),
                         T(RuntimeSummary(), "tiny muted")
                     ),
-                    Box("line aboutHeroActions", check, Btn("GitHub", () => OpenGitHub(ReleaseChecker.RepositoryUrl), L.ExternalLink, "outline openGitHub"))
+                    Box("line aboutHeroActions", updates.Active ? null : check, Btn("GitHub", () => OpenGitHub(ReleaseChecker.RepositoryUrl), L.ExternalLink, "outline openGitHub"))
                 ),
                 updates.Finished ? UpdateResult(updates) : null
             ),
