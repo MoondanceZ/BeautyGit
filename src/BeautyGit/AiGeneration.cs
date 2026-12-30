@@ -128,11 +128,11 @@ public sealed partial class MainPage
             () =>
                 Box(
                     "form",
-                    note.Details != null ? T(note.Details, "tiny muted wrap") : null,
+                    note.Details != null ? T(note.Details, "tiny muted wrap selectable") : null,
                     T("当前草稿", "strong small"),
-                    T(original, "wrap muted small"),
+                    T(original, "wrap muted small selectable"),
                     T("AI 生成", "strong small accent"),
-                    T(generated, "wrap small")
+                    T(generated, "wrap small selectable")
                 ),
             "替换草稿",
             async () =>

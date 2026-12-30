@@ -1,5 +1,7 @@
-/* The model picker opens its list outside the main frame. */
-.frame,.aw-autocomplete-box-popup {scrollbar-color:#c1c1c1 transparent}
+/* Controls don't start text selections. Input elements keep their native selection;
+   read-only content opts in below or in its view. The model picker uses a separate popup. */
+.frame,.aw-autocomplete-box-popup {scrollbar-color:#c1c1c1 transparent;user-select:none}
+.selectable,.snippet,.empty > text.wrap {user-select:text}
 .frame {
     --ink:#171b21; --mute:#6d7480; --line:#e7e9ed; --hover:#f5f7f9; --pending:#d89029;
     --tint:color-mix(in srgb,var(--accent) 10%,white);
@@ -56,7 +58,7 @@
 .tabStep:hover {color:var(--ink)}
 .tabStep.atEdge,.tabStep.atEdge:hover {cursor:default;color:#c6ccd4;background-color:transparent}
 .tab {padding:0 9px;height:48px;gap:10px;color:var(--mute);border-bottom:2px solid transparent}
-.repoTab {position:relative;cursor:pointer;user-select:none}
+.repoTab {position:relative;cursor:pointer}
 .tabs .draggingTab,.tabs .draggingTab:hover {cursor:grabbing;background-color:var(--tint);color:var(--green)}
 .tabInsert {position:absolute;top:8px;bottom:8px;width:3px;border-radius:2px;background-color:var(--accent);pointer-events:none}
 .tabInsert.insertBefore {left:0}

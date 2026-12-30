@@ -16,6 +16,7 @@
 .toastError {--toast-color:#b43844}
 .toastWarning {--toast-color:#915709}
 .toastInfo {--toast-color:#45566e}
+.toastText,.toastDetails {user-select:text}
 .toast .toastText {flex-shrink:1;min-width:0;font-size:var(--ui-small)}
 .toastDetails {max-width:480px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:18px}
 .toast .closeToast {color:var(--toast-color)}

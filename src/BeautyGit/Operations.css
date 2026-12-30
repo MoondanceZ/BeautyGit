@@ -1,5 +1,6 @@
 .modal.opDialog {width:556px}
-.commitCard {padding:11px 13px;border:1px solid var(--line);border-radius:8px;background-color:#fafbfc;gap:6px}
+.commitCard {padding:11px 13px;border:1px solid var(--line);border-radius:8px;background-color:#fafbfc;gap:6px;user-select:text}
+.planRef .mono,.replayRow .mono,.pendingBanner .mono,.rebaseBar .mono,.targetInfo .mono {user-select:text}
 .pendingBanner {padding:11px 12px;border:1px solid var(--line);border-radius:8px;gap:7px;margin:10px}
 .pendingBanner .btn {height:30px;padding:0 9px}
 .parentOption {min-height:33px;padding:5px 9px;border-radius:6px;cursor:pointer}
@@ -140,6 +141,7 @@
 .fileLogDialog {width:875px}
 .fileLogContext {padding:0 4px 11px;gap:9px;border-bottom:1px solid var(--line)}
 .logChoice {cursor:pointer;border-bottom:1px solid #f2f4f6}
+.logChoice .mono.accent,.blameChoice .mono.grow {user-select:text}
 .logChoice:hover {background-color:var(--tint)}
 .historyChoice {min-height:38px;padding:7px 6px;gap:12px}
 .blameFilter {padding:9px 2px}

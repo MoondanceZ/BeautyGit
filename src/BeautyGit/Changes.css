@@ -6,7 +6,7 @@
 .fileGroups,.fileGroup,.messageEditor {flex-direction:column}
 .fileGroup {padding:2px 10px;border-bottom:1px solid var(--line)}
 .fileGroup.groupOpen {padding-bottom:5px}
-.fileGroup .column {gap:2px;user-select:none}
+.fileGroup .column {gap:2px}
 .changeHead {height:28px;padding:0 2px 0 5px;gap:1px}
 .changeToggle {height:28px;gap:5px}
 .frame .groupCaption {font-size:12px;line-height:19px;font-weight:600}
@@ -78,7 +78,7 @@
 .chunkHead {height:30px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:0 10px 0 16px;color:#657489;background-color:#fafbfc}
 .stageChunk {height:28px;font-size:12px}
 .diffBody,.splitStage {position:relative;overflow:hidden}
-.codeScroll {user-select:text;overflow-x:hidden;overflow-y:auto}
+.codeScroll {overflow-x:hidden;overflow-y:auto}
 .codePair,.codeCell {align-items:stretch}
 .codePair {width:100%}
 .codeCell {position:relative}
@@ -90,7 +90,7 @@
 .frame .codeCell {flex:1;min-width:0;min-height:var(--code-row);padding-right:6px;color:#193358;overflow:hidden}
 .frame .codeCell.leftCell {flex:none;width:var(--diff-left-width)}
 .frame .codeCell.rightCell {flex:1;min-width:0}
-.frame .codeClip {flex:1;min-width:0;overflow:hidden;align-items:stretch}
+.frame .codeClip {flex:1;min-width:0;overflow:hidden;align-items:stretch;user-select:text}
 .frame .sourceLine,.frame .lineNo,.frame .sign {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row)}
 .frame .sourceLine {flex:none;white-space:pre;overflow:visible;text-overflow:clip;margin-left:var(--diff-scroll-left)}
 .frame .rightCell .sourceLine {margin-left:var(--diff-scroll-right)}

@@ -32,11 +32,15 @@ public sealed partial class MainPage
             await Idle();
         }
         var clock = Environment.TickCount64;
-        async Task Mouse(Element target, PointerButtons button = PointerButtons.Left, KeyModifiers mods = KeyModifiers.None)
+        async Task Mouse(Element target, PointerButtons button = PointerButtons.Left, KeyModifiers mods = KeyModifiers.None, bool twice = false)
         {
-            var point = target.BoundingRect.Center;
+            var bounds = target.BoundingRect;
+            var point = twice ? new Point(bounds.Left + Math.Min(8, bounds.Width / 2), bounds.Center.Y) : bounds.Center;
             clock += 650;
-            foreach (var type in new[] { RawPointerEventType.Move, RawPointerEventType.Down, RawPointerEventType.Up })
+            RawPointerEventType[] events = twice
+                ? [RawPointerEventType.Move, RawPointerEventType.Down, RawPointerEventType.Up, RawPointerEventType.Down, RawPointerEventType.Up]
+                : [RawPointerEventType.Move, RawPointerEventType.Down, RawPointerEventType.Up];
+            foreach (var type in events)
                 Root!.Input.DispatchPointer(
                     new RawPointerEvent(
                         type,
@@ -261,7 +265,12 @@ public sealed partial class MainPage
         File.WriteAllText(first.WorkPath("new.cs"), "class Inactive {}");
         await Wait(() => All("tabDirty").Length == 2);
         Check(IsActiveTab(source.Root), "inactive tab notices external edits");
+        var tagsOpen = showTags;
+        await Mouse(Find("groupLabel", 2), twice: true);
+        Check(showTags == tagsOpen && !Root!.Selection.HasSelection, "double-clicking the tags heading leaves no text selection");
         await Mouse(Find("commitRow", 2));
+        await Mouse(Find("commitSubject"), twice: true);
+        Check(Root!.Selection.SelectedText == "rev", "commit details still support word selection");
         var a = ViewedCommit;
         await Mouse(Find("commitRow", 5));
         var b = ViewedCommit;

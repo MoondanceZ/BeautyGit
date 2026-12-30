@@ -17,7 +17,7 @@
 .priorItem.on {color:var(--green);background-color:var(--tint)}
 .refLogRows {height:309px;gap:3px}
 .refLogRow,.transferRow {padding:8px;gap:10px;border-bottom:1px solid var(--line)}
-.refLogRow .column,.transferRow .column {gap:3px;min-width:0}
+.refLogRow .column,.transferRow .column {gap:3px;min-width:0;user-select:text}
 .openTransfers,.priorItem {cursor:pointer}
 .foot.withStatus .statusRef {max-width:21vw;text-overflow:ellipsis}
 .footerProgress,.openTransfers {height:24px;gap:6px}
@@ -25,7 +25,7 @@
 .openTransfers:hover,.openTransfers:focus-visible {background-color:var(--tint)}
 .priorList {height:214px;gap:2px}
 .priorItem {gap:9px;height:32px;padding:0 9px;border-radius:5px}
-.priorText {max-height:83px;padding:9px;border-radius:6px;background-color:var(--hover)}
+.priorText {max-height:83px;padding:9px;border-radius:6px;background-color:var(--hover);user-select:text}
 .shortcutSettings {gap:5px}
 .keyRow {height:43px;border-bottom:1px solid var(--line)}
 .bindKey {width:134px;height:30px}

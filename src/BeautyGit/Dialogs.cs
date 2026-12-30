@@ -120,8 +120,10 @@ public sealed partial class MainPage
 
     static Node TechnologyView(RepoSummary? item)
     {
-        if (item == null || item.Error != null)
-            return T(item?.Error ?? "正在分析", "wrap small muted");
+        if (item == null)
+            return T("正在分析", "wrap small muted");
+        if (item.Error != null)
+            return T(item.Error, "wrap small muted selectable");
         var tech = item.Technology;
         var total = tech.Languages.Values.Sum();
         Node Part(KeyValuePair<string, int> pair)

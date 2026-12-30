@@ -93,8 +93,8 @@ public sealed partial class MainPage
                     () =>
                         Box(
                             "form",
-                            T(item.Action, "strong wrap"),
-                            T(item.Id, "small mono wrap muted"),
+                            T(item.Action, "strong wrap selectable"),
+                            T(item.Id, "small mono wrap muted selectable"),
                             Field("新分支名称", Txt("分支名称", branch, x => branch = x, "recoverBranch")),
                             T("仅创建分支，保留当前分支和工作区。", "muted small")
                         ),

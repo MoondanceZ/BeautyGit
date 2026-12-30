@@ -15,10 +15,10 @@
 .logTable {border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .logLine {gap:12px}
 .logHeading {height:36px;background-color:var(--hover);border-bottom:1px solid var(--line);color:var(--mute);padding:0 20px 0 14px;font-size:12px}
-.logEntry {padding:8px 12px 9px 14px;border-bottom:1px solid var(--line)}
+.logEntry {padding:8px 12px 9px 14px;border-bottom:1px solid var(--line);user-select:text}
 .logEntry:hover {background-color:#fafbfc}
 .logTime {width:82px;gap:4px}
-.logCommand {gap:6px;user-select:text;max-width:301px}
+.logCommand {gap:6px;max-width:301px}
 .logCommand .mono {font-size:14px;font-weight:600}
 .logRepo {width:170px;gap:6px}
 .logDuration {width:74px;text-align:right}
@@ -28,4 +28,4 @@
 .logNotice {color:#99550a;background-color:#fff3de}
 .logError {color:#b62e3d;background-color:#ffecee}
 .logAction,.logLine .tool {width:28px;height:28px}
-.frame .logOptions {margin:0 40px 0 94px;font-size:12px;line-height:19px;color:#596477;user-select:text}
+.frame .logOptions {margin:0 40px 0 94px;font-size:12px;line-height:19px;color:#596477}
