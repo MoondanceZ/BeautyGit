@@ -1,0 +1,126 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="BeautyGit"
+           Manufacturer="BeautyGit"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="A9F7D4E2-6B51-4C8A-9310-7C2F5D8E14B6"
+           Scope="perUser"
+           Language="2052"
+           Codepage="utf-8"
+           InstallerVersion="500">
+
+    <SummaryInformation Description="!(loc.PackageDescription)" Manufacturer="BeautyGit" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="!(loc.DowngradeError)" />
+
+    <!-- Remember the previous installation directory across upgrades, reinstalls, and uninstall+reinstall. -->
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="SAVED_INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="FindSavedInstallFolder"
+                      Root="HKCU"
+                      Key="Software\BeautyGit"
+                      Name="InstallFolder"
+                      Type="raw" />
+    </Property>
+    <SetProperty Id="INSTALLFOLDER"
+                 Value="[SAVED_INSTALLFOLDER]"
+                 After="AppSearch"
+                 Sequence="both"
+                 Condition="NOT INSTALLFOLDER AND SAVED_INSTALLFOLDER" />
+
+    <!-- Gracefully ask any running BeautyGit window to close before updating or removing files. -->
+    <util:CloseApplication Id="CloseBeautyGit"
+                           Target="BeautyGit.exe"
+                           CloseMessage="yes"
+                           RebootPrompt="no"
+                           TerminateProcess="0"
+                           Timeout="15" />
+
+    <Icon Id="BeautyGit.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="BeautyGit.ico" />
+
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="!(loc.LaunchAfterInstall)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#BeautyGitExe]" />
+    <CustomAction Id="LaunchApplication"
+                  DllEntry="WixShellExec"
+                  Impersonate="yes"
+                  BinaryRef="Wix4UtilCA_X86" />
+
+    <UIRef Id="BeautyGitUI" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="BeautyGit" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="MainApplication" Title="BeautyGit" Level="1">
+      <ComponentRef Id="BeautyGitApp" />
+      <ComponentRef Id="RememberInstallFolder" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+
+    <Component Id="BeautyGitApp" Directory="INSTALLFOLDER" Guid="5F4C2A19-8D0E-4B61-A532-691E7C3B0D48">
+      <File Id="BeautyGitExe" Source="$(var.ExePath)" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\BeautyGit"
+                     Name="Installed"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+    </Component>
+
+    <!-- Keep the remembered folder in HKCU so reinstalling after uninstall also defaults to it. -->
+    <Component Id="RememberInstallFolder"
+               Directory="INSTALLFOLDER"
+               Guid="D38B7E91-2E64-4A18-9F53-8B4E21C67A04"
+               Permanent="yes">
+      <RegistryValue Root="HKCU"
+                     Key="Software\BeautyGit"
+                     Name="InstallFolder"
+                     Type="string"
+                     Value="[INSTALLFOLDER]"
+                     KeyPath="yes" />
+    </Component>
+
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="8E1A4B72-3C95-4F20-B86D-14A9F5E32C71">
+      <Shortcut Id="ApplicationStartMenuShortcut"
+                Name="BeautyGit"
+                Description="!(loc.AppDescription)"
+                Target="[INSTALLFOLDER]BeautyGit.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="BeautyGit.ico" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\BeautyGit"
+                     Name="StartMenuShortcut"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+    </Component>
+
+    <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="C27D9E40-5B13-48A6-9E04-73F1A8D65B29">
+      <Shortcut Id="ApplicationDesktopShortcut"
+                Name="BeautyGit"
+                Description="!(loc.AppDescription)"
+                Target="[INSTALLFOLDER]BeautyGit.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="BeautyGit.ico" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\BeautyGit"
+                     Name="DesktopShortcut"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+    </Component>
+  </Package>
+</Wix>
