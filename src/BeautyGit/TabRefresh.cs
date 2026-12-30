@@ -63,6 +63,7 @@ public sealed partial class MainPage
             stop.CancelAfter(TimeSpan.FromSeconds(30));
             var background = !owner.IsActiveTab(Source.Root);
             var previous = State;
+            var inspectModules = !background && (owner.showModules || owner.FilteringRefs) && version != FileVersion;
             var start = Stopwatch.GetTimestamp();
             var job = Task.Run(
                 async () =>
@@ -72,11 +73,22 @@ public sealed partial class MainPage
                     Snapshot? fresh = null;
                     if (scope == ReadScope.Workspace)
                     {
-                        files = await (background ? Source.LocalReader(false) : Source).ReadWorkspace(ct);
+                        var reader = background ? Source.LocalReader(false) : Source;
+                        files = await reader.ReadWorkspace(ct);
                         // Fallback for a missed event. A status read cannot update
                         // history or resolve an interrupted operation by itself.
+                        bool ModuleChanged(Change change) =>
+                            change.Path == ".gitmodules" || previous.Submodules is { Length: > 0 } entries && entries.Any(m => m.Path == change.Path);
                         if (files.Head != previous.Head || (files.Branch ?? previous.Rebase?.Branch ?? "HEAD") != previous.Branch)
                             fresh = background ? await Source.Preload(ct) : await Source.Load(ct);
+                        else if (inspectModules && previous.Submodules is { Length: > 0 } || files.Changes.Any(ModuleChanged) || previous.Changes.Any(ModuleChanged))
+                        {
+                            // A submodule can change revisions without moving the parent HEAD.
+                            // Do not walk the parent's history again on every editor save.
+                            var modules = await reader.ReadModuleSummary(ct);
+                            if (modules == null ? previous.Submodules != null : previous.Submodules == null || !modules.SequenceEqual(previous.Submodules))
+                                fresh = previous with { Changes = files.Changes, StagedVersion = files.StagedVersion, Submodules = modules };
+                        }
                     }
                     else if (scope == ReadScope.References)
                         fresh = await Source.ReloadReferences(previous, ct, background);

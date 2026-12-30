@@ -12,7 +12,7 @@ public sealed record TabPosition
 
     public sealed record FirstRow(double Y, string? Id);
 
-    public sealed record Branches(bool Local, bool Remote, bool Tags, string Query, int Limit, bool Worktrees = false);
+    public sealed record Branches(bool Local, bool Remote, bool Tags, string Query, int Limit, bool Worktrees = false, bool Submodules = false, bool ModuleTree = false);
 
     public sealed record Inspector(int Tab, string? Path, bool Expanded, int Limit);
 

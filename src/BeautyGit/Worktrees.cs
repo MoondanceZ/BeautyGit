@@ -4,13 +4,12 @@ public sealed partial class MainPage
 {
     readonly Ref<Element> worktreeGroup = new();
 
-    // The group is at the very bottom of the scrolling sidebar. Keep its header
-    // and as many rows as possible visible when it opens.
-    void RevealWorktrees()
+    // Keep the header and as many rows as possible visible on expansion.
+    void RevealGroup(Ref<Element> anchor)
     {
         Root!.RequestAfterLayout(() =>
         {
-            if (!panelScrolls.TryGetValue("refs", out var panel) || panel.Scroll.Element is not { } viewport || worktreeGroup.Current is not { IsAttached: true } group)
+            if (!panelScrolls.TryGetValue("refs", out var panel) || panel.Scroll.Element is not { } viewport || anchor.Current is not { IsAttached: true } group)
                 return;
             var scroll = panel.Scroll;
             var shift = Math.Min(group.BoundingRect.Top - viewport.BoundingRect.Top, group.BoundingRect.Bottom - viewport.BoundingRect.Bottom);
@@ -26,7 +25,7 @@ public sealed partial class MainPage
         if (!expanded)
             return group;
         if (trees.Length == 0)
-            group.Children.Add(T("无法读取工作树，按 F5 重试", "tiny muted navHint"));
+            group.Children.Add(data!.Worktrees.Length == 0 ? T("无法读取工作树，按 F5 重试", "tiny muted navHint") : T("暂无附加工作树", "tiny muted navHint emptyTrees"));
         for (var i = 0; i < trees.Length; i++)
             group.Children.Add(WorktreeRow(trees[i], i == trees.Length - 1));
         return group;
@@ -59,10 +58,9 @@ public sealed partial class MainPage
         var folder = Path.GetFileName(tree.Folder);
         var detail =
             tree.Missing ? "目录不可用 · " + folder
-            : tree.Main ? "主工作树 · " + folder
             : tree.Current ? "当前 · " + folder
             : FitLabel(tree.Folder, width, prefs.Fonts.UiSize - 2, path: true);
-        var hint = label + (tree.Main ? " · 主工作树" : "") + (tree.Current ? " · 当前" : "") + "\n" + tree.Folder;
+        var hint = label + (tree.Current ? " · 当前" : "") + "\n" + tree.Folder;
         if (tree.Head.Length > 0)
             hint += "\nHEAD  " + tree.Head;
         if (tree.Locked)
@@ -75,11 +73,13 @@ public sealed partial class MainPage
         void CopyPath() => Run("复制工作树路径", () => CopyToClipboard(tree.Folder));
         void Menu(MenuItems items)
         {
+            if (tree.Current && data!.Worktrees.FirstOrDefault(t => t.Main && !t.Missing && !t.Bare) is { } main)
+                items.Add("openMainTree", L.FolderOpen, "返回主仓库", () => OpenWorktree(main.Folder));
             if (!tree.Current && !tree.Bare)
                 items.Add("openTree", L.FolderOpen, tabs.Contains(tree.Folder, Projects.Paths) ? "切换到工作树" : "在新标签页打开", Open, "双击", !tree.Missing);
             items.Add("treeFolder", L.Folder, "在文件资源管理器中打开", () => OpenRepoFolder(tree.Folder), enabled: !tree.Missing);
             items.Add("copyTreePath", L.Copy, "复制工作树路径", CopyPath, "Ctrl+C");
-            if (tree.Main || tree.Missing && !tree.Prunable)
+            if (tree.Missing && !tree.Prunable)
                 return;
             items.Divider();
             if (!tree.Missing)
@@ -108,6 +108,14 @@ public sealed partial class MainPage
             ),
             tree.Locked ? Icon(L.Lock, 13, "muted treeLock") : null
         );
+        BindLinkedRow(row, hint, Open, CopyPath, Menu, worktreeGroup);
+        var block = Box("column branchBlock", Hint(hint, row), Box("branchStem treeStem" + (last ? " treeLast" : "")), Box("branchElbow treeStem"));
+        block.Key = tree.Folder;
+        return block;
+    }
+
+    void BindLinkedRow(Div row, string hint, Action open, Action copy, Action<MenuItems> menu, Ref<Element> anchor)
+    {
         row.AriaLabel = hint;
         row.OnClick = e =>
         {
@@ -116,32 +124,34 @@ public sealed partial class MainPage
                 return;
             e.CurrentTarget?.Focus();
             if (e.ClickCount == 2)
-                Open();
+                open();
         };
+        BindLinkedKeys(row, anchor, copy);
+        AttachActions(row, menu);
+    }
+
+    void BindLinkedKeys(Div row, Ref<Element> anchor, Action? copy = null)
+    {
         var key = row.OnKeyDown;
         row.OnKeyDown = e =>
         {
-            if (e.HasPrimaryModifier && e.Key.Equals("C", StringComparison.OrdinalIgnoreCase))
+            if (copy != null && e.HasPrimaryModifier && e.Key.Equals("C", StringComparison.OrdinalIgnoreCase))
             {
                 e.PreventDefault();
                 e.StopPropagation();
-                CopyPath();
+                copy();
             }
-            else if (e.Key is "ArrowUp" or "ArrowDown" or "Home" or "End" && e.Modifiers == KeyModifiers.None && worktreeGroup.Current is { } group)
+            else if (e.Key is "ArrowUp" or "ArrowDown" or "Home" or "End" && e.Modifiers == KeyModifiers.None && anchor.Current is { } group)
             {
                 e.PreventDefault();
                 e.StopPropagation();
-                var rows = Root!.FocusManager.GetTabOrder(group).Where(x => x.HasClass("worktreeRow")).ToArray();
+                var rows = Root!.FocusManager.GetTabOrder(group).Where(x => x.HasClass("worktreeRow") || x.HasClass("moduleEntry")).ToArray();
                 if (rows.Length > 0)
                     rows[ListPosition(e.Key, Array.IndexOf(rows, e.CurrentTarget), rows.Length)].Focus(new FocusOptions { Origin = FocusOrigin.Keyboard, FocusVisible = true });
             }
             else
                 key?.Invoke(e);
         };
-        AttachActions(row, Menu);
-        var block = Box("column branchBlock", Hint(hint, row), Box("branchStem treeStem" + (last ? " treeLast" : "")), Box("branchElbow treeStem"));
-        block.Key = tree.Folder;
-        return block;
     }
 
     void ChangeWorktree(WorktreeInfo tree, string operation)

@@ -52,9 +52,11 @@
 .branchStem {top:0;border-left:1px solid #dce2e9}
 .branchElbow {top:50%;width:5px;border-bottom:1px solid #dce2e9}
 .worktreeGroup {flex-shrink:0}
-.branchBlock .worktreeRow {padding:5px 7px 5px 26px;gap:7px}
-.worktreeRow:focus {background-color:var(--tint)}
-.frame .worktreeRow:focus-visible,.frame .toggleTrees:focus-visible {outline:1px solid var(--accent);outline-offset:-1px;border-radius:6px}
+.navGroup .line.moduleTools {gap:0;flex-shrink:0}
+.navGroup .moduleTools .tool {width:24px;height:26px}
+.branchBlock .moduleRow,.branchBlock .worktreeRow {padding:5px 7px 5px 26px;gap:7px}
+.moduleEntry:focus,.worktreeRow:focus {background-color:var(--tint)}
+.frame .moduleEntry:focus-visible,.frame .toggleModules:focus-visible,.frame .worktreeRow:focus-visible,.frame .toggleTrees:focus-visible {outline:1px solid var(--accent);outline-offset:-1px;border-radius:6px}
 .worktreeRow.currentTree .branchName {color:var(--green)}
 .treeDetails {min-width:0;gap:1px}
 .treeLocation {text-overflow:ellipsis;white-space:nowrap}

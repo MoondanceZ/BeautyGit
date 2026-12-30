@@ -8,6 +8,8 @@ public sealed partial class MainPage
     bool showBranches = true,
         showRemotes = true,
         showTags,
+        showModules,
+        moduleTree,
         showWorktrees;
     string refQuery = "";
     bool FilteringRefs => !string.IsNullOrWhiteSpace(refQuery);
@@ -186,7 +188,7 @@ public sealed partial class MainPage
                 Gap(),
                 n > 0 ? CountBadge(n, id == "work") : null
             );
-        Node HeaderRow(string label, SvgDocument icon, bool expanded, Action click, Node? action = null, int count = 0, string css = "") =>
+        Div HeaderRow(string label, SvgDocument icon, bool expanded, Action click, Node? action = null, int count = 0, string css = "") =>
             Box(
                 "line navGroup",
                 Hit(
@@ -212,6 +214,7 @@ public sealed partial class MainPage
         bool localsOpen = Expanded("locals", showBranches),
             remotesOpen = Expanded("remotes", showRemotes),
             tagsOpen = Expanded("tags", showTags),
+            modulesOpen = Expanded("modules", showModules),
             treesOpen = Expanded("worktrees", showWorktrees);
         var locals = filtering ? BranchNode.Build(s.Branches.Where(n => Match(n, refQuery))) : s.BranchTree;
         var remotes = filtering
@@ -224,12 +227,19 @@ public sealed partial class MainPage
                 .ToArray()
             : s.RemoteTrees;
         var tags = filtering ? s.Tags.Where(t => Match(t, refQuery)).ToArray() : s.Tags;
-        var trees = filtering ? s.Worktrees.Where(t => Match(t.Branch, refQuery) || Match(Path.GetFileName(t.Folder), refQuery)).ToArray() : s.Worktrees;
+        var trees = s.Worktrees.Where(t => !t.Main && (!filtering || Match(t.Branch, refQuery) || Match(Path.GetFileName(t.Folder), refQuery))).ToArray();
+        var modules = filtering ? s.Submodules?.Where(m => Match(m.Path, refQuery) || Match(m.Branch, refQuery)).ToArray() : s.Submodules;
+        void ToggleModules()
+        {
+            Toggle("modules", () => showModules = !showModules);
+            if (!modulesOpen)
+                RevealGroup(moduleGroup);
+        }
         void ToggleWorktrees()
         {
             Toggle("worktrees", () => showWorktrees = !showWorktrees);
             if (!treesOpen)
-                RevealWorktrees();
+                RevealGroup(worktreeGroup);
         }
         Node Tag(string tag)
         {
@@ -263,7 +273,9 @@ public sealed partial class MainPage
         }
         var tree = Box(
             "refTree",
-            filtering && locals.Length == 0 && remotes.Length == 0 && tags.Length == 0 && trees.Length == 0 ? T("没有匹配项", "tiny muted navHint") : null,
+            filtering && locals.Length == 0 && remotes.Length == 0 && tags.Length == 0 && trees.Length == 0 && modules is not { Length: > 0 }
+                ? T("没有匹配项", "tiny muted navHint")
+                : null,
             filtering && locals.Length == 0
                 ? null
                 : HeaderRow(
@@ -312,7 +324,13 @@ public sealed partial class MainPage
             tagsOpen && tags.Length > 0 ? ListBox("stack", tags.Take(tagLimit).Select(Tag))
                 : tagsOpen && !filtering ? T("暂无标签", "tiny muted navHint")
                 : null,
-            filtering ? null : HeaderRow("子模块", L.Package, false, OpenSubmodules),
+            filtering && modules is not { Length: > 0 }
+                ? null
+                : SubmoduleGroup(
+                    HeaderRow("子模块", L.Package, modulesOpen, ToggleModules, ModuleTools(modules, modulesOpen), modules?.Length ?? 0, "toggleModules"),
+                    modulesOpen,
+                    modules
+                ),
             filtering && trees.Length == 0
                 ? null
                 : WorktreeGroup(
@@ -332,7 +350,7 @@ public sealed partial class MainPage
         if (tagsOpen && tags.Length > tagLimit)
             GrowAtEnd(tree, () => tagLimit += 60);
         TrackPanel("refs", tree);
-        var search = Search("查找分支、标签或工作树", refQuery, v => Update(() => FilterRefs(v)), "refQuery");
+        var search = Search("筛选分支、标签等", refQuery, v => Update(() => FilterRefs(v)), "refQuery");
         search.Class += " refSearch";
         return Box(
             "sidebar",

@@ -160,7 +160,7 @@ public sealed partial class MainPage
                     FilterRefs("");
                     Dismiss();
                 });
-                RevealWorktrees();
+                RevealGroup(worktreeGroup);
                 Notify(ToastKind.Success, "已创建工作树 " + name);
             },
             () => Branch().Length > 0 && Folder().Length > 0 && Issue() == null

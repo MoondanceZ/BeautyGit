@@ -38,7 +38,7 @@ public sealed partial class MainPage
             History = new(historyFilter, locatedBranch, locatedRemote),
             Range = new(historyOffset, rows.Length, hasOlder),
             Top = new(top.Y, top.Id),
-            Refs = new(showBranches, showRemotes, showTags, refQuery, tagLimit, showWorktrees),
+            Refs = new(showBranches, showRemotes, showTags, refQuery, tagLimit, showWorktrees, showModules, moduleTree),
             BranchFolders = [.. BranchFolders()],
             Folders = [.. searchFolders],
             Closed = [.. closedGroups],
@@ -132,6 +132,8 @@ public sealed partial class MainPage
         showRemotes = view?.Refs.Remote ?? true;
         showTags = view?.Refs.Tags ?? false;
         showWorktrees = view?.Refs.Worktrees ?? false;
+        showModules = view?.Refs.Submodules ?? false;
+        moduleTree = view?.Refs.ModuleTree ?? false;
         FilterRefs(view?.Refs.Query ?? "");
         closedGroups.Clear();
         workList = null;

@@ -33,12 +33,18 @@ public sealed partial class Repository
         return local;
     }
 
-    string CheckedFile(string path)
+    string CheckedPath(string path)
     {
         var full = WorkPath(path);
         for (var p = full; p != null && !Projects.Paths.Equals(p, Root); p = Path.GetDirectoryName(p))
             if (new FileInfo(p).LinkTarget != null)
                 throw new InvalidOperationException("请先手动检查符号链接或目录联接。");
+        return full;
+    }
+
+    string CheckedFile(string path)
+    {
+        var full = CheckedPath(path);
         if (Directory.Exists(full))
             throw new InvalidOperationException("目录和子模块请在各自的仓库中处理。");
         return full;

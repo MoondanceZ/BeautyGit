@@ -127,13 +127,86 @@ static class WorkspaceFlowChecks
             await repo.AddSubmodule(child.Root, "libs/模块 A");
             var module = (await repo.Submodules()).Single();
             test(module.Head == module.Target && module.Path == "libs/模块 A", "add and inspect submodule with spaces");
+            var configPath = repo.WorkPath(".gitmodules");
+            var originalConfig = File.ReadAllBytes(configPath);
+            await Git(repo, "config", "--file", ".gitmodules", $"submodule.{module.Path}.url", "https://demo:example@example.invalid/repo.git?key=value");
+            test((await repo.Submodules()).Single().Url == "https://example.invalid/repo.git", "module address hides credentials and query parameters");
+            File.WriteAllBytes(configPath, originalConfig);
             await repo.UpdateSubmodule(module, true);
             await repo.Commit("register module");
-            await Git(repo, "submodule", "deinit", "--", module.Path);
+            test(module.Url.Length > 0 && (await repo.Load()).Submodules?.Single() == module, "submodule summary includes configured URL");
+            await repo.ManageSubmodule(module, ModuleAction.Deinit);
             var empty = (await repo.Submodules()).Single();
             test(empty.Head == null && await Rejected(() => repo.UpdateSubmodule(module, false)), "reject stale submodule operation");
             await repo.UpdateSubmodule(empty, false);
             test((await repo.Submodules()).Single() == module, "initialize submodule at index target");
+            await repo.ManageSubmodule(module, ModuleAction.SetBranch, "main");
+            var tracked = (await repo.Submodules()).Single();
+            test(tracked.Branch == "main" && await Rejected(() => repo.UpdateSubmodule(module, false)), "branch configuration invalidates stale selection");
+            await repo.ManageSubmodule(tracked, ModuleAction.SetBranch);
+            await repo.ManageSubmodule(module, ModuleAction.SetUrl, child.Root.Replace('\\', '/'));
+            await repo.Stage(null);
+            await repo.Commit("module settings", amend: true);
+            var configured = (await repo.Submodules()).Single();
+            test(configured.Url == child.Root.Replace('\\', '/') && configured.Branch == "", "change URL and restore default tracking");
+            var extra = repo.WorkPath(module.Path + "/extra.txt");
+            File.WriteAllText(extra, "preserve");
+            var dirty = (await repo.Submodules()).Single();
+            test(
+                dirty.Dirty
+                    && await Rejected(() => repo.UpdateSubmodule(dirty, false))
+                    && await Rejected(() => repo.ManageSubmodule(dirty, ModuleAction.Remove))
+                    && File.Exists(extra),
+                "protect untracked submodule changes"
+            );
+            File.Delete(extra);
+            var cache = repo.WorkPath(module.Path + "/local.cache");
+            var checkout = await Repository.Open(repo.WorkPath(module.Path));
+            var ignore = (await Git(checkout, "rev-parse", "--git-path", "info/exclude")).Trim();
+            File.AppendAllText(Path.GetFullPath(ignore, checkout.Root), "\nlocal.cache\n");
+            File.WriteAllText(cache, "keep");
+            test(await Rejected(() => repo.ManageSubmodule(configured, ModuleAction.Deinit)) && File.Exists(cache), "protect ignored files on deinit");
+            File.Delete(cache);
+            await repo.ManageSubmodule(configured, ModuleAction.Move, "libs/shared.v2");
+            var movedModule = (await repo.Submodules()).Single();
+            test(movedModule.Path == "libs/shared.v2" && movedModule.Url == configured.Url, "move module retaining its original section name");
+            await repo.AddSubmodule(child.Root, "libs/child.two", branch: "main");
+            await repo.Commit("two modules");
+            var pair = await repo.Submodules();
+            test(pair.Single(m => m.Path == "libs/child.two").Branch == "main", "add with tracking branch");
+            await repo.ManageSubmodule(pair[0], ModuleAction.Deinit);
+            var second = repo.WorkPath(pair[1].Path + "/local.txt");
+            File.WriteAllText(second, "untracked");
+            test(
+                await Rejected(async () => await repo.UpdateSubmodules(await repo.Submodules())) && (await repo.Submodules())[0].Head == null,
+                "preflight entire batch before initializing"
+            );
+            File.Delete(second);
+            await repo.UpdateSubmodules(await repo.Submodules(), recursive: true);
+            test((await repo.Submodules()).SequenceEqual(pair), "initialize multiple selected modules recursively");
+            await repo.UpdateSubmodules(pair, sync: true, recursive: true);
+            File.WriteAllText(child.WorkPath("readme.md"), "version 2");
+            await child.Stage(null);
+            await child.Commit("new revision");
+            await repo.UpdateSubmodules([pair[0]], remote: true);
+            var ahead = (await repo.Submodules())[0];
+            test(ahead.Head != ahead.Target && await Rejected(() => repo.ManageSubmodule(ahead, ModuleAction.Remove)), "protect a module at a different revision");
+            await repo.UpdateSubmodule(ahead, false);
+            await repo.ManageSubmodule(pair[0], ModuleAction.Remove);
+            test((await repo.Submodules()).Single() == pair[1] && Directory.Exists(repo.WorkPath(pair[1].Path)), "remove only the selected module");
+            test(await Rejected(() => repo.UpdateSubmodules([])), "empty update cannot target all modules");
+            await repo.ManageSubmodule(pair[1], ModuleAction.Deinit);
+            var unrelated = repo.WorkPath(pair[1].Path + "/unrelated.txt");
+            File.WriteAllText(unrelated, "preserve");
+            var blocked = (await repo.Submodules()).Single();
+            test(
+                blocked.Broken && !blocked.CanUpdate && await Rejected(() => repo.ManageSubmodule(blocked, ModuleAction.Remove)) && File.Exists(unrelated),
+                "protect nonempty directory replacing a module"
+            );
+            File.Delete(unrelated);
+            var uninitialized = (await repo.Submodules()).Single();
+            await repo.ManageSubmodule(uninitialized, ModuleAction.Remove);
+            test((await repo.Submodules()).Length == 0, "remove a deinitialized module");
         }
         finally
         {

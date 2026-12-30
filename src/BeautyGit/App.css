@@ -309,7 +309,5 @@
 .quickItem {height:50px;padding:3px 10px;border-radius:6px}
 .quickItem:hover {background-color:#f4f6f9}
 .quickItem.quickActive {background-color:var(--tint);color:var(--green)}
-.linkedRow {padding:10px 2px;gap:6px}
-.linkedRow+.linkedRow {border-top:1px solid var(--line)}
-.linkedRow .btn {height:29px;font-size:var(--ui-small)}
-.linkedEmpty {height:126px;gap:10px}
+.moduleSelection,.moduleOptions {gap:10px}
+.moduleChoices {gap:7px}

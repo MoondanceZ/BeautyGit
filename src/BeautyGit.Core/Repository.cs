@@ -160,9 +160,13 @@ public sealed partial class Repository
             previous != null ? Task.FromResult(previous.Stashes)
             : File.Exists(Path.Combine(gitDirectory, "logs", "refs", "stash")) ? ReadStashes(ct)
             : null;
+        var modules =
+            File.Exists(Path.Combine(Root, ".gitmodules")) || Directory.Exists(Path.Combine(gitDirectory, "modules")) || previous?.Submodules is { Length: > 0 }
+                ? ReadModuleSummary(ct)
+                : null;
         var trees = Directory.Exists(Path.Combine(gitDirectory, "worktrees")) || File.Exists(Path.Combine(gitDirectory, "commondir")) ? ReadWorktreeSummary(ct) : null;
         var config = previous == null ? ReadConfiguration(ct) : Task.FromResult((previous.LocalConfig, previous.InheritedConfig, previous.EffectiveConfig, previous.Tools));
-        await Task.WhenAll((Task)status, remote, refs, stashes ?? Task.CompletedTask, config, history, trees ?? Task.CompletedTask);
+        await Task.WhenAll((Task)status, remote, refs, stashes ?? Task.CompletedTask, config, history, trees ?? Task.CompletedTask, modules ?? Task.CompletedTask);
         var (localConfig, inherited, effective, tools) = await config;
         var locals = new Dictionary<string, LocalRef>(StringComparer.Ordinal);
         var remotes = await remote;
@@ -233,6 +237,7 @@ public sealed partial class Repository
             Tools = tools,
             LocalRefs = locals,
             RemoteTrees = RemoteTree.Build(remotes, remoteRefs),
+            Submodules = modules == null ? [] : await modules,
             Worktrees = trees == null ? [new(Root, state.Branch ?? "", state.Head ?? "", true, true, false, false)] : await trees,
             Pending = ReadPendingCommit(),
         };
