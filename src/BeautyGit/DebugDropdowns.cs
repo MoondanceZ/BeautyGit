@@ -19,6 +19,13 @@ public sealed partial class MainPage
                     TimeSpan.FromMilliseconds(time+=45),0,0,0,false));
             await Task.Delay(220);
         }
+        async Task Key(PhysicalKey key)
+        {
+            foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
+                Root!.Input.DispatchKey(new RawKeyEvent(type,key,KeyModifiers.None,false,0,
+                    TimeSpan.FromMilliseconds(time+=45)),key.ToString());
+            await Task.Delay(200);
+        }
         async Task OpenList(string trigger,string field,string photo)
         {
             var frame=Find("modal").BoundingRect;
@@ -36,6 +43,9 @@ public sealed partial class MainPage
         await OpenList("remoteChoice","remoteChoice","remote");
         await Tap("planRefs");
         check(dropdown==Dropdown.None&&dialog!=null,"点击空白收起");
+        await Tap("remoteChoice");await Key(PhysicalKey.Tab);
+        check(dropdown==Dropdown.None&&walk(Find("destinationInput")).OfType<InputElement>().Single().IsFocused,
+            "Tab 离开下拉框时收起列表，焦点移到下一个输入框");
         await OpenList("pickDestination","destinationInput","branch");
         var search=walk(Find("opPicker")).OfType<InputElement>().Single();
         search.Focus();Root!.Input.DispatchTextInput("search");await Task.Delay(250);
@@ -44,16 +54,17 @@ public sealed partial class MainPage
         check(dropdown==Dropdown.None&&walk(Find("destinationInput")).OfType<InputElement>().Single().Value=="feature/search","分支选中回填");
         await Tap("pickDestination");
         walk(Find("opPicker")).OfType<InputElement>().Single().Focus();
-        foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
-            Root.Input.DispatchKey(new RawKeyEvent(type,PhysicalKey.Escape,KeyModifiers.None,false,0,
-                TimeSpan.FromMilliseconds(time+=45)),"Escape");
-        await Task.Delay(200);
-        check(dropdown==Dropdown.None&&dialog!=null&&All("dropdownPanel").Length==0,"搜索框中按 Esc 只收起下拉");
+        await Key(PhysicalKey.Escape);
+        check(dropdown==Dropdown.None&&dialog!=null&&All("dropdownPanel").Length==0&&Find("pickDestination").IsFocused,
+            "搜索框中按 Esc 只收起下拉，焦点回到选择按钮");
         Dismiss();
         PushCurrent();await Task.Delay(240);
         await OpenList("localSource","localSource","local");
-        await Tap("localOption",1);
-        check(dropdown==Dropdown.None&&dialog!=null,"选择本地分支后只关闭下拉");
+        int other=Array.FindIndex(All("localOption"),option=>!option.HasClass("chosen"));
+        await Tap("localOption",other);
+        check(dropdown==Dropdown.None&&dialog!=null&&Find("localSource").IsFocused&&
+            walk(Find("destinationInput")).OfType<InputElement>().Single().Value==data!.OrderedBranches.ElementAt(other),
+            "切换本地分支后更新推送目标，焦点回到下拉框");
         Dismiss();
         LfsMenu(new Change("assets/icon.png",' ','M'),false,(key,_,_,action,_,_)=>{
             if(key=="lfsLock")action();

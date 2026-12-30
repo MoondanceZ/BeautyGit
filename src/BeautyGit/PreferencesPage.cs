@@ -206,7 +206,7 @@ public sealed partial class MainPage
                 Box("field templateName",T("模板名称","strong small"),
                     Txt("填写模板名称",current.Name,v=>SetText(draft.Current with{Name=v}),"tplName"+editVersion)),
                 open?ListBox("templateChoices picker dropdown dropdownPanel",draft.Items.Select((t,i)=>
-                    Hit("choice"+(draft.Selected==i?" on":""),()=>Edit(()=>draft.Select(i)),
+                    Hit("choice"+(draft.Selected==i?" on":""),()=>{CloseDropdown();Edit(()=>draft.Select(i));},
                         T(t.Name,"grow"),i==draft.Default?T("默认","small muted"):null))):null);
             var actions=Box("column templateActions",
                 Box("line",Btn("新建",()=>Edit(()=>draft.Add(false)),L.Plus,"outline newTemplate"),
@@ -262,7 +262,17 @@ public sealed partial class MainPage
                     if(!e.IsRepeat)SaveAll();
                 }
             };
-            return view;
+            return new AwAUI.Controls.Primitives.FocusScope{
+                Active=true,Children=[view],
+                OnMountAutoFocus=e=>{
+                    e.PreventDefault();
+                    Root!.FocusManager.GetTabOrder(e.Container).FirstOrDefault(item=>item.HasClass("navHere"))
+                        ?.Focus(new FocusOptions{PreventScroll=true});
+                },
+                OnUnmountAutoFocus=e=>{
+                    // A sidebar or tab click can already have moved focus outside settings.
+                    if(Root?.FocusManager.FocusedElement!=null)e.PreventDefault();
+                }};
         }
         Show(PreferencesTitle,Page);
         if(section==1)DetectGit(git);

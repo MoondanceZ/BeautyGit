@@ -11,6 +11,8 @@ public sealed partial class MainPage
         if(e.Modifiers==KeyModifiers.Control&&e.Key.ToUpperInvariant()=="F")
         {
             Update(()=>{
+                if(!state.FindOpen)
+                    state.BeforeFind=Root!.FocusManager.FocusedElement is {} source?new(source):null;
                 state.FindOpen=true;
                 if(state.Full==null&&state.Collapsed.Count>0)
                 {
@@ -27,6 +29,10 @@ public sealed partial class MainPage
         e.StopPropagation();e.PreventDefault();return true;
     }
     void CloseFind(DiffState state)=>Update(()=>{
+        if(state.Input.Current?.Parent is {} bar&&Root!.FocusManager.FocusedElement is {} focused&&
+            bar.IsInclusiveAncestorOf(focused)&&state.BeforeFind?.TryGetTarget(out var source)==true&&source.Root==Root)
+            source.Focus(new FocusOptions{PreventScroll=true});
+        state.BeforeFind=null;
         state.FindOpen=false;state.Hits.Clear();state.FindJump=null;
     });
 

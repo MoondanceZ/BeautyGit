@@ -97,14 +97,13 @@ public sealed partial class MainPage
     {
         string text="";
         int cursor=0;
-        var input=new Ref<Element>();
         var scroll=new ScrollController{ScrollAnchoring=false};
         var paths=snapshots.Select(t=>t.Source.Root).Concat(tabs).Concat(prefs.Recent).Distinct(Projects.Paths).ToArray();
         void OpenPath(string path){Dismiss();SelectTab(path);}
         Node Picker()
         {
             var results=paths.Where(path=>Match(projects.DisplayName(path)+" "+path+" "+projects.For(path)?.Name,text)).ToArray();
-            var box=new Input{Class="edit quickInput",Value=text,Ref=input,Key="quick",
+            var box=new Input{Class="edit quickInput",Value=text,Key="quick",
                 Placeholder="搜索仓库、项目或路径",OnInput=e=>Update(()=>{text=e.Value;cursor=0;})};
             box.OnKeyDown=e=>{
                 if(e.IsComposing||results.Length==0||e.Key is not ("ArrowDown" or "ArrowUp" or "Enter"))return;
@@ -135,7 +134,6 @@ public sealed partial class MainPage
             return Box("form",box,list);
         }
         Show("快速打开仓库",Picker);
-        Root!.RequestAfterLayout(()=>input.Current?.Focus());
     }
 
     bool QuickKey(KeyEvent e)

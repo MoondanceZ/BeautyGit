@@ -15,6 +15,7 @@ public sealed partial class MainPage
         public readonly HashSet<int> Selected=[];
         public int Anchor=-1;
         public readonly Ref<Element> Input=new();
+        public WeakReference<Element>? BeforeFind;
         public bool FindOpen;
         public string Query="";
         public int MatchAt;

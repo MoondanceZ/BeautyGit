@@ -123,9 +123,15 @@ public sealed partial class MainPage
     {
         var s=data!;
         if(s.Remotes.Length==0){RemoteEditor(null);return;}
-        var target=new Destination(PreferredRemote(local),local.TracksRemote?local.RemoteBranch[11..]:name);
+        Destination DefaultTarget()=>new(PreferredRemote(local),local.TracksRemote?local.RemoteBranch[11..]:name);
+        var target=DefaultTarget();
         bool tracking=!local.TracksRemote,tags=false,check=prefs.Sync.CheckSubmodules,force=false;
         void ChangeTarget(){force=false;tracking=!local.TracksRemote;accept="推送";}
+        // Reset the push options without remounting the dialog and losing keyboard focus.
+        void SelectLocal(string branch)=>Update(()=>{
+            name=branch;local=s.LocalRefs[branch];target=DefaultTarget();
+            tags=false;check=prefs.Sync.CheckSubmodules;error=null;ChangeTarget();
+        });
         Node Content()
         {
             var known=target.Known(s);
@@ -135,7 +141,7 @@ public sealed partial class MainPage
                     DropdownButton(Dropdown.LocalBranch,"localSource planRefs",name,T("本地分支","tiny muted"),
                         local.Tip.Length>=8?T(local.Tip[..8],"tiny mono muted"):null),
                     ()=>ListBox("picker branchPicker",s.OrderedBranches.Select(b=>DropdownChoice(b,b==name,
-                        ()=>PushSelected(b,s.LocalRefs[b],true),Icon(Graphic("branch"),15,"muted"),"localOption")))):
+                        ()=>SelectLocal(b),Icon(Graphic("branch"),15,"muted"),"localOption")))):
                     Box("line planRefs",FlowRef("本地分支",name,local.Tip)),
                 TargetFields(target,ChangeTarget,false),
                 Box("line targetInfo",Icon(L.Cloud,14,"muted"),T(target.Name,"small wrap grow"),

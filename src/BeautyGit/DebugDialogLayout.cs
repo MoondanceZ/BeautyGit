@@ -220,13 +220,19 @@ public sealed partial class MainPage
         {
             foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
                 Root!.Input.DispatchKey(new RawKeyEvent(type,key,modifiers,false,0,
-                    TimeSpan.FromMilliseconds(time+=45)),key.ToString());
+                    TimeSpan.FromMilliseconds(time+=45)),key.ToString().Replace("Key",""));
             await Idle();
         }
         async Task CheckBranchDialog()
         {
             var trigger=walk(Root!.RootElement).First(e=>e.AriaLabel=="新建分支");
             bool HintOpen()=>!string.IsNullOrEmpty(trigger.GetAttribute("aria-describedby"));
+            async Task HoverHint()
+            {
+                Hover(trigger);
+                for(int i=0;i<40&&!HintOpen();i++)await Task.Delay(40);
+                if(!HintOpen())throw new Exception("Hover should still show the branch tooltip after Escape");
+            }
             async Task CheckReturn()
             {
                 await Idle();
@@ -250,14 +256,41 @@ public sealed partial class MainPage
             await Key(PhysicalKey.Escape);
             await CheckReturn();
 
-            Hover(trigger);
-            for(int i=0;i<40&&!HintOpen();i++)await Task.Delay(40);
-            if(!HintOpen())throw new Exception("Hover should still show the branch tooltip after Escape");
+            await HoverHint();
+            await Key(PhysicalKey.KeyP,KeyModifiers.Control);
+            await Task.Delay(250);
+            if(!Find("quickInput").IsFocused||HintOpen())throw new Exception("Shortcut left a tooltip above the dialog");
+            await Key(PhysicalKey.Escape);
+            await CheckReturn();
+            await HoverHint();
             Click(trigger);await Idle();
             var cancel=Find("cancelDialog");
             Hover(cancel);Click(cancel);await Idle();
             await CheckReturn();
             File.AppendAllText(Path.Combine(output,"dialogs.log"),size+"/keyboard 分支输入、取消与悬停提示\n");
+        }
+        async Task CheckMenus()
+        {
+            Element First(string cls)=>walk(Root!.RootElement).First(e=>e.HasClass(cls));
+            var branch=First("localBranch");
+            branch.Focus(new FocusOptions{Origin=FocusOrigin.Keyboard});
+            await Key(PhysicalKey.F10,KeyModifiers.Shift);
+            await Task.Delay(250);
+            if(!First("branchMenuLayer").IsFocused||!string.IsNullOrEmpty(branch.GetAttribute("aria-describedby")))
+                throw new Exception("Keyboard menu left focus or a tooltip on the branch");
+            await Key(PhysicalKey.Escape);
+            if(!branch.IsFocused||MenuVisible)throw new Exception("Menu did not return focus to the branch");
+
+            First("commitRow").Focus();
+            await Key(PhysicalKey.F10,KeyModifiers.Shift);
+            Hover(First("cmd-copy"));Hover(First("nav"));await Task.Delay(250);
+            if(openChild!=null)throw new Exception("Flyout opened after leaving its row");
+            Hover(First("cmd-copy"));await Task.Delay(250);
+            if(openChild!="copy")throw new Exception("Flyout did not reopen on hover");
+            await Key(PhysicalKey.Escape);
+            if(!MenuVisible||openChild!=null)throw new Exception("Escape should only close the flyout");
+            await Key(PhysicalKey.Escape);
+            File.AppendAllText(Path.Combine(output,"dialogs.log"),size+"/menus 右键菜单焦点、悬停和逐层关闭\n");
         }
         async Task Check(string key,Action show,params string[] steps)
         {
@@ -282,6 +315,7 @@ public sealed partial class MainPage
             size=compact?"compact":"normal";
             HostWindow!.Resize(compact?new Size(1080,660):new Size(1440,900));await Task.Delay(200);
             await CheckBranchDialog();
+            await CheckMenus();
             await Check("merge",()=>PreviewMerge(topic),"mergeFastForward","mergeNoFastForward","mergeEdit","testMerge","mergeSquash","mergeNoCommit");
             await Check("conflict",()=>PreviewMerge("feat/conflict"),"mergeEdit","testMerge");
             await Check("mergePicker",SelectMergeBranch);

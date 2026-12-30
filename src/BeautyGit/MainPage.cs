@@ -153,6 +153,8 @@ public sealed partial class MainPage : Component
         Func<Node>? footer=null,Action? returnTo=null)
     {
         if(apply!=null&&AwaitingReferences())return;
+        // A shortcut can cover the hovered control without a pointer move.
+        Root?.Input.UpdateHover(null,default);
         CancelTabNavigation();
         CancelPreview();
         dropdown=Dropdown.None;
@@ -378,11 +380,14 @@ public sealed partial class MainPage : Component
     {
         MeasurePanels();
         visibleDiff=null;
+        // Keep the repository sidebar at the same depth when leaving settings.
+        bool restoringHome=restoringTabs&&home;
+        bool showRail=!InPreferences&&!restoringHome&&RailVisible;
         var main=Box("frame",Header(),!home&&merge==null?data!.Rebase is {} rebase?RebaseBar(rebase):Bar():null,
-            InPreferences?Box("body",!home&&merge==null?RepositorySidebar():null,
-                !home&&merge==null?Splitter(Panel.Branches):null,Box("prefsSurface grow",dialog!())):
-                restoringTabs&&home?Box("body"):Box("body",home?HomeView():merge!=null?MergeView():RepositoryView(),
-                    RailVisible?Splitter(Panel.Projects):null,RailVisible?Rail():null),
+            Box("body",InPreferences?Box("body",!home&&merge==null?RepositorySidebar():null,
+                    !home&&merge==null?Splitter(Panel.Branches):null,Box("prefsSurface grow",dialog!())):
+                    restoringHome?null:home?HomeView():merge!=null?MergeView():RepositoryView(),
+                showRail?Splitter(Panel.Projects):null,showRail?Rail():null),
             Footer(),dialog!=null&&!InPreferences?Overlay():null,MenuVisible?ContextPopup():null,Notifications());
         if(HostWindow?.IsMaximized!=true)
         {
@@ -393,7 +398,7 @@ public sealed partial class MainPage : Component
         BindFolderDrop(main);
         main.OnPointerDownCapture=e=>{
             lastInput=Environment.TickCount64;
-            CloseOutsideDropdown(e);
+            CloseOutsideDropdown(e.Target);
             if(e.Button is PointerButtons.X1 or PointerButtons.X2&&dialog==null&&!home&&page=="history")
             {
                 e.StopPropagation();e.PreventDefault();
@@ -401,9 +406,10 @@ public sealed partial class MainPage : Component
             }
         };
         main.OnKeyUpCapture=e=>{if(e.Key=="Control"||!e.HasPrimaryModifier)cycle=null;};
+        main.OnFocusIn=e=>CloseOutsideDropdown(e.Target);
         main.OnClickCapture=e=>{
             branchLookup?.Cancel();
-            CloseOutsideDropdown(e);
+            CloseOutsideDropdown(e.Target);
             if(busy=="")return;
             for(var node=e.Target;node!=null;node=node.Parent)
                 if(node.Classes.Contains("windowBtn")||node.Classes.Contains("cancelScan")||node.Classes.Contains("cancelAi")||
@@ -426,7 +432,7 @@ public sealed partial class MainPage : Component
             if(dropdown!=Dropdown.None&&e.Key=="Escape"&&!e.IsComposing)
             {
                 e.PreventDefault();e.StopPropagation();
-                Update(()=>dropdown=Dropdown.None);
+                Update(CloseDropdown);
                 return;
             }
             if(busy!="")

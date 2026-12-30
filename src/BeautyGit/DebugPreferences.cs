@@ -156,7 +156,11 @@ public sealed partial class MainPage
                 Check(SavedOn(0)&&prefs.Fonts==new FontPreferences()&&Disk().Fonts==prefs.Fonts,"保存默认字体");
                 await Mouse("closePrefs");
             }
-            Settings();await capture("appearance-default");
+            var settings=walk(Root!.RootElement).First(e=>e.AriaLabel==PreferencesTitle);
+            settings.Focus(new FocusOptions{Origin=FocusOrigin.Keyboard});
+            await Key(PhysicalKey.Enter);await capture("appearance-default");
+            Check(Find("prefsTab0").IsFocused&&string.IsNullOrEmpty(settings.GetAttribute("aria-describedby")),
+                "键盘打开设置后聚焦当前分类并收起按钮提示");
             Check(SizeOf("sampleTitle")==14&&SizeOf("sourceLine")==13&&FamilyOf("sourceLine")=="Consolas",
                 $"默认字号与字体 · {SizeOf("sampleTitle")} / {SizeOf("sourceLine")} / {FamilyOf("sourceLine")}");
             await Mouse("uiFont");await capture("appearance-menu");
@@ -171,8 +175,11 @@ public sealed partial class MainPage
                 "调节界面字号、代码字号只影响预览");
             await Mouse("cancelPrefs");
             Check(!InPreferences&&Disk().Fonts==new FontPreferences(),"取消不写入");
+            Check(settings.IsFocused&&string.IsNullOrEmpty(settings.GetAttribute("aria-describedby")),"取消后焦点回到设置按钮");
             Settings();await Task.Delay(200);
             await Mouse("uiFont");await Mouse("fontChoice",1);
+            await Key(PhysicalKey.Tab);
+            Check(Find("uiFontDown").IsFocused,"选中字体后 Tab 移到字号调节按钮");
             await Mouse("codeFont");await capture("code-menu");await Mouse("fontChoice",1);
             await Mouse("uiFontUp");await Mouse("codeFontUp");
             Find("codeFontUp").Focus(new FocusOptions{Origin=FocusOrigin.Keyboard});

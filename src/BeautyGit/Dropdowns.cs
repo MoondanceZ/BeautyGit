@@ -7,21 +7,45 @@ public sealed partial class MainPage
     readonly Dictionary<Dropdown,Ref<Element>> dropdownAnchors=[];
 
     void ToggleDropdown(Dropdown kind)=>Update(()=>dropdown=dropdown==kind?Dropdown.None:kind);
-    void CloseOutsideDropdown(PointerEvent e)
+    void CloseOutsideDropdown(Element? target)
     {
         if(dropdown==Dropdown.None)return;
-        for(var node=e.Target;node!=null;node=node.Parent)
-            if(node.HasClass("dropdown"))return;
+        var anchor=dropdownAnchors.GetValueOrDefault(dropdown)?.Current;
+        for(var node=target;node!=null;node=node.Parent)
+        {
+            if(node.HasClass("dropdownPanel"))return;
+            if(node.HasClass("dropdown")&&(dropdown==Dropdown.Model||anchor?.IsInclusiveAncestorOf(node)==true))return;
+        }
         Update(()=>dropdown=Dropdown.None);
     }
 
-    Div DropdownButton(Dropdown kind,string css,string value,Node? leading=null,Node? trailing=null)=>
-        Hit("line dropdownControl dropdown "+css,()=>ToggleDropdown(kind),leading,T(value,"grow"),trailing,
+    Ref<Element> DropdownAnchor(Dropdown kind)
+    {
+        if(!dropdownAnchors.TryGetValue(kind,out var anchor))dropdownAnchors[kind]=anchor=new();
+        return anchor;
+    }
+
+    // A selected option unmounts. Keep the next Tab relative to the original control.
+    void CloseDropdown()
+    {
+        var anchor=dropdownAnchors.GetValueOrDefault(dropdown)?.Current;
+        dropdown=Dropdown.None;
+        if(anchor is not {IsAttached:true})return;
+        var trigger=anchor.IsFocusable?anchor:Root!.FocusManager.GetTabOrder(anchor).FirstOrDefault(e=>e.HasClass("dropdown"));
+        trigger?.Focus(new FocusOptions{PreventScroll=true});
+    }
+
+    Div DropdownButton(Dropdown kind,string css,string value,Node? leading=null,Node? trailing=null)
+    {
+        var button=Hit("line dropdownControl dropdown "+css,()=>ToggleDropdown(kind),leading,T(value,"grow"),trailing,
             Icon(dropdown==kind?L.ChevronUp:L.ChevronDown,14,"muted"));
+        button.Ref=DropdownAnchor(kind);
+        return button;
+    }
 
     Div DropdownChoice(string value,bool selected,Action choose,Node? icon=null,string css="")=>
         Hit("choice "+css+(selected?" chosen":""),()=>{
-            dropdown=Dropdown.None;
+            CloseDropdown();
             choose();
         },icon,T(value,"grow wrap"),selected?Icon(L.Check,15,"accent"):null);
 
@@ -29,8 +53,7 @@ public sealed partial class MainPage
     // so opening a dropdown never moves the rest of the form or clips the last row.
     Div DropdownField(Dropdown kind,Div control,Func<Div> options,string css="")
     {
-        if(!dropdownAnchors.TryGetValue(kind,out var anchor))dropdownAnchors[kind]=anchor=new();
-        control.Ref=anchor;
+        var anchor=control.Ref??=DropdownAnchor(kind);
         var field=Box("column dropdownField "+css,control);
         if(dropdown!=kind||anchor.Current is not {} element)return field;
         var list=options();
@@ -44,7 +67,7 @@ public sealed partial class MainPage
             // once there, without closing the preferences page as well.
             AutoFocus=false,DismissOnPointerDownOutside=false,
             DismissOnEscape=kind is not (Dropdown.UiFont or Dropdown.CodeFont or Dropdown.AvatarSource or Dropdown.AvatarStyle),
-            IsOpenChanged=open=>{if(!open&&dropdown==kind)Update(()=>dropdown=Dropdown.None);},
+            IsOpenChanged=open=>{if(!open&&dropdown==kind)Update(CloseDropdown);},
             Content=list
         });
         return field;

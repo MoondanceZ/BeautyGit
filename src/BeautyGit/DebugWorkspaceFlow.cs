@@ -239,9 +239,13 @@ public sealed partial class MainPage
         await capture("find-large");
         await Key(PhysicalKey.Escape);
         await click("parallelMode",0);await click("fullMode",0);
+        Find("fullMode").Focus();
         await Key(PhysicalKey.KeyF,KeyModifiers.Control);
         Check(mainDiff.Full!=null&&mainDiff.FindOpen&&mainDiff.Hits.Count==100,"full file search");
-        await Key(PhysicalKey.Escape);await click("inlineMode",0);
+        await Key(PhysicalKey.KeyF,KeyModifiers.Control);
+        await Key(PhysicalKey.Escape);
+        Check(Find("fullMode").IsFocused,"repeated Ctrl+F keeps the original focus on Escape");
+        await click("inlineMode",0);
         await click("parallelMode",0);
         await Key(PhysicalKey.KeyF,KeyModifiers.Control);
         Check(mainDiff.Hits.Count==100&&mainDiff.Layout?.Split==true,"parallel view search");

@@ -26,7 +26,11 @@ public sealed partial class MainPage
     void StartMenu(Point point)
     {
         // Keep the command target bound to the repository the user clicked.
-        if(!MenuVisible)CancelTabNavigation();
+        if(!MenuVisible)
+        {
+            Root?.Input.UpdateHover(null,default);
+            CancelTabNavigation();
+        }
         menuTarget=null;commitMenu=null;actionMenu=null;workMenu=null;tabMenuPath=null;menuPoint=point;
         openChild=hoveredItem=null;hoverVersion++;menuIndex=childIndex=-1;
         primaryMenu.Clear();secondaryMenu.Clear();
@@ -181,10 +185,16 @@ public sealed partial class MainPage
                     if(menuIndex!=-1)Update(()=>menuIndex=-1);
                     if(commitMenu!=null||workMenu!=null)HoverEntry(item,(int)e.CurrentTarget!.BoundingRect.Top-6);
                 };
-                if(sub)row.OnClick=e=>{
-                    e.StopPropagation();Go();
-                    flyoutTop=(int)e.CurrentTarget!.BoundingRect.Top-6;
-                };
+                if(sub)
+                {
+                    row.OnPointerLeave=_=>{
+                        if(hoveredItem==item.Key){hoveredItem=null;hoverVersion++;}
+                    };
+                    row.OnClick=e=>{
+                        e.StopPropagation();Go();
+                        flyoutTop=(int)e.CurrentTarget!.BoundingRect.Top-6;
+                    };
+                }
                 panel.Children.Add(row);height+=rowHeight;
             }
             int x=Math.Clamp(px,8,vw-width-8),top=Math.Clamp(py,8,Math.Max(8,vh-height-8));
@@ -202,7 +212,13 @@ public sealed partial class MainPage
         }
         layer.OnPointerDown=e=>{if(e.Target==e.CurrentTarget){e.PreventDefault();e.StopPropagation();CloseBranchMenu();}};
         layer.OnWheel=e=>{if(e.Target==e.CurrentTarget){e.PreventDefault();CloseBranchMenu();}};
-        return layer;
+        layer.TabIndex=-1;
+        layer.Role=Role.Menu;
+        return new AwAUI.Controls.Primitives.FocusScope{
+            Active=true,Children=[layer],OnMountAutoFocus=e=>{
+                e.PreventDefault();
+                e.Container.Focus(new FocusOptions{PreventScroll=true,FocusVisible=false});
+            }};
     }
 
     void FillBranchMenu(BranchTarget target,MenuItem add,Action divider)
