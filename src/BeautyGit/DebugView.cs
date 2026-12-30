@@ -1239,11 +1239,7 @@ public sealed partial class MainPage
                         Tap("resetHard");
                         await Idle();
                         await Capture("revision-hard");
-                        Check(Names("applyDialog").Length == 0, "Require short ID before hard reset");
-                        Tap("edit", Names("edit").Length - 1);
-                        Root!.Input.DispatchTextInput(row.Short);
-                        await Idle();
-                        Check(Names("applyDialog").Length == 1, "Enable hard reset for matching ID");
+                        Check(Names("applyDialog").Length == 1 && Names("edit").Length == 0, "Hard reset requires no typed confirmation");
                         await Context(fork);
                         await Capture("revision-branch");
                         Check(!inCurrent && Names("cmd-rebase").Length == 1 && Names("cmd-merge").Length == 1, "Unmerged menu");

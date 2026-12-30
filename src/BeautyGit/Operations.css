@@ -70,7 +70,6 @@
 .sharedAddress {height:35px;background-color:var(--hover);padding:0 10px;border-radius:7px}
 .modal .opForm .multi.autoGrow {height:auto;min-height:76px;max-height:146px}
 .modal .multi .emptyInput {color:#818c9b}
-.resetCheck {height:22px;gap:6px}
 .remoteCard {border-radius:8px;border:1px solid var(--line);padding:9px 13px;gap:4px}
 .remoteCard .tool {width:25px;height:25px}
 .addressLine {padding:0 13px 12px}

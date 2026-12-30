@@ -102,15 +102,11 @@ public sealed partial class MainPage
     void ResetDialog(HistoryTarget target)
     {
         var mode = ResetMode.Mixed;
-        var typed = "";
-        var hash = target.Commit.Short;
-        bool Matches() => string.Equals(typed.Trim(), hash, StringComparison.OrdinalIgnoreCase);
         Node Choice(ResetMode value, string label) =>
             Strategy("reset" + value, label, value == mode, () =>
                 Update(() =>
                 {
                     mode = value;
-                    typed = "";
                     accept = mode == ResetMode.Hard ? "硬重置" : "重置";
                 })
             );
@@ -134,33 +130,10 @@ public sealed partial class MainPage
                         : T(
                             mode == ResetMode.Soft ? "只移动分支指针，保留暂存区和工作区中的内容。" : "移动分支指针并重置暂存区。保留工作区文件，差异将显示为未暂存或未跟踪。",
                             "small muted wrap"
-                        ),
-                    mode == ResetMode.Hard
-                        ? Box(
-                            "field",
-                            Box(
-                                "line resetCheck",
-                                T("输入短哈希确认", "small medium"),
-                                T(hash, "small mono selectable"),
-                                Gap(),
-                                Matches() ? Box("line resetMatched", Icon(L.Check, 15, "accent"), T("已匹配", "tiny accent"))
-                                    : typed.Trim().Length >= hash.Length ? T("哈希不匹配", "tiny error")
-                                    : null
-                            ),
-                            new Input
-                            {
-                                Key = "confirmReset",
-                                Class = "edit mono",
-                                AriaLabel = "输入短哈希确认",
-                                Value = typed,
-                                OnInput = e => Update(() => typed = e.Value),
-                            }
                         )
-                        : null
                 ),
             "重置",
-            () => UpdateHistory(() => repo!.ResetAt(target, mode, lifetime.Token), target.Branch),
-            () => mode != ResetMode.Hard || Matches()
+            () => UpdateHistory(() => repo!.ResetAt(target, mode, lifetime.Token), target.Branch)
         );
     }
 

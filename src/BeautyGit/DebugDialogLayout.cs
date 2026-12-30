@@ -512,18 +512,14 @@ public sealed partial class MainPage
                 throw new Exception("Discard should close the tag dialog");
             ResetDialog(commit);
             await Idle();
-            Tap("resetHard");
-            await Idle();
-            var hashField = walk(Find("modal")).OfType<InputElement>().Single();
-            hashField.Focus();
-            Root.Input.DispatchTextInput(commit.Commit.Short);
-            await InspectDialog("hashMatched");
-            if (!walk(Find("modal")).Any(e => e.HasClass("resetMatched")) || canConfirm?.Invoke() != true)
-                throw new Exception("Expected matching short hash");
+            Find("resetHard").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
             await Key(PhysicalKey.Enter);
-            if (dialog == null)
-                throw new Exception("Enter must not reset the branch");
+            await InspectDialog("hardReady");
+            if (accept != "硬重置" || !Find("applyDialog").HasClass("destructive") || walk(Find("modal")).OfType<InputElement>().Any())
+                throw new Exception("Hard reset should be ready without a confirmation field");
             await Key(PhysicalKey.Escape);
+            if (dialog != null || await Git("rev-parse", "HEAD") != commit.Head)
+                throw new Exception("Cancelling a hard reset must keep HEAD unchanged");
             ChooseRebaseTarget();
             await Idle();
             var first = Find("branchActive").AriaLabel;
@@ -691,6 +687,15 @@ public sealed partial class MainPage
         await Idle();
         if (dialog != null || data!.LocalRefs.ContainsKey(topic))
             throw new Exception("Force delete should remove branch directly without secondary confirmation");
+
+        ResetDialog(commit with { Head = data.Head });
+        await Idle();
+        Tap("resetHard");
+        await Idle();
+        Tap("applyDialog");
+        await Idle();
+        if (dialog != null || await Git("rev-parse", "HEAD") != commit.Id || await Git("status", "--porcelain") != "")
+            throw new Exception("One click should reset the temporary branch, index and working tree");
     }
 }
 #endif
