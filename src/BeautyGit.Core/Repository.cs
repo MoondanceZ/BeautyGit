@@ -74,6 +74,7 @@ public sealed partial class Repository
                 is ["status" or "rev-parse" or "rev-list" or "ls-tree" or "ls-files" or "for-each-ref" or "cat-file", ..]
                     or ["config", "--show-scope", "--null", "--get-regexp", ..]
                     or ["remote"]
+                    or ["worktree", "list", ..]
                     or ["stash", "list", ..]
             || args is ["log" or "show" or "diff", ..] && !Array.Exists(args, a => a.StartsWith("--output", StringComparison.Ordinal));
         var r = await Runner.Run(
@@ -159,8 +160,9 @@ public sealed partial class Repository
             previous != null ? Task.FromResult(previous.Stashes)
             : File.Exists(Path.Combine(gitDirectory, "logs", "refs", "stash")) ? ReadStashes(ct)
             : null;
+        var trees = Directory.Exists(Path.Combine(gitDirectory, "worktrees")) || File.Exists(Path.Combine(gitDirectory, "commondir")) ? ReadWorktreeSummary(ct) : null;
         var config = previous == null ? ReadConfiguration(ct) : Task.FromResult((previous.LocalConfig, previous.InheritedConfig, previous.EffectiveConfig, previous.Tools));
-        await Task.WhenAll((Task)status, remote, refs, stashes ?? Task.CompletedTask, config, history);
+        await Task.WhenAll((Task)status, remote, refs, stashes ?? Task.CompletedTask, config, history, trees ?? Task.CompletedTask);
         var (localConfig, inherited, effective, tools) = await config;
         var locals = new Dictionary<string, LocalRef>(StringComparer.Ordinal);
         var remotes = await remote;
@@ -231,6 +233,7 @@ public sealed partial class Repository
             Tools = tools,
             LocalRefs = locals,
             RemoteTrees = RemoteTree.Build(remotes, remoteRefs),
+            Worktrees = trees == null ? [new(Root, state.Branch ?? "", state.Head ?? "", true, true, false, false)] : await trees,
             Pending = ReadPendingCommit(),
         };
     }

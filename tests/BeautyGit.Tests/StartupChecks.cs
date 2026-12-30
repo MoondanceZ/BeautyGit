@@ -61,6 +61,11 @@ static class StartupChecks
         var other = await Repository.Open(linked);
         var snapshots = await Task.WhenAll(repo.Load(), other.Load());
         check(
+            snapshots.All(s => s.Worktrees.Length == 2 && s.Worktrees.Single(w => !w.Main).Branch.Length == 0)
+                && snapshots[1].Worktrees.Single(w => w.Current).Head == snapshots[1].Head,
+            "detached worktrees are visible from both checkouts"
+        );
+        check(
             stashCalls == 1 && snapshots.All(s => s.Stashes.Length == 1) && snapshots[0].Stashes[0].Id == snapshots[1].Stashes[0].Id,
             "linked worktree discovers shared stash even without a local stash reflog"
         );

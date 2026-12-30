@@ -51,6 +51,16 @@
 .branchStem,.branchElbow {position:absolute;pointer-events:none}
 .branchStem {top:0;border-left:1px solid #dce2e9}
 .branchElbow {top:50%;width:5px;border-bottom:1px solid #dce2e9}
+.worktreeGroup {flex-shrink:0}
+.branchBlock .worktreeRow {padding:5px 7px 5px 26px;gap:7px}
+.worktreeRow:focus {background-color:var(--tint)}
+.frame .worktreeRow:focus-visible,.frame .toggleTrees:focus-visible {outline:1px solid var(--accent);outline-offset:-1px;border-radius:6px}
+.worktreeRow.currentTree .branchName {color:var(--green)}
+.treeDetails {min-width:0;gap:1px}
+.treeLocation {text-overflow:ellipsis;white-space:nowrap}
+.treeStem {left:16px}
+.branchStem.treeStem {bottom:0}
+.branchStem.treeLast {bottom:50%}
 .rev {height:32px;padding:0 14px 0 6px;gap:4px;border-left:3px solid transparent}
 .rev.listHead,.detailHeader {height:35px;padding:0 14px 0 16px;font-size:var(--ui-tiny);border-bottom:1px solid var(--line)}
 .rev.listHead {border-left:0;cursor:default;color:#677282}

@@ -457,7 +457,7 @@ public sealed partial class MainPage
             await Check("editRemote", () => RemoteEditor("origin"), "separatePush");
             await Check("newRemote", () => RemoteEditor(null));
             await Check("removeRemote", () => RemoveRemote("origin"));
-            await Check("trackRemote", () => NewTrackingBranch(remote, null));
+            await Check("trackRemote", () => NewTrackingBranch(remote));
             await Check("deleteRemote", () => DeleteRemote(remote));
             await Check("newBranch", () => NewAt(commit, false), "switchAfter");
             await Check("newTag", () => NewAt(commit, true), "annotate");

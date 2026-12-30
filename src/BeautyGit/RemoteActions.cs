@@ -40,7 +40,7 @@ public sealed partial class MainPage
                 : s.LocalRefs[local].Worktree.Length > 0 ? "打开工作树 " + local
                 : "检出 (checkout)  " + local + "  ←  " + name;
             Item("switch", L.Check, checkout, () => CheckoutRemote(branch), "双击", local != s.Branch);
-            Item("worktree", L.FolderPlus, "检出 " + name + " 为新工作树", () => RemoteWorktree(branch));
+            Item("worktree", L.FolderPlus, "检出 " + name + " 为新工作树", () => CreateWorktreeDialog(remote: branch));
             Divider();
         }
         if (integrate)
@@ -99,52 +99,41 @@ public sealed partial class MainPage
                 NavigateBranch(branch.FullName, true);
                 return;
             }
-            var worktree = data.LocalRefs[local].Worktree;
-            if (worktree.Length > 0)
-                SelectTab(worktree);
-            else
-                SwitchBranch(local);
+            SwitchBranch(local);
             return;
         }
-        NewTrackingBranch(branch, null);
+        NewTrackingBranch(branch);
     }
 
-    void RemoteWorktree(RemoteRef branch) => Run("选择工作树目录", async () =>
-        {
-            var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "选择空目录作为工作树" });
-            if (folder?.Path is { Length: > 0 } path)
-                NewTrackingBranch(branch, path);
-        });
+    string TrackingName(RemoteRef branch) => data!.LocalRefs.ContainsKey(branch.Name) ? branch.Name + "-" + branch.Remote.Replace('/', '-') : branch.Name;
 
-    void NewTrackingBranch(RemoteRef branch, string? folder)
+    void NewTrackingBranch(RemoteRef branch)
     {
         var s = data!;
         var exists = s.LocalRefs.ContainsKey(branch.Name);
-        var name = exists ? branch.Name + "-" + branch.Remote.Replace('/', '-') : branch.Name;
+        var name = TrackingName(branch);
         Show(
-            folder == null ? "检出远程分支" : "创建工作树",
+            "检出远程分支",
             () =>
                 Box(
                     "form",
                     Box("line", Icon(L.Cloud, 16), T(branch.FullName, "strong grow wrap")),
                     Field("本地分支名", Txt("输入本地分支名", name, v => Update(() => name = v), "trackingName", submit: true)),
                     exists ? T("已存在同名本地分支，请为新分支使用其他名称。", "small wrap") : null,
-                    folder == null ? T("创建并切换到跟踪该远程分支的本地分支。", "muted small wrap") : T(folder, "muted small wrap"),
-                    folder == null && s.Changes.Length > 0
-                        ? T(prefs.Sync.AutoStashBranches ? CheckoutStashHint : "工作区有未提交的改动。遇到覆盖风险时 Git 会停止检出。", "wrap")
-                        : null
+                    T("创建并切换到跟踪该远程分支的本地分支。", "muted small wrap"),
+                    s.Changes.Length > 0 ? T(prefs.Sync.AutoStashBranches ? CheckoutStashHint : "工作区有未提交的改动。遇到覆盖风险时 Git 会停止检出。", "wrap") : null
                 ),
-            folder == null ? "检出" : "创建",
+            "检出",
             async () =>
             {
                 var local = name.Trim();
                 if (data!.LocalRefs.ContainsKey(local))
                     throw new InvalidOperationException("本地分支已存在，请更换名称。");
-                if (folder == null && (data.Merging || data.Changes.Any(c => c.Conflict)))
+                if (data.Merging || data.Changes.Any(c => c.Conflict))
                     throw new InvalidOperationException("请先完成或中止当前合并。");
-                await ApplyCheckout(() => repo!.CheckoutRemote(branch, local, lifetime.Token, folder), folder == null && prefs.Sync.AutoStashBranches);
+                await ApplyCheckout(() => repo!.CheckoutRemote(branch, local, lifetime.Token), prefs.Sync.AutoStashBranches);
                 RevealBranch(local);
-                if (folder == null && page == "history")
+                if (page == "history")
                     await LocateBranch(local, lifetime.Token);
             },
             () => !string.IsNullOrWhiteSpace(name)

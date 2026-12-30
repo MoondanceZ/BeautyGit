@@ -1,11 +1,31 @@
 namespace BeautyGit.Core;
 
-public sealed record WorktreeInfo(string Folder, string Branch, string Head, bool Main, bool Current, bool Locked, bool Missing);
+public sealed record WorktreeInfo(string Folder, string Branch, string Head, bool Main, bool Current, bool Locked, bool Missing)
+{
+    public bool Bare { get; init; }
+    public bool Prunable { get; init; }
+    public string LockReason { get; init; } = "";
+}
 
 public sealed record SubmoduleInfo(string Path, string Target, string? Head, bool Conflict);
 
 public sealed partial class Repository
 {
+    // An ordinary checkout already has all the information for its only row.
+    // Linked checkouts have a commondir file, even when their HEAD is detached.
+    async Task<WorktreeInfo[]> ReadWorktreeSummary(CancellationToken token)
+    {
+        try
+        {
+            return await Worktrees(token);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            // Unsupported Git versions and broken worktree records must not block opening a repository.
+            return [];
+        }
+    }
+
     public async Task<WorktreeInfo[]> Worktrees(CancellationToken token = default)
     {
         var raw = (await Run(["worktree", "list", "--porcelain", "-z"], ct: token)).Require();
@@ -19,7 +39,7 @@ public sealed partial class Repository
             if (branch.StartsWith("refs/heads/", StringComparison.Ordinal))
                 branch = branch[11..];
             result.Add(
-                new(
+                new WorktreeInfo(
                     folder,
                     branch,
                     Value("HEAD"),
@@ -28,6 +48,11 @@ public sealed partial class Repository
                     fields.Any(s => s == "locked" || s.StartsWith("locked ")),
                     !Directory.Exists(folder)
                 )
+                {
+                    Bare = fields.Contains("bare"),
+                    Prunable = fields.Any(s => s == "prunable" || s.StartsWith("prunable ", StringComparison.Ordinal)),
+                    LockReason = Value("locked"),
+                }
             );
         }
         return [.. result];
@@ -53,8 +78,19 @@ public sealed partial class Repository
     public async Task ManageWorktree(WorktreeInfo expected, string action, CancellationToken token = default)
     {
         var current = (await Worktrees(token)).SingleOrDefault(w => Projects.Paths.Equals(w.Folder, expected.Folder));
-        if (current != expected || expected.Main || expected.Missing || action is not ("lock" or "unlock" or "remove"))
+        if (current != expected || expected.Main || action is not ("lock" or "unlock" or "remove" or "prune"))
             throw new InvalidOperationException("工作树状态已变化或不支持此操作，请刷新后重试。");
+        if (action == "prune")
+        {
+            // Remove only the missing entry the user confirmed. A global prune can also
+            // unregister unrelated worktrees on temporarily disconnected drives.
+            if (!current.Missing || !current.Prunable || current.Current || current.Locked || Path.Exists(current.Folder))
+                throw new InvalidOperationException("只能清理 Git 确认已失效且未锁定的工作树记录。");
+            (await Run(["worktree", "remove", "--", current.Folder], ct: token)).Require();
+            return;
+        }
+        if (current.Missing)
+            throw new InvalidOperationException("工作树目录不可用，请检查路径或重新连接设备。");
         if (action == "remove")
         {
             if (current.Locked || current.Current)

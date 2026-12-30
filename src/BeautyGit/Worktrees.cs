@@ -1,0 +1,169 @@
+namespace BeautyGit;
+
+public sealed partial class MainPage
+{
+    readonly Ref<Element> worktreeGroup = new();
+
+    // The group is at the very bottom of the scrolling sidebar. Keep its header
+    // and as many rows as possible visible when it opens.
+    void RevealWorktrees()
+    {
+        Root!.RequestAfterLayout(() =>
+        {
+            if (!panelScrolls.TryGetValue("refs", out var panel) || panel.Scroll.Element is not { } viewport || worktreeGroup.Current is not { IsAttached: true } group)
+                return;
+            var scroll = panel.Scroll;
+            var shift = Math.Min(group.BoundingRect.Top - viewport.BoundingRect.Top, group.BoundingRect.Bottom - viewport.BoundingRect.Bottom);
+            if (shift > 0)
+                scroll.JumpTo(0, Math.Min(scroll.OffsetY + shift, scroll.MaxOffset.Y));
+        });
+    }
+
+    Node WorktreeGroup(Node header, bool expanded, WorktreeInfo[] trees)
+    {
+        var group = Box("column worktreeGroup", header);
+        group.Ref = worktreeGroup;
+        if (!expanded)
+            return group;
+        if (trees.Length == 0)
+            group.Children.Add(T("无法读取工作树，按 F5 重试", "tiny muted navHint"));
+        for (var i = 0; i < trees.Length; i++)
+            group.Children.Add(WorktreeRow(trees[i], i == trees.Length - 1));
+        return group;
+    }
+
+    static string WorktreeLabel(WorktreeInfo tree) =>
+        tree.Bare ? "裸仓库"
+        : tree.Branch.Length > 0 ? tree.Branch
+        : tree.Head.Length >= 8 ? "分离 HEAD · " + tree.Head[..8]
+        : "分离 HEAD";
+
+    void OpenWorktree(string folder)
+    {
+        folder = Path.GetFullPath(folder);
+        var tree = data!.Worktrees.FirstOrDefault(t => Projects.Paths.Equals(t.Folder, folder));
+        if (tree?.Current == true)
+            return;
+        if (tree is { Missing: true } or { Bare: true })
+        {
+            Notify(ToastKind.Warning, tree.Missing ? "工作树目录不可用，请检查路径或按 F5 刷新。" : "裸仓库没有可打开的工作目录。");
+            return;
+        }
+        SelectTab(folder);
+    }
+
+    Node WorktreeRow(WorktreeInfo tree, bool last)
+    {
+        var label = WorktreeLabel(tree);
+        var width = sidebarWidth - (tree.Locked ? 117 : 98);
+        var folder = Path.GetFileName(tree.Folder);
+        var detail =
+            tree.Missing ? "目录不可用 · " + folder
+            : tree.Main ? "主工作树 · " + folder
+            : tree.Current ? "当前 · " + folder
+            : FitLabel(tree.Folder, width, prefs.Fonts.UiSize - 2, path: true);
+        var hint = label + (tree.Main ? " · 主工作树" : "") + (tree.Current ? " · 当前" : "") + "\n" + tree.Folder;
+        if (tree.Head.Length > 0)
+            hint += "\nHEAD  " + tree.Head;
+        if (tree.Locked)
+            hint += "\n已锁定" + (tree.LockReason.Length > 0 ? " · " + tree.LockReason : "");
+        if (tree.Missing)
+            hint += "\n目录不可用";
+        hint += !tree.Current && !tree.Missing && !tree.Bare ? "\n双击打开 · 右键管理" : "\n右键查看操作";
+
+        void Open() => OpenWorktree(tree.Folder);
+        void CopyPath() => Run("复制工作树路径", () => CopyToClipboard(tree.Folder));
+        void Menu(MenuItems items)
+        {
+            if (!tree.Current && !tree.Bare)
+                items.Add("openTree", L.FolderOpen, tabs.Contains(tree.Folder, Projects.Paths) ? "切换到工作树" : "在新标签页打开", Open, "双击", !tree.Missing);
+            items.Add("treeFolder", L.Folder, "在文件资源管理器中打开", () => OpenRepoFolder(tree.Folder), enabled: !tree.Missing);
+            items.Add("copyTreePath", L.Copy, "复制工作树路径", CopyPath, "Ctrl+C");
+            if (tree.Main || tree.Missing && !tree.Prunable)
+                return;
+            items.Divider();
+            if (!tree.Missing)
+                items.Add("lockTree", tree.Locked ? L.LockOpen : L.Lock, tree.Locked ? "解锁工作树" : "锁定工作树", () => ChangeWorktree(tree, tree.Locked ? "unlock" : "lock"));
+            if (!tree.Current)
+                items.Add("delete", L.Trash2, tree.Missing ? "清理失效记录" : "删除工作树", () => ChangeWorktree(tree, tree.Missing ? "prune" : "remove"), enabled: !tree.Locked);
+        }
+
+        var name = BranchLabel(label, width, prefs.Fonts.UiSize - 1, tree.Current ? 600 : 400, true);
+        var row = Hit(
+            "branchRow worktreeRow" + (tree.Current ? " currentTree" : ""),
+            Open,
+            Icon(
+                tree.Current ? CurrentIcon
+                    : tree.Missing ? L.CircleAlert
+                    : L.Share2,
+                14,
+                tree.Current ? "accent"
+                    : tree.Missing ? "error"
+                    : "muted"
+            ),
+            Box(
+                "column grow treeDetails",
+                T(name, "small branchName wrap" + (tree.Current ? " strong" : "")),
+                T(detail, "tiny treeLocation " + (tree.Missing ? "error" : "muted"))
+            ),
+            tree.Locked ? Icon(L.Lock, 13, "muted treeLock") : null
+        );
+        row.AriaLabel = hint;
+        row.OnClick = e =>
+        {
+            e.StopPropagation();
+            if (MenuVisible || e.Button != PointerButtons.Left)
+                return;
+            e.CurrentTarget?.Focus();
+            if (e.ClickCount == 2)
+                Open();
+        };
+        var key = row.OnKeyDown;
+        row.OnKeyDown = e =>
+        {
+            if (e.HasPrimaryModifier && e.Key.Equals("C", StringComparison.OrdinalIgnoreCase))
+            {
+                e.PreventDefault();
+                e.StopPropagation();
+                CopyPath();
+            }
+            else if (e.Key is "ArrowUp" or "ArrowDown" or "Home" or "End" && e.Modifiers == KeyModifiers.None && worktreeGroup.Current is { } group)
+            {
+                e.PreventDefault();
+                e.StopPropagation();
+                var rows = Root!.FocusManager.GetTabOrder(group).Where(x => x.HasClass("worktreeRow")).ToArray();
+                if (rows.Length > 0)
+                    rows[ListPosition(e.Key, Array.IndexOf(rows, e.CurrentTarget), rows.Length)].Focus(new FocusOptions { Origin = FocusOrigin.Keyboard, FocusVisible = true });
+            }
+            else
+                key?.Invoke(e);
+        };
+        AttachActions(row, Menu);
+        var block = Box("column branchBlock", Hint(hint, row), Box("branchStem treeStem" + (last ? " treeLast" : "")), Box("branchElbow treeStem"));
+        block.Key = tree.Folder;
+        return block;
+    }
+
+    void ChangeWorktree(WorktreeInfo tree, string operation)
+    {
+        var remove = operation is "prune" or "remove";
+        if (remove && tabs.Contains(tree.Folder, Projects.Paths))
+        {
+            Notify(ToastKind.Info, "请先关闭对应的工作树标签页。");
+            return;
+        }
+        var (caption, hint) = operation switch
+        {
+            "prune" => ("清理失效记录", "只移除此工作树的 Git 记录，保留分支。如果目录已移动或设备暂时断开，请先取消并检查路径。"),
+            "remove" => ("删除工作树", "将删除此工作树的目录，保留分支。有更改、未跟踪或被忽略的文件时会停止。"),
+            "lock" => ("锁定工作树", "锁定可防止 Git 清理此工作树，仍然可以编辑和提交。"),
+            _ => ("解锁工作树", "解锁后可以移除或清理此工作树。"),
+        };
+        Show(
+            caption,
+            () => Box("form", T(WorktreeLabel(tree), "strong wrap"), T(tree.Folder, "small wrap"), T(hint, "small muted wrap")),
+            operation == "prune" ? "删除记录" : caption,
+            () => WithRefresh(() => repo!.ManageWorktree(tree, operation, lifetime.Token))
+        );
+    }
+}

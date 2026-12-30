@@ -106,14 +106,6 @@ public sealed partial class MainPage
 
     void BranchOperation(string title, string message, Func<Task> operation) => Show(title, () => Box("form", T(message, "wrap")), title, () => WithRefresh(operation));
 
-    void CheckoutWorktree(string name) => Run("选择工作树目录", async () =>
-        {
-            var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "选择空目录作为工作树" });
-            if (folder?.Path is not { Length: > 0 } path)
-                return;
-            BranchOperation("创建工作树", $"将 {name} 检出到独立工作树。\n{path}", () => repo!.AddWorktree(name, path, lifetime.Token));
-        });
-
     void ExportBranch(string name, bool remote = false) => Run("导出分支", async () =>
         {
             var file = await Platform.Files.SaveFileAsync(

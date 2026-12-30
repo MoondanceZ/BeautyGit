@@ -70,18 +70,20 @@ public sealed partial class MainPage
         var target = new BranchTarget(remote?.FullName ?? branch.Path, remote);
         var name = target.Name;
         var current = remote == null && data!.Branch == name;
+        var linked = remote == null && !current && data!.LocalRefs.GetValueOrDefault(name)?.Worktree.Length > 0;
         var reference = Repository.BranchReference(name, remote != null);
         var focus = menuTarget == target || menuTarget == null && locatedReference == reference && page == "history";
         var hue = branchHues.GetValueOrDefault(reference, 3);
         var symbol = Box("line localIcon", Icon(current ? CurrentIcon : Graphic("branch"), 15));
         symbol.Style = "color:" + (current ? "var(--accent)" : Colors[hue]) + ";";
         void Locate() => NavigateBranch(name, remote != null);
-        var caption = BranchLabel(branch.Name, width - (pinned ? 18 : 0), prefs.Fonts.UiSize - 1, current ? 600 : 400, true);
+        var caption = BranchLabel(branch.Name, width - (pinned ? 18 : 0) - (linked ? 19 : 0), prefs.Fonts.UiSize - 1, current ? 600 : 400, true);
         var row = Hit(
             "branchRow " + (remote == null ? "localBranch" : "remoteBranch") + (focus ? " branchFocus" : ""),
             Locate,
             symbol,
             T(caption, "small branchName grow wrap" + (current ? " strong" : "")),
+            linked ? Icon(L.Share2, 13, "muted linkedBranch") : null,
             pinned ? Icon(L.Pin, 12, "muted") : null
         );
         row.Key = reference;
@@ -159,7 +161,14 @@ public sealed partial class MainPage
 
     void SwitchBranch(string name)
     {
-        if (busy != "" || name == data!.Branch || data.Rebase != null)
+        if (busy != "" || name == data!.Branch)
+            return;
+        if (data.LocalRefs.GetValueOrDefault(name)?.Worktree is { Length: > 0 } folder)
+        {
+            OpenWorktree(folder);
+            return;
+        }
+        if (data.Rebase != null)
             return;
         if (data.Pending != null)
         {
@@ -244,15 +253,15 @@ public sealed partial class MainPage
         var canIntegrate = ready && !s.Merging && s.Head != null && s.Branches.Contains(s.Branch);
         var tracking = local.Upstream.Length > 0;
         var upstream = local.TrackingName;
-        if (!current && ready)
+        if (checkedOut)
         {
-            if (checkedOut)
-                Item("switch", L.FolderOpen, "打开工作树 " + branch, () => SelectTab(local.Worktree));
-            else
-            {
-                Item("switch", L.Check, "检出 (checkout)  " + branch, () => SwitchBranch(branch), "双击");
-                Item("worktree", L.FolderPlus, "检出 " + branch + " 为新工作树", () => CheckoutWorktree(branch));
-            }
+            Item("switch", L.FolderOpen, "打开工作树 " + branch, () => OpenWorktree(local.Worktree), "双击");
+            Divider();
+        }
+        else if (!current && ready)
+        {
+            Item("switch", L.Check, "检出 (checkout)  " + branch, () => SwitchBranch(branch), "双击");
+            Item("worktree", L.FolderPlus, "检出 " + branch + " 为新工作树", () => CreateWorktreeDialog(local: branch));
             Divider();
         }
         if (ready && !checkedOut)

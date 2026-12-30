@@ -8,21 +8,12 @@ public sealed partial class MainPage
         SelectTab(path);
     }
 
-    void LinkedList(bool modules)
-    {
-        if (modules)
-            ReadView((source, ct) => source.Submodules(ct), ShowModules);
-        else
-            ReadView((source, ct) => source.Worktrees(ct), ShowWorktrees);
-    }
+    void OpenSubmodules() => ReadView((source, ct) => source.Submodules(ct), ShowModules);
 
-    async Task LinkedAction(bool modules, Func<Task> action)
+    async Task UpdateModules(Func<Task> action)
     {
         await WithRefresh(action);
-        if (modules)
-            ShowModules(await repo!.Submodules(lifetime.Token));
-        else
-            ShowWorktrees(await repo!.Worktrees(lifetime.Token));
+        ShowModules(await repo!.Submodules(lifetime.Token));
     }
 
     void ShowModules(SubmoduleInfo[] modules)
@@ -42,7 +33,7 @@ public sealed partial class MainPage
                         T(sync ? "根据 .gitmodules 更新本地远程地址。" : $"检出父仓库记录的版本 {item.Target[..8]}。需要时会从远程下载。", "wrap small")
                     ),
                 label,
-                () => LinkedAction(true, () => repo!.UpdateSubmodule(item, sync, lifetime.Token)),
+                () => UpdateModules(() => repo!.UpdateSubmodule(item, sync, lifetime.Token)),
                 returnTo: () => ShowModules(modules)
             );
         }
@@ -60,7 +51,7 @@ public sealed partial class MainPage
                         T("添加成功后会暂存子模块和 .gitmodules。", "muted small wrap")
                     ),
                 "添加",
-                () => LinkedAction(true, () => repo!.AddSubmodule(url, path, lifetime.Token)),
+                () => UpdateModules(() => repo!.AddSubmodule(url, path, lifetime.Token)),
                 () => url.Trim() != "" && path.Trim() != "",
                 returnTo: () => ShowModules(modules)
             );
@@ -90,98 +81,5 @@ public sealed partial class MainPage
                     : ListBox("column linkedList", modules.Select(Row)),
             footer: () => Btn("添加子模块", Add, L.Plus, "flat addModule")
         );
-    }
-
-    void ShowWorktrees(WorktreeInfo[] trees)
-    {
-        void Change(WorktreeInfo item, string operation)
-        {
-            var remove = operation == "remove";
-            var caption =
-                remove ? "删除工作树"
-                : operation == "lock" ? "锁定工作树"
-                : "解锁工作树";
-            var hint =
-                remove ? "将删除这个工作树的目录，保留分支。有本地文件或更改时会停止。"
-                : operation == "lock" ? "锁定后可防止 Git 清理此工作树。"
-                : "解锁后，Git 可正常移除或清理该工作树。";
-            Show(
-                caption,
-                () => Box("form", T(item.Folder, "strong wrap"), T(hint, "small wrap")),
-                caption,
-                () => LinkedAction(false, () => repo!.ManageWorktree(item, operation, lifetime.Token)),
-                returnTo: () => ShowWorktrees(trees)
-            );
-        }
-        void Create()
-        {
-            string name = "",
-                path = "";
-            void Browse() => Run("选择工作树目录", async () =>
-                {
-                    var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "选择空目录作为工作树" });
-                    if (folder?.Path is { Length: > 0 } value)
-                        path = value;
-                });
-            Show(
-                "新建工作树",
-                () =>
-                    Box(
-                        "form",
-                        Field("分支", Txt("已有分支或新分支名称", name, v => Update(() => name = v), "treeBranch")),
-                        Field(
-                            "工作树目录",
-                            Box("line", Box("grow", Txt("选择空目录或填写完整路径", path, v => Update(() => path = v), "treeFolder")), Tool(L.FolderOpen, "选择工作树目录", Browse))
-                        ),
-                        T(
-                            name.Trim() == "" ? "输入已有的本地分支，或从当前 HEAD 创建新分支。"
-                                : data!.LocalRefs.ContainsKey(name.Trim()) ? "将检出已有分支 " + name.Trim()
-                                : "将从当前 HEAD 创建新分支 " + name.Trim(),
-                            "small muted wrap"
-                        )
-                    ),
-                "创建",
-                () => LinkedAction(false, () => repo!.CreateWorktree(name, path.Trim(), !data!.LocalRefs.ContainsKey(name.Trim()), lifetime.Token)),
-                () => name.Trim() != "" && path.Trim() != "",
-                returnTo: () => ShowWorktrees(trees)
-            );
-        }
-        Node Row(WorktreeInfo item)
-        {
-            var open = tabs.Contains(item.Folder, Projects.Paths);
-            var label = item.Branch == "" ? "分离 HEAD" : item.Branch;
-            if (item.Main)
-                label += " · 主工作树";
-            if (item.Current)
-                label += " · 当前";
-            if (item.Missing)
-                label += " · 路径不可用";
-            if (item.Locked)
-                label += " · 已锁定";
-            return Box(
-                "line linkedRow",
-                Icon(Graphic("branch"), 16, item.Current ? "accent" : "muted"),
-                Box("column grow", T(label, "medium small wrap"), T(item.Folder, "tiny muted wrap")),
-                item.Current || item.Missing ? null : Tool(L.FolderOpen, "在标签页打开", () => OpenLinked(item.Folder), "openTree"),
-                item.Main || item.Missing
-                    ? null
-                    : Tool(item.Locked ? L.LockOpen : L.Lock, item.Locked ? "解锁" : "锁定", () => Change(item, item.Locked ? "unlock" : "lock"), "lockTree"),
-                item.Main || item.Current || item.Missing || item.Locked
-                    ? null
-                    : Tool(
-                        L.Trash2,
-                        open ? "请先关闭对应标签页" : "删除工作树",
-                        () =>
-                        {
-                            if (open)
-                                Notify(ToastKind.Info, "请先关闭对应的工作树标签页。");
-                            else
-                                Change(item, "remove");
-                        },
-                        "removeTree"
-                    )
-            );
-        }
-        Show($"工作树 · {trees.Length}", () => ListBox("column linkedList", trees.Select(Row)), footer: () => Btn("新建工作树", Create, L.Plus, "flat addTree"));
     }
 }

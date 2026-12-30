@@ -81,12 +81,19 @@ static class WorkspaceFlowChecks
             }
         }
         var folder = Path.Combine(root.FullName, "新建 worktree");
+        var only = (await repo.Load()).Worktrees.Single();
+        test(only.Main && only.Current && only.Folder == repo.Root && only.Branch == "main", "standalone checkout remains visible");
         await repo.CreateWorktree("feature/demo", folder, true);
         var tree = (await repo.Worktrees()).Single(w => !w.Main);
         test(tree.Branch == "feature/demo" && !tree.Current && (await repo.Worktrees()).Single(t => t.Main).Current, "worktree porcelain parses Unicode directory and identities");
+        var secondary = await Repository.Open(folder);
+        var active = (await secondary.Load()).Worktrees.Single(w => w.Current);
+        test(active == tree with { Current = true } && await Rejected(() => secondary.ManageWorktree(active, "remove")), "linked snapshot protects its current checkout");
+        test(await Rejected(() => repo.ManageWorktree(tree, "prune")), "cannot clean up a live worktree");
         await repo.ManageWorktree(tree, "lock");
         var locked = (await repo.Worktrees()).Single(w => !w.Main);
         test(locked.Locked && await Rejected(() => repo.ManageWorktree(tree, "remove")), "locked or changed worktree protected");
+        test((await repo.ReloadReferences(await repo.Load())).Worktrees.Contains(locked), "sidebar refresh includes locked worktrees");
         await repo.ManageWorktree(locked, "unlock");
         var local = Path.Combine(folder, "local.tmp");
         File.WriteAllText(local, "keep");
@@ -94,6 +101,20 @@ static class WorkspaceFlowChecks
         File.Delete(local);
         await repo.ManageWorktree(tree, "remove");
         test(!Directory.Exists(folder) && (await repo.Worktrees()).Length == 1, "clean linked worktree removal");
+        await repo.CreateWorktree("feature/demo", folder, false);
+        var moved = Path.Combine(root.FullName, "moved");
+        Directory.Move(folder, moved);
+        var missing = (await repo.Load()).Worktrees.Single(w => !w.Main);
+        test(missing.Missing && missing.Prunable && await Rejected(() => repo.ManageWorktree(missing, "remove")), "missing worktrees only allow explicit cleanup");
+        Directory.Move(moved, folder);
+        test(await Rejected(() => repo.ManageWorktree(missing, "prune")) && Directory.Exists(folder), "reconnected worktree survives stale cleanup confirmation");
+        Directory.Move(folder, moved);
+        await repo.ManageWorktree(missing, "prune");
+        var cleaned = await repo.Load();
+        test(
+            cleaned.Worktrees.Length == 1 && cleaned.LocalRefs["feature/demo"].Worktree == "" && Directory.Exists(moved),
+            "cleaning a stale record preserves the branch and moved files"
+        );
         var child = await Create("child-library");
         File.WriteAllText(child.WorkPath("readme.md"), "module");
         await child.Stage(null);

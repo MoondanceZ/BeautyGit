@@ -7,7 +7,8 @@ public sealed partial class MainPage
     );
     bool showBranches = true,
         showRemotes = true,
-        showTags;
+        showTags,
+        showWorktrees;
     string refQuery = "";
     bool FilteringRefs => !string.IsNullOrWhiteSpace(refQuery);
     readonly HashSet<string> searchFolders = new(StringComparer.Ordinal);
@@ -40,7 +41,7 @@ public sealed partial class MainPage
     Node BranchTree(BranchNode[] roots, RemoteTree? remote = null)
     {
         var folded = FilteringRefs ? searchFolders : BranchFolders();
-        List<string> pinned = remote == null ? prefs.PinnedBranches.GetValueOrDefault(repo!.Root) ?? [] : [];
+        var pinned = remote == null ? prefs.PinnedBranches.GetValueOrDefault(repo!.Root) ?? [] : [];
         IEnumerable<BranchNode> Ordered(BranchNode[] nodes) =>
             pinned.Count == 0
                 ? nodes
@@ -83,7 +84,11 @@ public sealed partial class MainPage
                 : BranchRow(node, pinned.Contains(node.Path), remote?.Branches[node.Path], room - (narrow ? 19 : 21));
             row.AriaLabel = name;
             row.Style = $"padding-left:{left + offset}px;";
-            var block = Box("column branchBlock", Hint(name, row));
+            var hint =
+                remote == null && !node.IsFolder && name != data!.Branch && data.LocalRefs.GetValueOrDefault(name)?.Worktree is { Length: > 0 } path
+                    ? $"{name}\n双击打开工作树\n{path}"
+                    : name;
+            var block = Box("column branchBlock", Hint(hint, row));
             block.Key = key;
             if (!node.IsFolder && depth > 0 && depth <= 5)
             {
@@ -181,11 +186,11 @@ public sealed partial class MainPage
                 Gap(),
                 n > 0 ? CountBadge(n, id == "work") : null
             );
-        Node HeaderRow(string label, SvgDocument icon, bool expanded, Action click, Node? action = null, int count = 0) =>
+        Node HeaderRow(string label, SvgDocument icon, bool expanded, Action click, Node? action = null, int count = 0, string css = "") =>
             Box(
                 "line navGroup",
                 Hit(
-                    "line grow",
+                    "line grow " + css,
                     click,
                     Icon(expanded ? L.ChevronDown : L.ChevronRight, 13, "muted"),
                     Icon(icon, 15),
@@ -206,7 +211,8 @@ public sealed partial class MainPage
             });
         bool localsOpen = Expanded("locals", showBranches),
             remotesOpen = Expanded("remotes", showRemotes),
-            tagsOpen = Expanded("tags", showTags);
+            tagsOpen = Expanded("tags", showTags),
+            treesOpen = Expanded("worktrees", showWorktrees);
         var locals = filtering ? BranchNode.Build(s.Branches.Where(n => Match(n, refQuery))) : s.BranchTree;
         var remotes = filtering
             ? s
@@ -218,6 +224,13 @@ public sealed partial class MainPage
                 .ToArray()
             : s.RemoteTrees;
         var tags = filtering ? s.Tags.Where(t => Match(t, refQuery)).ToArray() : s.Tags;
+        var trees = filtering ? s.Worktrees.Where(t => Match(t.Branch, refQuery) || Match(Path.GetFileName(t.Folder), refQuery)).ToArray() : s.Worktrees;
+        void ToggleWorktrees()
+        {
+            Toggle("worktrees", () => showWorktrees = !showWorktrees);
+            if (!treesOpen)
+                RevealWorktrees();
+        }
         Node Tag(string tag)
         {
             var focus = locatedTag == tag && page == "history";
@@ -250,7 +263,7 @@ public sealed partial class MainPage
         }
         var tree = Box(
             "refTree",
-            filtering && locals.Length == 0 && remotes.Length == 0 && tags.Length == 0 ? T("没有匹配的分支或标签", "tiny muted navHint") : null,
+            filtering && locals.Length == 0 && remotes.Length == 0 && tags.Length == 0 && trees.Length == 0 ? T("没有匹配项", "tiny muted navHint") : null,
             filtering && locals.Length == 0
                 ? null
                 : HeaderRow(
@@ -299,13 +312,27 @@ public sealed partial class MainPage
             tagsOpen && tags.Length > 0 ? ListBox("stack", tags.Take(tagLimit).Select(Tag))
                 : tagsOpen && !filtering ? T("暂无标签", "tiny muted navHint")
                 : null,
-            filtering ? null : HeaderRow("子模块", L.Package, false, () => LinkedList(true)),
-            filtering ? null : HeaderRow("工作树", L.Share2, false, () => LinkedList(false))
+            filtering ? null : HeaderRow("子模块", L.Package, false, OpenSubmodules),
+            filtering && trees.Length == 0
+                ? null
+                : WorktreeGroup(
+                    HeaderRow(
+                        "工作树",
+                        L.Share2,
+                        treesOpen,
+                        ToggleWorktrees,
+                        s.Head != null ? Tool(L.Plus, "新建工作树", () => CreateWorktreeDialog(), "addTree") : null,
+                        trees.Length,
+                        "toggleTrees"
+                    ),
+                    treesOpen,
+                    trees
+                )
         );
         if (tagsOpen && tags.Length > tagLimit)
             GrowAtEnd(tree, () => tagLimit += 60);
         TrackPanel("refs", tree);
-        var search = Search("查找分支或标签", refQuery, v => Update(() => FilterRefs(v)), "refQuery");
+        var search = Search("查找分支、标签或工作树", refQuery, v => Update(() => FilterRefs(v)), "refQuery");
         search.Class += " refSearch";
         return Box(
             "sidebar",

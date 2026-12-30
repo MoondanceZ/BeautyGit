@@ -27,6 +27,7 @@ public sealed record Snapshot(
     public BranchNode[] BranchTree { get; } = BranchNode.Build(Branches);
     public IReadOnlyDictionary<string, LocalRef> LocalRefs { get; init; } = new Dictionary<string, LocalRef>();
     public RemoteTree[] RemoteTrees { get; init; } = [];
+    public WorktreeInfo[] Worktrees { get; init; } = [];
 
     public PushOptions? CurrentPush()
     {
