@@ -27,7 +27,9 @@ jobs:
   build-msi:
     name: Build Windows x64 MSI
     runs-on: windows-latest
-    shell: pwsh
+    defaults:
+      run:
+        shell: pwsh
 
     steps:
       - name: Checkout repository
