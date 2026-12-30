@@ -285,6 +285,16 @@ public sealed partial class MainPage
         var rightOverflow = layout.Split ? Math.Max(0, (layout.RightTextWidth ?? 0) + TextTailPadding - rightClip) : 0;
         layout.LeftOffsetX = Math.Clamp(layout.LeftOffsetX, 0, leftOverflow);
         layout.RightOffsetX = Math.Clamp(layout.RightOffsetX, 0, rightOverflow);
+        bool SyncHorizontal(double target)
+        {
+            var nextLeft = Math.Clamp(Math.Round(target), 0, leftOverflow);
+            var nextRight = layout.Split ? Math.Clamp(Math.Round(target), 0, rightOverflow) : 0;
+            if (Math.Abs(nextLeft - layout.LeftOffsetX) < 0.5 && Math.Abs(nextRight - layout.RightOffsetX) < 0.5)
+                return false;
+            layout.LeftOffsetX = nextLeft;
+            layout.RightOffsetX = nextRight;
+            return true;
+        }
         body.Style = FormattableString.Invariant(
             $"--number-width:{gutter}px;--file-number-width:{fileGutter}px;--diff-left-width:{leftWidth}px;--diff-scroll-left:{-layout.LeftOffsetX:0.##}px;--diff-scroll-right:{-layout.RightOffsetX:0.##}px"
         );
@@ -296,30 +306,25 @@ public sealed partial class MainPage
             var horizontal = Math.Abs(e.DeltaX) > 0.01 || (e.Modifiers.HasFlag(KeyModifiers.Shift) && Math.Abs(e.DeltaY) > 0.01);
             if (!horizontal)
                 return;
-            var rightSide = layout.Split && scroll.Element is { } view && e.Position.X >= view.BoundingRect.Left + leftWidth;
-            var max = rightSide ? rightOverflow : leftOverflow;
+            var max = layout.Split ? Math.Max(leftOverflow, rightOverflow) : leftOverflow;
             if (max <= 0)
                 return;
             double raw = Math.Abs(e.DeltaX) > Math.Abs(e.DeltaY) ? e.DeltaX : e.DeltaY;
             if (raw == 0 || !double.IsFinite(raw))
                 return;
+            var rightSide = layout.Split && scroll.Element is { } view && e.Position.X >= view.BoundingRect.Left + leftWidth;
             double scale = e.DeltaMode switch
             {
                 WheelDeltaMode.Line => WheelDeltas.PixelsPerLine,
                 WheelDeltaMode.Page => rightSide ? rightClip : leftClip,
                 _ => 1,
             };
-            var currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
+            var currentX = layout.Split ? Math.Max(layout.LeftOffsetX, layout.RightOffsetX) : layout.LeftOffsetX;
             var nextX = Math.Clamp(Math.Round(currentX + raw * scale), 0, max);
             e.PreventDefault();
             e.StopPropagation();
-            if (Math.Abs(nextX - currentX) < 0.5)
-                return;
-            if (rightSide)
-                layout.RightOffsetX = nextX;
-            else
-                layout.LeftOffsetX = nextX;
-            Invalidate();
+            if (SyncHorizontal(nextX))
+                Invalidate();
         };
         var jump = state.FindJump ?? (state.JumpPending && state.Current >= 0 && state.Current < layout.Changes.Count ? layout.Changes[state.Current] : -1);
         int start = 0,
@@ -504,10 +509,7 @@ public sealed partial class MainPage
                         if (max > 0 && (hitStart < currentX || hitEnd > currentX + clip))
                         {
                             double nextX = Math.Clamp(Math.Max(0, hitStart - Math.Min(80, clip / 4)), 0, max);
-                            if (rightSide)
-                                layout.RightOffsetX = nextX;
-                            else
-                                layout.LeftOffsetX = nextX;
+                            SyncHorizontal(nextX);
                             body.Style = FormattableString.Invariant(
                                 $"--number-width:{gutter}px;--file-number-width:{fileGutter}px;--diff-left-width:{leftWidth}px;--diff-scroll-left:{-layout.LeftOffsetX:0.##}px;--diff-scroll-right:{-layout.RightOffsetX:0.##}px"
                             );
@@ -523,15 +525,8 @@ public sealed partial class MainPage
             var offset = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
             void SetOffset(double next)
             {
-                var clamped = Math.Clamp(Math.Round(next), 0, overflow);
-                var currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
-                if (Math.Abs(clamped - currentX) < 0.5)
-                    return;
-                if (rightSide)
-                    layout.RightOffsetX = clamped;
-                else
-                    layout.LeftOffsetX = clamped;
-                Invalidate();
+                if (SyncHorizontal(Math.Clamp(next, 0, overflow)))
+                    Invalidate();
             }
             Div? thumb = null;
             double thumbWidth = 0,
@@ -598,7 +593,8 @@ public sealed partial class MainPage
             };
             track.OnWheel = e =>
             {
-                if (overflow <= 0 || e.DefaultPrevented)
+                var max = layout.Split ? Math.Max(leftOverflow, rightOverflow) : leftOverflow;
+                if (max <= 0 || e.DefaultPrevented)
                     return;
                 double raw = Math.Abs(e.DeltaX) > Math.Abs(e.DeltaY) ? e.DeltaX : e.DeltaY;
                 if (raw == 0 || !double.IsFinite(raw))
@@ -609,7 +605,9 @@ public sealed partial class MainPage
                     WheelDeltaMode.Page => clipWidth,
                     _ => 1,
                 };
-                SetOffset((rightSide ? layout.RightOffsetX : layout.LeftOffsetX) + raw * scale);
+                var currentX = layout.Split ? Math.Max(layout.LeftOffsetX, layout.RightOffsetX) : layout.LeftOffsetX;
+                if (SyncHorizontal(Math.Clamp(currentX + raw * scale, 0, max)))
+                    Invalidate();
                 e.PreventDefault();
                 e.StopPropagation();
             };

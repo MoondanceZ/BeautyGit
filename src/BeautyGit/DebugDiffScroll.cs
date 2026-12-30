@@ -101,7 +101,7 @@ public sealed partial class MainPage
             var leftText0 = walk(leftCell).First(e => e.HasClass("sourceLine")).BoundingRect.Left;
             var rightText0 = walk(rightCell).First(e => e.HasClass("sourceLine")).BoundingRect.Left;
 
-            // Drag left horizontal scrollbar thumb right by +70px.
+            // Drag left horizontal scrollbar thumb right by +70px; both panes must scroll in sync.
             var ltPos = leftThumb.BoundingRect.Center;
             await Pointer(RawPointerEventType.Down, ltPos, PointerButtons.Left, PointerButtons.Left);
             await Pointer(RawPointerEventType.Move, new Point(ltPos.X + 70, ltPos.Y), PointerButtons.None, PointerButtons.Left);
@@ -114,15 +114,22 @@ public sealed partial class MainPage
             double rightText1 = walk(rightCellAfterL).First(e => e.HasClass("sourceLine")).BoundingRect.Left;
             Check(Math.Abs(leftLineNo1 - leftLineNo0) <= 0.5, $"{tag}: left line number moved on horizontal scroll");
             Check(leftText0 - leftText1 > 80, $"{tag}: left text did not shift on thumb drag (moved {leftText0 - leftText1:F1}, offset {mainDiff.Layout!.LeftOffsetX:F1})");
-            Check(Math.Abs(rightText1 - rightText0) <= 0.5, $"{tag}: scrolling left pane moved right pane");
+            Check(
+                Math.Abs((rightText0 - rightText1) - (leftText0 - leftText1)) <= 2,
+                $"{tag}: right pane did not sync with left pane (left {leftText0 - leftText1:F1}, right {rightText0 - rightText1:F1})"
+            );
 
-            // Click right track + Shift+Wheel on right pane.
+            // Click right track -> both panes jump in sync, then Shift+Wheel on right pane moves both further.
             var rightTrackRect = Find("rightHScroll").BoundingRect;
-            var trackClickPos = new Point(rightTrackRect.Left + rightTrackRect.Width * 0.65f, rightTrackRect.Center.Y);
+            var trackClickPos = new Point(rightTrackRect.Left + rightTrackRect.Width * 0.45f, rightTrackRect.Center.Y);
             await Pointer(RawPointerEventType.Down, trackClickPos, PointerButtons.Left, PointerButtons.Left);
             await Pointer(RawPointerEventType.Up, trackClickPos, PointerButtons.Left, PointerButtons.None);
             var rightAfterClick = mainDiff.Layout!.RightOffsetX;
-            Check(rightAfterClick > 80, $"{tag}: clicking right scrollbar track did not scroll ({rightAfterClick:F1})");
+            var leftAfterClick = mainDiff.Layout!.LeftOffsetX;
+            Check(
+                rightAfterClick > 80 && Math.Abs(leftAfterClick - rightAfterClick) <= 2,
+                $"{tag}: clicking right track did not sync both panes ({leftAfterClick:F1}, {rightAfterClick:F1})"
+            );
 
             var rightPoint = Find("rightCell").BoundingRect.Center;
             Root!.Input.DispatchPointer(
@@ -143,7 +150,11 @@ public sealed partial class MainPage
             );
             await Idle();
             var rightAfterWheel = mainDiff.Layout!.RightOffsetX;
-            Check(rightAfterWheel > rightAfterClick + 20, $"{tag}: Shift+Wheel did not scroll right pane ({rightAfterClick:F1} -> {rightAfterWheel:F1})");
+            var leftAfterWheel = mainDiff.Layout!.LeftOffsetX;
+            Check(
+                rightAfterWheel > rightAfterClick + 20 && Math.Abs(leftAfterWheel - rightAfterWheel) <= 2,
+                $"{tag}: Shift+Wheel did not sync both panes ({leftAfterWheel:F1}, {rightAfterWheel:F1})"
+            );
 
             await capture($"split-scrolled-{tag}");
 
