@@ -1,0 +1,182 @@
+name: Release MSI
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '可选版本号（如 0.20.1，留空则读取 BeautyGit.csproj 中的 Version）'
+        required: false
+        default: ''
+      skip_tests:
+        description: '手动试跑时跳过核心回归测试'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-msi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-msi:
+    name: Build Windows x64 MSI
+    runs-on: windows-latest
+    shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: ver
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $isTag = '${{ github.ref_type }}' -eq 'tag'
+          $raw = if ($isTag) {
+            '${{ github.ref_name }}'
+          } elseif (-not [string]::IsNullOrWhiteSpace('${{ inputs.version }}')) {
+            '${{ inputs.version }}'
+          } else {
+            [xml]$proj = Get-Content -LiteralPath 'src/BeautyGit/BeautyGit.csproj'
+            ($proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+          }
+
+          $releaseVersion = $raw.Trim().TrimStart('v', 'V')
+          if ($releaseVersion -notmatch '^(?<num>\d+\.\d+\.\d+(?:\.\d+)?)(?<pre>-[0-9A-Za-z.-]+)?$') {
+            throw "版本号格式无效：$raw（应为 vX.Y.Z 或 vX.Y.Z-rc.1）"
+          }
+
+          $msiVersion = $Matches['num']
+          $isPrerelease = if ($Matches['pre']) { 'true' } else { 'false' }
+          $tagName = if ($isTag) { '${{ github.ref_name }}' } else { "v$releaseVersion" }
+
+          "tag_name=$tagName" >> $env:GITHUB_OUTPUT
+          "release_version=$releaseVersion" >> $env:GITHUB_OUTPUT
+          "msi_version=$msiVersion" >> $env:GITHUB_OUTPUT
+          "is_prerelease=$isPrerelease" >> $env:GITHUB_OUTPUT
+          Write-Host "Tag: $tagName | Release: $releaseVersion | MSI: $msiVersion | Prerelease: $isPrerelease"
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore local tools and check formatting
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet tool restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet csharpier check src tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run core regression tests
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_tests }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --global user.name "BeautyGit CI"
+          git config --global user.email "ci@beautygit.local"
+          dotnet run --project tests/BeautyGit.Tests -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install WiX 5 CLI and extensions
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet tool update -g wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $wixTools = Join-Path $env:USERPROFILE '.dotnet\tools'
+          $env:PATH = "$wixTools;$env:PATH"
+          $wixTools >> $env:GITHUB_PATH
+          wix --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wix extension add -g WixToolset.Util.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish Native AOT binary and build MSI
+        env:
+          RELEASE_VERSION: ${{ steps.ver.outputs.release_version }}
+          MSI_VERSION: ${{ steps.ver.outputs.msi_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $publishDir = '.work/ci-publish'
+          $outDir = 'artifacts/release'
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+
+          dotnet publish src/BeautyGit `
+            -c Release `
+            -r win-x64 `
+            -p:PublishAot=true `
+            -p:DebugType=None `
+            -p:NuGetAudit=false `
+            -p:IncludeSourceRevisionInInformationalVersion=false `
+            -p:Version=$env:RELEASE_VERSION `
+            -p:FileVersion=$env:MSI_VERSION `
+            -p:AssemblyVersion=$env:MSI_VERSION `
+            -o $publishDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $extra = Get-ChildItem -LiteralPath $publishDir -File -Recurse | Where-Object { $_.Name -ne 'BeautyGit.exe' -and $_.Extension -ne '.pdb' }
+          if ($extra) {
+            throw "Native AOT 发布包含额外运行文件：$($extra.Name -join ', ')"
+          }
+
+          $exePath = (Resolve-Path -LiteralPath (Join-Path $publishDir 'BeautyGit.exe')).Path
+          $msiPath = Join-Path $outDir "BeautyGit-$env:RELEASE_VERSION-win-x64.msi"
+          $zipPath = Join-Path $outDir "BeautyGit-$env:RELEASE_VERSION-win-x64.zip"
+
+          pwsh -NoProfile -File scripts/Build-BeautyGitMsi.ps1 `
+            -Version $env:MSI_VERSION `
+            -BinaryPath $exePath `
+            -OutputPath $msiPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Compress-Archive -LiteralPath $exePath -DestinationPath $zipPath -Force
+
+          $sums = @($msiPath, $zipPath) | ForEach-Object {
+            $item = Get-Item -LiteralPath $_
+            $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($item.Name)"
+          }
+          $sumsPath = Join-Path (Resolve-Path -LiteralPath $outDir).Path 'SHA256SUMS.txt'
+          [IO.File]::WriteAllLines($sumsPath, $sums, [Text.UTF8Encoding]::new($false))
+          Get-Content -LiteralPath $sumsPath
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: BeautyGit-${{ steps.ver.outputs.release_version }}-win-x64
+          path: artifacts/release/*
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.ver.outputs.tag_name }}
+          RELEASE_VERSION: ${{ steps.ver.outputs.release_version }}
+          IS_PRERELEASE: ${{ steps.ver.outputs.is_prerelease }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $assets = @(
+            "artifacts/release/BeautyGit-$env:RELEASE_VERSION-win-x64.msi",
+            "artifacts/release/BeautyGit-$env:RELEASE_VERSION-win-x64.zip",
+            "artifacts/release/SHA256SUMS.txt"
+          )
+
+          gh release view $env:TAG_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG_NAME @assets --clobber
+            if ($LASTEXITCODE -ne 0) { throw '上传 Release 附件失败' }
+          } else {
+            $args = @('release', 'create', $env:TAG_NAME) + $assets + @('--title', "BeautyGit $env:TAG_NAME", '--generate-notes')
+            if ($env:IS_PRERELEASE -eq 'true') { $args += '--prerelease' }
+            gh @args
+            if ($LASTEXITCODE -ne 0) { throw '创建 GitHub Release 失败' }
+          }
