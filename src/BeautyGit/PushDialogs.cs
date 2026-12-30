@@ -95,7 +95,7 @@ public sealed partial class MainPage
                     Box(
                         "column opChecks",
                         Option("retryStash", "本次自动储藏并恢复已跟踪文件的修改", stash, () => Update(() => stash = !stash)),
-                        Option("rememberRetry", "记住更新方式，以后所有仓库都自动更新并重试", remember, () => Update(() => remember = !remember))
+                        Option("rememberRetry", "记住更新方式", remember, () => Update(() => remember = !remember), note: "以后所有仓库都会自动更新并重试推送。")
                     )
                 ),
             "更新并推送",

@@ -135,18 +135,7 @@ public sealed partial class MainPage
                 "form opForm",
                 Box("line", Icon(L.Tag, 15, "gold"), T("起始标签", "muted small"), T(tag, "medium small grow wrap")),
                 Field("分支名", Txt("例如 feature/release", name, v => Update(() => name = v), "createName", submit: true)),
-                canCheckout
-                    ? Option("switchAfter", "创建后切换到新分支", checkout, () =>
-                        Update(() =>
-                        {
-                            checkout = !checkout;
-                            accept = checkout ? "创建并切换" : "创建";
-                        })
-                    )
-                    : null,
-                checkout && data!.Changes.Length > 0
-                    ? T(prefs.Sync.AutoStashBranches ? CheckoutStashHint : "Git 会保留能带到目标分支的修改，遇到覆盖风险时会停止切换。", "muted small wrap")
-                    : null
+                canCheckout ? SwitchAfterOption(checkout, value => checkout = value) : null
             );
         Show(
             "新建分支",
@@ -226,24 +215,18 @@ public sealed partial class MainPage
                     Box("line", T("标签名：", "muted small"), Icon(L.Tag, 15, "gold"), T(tag, "strong grow wrap")),
                     remotes.Length == 0
                         ? T("将删除本地标签。", "small muted wrap")
-                        : Box(
-                            "column opChecks",
-                            Option(
-                                "deleteRemoteTag",
-                                remotes.Length == 1 ? $"同时删除远程仓库中的此标签（{remotes[0]}）" : $"同时删除所有远程仓库中的此标签（共 {remotes.Length} 个）",
-                                deleteRemote,
-                                () =>
-                                    Update(() =>
-                                    {
-                                        deleteRemote = !deleteRemote;
-                                        accept = deleteRemote ? "删除本地和远程标签" : "删除";
-                                    }),
-                                true
-                            ),
-                            T(
-                                deleteRemote ? "删除远程标签会影响其他成员，且无法撤销。" : "仅删除本地标签，远程仓库中的标签会保留。",
-                                deleteRemote ? "small error wrap" : "small muted wrap"
-                            )
+                        : Option(
+                            "deleteRemoteTag",
+                            remotes.Length == 1 ? $"同时删除远程标签（{remotes[0]}）" : $"同时删除全部 {remotes.Length} 个远程仓库中的此标签",
+                            deleteRemote,
+                            () =>
+                                Update(() =>
+                                {
+                                    deleteRemote = !deleteRemote;
+                                    accept = deleteRemote ? "删除本地和远程标签" : "删除";
+                                }),
+                            danger: true,
+                            note: "会影响其他成员，删除后无法撤销。"
                         )
                 ),
             "删除",

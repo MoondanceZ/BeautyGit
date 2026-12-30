@@ -144,6 +144,24 @@ public sealed partial class MainPage
     }
 
     const string CheckoutStashHint = "自动储藏已跟踪文件的修改，切换后恢复。恢复遇到冲突时会保留储藏。";
+    const string CheckoutKeepHint = "保留修改，有覆盖风险时停止切换。";
+
+    Node SwitchAfterOption(bool checkout, Action<bool> set) =>
+        Option(
+            "switchAfter",
+            "创建后切换到新分支",
+            checkout,
+            () =>
+                Update(() =>
+                {
+                    var next = !checkout;
+                    set(next);
+                    accept = next ? "创建并切换" : "创建";
+                }),
+            note: data!.Changes.Length == 0 ? null
+                : prefs.Sync.AutoStashBranches ? CheckoutStashHint
+                : CheckoutKeepHint
+        );
 
     async Task ApplyCheckout(Func<Task> checkout, bool stash)
     {
@@ -198,8 +216,13 @@ public sealed partial class MainPage
                         Box(
                             "form",
                             T(data.Branch + "  →  " + name, "strong wrap"),
-                            Option("checkoutStash", "自动储藏并恢复已跟踪文件的修改", stash, () => Update(() => stash = !stash)),
-                            T(stash ? "未跟踪文件留在原处。恢复遇到冲突时会保留储藏。" : "Git 会保留可以带到目标分支的改动，遇到覆盖风险时会停止切换。", "wrap small muted")
+                            Option(
+                                "checkoutStash",
+                                "自动储藏并恢复已跟踪文件的修改",
+                                stash,
+                                () => Update(() => stash = !stash),
+                                note: stash ? "未跟踪文件不变，遇到冲突会保留储藏。" : CheckoutKeepHint
+                            )
                         ),
                     "切换",
                     Switch

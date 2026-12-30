@@ -138,9 +138,15 @@ public sealed partial class MainPage
                             Option("forceDelete", "强制删除未合并的本地分支", force, () => Change(() => force = !force), true),
                             upstream == null
                                 ? null
-                                : Option("alsoRemote", "同时从服务器删除 " + upstream.FullName, removeRemote, () => Change(() => removeRemote = !removeRemote), true)
-                        ),
-                        removeRemote ? T("删除远程分支会影响其他成员。如果远程分支有新提交，远程删除会被拒绝。", "small error wrap") : null
+                                : Option(
+                                    "alsoRemote",
+                                    "同时删除远程分支 " + upstream.FullName,
+                                    removeRemote,
+                                    () => Change(() => removeRemote = !removeRemote),
+                                    danger: true,
+                                    note: "影响他人，远程更新后拒绝删除。"
+                                )
+                        )
                     ),
                 "删除本地分支",
                 async () =>

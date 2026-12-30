@@ -88,11 +88,10 @@ public sealed partial class MainPage
                 })
             );
         }
-        string Info() =>
-            sync ? "根据 .gitmodules 同步本地远程地址，保留当前检出的版本。"
-            : remote ? "将获取跟踪分支的最新提交。父仓库会显示对应的版本变更，需要另行暂存。"
-            : single ? $"检出父仓库记录的提交 {first.Target[..8]}，需要时会从远程下载。"
-            : "将初始化所选子模块并检出父仓库记录的版本，需要时会从远程下载。";
+        string VersionHint() =>
+            remote ? "父仓库会显示版本变更，需要另行暂存。"
+            : single ? $"默认检出父仓库记录的 {first.Target[..8]}，按需下载。"
+            : "默认按父仓库记录初始化并检出，按需下载。";
 
         Show(
             label,
@@ -131,9 +130,9 @@ public sealed partial class MainPage
                     Box(
                         "column moduleOptions",
                         Option("recursiveModules", "递归处理嵌套子模块", recursive, () => Update(() => recursive = !recursive)),
-                        sync ? null : Option("remoteModules", "更新到远程跟踪分支的最新提交", remote, () => Update(() => remote = !remote))
+                        sync ? null : Option("remoteModules", "更新到远程跟踪分支的最新提交", remote, () => Update(() => remote = !remote), note: VersionHint())
                     ),
-                    T(Info(), "small muted wrap")
+                    sync ? T("根据 .gitmodules 同步本地远程地址，保留当前检出的版本。", "small muted wrap") : null
                 ),
             sync ? "同步"
                 : init ? "初始化"

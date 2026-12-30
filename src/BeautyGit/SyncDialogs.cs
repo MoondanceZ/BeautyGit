@@ -6,10 +6,10 @@ public sealed partial class MainPage
 
     static Node Option(string key, string label, bool active, Action toggle, bool danger = false, string? note = null) =>
         Hit(
-            "line opOption " + key + (danger ? " risky" : ""),
+            "line opOption " + key + (danger ? " risky" : " regular"),
             toggle,
             Icon(active ? OptionChecked : L.Square, 16, active ? (danger ? "error" : "accent") : "muted"),
-            T(label, "small" + (note == null ? " grow wrap" : "") + (danger && active ? " error" : "")),
+            T(label, "small wrap optionLabel" + (note == null ? " grow" : " notedLabel") + (danger && active ? " error" : "")),
             note == null ? null : T(note, "tiny muted wrap grow optionNote")
         );
 
@@ -151,7 +151,7 @@ public sealed partial class MainPage
                 Box(
                     "column opChecks",
                     Option("pullStash", "自动储藏并恢复已跟踪文件的修改", stash, () => Update(() => stash = !stash)),
-                    Option("rememberPull", "拉取成功后，将所选方式设为本仓库默认值", remember, () => Update(() => remember = !remember))
+                    Option("rememberPull", "记住拉取方式", remember, () => Update(() => remember = !remember), note: "拉取成功后设为本仓库的默认方式。")
                 )
             );
         Show("拉取分支", Content, "拉取", () =>

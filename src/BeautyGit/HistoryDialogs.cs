@@ -68,18 +68,7 @@ public sealed partial class MainPage
                 "form opForm",
                 CommitCard(target),
                 Field("分支名", Txt("例如 feature/search", name, v => Update(() => name = v), "createName", submit: true)),
-                canCheckout
-                    ? Option("switchAfter", "创建后切换到新分支", checkout, () =>
-                        Update(() =>
-                        {
-                            checkout = !checkout;
-                            accept = checkout ? "创建并切换" : "创建";
-                        })
-                    )
-                    : null,
-                checkout && data!.Changes.Length > 0
-                    ? T(prefs.Sync.AutoStashBranches ? CheckoutStashHint : "Git 会保留能带到目标分支的修改，遇到覆盖风险时会停止切换。", "muted small wrap")
-                    : null
+                canCheckout ? SwitchAfterOption(checkout, value => checkout = value) : null
             );
         Show(
             "新建分支",
@@ -199,16 +188,20 @@ public sealed partial class MainPage
                     parents.Length > 1 ? Field("选择主线父提交，以它为基准计算差异", ListBox("column", parents.Select(Parent))) : null,
                     Box(
                         "column opChecks",
-                        Option("autoCommit", "自动创建提交", auto, () =>
-                            Update(() =>
-                            {
-                                auto = !auto;
-                                accept = auto ? label : "应用到暂存区";
-                            })
+                        Option(
+                            "autoCommit",
+                            "自动创建提交",
+                            auto,
+                            () =>
+                                Update(() =>
+                                {
+                                    auto = !auto;
+                                    accept = auto ? label : "应用到暂存区";
+                                }),
+                            note: "不勾选时，修改会留在暂存区，可检查后手动提交。"
                         ),
                         pick && auto ? Option("appendSHA", "在提交说明中附加来源哈希", append, () => Update(() => append = !append)) : null
-                    ),
-                    !auto ? T("修改将保留在暂存区，可以在工作区检查并手动提交。", "small muted wrap") : null
+                    )
                 ),
             label,
             () => UpdateHistory(() => repo!.ApplyCommit(target, action, auto, append && auto, mainline, lifetime.Token), review: !auto)
