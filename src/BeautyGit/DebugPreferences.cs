@@ -254,7 +254,7 @@ public sealed partial class MainPage
             await Key(PhysicalKey.Enter);
             await capture("appearance-default");
             Check(Find("prefsTab0").IsFocused && string.IsNullOrEmpty(settings.GetAttribute("aria-describedby")), "键盘打开设置后聚焦当前分类并收起按钮提示");
-            Check(walk(Find("prefsNav")).Count(e => e.HasClass("prefTab")) == 6 && !walk(Find("prefsNav")).Any(e => e.HasClass("prefsTab5")), "左侧设置导航已合并作者头像为六项");
+            Check(walk(Find("prefsNav")).Count(e => e.HasClass("prefTab")) == 7 && !walk(Find("prefsNav")).Any(e => e.HasClass("prefsTab5")), "左侧设置导航包含关于软件共七项");
             await ScrollAppearance(true);
             await capture("appearance-default-bottom");
             await Mouse("timeAbsolute");
@@ -321,6 +321,14 @@ public sealed partial class MainPage
                 SizeOf("codeFont") == 13 && SizeOf("sourceLine") == 15 && ui != "Segoe UI" && code != "Consolas",
                 $"鼠标选项和键盘调节字号 · {ui} / {code} / {SizeOf("sourceLine")}"
             );
+            await Tap("prefsTab7");
+            Check(Find("prefsTab7").HasClass("navHere") && walk(Find("aboutPage")).Any(e => e.HasClass("aboutVersion")), "切换到关于软件页显示版本号与开源清单");
+            await capture("about-default");
+            await Tap("aboutLicenseToggle");
+            Check(walk(Find("aboutPage")).Any(e => e.HasClass("aboutNoticeBox")), "展开内置 Devicon 许可清单");
+            await capture("about-license");
+            await Tap("aboutLicenseToggle");
+            await Tap("prefsTab0");
             await Mouse("prefsTab1");
             while (busy != "")
                 await Task.Delay(50);
@@ -342,6 +350,9 @@ public sealed partial class MainPage
             await ScrollAppearance(false);
             await Mouse("resetFonts");
             Check(SizeOf("sampleTitle") == 14 && SizeOf("sourceLine") == 13 && SizeOf("uiFont") == 14, "恢复默认仅重置预览");
+            await Tap("prefsTab7");
+            Check(Find("copyVersionInfo").BoundingRect.Right <= Find("prefsContent").BoundingRect.Right, "最小窗口关于页按钮不越界");
+            await capture("about-compact");
             await Mouse("cancelPrefs");
             await Mouse("discardPrefs");
             var sample = Path.Combine(output, "sample");

@@ -112,6 +112,20 @@
 .promptEditor .editorText {line-height:22px}
 .promptDisplay {background-color:#fafbfc;user-select:text}
 .variable {height:29px;padding:0 10px;background-color:var(--hover);border:1px solid var(--line);font-family:Consolas;font-size:13px;color:var(--green)}
+.aboutPage {gap:16px}
+.aboutHero {padding:16px 18px;border:1px solid var(--line);border-radius:10px;background-color:#fafbfc;gap:14px;align-items:center}
+.aboutIdentity {gap:3px}
+.aboutTitleRow {gap:8px}
+.frame .aboutAppName {font-size:18px;line-height:24px}
+.aboutVersion {padding:2px 8px;border-radius:99px;background-color:var(--tint);color:var(--green);font-weight:600}
+.aboutHeroActions {gap:8px;flex-shrink:0}
+.aboutHeroActions .btn {height:31px;padding:0 11px;font-size:var(--ui-small)}
+.aboutStackRow {align-items:center;gap:12px}
+.aboutStackInfo {gap:2px}
+.aboutStackHead {gap:8px}
+.aboutLicense {padding:1px 7px;border-radius:99px;background-color:var(--hover);border:1px solid var(--line);color:var(--mute)}
+.aboutLicenseToggle {height:28px;font-size:var(--ui-tiny);color:var(--mute);flex-shrink:0}
+.aboutNoticeBox {padding:10px 14px;background-color:#f8fafc;border-top:1px solid var(--line);max-height:170px;overflow-y:auto}
 @media (max-width:1250px){
     .prefsNav {width:158px;padding-right:15px}
     .prefsNav .prefTab {gap:8px}
@@ -144,4 +158,5 @@
     .gitBlock .explorerStyleChoices {height:30px}
     .gitBlock .explorerStyleChoices .opMethod {height:22px}
     .gitSettings .wrap,.syncSettings .wrap {line-height:19px}
+    .aboutHero {padding:12px 14px;gap:11px}
 }

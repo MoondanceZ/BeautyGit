@@ -42,8 +42,9 @@ public sealed partial class MainPage
     {
         if (section == 5)
             section = 0;
-        string[] labels = ["外观设置", "Git 配置", "AI 服务", "提交模板", "Git 同步", "作者头像", "快捷键"];
-        SvgDocument[] icons = [L.Palette, Graphic("branch"), L.Sparkles, L.SquarePen, L.RefreshCw, L.User, ShortcutIcon];
+        string[] labels = ["外观设置", "Git 配置", "AI 服务", "提交模板", "Git 同步", "作者头像", "快捷键", "关于软件"];
+        SvgDocument[] icons = [L.Palette, Graphic("branch"), L.Sparkles, L.SquarePen, L.RefreshCw, L.User, ShortcutIcon, L.Info];
+        var showDeviconNotice = false;
         var form = prefs.SettingsDraft();
         var git = new GitDraft(form, home ? null : data, home ? null : repo);
         var syncRoot = git.Source?.Root;
@@ -461,7 +462,7 @@ public sealed partial class MainPage
         Node Page()
         {
             var sidebar = Box("prefsNav", T(PreferencesTitle, "prefTitle"));
-            foreach (var i in new[] { 0, 1, 4, 2, 3, 6 })
+            foreach (var i in new[] { 0, 1, 4, 2, 3, 6, 7 })
             {
                 var id = i;
                 sidebar.Children.Add(
@@ -484,6 +485,7 @@ public sealed partial class MainPage
             {
                 0 => Appearance(form, Change, cacheDays, v => Change(() => cacheDays = v), ClearAvatars),
                 6 => ShortcutSettings(form, Change),
+                7 => AboutView(showDeviconNotice, () => Update(() => showDeviconNotice = !showDeviconNotice)),
                 1 => GitConfiguration(git),
                 2 => Services(),
                 4 => SyncSettings(
