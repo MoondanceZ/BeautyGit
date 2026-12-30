@@ -16,7 +16,8 @@
 .undoDiscard {color:var(--green)}
 .priorItem.on {color:var(--green);background-color:var(--tint)}
 .refLogRows {height:309px;gap:3px}
-.refLogRow,.transferRow {padding:8px;gap:10px;border-bottom:1px solid var(--line)}
+.refLogRow,.transferRow {padding:8px;gap:10px}
+.refLogRow+.refLogRow,.transferRow+.transferRow {border-top:1px solid var(--line)}
 .refLogRow .column,.transferRow .column {gap:3px;min-width:0;user-select:text}
 .openTransfers,.priorItem {cursor:pointer}
 .foot.withStatus .statusRef {max-width:21vw;text-overflow:ellipsis}

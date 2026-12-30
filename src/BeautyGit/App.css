@@ -204,7 +204,7 @@
     width:510px;max-width:94%;max-height:90%;gap:16px}
 .modalHeader {gap:10px}
 .modalHeader .warningMark {width:29px;height:29px;align-items:center;justify-content:center;border-radius:8px;color:#ba3040;background-color:#ffedef}
-.modalFooter {padding-top:14px;border-top:1px solid var(--line);gap:9px}
+.modalFooter {padding-top:14px;gap:9px}
 .modalFooter .cancelDialog {min-width:68px}
 .modal .emptyInput {color:#818c9b}
 .modal .btn:focus-visible,.modal .tool:focus-visible,.modal .choice:focus-visible,.modal .opOption:focus-visible {
@@ -309,7 +309,8 @@
 .quickItem {height:50px;padding:3px 10px;border-radius:6px}
 .quickItem:hover {background-color:#f4f6f9}
 .quickItem.quickActive {background-color:var(--tint);color:var(--green)}
-.linkedRow {padding:10px 2px;gap:6px;border-bottom:1px solid var(--line)}
+.linkedRow {padding:10px 2px;gap:6px}
+.linkedRow+.linkedRow {border-top:1px solid var(--line)}
 .linkedRow .btn {height:29px;font-size:var(--ui-small)}
 .linkedEmpty {height:126px;gap:10px}
 .linkedRow .removeTree:hover {color:#b43844;background-color:#fff0f1}

@@ -140,7 +140,8 @@
 .workName .btn {height:28px}
 .fileLogDialog {width:875px}
 .fileLogContext {padding:0 4px 11px;gap:9px;border-bottom:1px solid var(--line)}
-.logChoice {cursor:pointer;border-bottom:1px solid #f2f4f6}
+.logChoice {cursor:pointer}
+.logChoice+.logChoice {border-top:1px solid #f2f4f6}
 .logChoice .mono.accent,.blameChoice .mono.grow {user-select:text}
 .logChoice:hover {background-color:var(--tint)}
 .historyChoice {min-height:38px;padding:7px 6px;gap:12px}
