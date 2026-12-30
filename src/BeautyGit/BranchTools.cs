@@ -48,11 +48,13 @@ public sealed partial class MainPage
     void DescribeBranch(string branch, bool remote = false) => Run("读取分支描述", async () =>
         {
             var text = await repo!.BranchDescription(branch, remote);
+            var original = text;
             Show(
                 "编辑分支描述",
                 () => Box("form", T(branch, "strong wrap"), Txt("输入分支描述", text, v => text = v, "description", true)),
                 "保存",
-                () => repo.SetBranchDescription(branch, text, remote)
+                () => repo.SetBranchDescription(branch, text, remote),
+                hasEdits: () => text != original
             );
         });
 

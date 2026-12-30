@@ -4,13 +4,7 @@ public sealed partial class MainPage
 {
     static readonly SvgDocument RebaseIcon = BranchIcon("M6 8v8m0 3h5c5 0 7-3 7-8V5m-4 4 4-4 4 4M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0");
 
-    void ChooseRebaseTarget()
-    {
-        var s = data!;
-        Show("选择变基目标", () =>
-            ListBox("picker branchPicker", s.OrderedBranches.Where(n => n != s.Branch).Select(n => Btn(n, () => PreviewRebase(n, false), Graphic("branch"), "flat")))
-        );
-    }
+    void ChooseRebaseTarget() => PickLocalBranch("选择变基目标", n => PreviewRebase(n, false));
 
     void PreviewRebase(string target, bool interactive, bool remote = false) => Run("读取变基提交", async () =>
         {
@@ -36,6 +30,7 @@ public sealed partial class MainPage
                 throw new InvalidOperationException("所选提交不在重放列表中，请刷新后重试。");
             commits[index] = commits[index] with { Action = preset };
         }
+        var originalPlan = commits?.ToArray();
         var autoStash = prefs.Sync.AutoStash;
         Node Ref(string label, string name, string id, int count) =>
             Box("line planRef", T(label, "tiny muted"), Logo("branch", 14), T(name, "small strong wrap grow"), T(id[..8], "tiny mono"), T($"独有 {count} 个提交", "tiny muted"));
@@ -69,7 +64,13 @@ public sealed partial class MainPage
         if (interactive ? commits!.Count == 0 : plan.TargetCount == 0)
             Show(title, Plan);
         else
-            Show(title, Plan, "开始变基", () => ChangeRebase(() => repo!.StartRebase(plan, lifetime.Token, commits, autoStash)));
+            Show(
+                title,
+                Plan,
+                "开始变基",
+                () => ChangeRebase(() => repo!.StartRebase(plan, lifetime.Token, commits, autoStash)),
+                hasEdits: () => commits != null && !commits.SequenceEqual(originalPlan!)
+            );
     }
 
     Node ReplayRow(List<ReplayCommit> items, ReplayCommit item, int index)
@@ -151,12 +152,14 @@ public sealed partial class MainPage
     void EditStoppedCommit(RebaseState state) => Run("读取提交说明", async () =>
         {
             var message = await repo!.HeadMessage();
+            var original = message;
             var head = data!.Head!;
             Show(
                 "修改暂停的提交",
                 () => Box("form", T("暂存区的修改将一并写入此提交。", "small muted wrap"), Txt("标题和正文", message, v => message = v, "amendStopped", true)),
                 "修补提交",
-                () => WithRefresh(() => repo.AmendRebase(state, head, message, lifetime.Token))
+                () => WithRefresh(() => repo.AmendRebase(state, head, message, lifetime.Token)),
+                hasEdits: () => message != original
             );
         });
 

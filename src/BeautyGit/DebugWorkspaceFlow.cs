@@ -569,7 +569,8 @@ public sealed partial class MainPage
         Check(pair.Length == 2 && selectedCommits.SetEquals(pair), "refresh retains pair comparison");
         await Mouse(Find("commitRow", 5));
         await Key(PhysicalKey.KeyP, KeyModifiers.Control);
-        Check(Find("quickInput").IsFocused, "Ctrl+P focuses the search field immediately");
+        Check(!Find("quickInput").IsFocused, "Ctrl+P leaves search unfocused");
+        await Mouse(Find("quickInput"));
         Root!.Input.DispatchTextInput("Library");
         await Task.Delay(220);
         Check(All("quickItem").Length == 1, "Ctrl+P filters repositories");
@@ -748,7 +749,7 @@ public sealed partial class MainPage
         await Key(PhysicalKey.KeyP, KeyModifiers.Control);
         await Task.Delay(200);
         await capture("quick-compact");
-        Check(Find("quickInput").IsFocused, "compact quick picker focuses the search field");
+        Check(!Find("quickInput").IsFocused, "compact quick picker leaves search unfocused");
         await Key(PhysicalKey.ArrowDown);
         await Key(PhysicalKey.Enter);
         Check(IsActiveTab(first.Root), "quick picker keyboard selection");

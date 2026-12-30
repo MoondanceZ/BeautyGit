@@ -130,7 +130,7 @@ public sealed partial class MainPage
             return Box(
                 "form opForm",
                 Box("line", Logo("branch", 16), T(s.Branch, "grow strong wrap"), T($"{Scope().Length} 个文件", "count")),
-                Txt("储藏说明（可选）", message, v => message = v, "stashMessage"),
+                Txt("储藏说明（可选）", message, v => message = v, "stashMessage", submit: true),
                 methods,
                 custom
                         ? Box(
@@ -171,7 +171,8 @@ public sealed partial class MainPage
                 }
                 Notify(ToastKind.Success, "已储藏更改");
             },
-            () => s.Changes.Any(Included)
+            () => s.Changes.Any(Included),
+            hasEdits: () => !string.IsNullOrWhiteSpace(message)
         );
     }
 }

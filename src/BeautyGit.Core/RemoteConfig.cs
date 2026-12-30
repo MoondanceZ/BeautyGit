@@ -46,17 +46,24 @@ public sealed partial class Repository
         };
     }
 
-    static void ValidateUrl(string url)
+    public static string? RemoteAddressIssue(string url)
     {
         if (url.Length == 0 || url.StartsWith('-') || url.Any(char.IsControl) || System.Text.RegularExpressions.Regex.IsMatch(url, @"^[\w+.-]+::"))
-            throw new ArgumentException("请填写有效的 Git 地址或本地仓库路径。");
+            return "请填写有效的 Git 地址或本地仓库路径。";
         if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && url.Contains("://"))
         {
             if (uri.Scheme is not ("https" or "ssh" or "git" or "file" or "http"))
-                throw new ArgumentException("请选择 HTTPS、SSH、Git 或本地文件地址。");
+                return "请选择 HTTPS、SSH、Git 或本地文件地址。";
             if (url != DisplayAddress(url))
-                throw new ArgumentException("请移除地址中的凭据或查询参数，使用本机 Git 的认证配置。");
+                return "请移除地址中的凭据或查询参数，使用本机 Git 的认证配置。";
         }
+        return null;
+    }
+
+    static void ValidateUrl(string url)
+    {
+        if (RemoteAddressIssue(url) is { } issue)
+            throw new ArgumentException(issue);
     }
 
     public async Task SaveRemote(RemoteConfig? original, string name, string url, string pushUrl = "", CancellationToken ct = default)

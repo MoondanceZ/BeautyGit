@@ -50,10 +50,27 @@
 .opPicker .picker {max-height:150px}
 .targetInfo {padding:0 1px;color:var(--green)}
 .opChecks {gap:2px}
+.modalBody .branchResults {max-height:320px;gap:3px}
+.branchResults.manyBranches {height:320px}
+.branchResult {padding:6px 10px;min-height:36px;cursor:pointer;border-radius:6px}
+.branchResult:hover {background-color:var(--hover)}
+.branchResult.branchActive {background-color:var(--tint);color:var(--green)}
+.branchResult .tiny {line-height:18px}
+.branchResult svg {flex-shrink:0}
+@media (max-height:750px){
+    .modalBody .branchResults {max-height:250px}
+}
 .modalBody .conflictForecast {min-height:62px;background-color:#fff4f4;padding:8px 0 8px 12px;border-radius:7px}
 .conflictForecast > text {flex-shrink:0}
 .conflictPaths {padding-right:12px}
 .remoteCards {gap:10px}
+.remoteEntry {gap:4px}
+.pushAddressGroup {gap:6px}
+.pushAddress {padding-left:25px}
+.sharedAddress {height:35px;background-color:var(--hover);padding:0 10px;border-radius:7px}
+.modal .opForm .multi.autoGrow {height:auto;min-height:76px;max-height:146px}
+.modal .multi .emptyInput {color:#818c9b}
+.resetCheck {height:22px;gap:6px}
 .remoteCard {border-radius:8px;border:1px solid var(--line);padding:9px 13px;gap:4px}
 .remoteCard .tool {width:25px;height:25px}
 .addressLine {padding:0 13px 12px}

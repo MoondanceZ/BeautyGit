@@ -106,7 +106,7 @@ public sealed partial class MainPage
         {
             e.PreventDefault();
             e.StopPropagation();
-            Dismiss();
+            RequestDismiss();
             return;
         }
         if (dialog != null || merge != null || e.PhysicalKey != PhysicalKey.Tab || !e.HasPrimaryModifier)
@@ -131,25 +131,70 @@ public sealed partial class MainPage
 
     void QuickOpen()
     {
-        var text = "";
-        var cursor = 0;
-        var scroll = new ScrollController { ScrollAnchoring = false };
         var paths = snapshots.Select(t => t.Source.Root).Concat(tabs).Concat(prefs.Recent).Distinct(Projects.Paths).ToArray();
         void OpenPath(string path)
         {
             Dismiss();
             SelectTab(path);
         }
+        Div Row(string path, bool active)
+        {
+            var tech = summaries.GetValueOrDefault(path)?.Technology ?? Technology.Empty;
+            return Hit(
+                "line quickItem" + (active ? " quickActive" : ""),
+                () => OpenPath(path),
+                Logo(tech.Icon, 16),
+                Box(
+                    "column grow",
+                    T(projects.DisplayName(path), "medium small"),
+                    Hint(path, T(FitLabel(path, 372, Math.Max(11, prefs.Fonts.UiSize - 2), path: true), "tiny muted"))
+                ),
+                IsActiveTab(path) ? Icon(L.Check, 14, "accent") : null
+            );
+        }
+        ShowPicker("快速打开仓库", paths, OpenPath, Row, path => projects.DisplayName(path) + " " + path + " " + projects.For(path)?.Name);
+    }
+
+    void PickLocalBranch(string heading, Action<string> select) => BranchPicker(heading, data!.OrderedBranches.Where(b => b != data.Branch).ToArray(), select);
+
+    void BranchPicker(string heading, string[] names, Action<string> select)
+    {
+        if (names.Length == 0)
+        {
+            Show(heading, () => T("当前没有可选的本地分支。", "small muted"));
+            return;
+        }
+        Div Row(string name, bool active)
+        {
+            var slash = name.LastIndexOf('/');
+            return Hit(
+                "line branchResult" + (active ? " branchActive" : ""),
+                () => select(name),
+                Icon(Graphic("branch"), 15, active ? "accent" : "muted"),
+                Box("column grow", slash < 0 ? null : T(name[..(slash + 1)], "tiny wrap"), T(name[(slash + 1)..], "small medium wrap")),
+                active ? Icon(L.ChevronRight, 15, "accent") : null
+            );
+        }
+        ShowPicker(heading, names, select, Row);
+    }
+
+    void ShowPicker(string heading, string[] items, Action<string> select, Func<string, bool, Div> render, Func<string, string>? searchText = null)
+    {
+        var branches = searchText == null;
+        var text = "";
+        var cursor = 0;
+        var scroll = new ScrollController { ScrollAnchoring = false };
         Node Picker()
         {
-            var results = paths.Where(path => Match(projects.DisplayName(path) + " " + path + " " + projects.For(path)?.Name, text)).ToArray();
+            var results = items.Where(item => Match(searchText?.Invoke(item) ?? item, text)).ToArray();
+            var placeholder = branches ? "搜索本地分支" : "搜索仓库、项目或路径";
             var box = new Input
             {
-                Class = "edit quickInput",
-                Ref = initialDialogInput,
+                Class = (branches ? "edit branchQuery" : "edit quickInput") + (text.Length == 0 ? " emptyInput" : ""),
+                AriaLabel = placeholder,
                 Value = text,
                 Key = "quick",
-                Placeholder = "搜索仓库、项目或路径",
+                Placeholder = placeholder,
                 OnInput = e =>
                     Update(() =>
                     {
@@ -157,40 +202,31 @@ public sealed partial class MainPage
                         cursor = 0;
                     }),
             };
-            box.OnKeyDown = e =>
+            void Navigate(KeyEvent e)
             {
-                if (e.IsComposing || results.Length == 0 || e.Key is not ("ArrowDown" or "ArrowUp" or "Enter"))
+                if (e.IsComposing || e.DefaultPrevented || e.Modifiers != KeyModifiers.None || results.Length == 0 || e.Key is not ("ArrowDown" or "ArrowUp" or "Enter"))
                     return;
                 e.StopPropagation();
                 e.PreventDefault();
-                if (e.Key == "Enter")
-                    OpenPath(results[cursor]);
-                else
+                if (e.Key != "Enter")
                     Update(() => cursor = (cursor + results.Length + (e.Key == "ArrowDown" ? 1 : -1)) % results.Length);
-            };
-            var list = Box("column quickList scroll");
+                else if (!e.IsRepeat)
+                    select(results[cursor]);
+            }
+            var list = Box(branches ? "column branchResults scroll" + (items.Length >= 6 ? " manyBranches" : "") : "column quickList scroll");
             for (var i = 0; i < results.Length; i++)
             {
-                var path = results[i];
-                var tech = summaries.GetValueOrDefault(path)?.Technology ?? Technology.Empty;
-                var row = Hit(
-                    "line quickItem" + (cursor == i ? " quickActive" : ""),
-                    () => OpenPath(path),
-                    Logo(tech.Icon, 16),
-                    Box(
-                        "column grow",
-                        T(projects.DisplayName(path), "medium small"),
-                        Hint(path, T(FitLabel(path, 372, Math.Max(11, prefs.Fonts.UiSize - 2), path: true), "tiny muted"))
-                    ),
-                    IsActiveTab(path) ? Icon(L.Check, 14, "accent") : null
-                );
-                row.Key = path;
+                var row = render(results[i], cursor == i);
+                row.Key = results[i];
+                row.TabIndex = -1;
+                row.AriaLabel = results[i];
                 list.Children.Add(row);
             }
             if (results.Length == 0)
-                list.Children.Add(Box("empty", T("没有匹配的仓库", "muted small")));
+                list.Children.Add(Box("empty", T(branches ? "没有匹配的分支" : "没有匹配的仓库", "muted small")));
             list.ScrollController = scroll;
-            list.Style = $"height:{Math.Clamp(paths.Length, 2, 5) * 52 + 4}px";
+            if (!branches)
+                list.Style = $"height:{Math.Clamp(items.Length, 2, 5) * 52 + 4}px";
             Root!.RequestAfterLayout(() =>
             {
                 if (scroll.Element is not { } panel || cursor >= panel.Children.Count)
@@ -201,9 +237,13 @@ public sealed partial class MainPage
                 if (Math.Abs(shift) > .5)
                     scroll.JumpTo(0, Math.Clamp(scroll.OffsetY + shift, 0, Math.Max(0, scroll.MaxOffset.Y)));
             });
-            return Box("form", box, list);
+            var form = Box("form", branches ? Box("line", box, T($"{results.Length} / {items.Length}", "tiny muted")) : box, list);
+            form.Ref = pickerFrame;
+            form.TabIndex = -1;
+            form.OnKeyDown = Navigate;
+            return form;
         }
-        Show("快速打开仓库", Picker);
+        Show(heading, Picker);
     }
 
     bool QuickKey(KeyEvent e)

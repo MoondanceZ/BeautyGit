@@ -268,6 +268,10 @@ public sealed partial class MainPage
             File.AppendAllText(Path.Combine(output, "dialogs.log"), $"{size}/mergeScroll {title} 文件 {offset:F1} 说明 {text.OffsetY:F1}\n");
             Tap("cancelDialog");
             await Idle();
+            if (!askDiscard || !Find("cancelDialog").IsFocused)
+                throw new Exception("Edited merge message should default to keeping changes");
+            Tap("discardDialog");
+            await Idle();
         }
         async Task Compare(string key, string? path, bool zoom = false)
         {
@@ -365,8 +369,8 @@ public sealed partial class MainPage
             await HoverHint();
             await Key(PhysicalKey.KeyP, KeyModifiers.Control);
             await Task.Delay(250);
-            if (!Find("quickInput").IsFocused || HintOpen())
-                throw new Exception("Quick open should focus the search field and hide the tooltip");
+            if (Find("quickInput").IsFocused || HintOpen())
+                throw new Exception("Quick open should hide the tooltip without focusing the search field");
             await Key(PhysicalKey.Escape);
             await CheckReturn();
             await HoverHint();
@@ -415,7 +419,7 @@ public sealed partial class MainPage
             await InspectDialog(key);
             if (Root!.FocusManager.FocusedElement is InputElement)
                 throw new Exception(key + " focused an input on open");
-            if ((key is "clone" or "init" or "rename" or "project") && canConfirm?.Invoke() != false)
+            if ((key is "clone" or "init" or "rename" or "project" or "newRemote") && canConfirm?.Invoke() != false)
                 throw new Exception("Invalid initial form enabled: " + key);
             if (key == "discard" && (!Find("cancelDialog").IsFocused || Find("modal").Role != Role.AlertDialog))
                 throw new Exception("Discard must initially focus Cancel");
@@ -429,8 +433,120 @@ public sealed partial class MainPage
             else
                 Tap("cancelDialog");
             await Idle();
+            if (key == "interactive" && askDiscard)
+            {
+                Tap("discardDialog");
+                await Idle();
+            }
             if (dialog != null)
                 throw new Exception("Cancel " + key);
+        }
+        async Task CheckFormInteractions()
+        {
+            ManageRemotes();
+            await Idle();
+            Tap("addRemote");
+            await Idle();
+            var height = Find("modal").BoundingRect.Height;
+            var fields = walk(Find("modal")).OfType<InputElement>().ToArray();
+            fields[0].Focus();
+            Root!.Input.DispatchTextInput("origin");
+            await Idle();
+            if (canConfirm?.Invoke() != false || !walk(Find("modal")).Any(e => e.HasClass("error")))
+                throw new Exception("Expected inline duplicate remote name error");
+            fields[0].SelectAll();
+            Root!.Input.DispatchTextInput("mirror");
+            fields[1].Focus();
+            Root.Input.DispatchTextInput(path);
+            await Idle();
+            if (canConfirm?.Invoke() != true)
+                throw new Exception("Valid remote not enabled");
+            Tap("separatePush");
+            await InspectDialog("pushAddress");
+            if (canConfirm?.Invoke() != false || Math.Abs(Find("modal").BoundingRect.Height - height) > 1)
+                throw new Exception("Missing push address or unstable remote form");
+            await Key(PhysicalKey.Escape);
+            if (title != "远程仓库" || dialog == null)
+                throw new Exception("Escape should return to the remote list");
+            Tap("editRemote");
+            await Idle();
+            Tap("cancelDialog");
+            await Idle();
+            if (title != "远程仓库" || dialog == null)
+                throw new Exception("Cancel should return to the remote list");
+            await Key(PhysicalKey.Escape);
+
+            SelectMergeBranch();
+            await Idle();
+            Find("branchQuery").Focus();
+            Root.Input.DispatchTextInput("customer");
+            await Idle();
+            if (walk(Find("branchResults")).Count(e => e.HasClass("branchResult")) != 1)
+                throw new Exception("Branch filter");
+            await Key(PhysicalKey.Enter);
+            await Idle();
+            if (title != "合并分支")
+                throw new Exception("Enter should only open a merge preview");
+            await Key(PhysicalKey.Escape);
+
+            CreateTagFromHead();
+            await Idle();
+            var initialHeight = Find("multi").BoundingRect.Height;
+            walk(Find("multi")).OfType<InputElement>().Single().Focus();
+            var draft = string.Join('\n', Enumerable.Repeat("保留标签说明", 5));
+            Root.Input.DispatchTextInput(draft);
+            await InspectDialog("tagDraft");
+            if (Find("multi").BoundingRect.Height <= initialHeight)
+                throw new Exception("Tag description should grow with the draft");
+            await Key(PhysicalKey.Escape);
+            if (!askDiscard || !Find("cancelDialog").IsFocused)
+                throw new Exception("Discard draft should default to continuing");
+            await Key(PhysicalKey.Escape);
+            if (walk(Find("multi")).OfType<InputElement>().Single().Value != draft)
+                throw new Exception("Lost the tag draft");
+            Tap("modalClose");
+            await Idle();
+            Tap("discardDialog");
+            await Idle();
+            if (dialog != null)
+                throw new Exception("Discard should close the tag dialog");
+            ResetDialog(commit);
+            await Idle();
+            Tap("resetHard");
+            await Idle();
+            var hashField = walk(Find("modal")).OfType<InputElement>().Single();
+            hashField.Focus();
+            Root.Input.DispatchTextInput(commit.Commit.Short);
+            await InspectDialog("hashMatched");
+            if (!walk(Find("modal")).Any(e => e.HasClass("resetMatched")) || canConfirm?.Invoke() != true)
+                throw new Exception("Expected matching short hash");
+            await Key(PhysicalKey.Enter);
+            if (dialog == null)
+                throw new Exception("Enter must not reset the branch");
+            await Key(PhysicalKey.Escape);
+            ChooseRebaseTarget();
+            await Idle();
+            var first = Find("branchActive").AriaLabel;
+            await Key(PhysicalKey.ArrowDown);
+            if (Find("branchActive").AriaLabel == first)
+                throw new Exception("Branch picker should navigate before focusing the query");
+            await Key(PhysicalKey.Escape);
+            var names = Enumerable.Range(0, 30).Select(i => $"feature/customer-service-update-and-improve-new-status-bar-for-many-branches-{i:00}").ToArray();
+            BranchPicker("选择变基目标", names, _ => { });
+            await InspectDialog("manyBranches", "branchResults");
+            await Key(PhysicalKey.ArrowUp);
+            if (Find("branchActive").AriaLabel != names[^1])
+                throw new Exception("Expected last matching branch");
+            await Key(PhysicalKey.Escape);
+            DescribeBranch(topic);
+            await Idle();
+            var editor = walk(Find("multi")).OfType<InputElement>().Single();
+            editor.Focus();
+            editor.SelectAll();
+            Root.Input.DispatchTextInput("测试说明 " + size);
+            await Key(PhysicalKey.Enter, KeyModifiers.Control);
+            if (dialog != null || (await source.BranchDescription(topic, false)).Trim() != "测试说明 " + size)
+                throw new Exception("Ctrl+Enter should save the description");
         }
         foreach (var compact in new[] { false, true })
         {
@@ -438,6 +554,7 @@ public sealed partial class MainPage
             HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
             await Task.Delay(200);
             await CheckBranchDialog();
+            await CheckFormInteractions();
             await CheckMenus();
             await Check("merge", () => PreviewMerge(topic), "mergeFastForward", "mergeNoFastForward", "mergeEdit", "testMerge", "mergeSquash", "mergeNoCommit");
             await Check("conflict", () => PreviewMerge("feat/conflict"), "mergeEdit", "testMerge");
@@ -460,7 +577,7 @@ public sealed partial class MainPage
             await Check("trackRemote", () => NewTrackingBranch(remote));
             await Check("deleteRemote", () => DeleteRemote(remote));
             await Check("newBranch", () => NewAt(commit, false), "switchAfter");
-            await Check("newTag", () => NewAt(commit, true), "annotate");
+            await Check("newTag", () => NewAt(commit, true), "tagLightweight", "tagAnnotated");
             await Check("reset", () => ResetDialog(commit), "resetHard");
             await CheckOuterScroll();
             await Check("detach", () => DetachDialog(commit));

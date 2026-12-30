@@ -163,13 +163,7 @@ public sealed partial class MainPage
         );
     }
 
-    void SelectMergeBranch()
-    {
-        var choices = data!.OrderedBranches.Where(b => b != data.Branch).ToArray();
-        Show("合并到 " + data.Branch, () =>
-            choices.Length == 0 ? T("当前没有可选的本地分支。") : ListBox("picker branchPicker", choices.Select(b => Btn(b, () => PreviewMerge(b), Graphic("branch"), "flat")))
-        );
-    }
+    void SelectMergeBranch() => PickLocalBranch("合并到 " + data!.Branch, b => PreviewMerge(b));
 
     void LocateHead()
     {

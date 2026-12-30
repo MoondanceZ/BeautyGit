@@ -33,7 +33,7 @@ public sealed partial class MainPage
                         Choice("tagLightweight", "轻量标签", !annotated, () => Update(() => annotated = false))
                     )
                 ),
-                annotated ? Field("标签描述", Txt("选填。", note, v => Update(() => note = v), "annotation", true)) : null,
+                annotated ? Field("标签描述（可选）", Txt("输入标签描述", note, v => note = v, "annotation", multi: true, autoGrow: true)) : null,
                 remotes.Length == 0
                     ? null
                     : Option("pushTagAll", remotes.Length == 1 ? $"推送到远程仓库（{remotes[0]}）" : $"推送到所有远程仓库（共 {remotes.Length} 个）", pushAll, () =>
@@ -77,7 +77,8 @@ public sealed partial class MainPage
                     }
                 }
             },
-            () => !string.IsNullOrWhiteSpace(name)
+            () => !string.IsNullOrWhiteSpace(name),
+            hasEdits: () => !string.IsNullOrWhiteSpace(note)
         );
     }
 

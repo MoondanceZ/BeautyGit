@@ -10,7 +10,7 @@ public sealed partial class MainPage
             Box(
                 "line",
                 Icon(PickCommitIcon, 16, "accent"),
-                T(r.Id[..10], "small mono accent"),
+                T(r.Short, "small mono accent"),
                 T(r.Author, "small muted grow wrap"),
                 T(r.When.ToString("yyyy-MM-dd HH:mm"), "tiny muted")
             ),
@@ -103,6 +103,8 @@ public sealed partial class MainPage
     {
         var mode = ResetMode.Mixed;
         var typed = "";
+        var hash = target.Commit.Short;
+        bool Matches() => string.Equals(typed.Trim(), hash, StringComparison.OrdinalIgnoreCase);
         Node Choice(ResetMode value, string label) =>
             Strategy("reset" + value, label, value == mode, () =>
                 Update(() =>
@@ -126,18 +128,39 @@ public sealed partial class MainPage
                     mode == ResetMode.Hard
                         ? Box(
                             "column conflictForecast",
-                            T("将覆盖暂存区和工作区，未提交的已跟踪修改会丢失。阻碍检出的未跟踪文件也可能被删除。", "small wrap error"),
-                            T($"当前工作区有 {data!.Changes.Length} 个文件变更。", "small wrap")
+                            T("未提交的已跟踪修改将丢失，阻碍检出的未跟踪文件也可能被删除。", "small wrap error"),
+                            data!.Changes.Length > 0 ? T($"工作区有 {data.Changes.Length} 个文件变更。", "small wrap") : null
                         )
                         : T(
                             mode == ResetMode.Soft ? "只移动分支指针，保留暂存区和工作区中的内容。" : "移动分支指针并重置暂存区。保留工作区文件，差异将显示为未暂存或未跟踪。",
                             "small muted wrap"
                         ),
-                    mode == ResetMode.Hard ? Field("输入目标提交的短哈希 " + target.Commit.Short + " 确认", Txt("", typed, v => Update(() => typed = v), "confirmReset")) : null
+                    mode == ResetMode.Hard
+                        ? Box(
+                            "field",
+                            Box(
+                                "line resetCheck",
+                                T("输入短哈希确认", "small medium"),
+                                T(hash, "small mono selectable"),
+                                Gap(),
+                                Matches() ? Box("line resetMatched", Icon(L.Check, 15, "accent"), T("已匹配", "tiny accent"))
+                                    : typed.Trim().Length >= hash.Length ? T("哈希不匹配", "tiny error")
+                                    : null
+                            ),
+                            new Input
+                            {
+                                Key = "confirmReset",
+                                Class = "edit mono",
+                                AriaLabel = "输入短哈希确认",
+                                Value = typed,
+                                OnInput = e => Update(() => typed = e.Value),
+                            }
+                        )
+                        : null
                 ),
             "重置",
             () => UpdateHistory(() => repo!.ResetAt(target, mode, lifetime.Token), target.Branch),
-            () => mode != ResetMode.Hard || string.Equals(typed.Trim(), target.Commit.Short, StringComparison.OrdinalIgnoreCase)
+            () => mode != ResetMode.Hard || Matches()
         );
     }
 

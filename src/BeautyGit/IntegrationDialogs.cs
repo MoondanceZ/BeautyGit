@@ -14,6 +14,7 @@ public sealed partial class MainPage
             var mode = MergeMode.Default;
             var stash = prefs.Sync.AutoStashBranches;
             var message = isTag ? $"Merge tag '{branch}' into {s.Branch}" : $"Merge branch '{branch}' into {s.Branch}";
+            var original = message;
             string[]? conflicts = null;
             var custom = false;
             Node Choice(MergeMode value, string name) => Strategy("merge" + value, name, mode == value, () => Update(() => mode = value));
@@ -80,7 +81,8 @@ public sealed partial class MainPage
                             throw new InvalidOperationException("合并提交说明不能为空。");
                         return ApplyIntegration(() => repo.Merge(plan, mode, edit ? message : null, lifetime.Token, stash), mode is MergeMode.Squash or MergeMode.NoCommit);
                     },
-                    () => mode != MergeMode.FastForward || plan.LocalCount == 0
+                    () => mode != MergeMode.FastForward || plan.LocalCount == 0,
+                    hasEdits: () => message != original
                 );
         });
 

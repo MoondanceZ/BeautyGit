@@ -258,11 +258,23 @@ public sealed partial class MainPage : Component
             Update(() => showProgress = true);
     }
 
-    void Show(string heading, Func<Node> view, string caption = "", Func<Task>? apply = null, Func<bool>? enabled = null, Func<Node>? footer = null, Action? returnTo = null)
+    Func<bool>? hasDialogEdits;
+    bool askDiscard;
+
+    void Show(
+        string heading,
+        Func<Node> view,
+        string caption = "",
+        Func<Task>? apply = null,
+        Func<bool>? enabled = null,
+        Func<Node>? footer = null,
+        Action? returnTo = null,
+        Func<bool>? hasEdits = null
+    )
     {
         if (apply != null && AwaitingReferences())
             return;
-        if (ProtectPreferences(() => Show(heading, view, caption, apply, enabled, footer, returnTo)))
+        if (ProtectPreferences(() => Show(heading, view, caption, apply, enabled, footer, returnTo, hasEdits)))
             return;
         preferencesGuard = null;
         showUpdates = null;
@@ -275,11 +287,22 @@ public sealed partial class MainPage : Component
         dialog = view;
         dialogFooter = footer;
         onDismiss = returnTo;
+        hasDialogEdits = hasEdits;
+        askDiscard = false;
         accept = caption;
         confirm = apply;
         canConfirm = enabled;
         error = null;
         Invalidate();
+    }
+
+    // Only user-initiated exits may need confirmation. A successful action closes directly.
+    void RequestDismiss()
+    {
+        if (askDiscard || hasDialogEdits?.Invoke() == true)
+            Update(() => askDiscard = !askDiscard);
+        else
+            Dismiss();
     }
 
     void Dismiss()
@@ -299,6 +322,8 @@ public sealed partial class MainPage : Component
         dialog = null;
         dialogFooter = null;
         onDismiss = null;
+        hasDialogEdits = null;
+        askDiscard = false;
         confirm = null;
         canConfirm = null;
         error = null;
@@ -558,7 +583,7 @@ public sealed partial class MainPage : Component
     bool InPreferences => dialog != null && title == PreferencesTitle;
     string AccentColor => System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent, @"^#[0-9A-Fa-f]{6}$") ? prefs.Accent : Preferences.DefaultAccent;
     readonly Ref<Element> dialogFrame = new();
-    readonly Ref<Element> initialDialogInput = new();
+    readonly Ref<Element> pickerFrame = new();
 
     static string PendingCaption(string caption) =>
         caption switch
@@ -603,9 +628,25 @@ public sealed partial class MainPage : Component
     {
         if (title == "比较分支")
             return DialogScope(dialog!());
+        if (askDiscard)
+        {
+            var question = "放弃未保存的更改？";
+            var prompt = Box(
+                "modal",
+                Box("line modalHeader", Box("warningMark", Icon(L.TriangleAlert, 17)), T(question, "headline grow"), Tool(L.X, "继续编辑", RequestDismiss, "modalClose")),
+                Box("modalBody", T($"关闭「{title}」后，本次编辑的内容将丢失。", "small wrap")),
+                Box("line modalFooter", Gap(), Btn("继续编辑", RequestDismiss, null, "outline cancelDialog"), Btn("放弃更改", Dismiss, null, "destructive discardDialog"))
+            );
+            prompt.Ref = dialogFrame;
+            prompt.Role = Role.AlertDialog;
+            prompt.AriaLabel = question;
+            prompt.TabIndex = -1;
+            return DialogScope(prompt);
+        }
         var destructive =
             accept.StartsWith("删除")
             || accept.StartsWith("强制删除")
+            || accept is "退出" or "退出并关闭" or "中止" or "跳过" or "中止变基" or "跳过提交" or "中止合并" or "取消初始化"
             || accept is "安全强推" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存" or "确认删除" or "解散" or "移除";
         var blocked = busy != "" || canConfirm?.Invoke() == false;
         var primary =
@@ -635,10 +676,10 @@ public sealed partial class MainPage : Component
                     : destructive ? Box("warningMark", Icon(L.TriangleAlert, 17))
                     : null,
                 T(title, "headline grow wrap"),
-                Tool(L.X, "关闭", Dismiss, "modalClose")
+                Tool(L.X, "关闭", RequestDismiss, "modalClose")
             ),
             Box("modalBody", dialog!()),
-            Box("line modalFooter", dialogFooter?.Invoke(), Gap(), Btn(confirm == null ? "关闭" : "取消", Dismiss, null, "outline cancelDialog"), primary)
+            Box("line modalFooter", dialogFooter?.Invoke(), Gap(), Btn(confirm == null ? "关闭" : "取消", RequestDismiss, null, "outline cancelDialog"), primary)
         );
         panel.Ref = dialogFrame;
         panel.Role = destructive ? Role.AlertDialog : Role.Dialog;
@@ -651,7 +692,7 @@ public sealed partial class MainPage : Component
     Node DialogScope(Node panel) =>
         new AwAUI.Controls.Primitives.FocusScope
         {
-            Key = dialog,
+            Key = askDiscard ? "discardDialog" : dialog,
             Active = true,
             Loop = true,
             Children = [Box("veil", panel)],
@@ -666,8 +707,8 @@ public sealed partial class MainPage : Component
                     var initial = dialogFrame.Current;
                     if (initial == null || initial.Role == Role.AlertDialog)
                         initial = Root.FocusManager.GetTabOrder(frame).FirstOrDefault(x => x.HasClass("cancelDialog") || x.HasClass("closeComparison"));
-                    else if (initialDialogInput.Current is { } input && frame.IsInclusiveAncestorOf(input))
-                        initial = input;
+                    else if (pickerFrame.Current is { } picker && frame.IsInclusiveAncestorOf(picker))
+                        initial = picker;
                     initial?.Focus(new FocusOptions { PreventScroll = true, FocusVisible = false });
                 });
             },
@@ -803,7 +844,7 @@ public sealed partial class MainPage : Component
             if (e.DefaultPrevented || e.IsComposing)
                 return;
             if (e.Key == "Escape" && dialog != null)
-                Dismiss();
+                RequestDismiss();
             else if (e.Key == "Escape" && !home && page == "history" && selectedCommits.Count >= 2)
                 EndSelection();
             else if (e.Key == "F5" && dialog == null)

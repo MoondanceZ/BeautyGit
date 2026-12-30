@@ -136,7 +136,7 @@ public sealed partial class MainPage
                 Box(
                     "form",
                     StashSummary(entry),
-                    Field("新分支名", Txt("分支名称", name, v => Update(() => name = v), "stashBranchName")),
+                    Field("新分支名", Txt("分支名称", name, v => Update(() => name = v), "stashBranchName", submit: true)),
                     T("从储藏时的基础提交切出分支并恢复暂存状态，成功后删除这条储藏。", "small wrap muted")
                 ),
             "创建并切换",

@@ -138,17 +138,18 @@ public sealed partial class MainPage
         return Box("column " + css, measure, input);
     }
 
-    Node Txt(string placeholder, string value, Action<string> edit, string key, bool multi = false, bool secret = false, bool submit = false)
+    Node Txt(string placeholder, string value, Action<string> edit, string key, bool multi = false, bool secret = false, bool submit = false, bool autoGrow = false)
     {
         if (multi)
             return ScrollEditor(
-                "edit multi",
+                autoGrow ? "edit multi autoGrow" : "edit multi",
                 new TextArea
                 {
                     Key = key,
-                    Class = "editorText",
+                    Class = value.Length == 0 ? "editorText emptyInput" : "editorText",
                     Value = value,
                     Placeholder = placeholder,
+                    OnKeyDown = e => SubmitInput(e, KeyModifiers.Control),
                     OnInput = e => Update(() => edit(e.Value)),
                 }
             );
@@ -161,7 +162,7 @@ public sealed partial class MainPage
             IsSensitive = secret,
             Value = value,
             Placeholder = placeholder,
-            OnKeyDown = submit ? SubmitInput : null,
+            OnKeyDown = submit ? e => SubmitInput(e, KeyModifiers.None) : null,
             OnInput = e =>
             {
                 edit(e.Value);
@@ -172,9 +173,9 @@ public sealed partial class MainPage
     }
 
     // Opt in only on simple forms. In particular, typing a deletion confirmation must never submit it.
-    void SubmitInput(KeyEvent e)
+    void SubmitInput(KeyEvent e, KeyModifiers modifiers)
     {
-        if (e.DefaultPrevented || e.IsComposing || e.Key != "Enter" || e.Modifiers != KeyModifiers.None || dropdown != Dropdown.None || MenuVisible)
+        if (e.DefaultPrevented || e.IsComposing || e.Key != "Enter" || e.Modifiers != modifiers || dropdown != Dropdown.None || MenuVisible || askDiscard)
             return;
         e.StopPropagation();
         e.PreventDefault();

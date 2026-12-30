@@ -251,7 +251,8 @@ public sealed partial class MainPage
                                             path = name != null ? Path.Combine(baseFolder, name) : baseFolder;
                                         }
                                     }),
-                                "url"
+                                "url",
+                                submit: true
                             )
                         )
                         : null,
@@ -268,7 +269,8 @@ public sealed partial class MainPage
                                         path = s;
                                         autoDerived = false;
                                     }),
-                                "path"
+                                "path",
+                                submit: true
                             ),
                             DialogTask(
                                 "选择文件夹",

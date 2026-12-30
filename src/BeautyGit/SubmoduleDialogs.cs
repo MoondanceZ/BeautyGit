@@ -45,9 +45,9 @@ public sealed partial class MainPage
             () =>
                 Box(
                     "form",
-                    Field("仓库地址", Txt("https://…", url, SetUrl, "moduleUrl")),
-                    Field("仓库内的相对路径", Txt("libs/common", path, SetPath, "modulePath")),
-                    Field("跟踪分支（可选）", Txt("使用远程默认分支", branch, s => Update(() => branch = s), "moduleBranch")),
+                    Field("仓库地址", Txt("https://…", url, SetUrl, "moduleUrl", submit: true)),
+                    Field("仓库内的相对路径", Txt("libs/common", path, SetPath, "modulePath", submit: true)),
+                    Field("跟踪分支（可选）", Txt("使用远程默认分支", branch, s => Update(() => branch = s), "moduleBranch", submit: true)),
                     T("添加成功后会暂存子模块和 .gitmodules。", "muted small wrap")
                 ),
             "添加",
@@ -198,7 +198,7 @@ public sealed partial class MainPage
                 Box(
                     "form",
                     T(item.Path, "strong wrap"),
-                    edit ? Field(field, Txt(placeholder, value, s => Update(() => value = s), "moduleValue")) : null,
+                    edit ? Field(field, Txt(placeholder, value, s => Update(() => value = s), "moduleValue", submit: true)) : null,
                     T(hint, "small muted wrap")
                 ),
             caption,
