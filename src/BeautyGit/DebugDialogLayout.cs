@@ -177,6 +177,29 @@ public sealed partial class MainPage
             Tap("cancelDialog");
             await Idle();
         }
+        async Task CheckUpstreamSearch()
+        {
+            ChooseReference("main", true);
+            await InspectDialog("upstream", "branchPicker");
+            var bounds = Find("modal").BoundingRect;
+            if (bounds.Height > 540)
+                throw new Exception("Upstream dialog is too tall");
+            Tap("searchInput");
+            foreach (var (query, count) in new[] { ("origin/demo-", 2), ("1", 1), ("x", 0) })
+            {
+                Root!.Input.DispatchTextInput(query);
+                await InspectDialog("upstream-" + count);
+                if (Find("modal").BoundingRect != bounds || walk(Find("upstreamForm")).Count(e => e.HasClass("btn")) != count)
+                    throw new Exception($"Expected {count} results without moving or resizing the upstream dialog");
+            }
+            Tap("clear");
+            await InspectDialog("upstream-cleared", "branchPicker");
+            if (Find("modal").BoundingRect != bounds)
+                throw new Exception("Clearing upstream search moved the dialog");
+            await Key(PhysicalKey.Escape);
+            if (dialog != null)
+                throw new Exception("Escape did not close the upstream dialog");
+        }
         async Task CheckOuterScroll()
         {
             var subject = string.Concat(Enumerable.Repeat("调整工作区文件列表与提交历史的显示，补充不同窗口尺寸下的布局测试。", 24));
@@ -707,6 +730,14 @@ public sealed partial class MainPage
         await Idle();
         if (dialog != null || await Git("rev-parse", "HEAD") != commit.Id || await Git("status", "--porcelain") != "")
             throw new Exception("One click should reset the temporary branch, index and working tree");
+
+        for (var i = 1; i <= 12; i++)
+            await Git("update-ref", $"refs/remotes/origin/{(i <= 2 ? "demo" : "feature")}-{i}", "HEAD");
+        await CheckUpstreamSearch();
+        size = "normal";
+        HostWindow!.Resize(new Size(1440, 900));
+        await Task.Delay(200);
+        await CheckUpstreamSearch();
     }
 }
 #endif
