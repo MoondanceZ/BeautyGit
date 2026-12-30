@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    enum Dropdown { None, Template, Remote, Destination, LocalBranch, Project, LfsRemote, UiFont, CodeFont, AvatarSource, AvatarStyle }
+    enum Dropdown { None, Template, Remote, Destination, LocalBranch, Project, LfsRemote, UiFont, CodeFont, AvatarSource, AvatarStyle, Model }
     Dropdown dropdown;
     readonly Dictionary<Dropdown,Ref<Element>> dropdownAnchors=[];
 

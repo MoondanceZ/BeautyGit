@@ -1,8 +1,9 @@
+/* The model picker opens its list outside the main frame. */
+.frame,.aw-autocomplete-box-popup {scrollbar-color:#c1c1c1 transparent}
 .frame {
     --ink:#171b21; --mute:#6d7480; --line:#e7e9ed; --hover:#f5f7f9; --pending:#d89029;
     --tint:color-mix(in srgb,var(--accent) 10%,white);
     --green:color-mix(in srgb,var(--accent) 73%,black);
-    scrollbar-color:#c1c1c1 transparent;
     width:100%;height:100%;background-color:#fff;color:#313742;font-family:var(--ui-face);
     font-size:var(--ui-size);display:flex;flex-direction:column;position:relative;overflow:hidden;
 }

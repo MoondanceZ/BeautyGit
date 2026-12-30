@@ -5,13 +5,14 @@
 .frame .prefTitle {font-size:var(--ui-title);font-weight:650;line-height:33px;color:var(--ink)}
 .prefsNav .prefTitle {margin:0 0 17px 11px}
 .prefsContent {padding:0 0 0 34px;gap:19px}
+.prefsContent > .scroll {margin-right:-10px;padding-right:10px}
 .prefsChanged {width:6px;height:6px;border-radius:3px;background-color:var(--accent)}
 .prefsActions {border-top:1px solid var(--line);padding-top:15px;gap:10px}
 .prefsActions .cancelPrefs {min-width:78px}
 .prefsActions .savePrefs {min-width:115px}
 .prefsContent .form {gap:21px}
 .prefsContent .aiSettings {gap:16px}
-.appearance {gap:20px;padding-right:7px}
+.appearance {gap:20px}
 .fontSection {gap:13px;padding-top:13px;border-top:1px solid var(--line)}
 .fontSection .resetFonts {height:29px;font-size:var(--ui-small);color:var(--mute)}
 .fontFields {gap:20px}
@@ -31,7 +32,7 @@
 .frame .sampleTitle {font-size:var(--ui-size)}
 .sampleCode {padding:9px 14px;gap:0;background-color:#f8fafc;border-top:1px solid var(--line);color:#193358}
 .frame .sampleNumber {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row);color:#8995a9;text-align:right;width:16px;margin-right:8px}
-.avatarSettings {gap:24px;padding-right:7px}
+.avatarSettings {gap:24px}
 .avatarSection {gap:12px}
 .avatarExamples {border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .avatarLocation {padding:0 16px;height:59px}
@@ -46,7 +47,7 @@
 .cacheDays {width:126px;height:35px;gap:0;padding:0 2px;border:1px solid #d8dce2;border-radius:7px}
 .cacheDays:focus-within {border-color:var(--accent)}
 .cacheDays .edit,.cacheDays .edit:focus {height:31px;text-align:center;padding:0;border:none;outline:none;box-shadow:none}
-.syncSettings {gap:14px;padding-right:6px}
+.syncSettings {gap:14px}
 .syncGroup {gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .syncGroup.fetchGroup {padding-bottom:0;border-bottom:none}
 .syncGroup .opMethods {min-height:39px}
@@ -56,7 +57,7 @@
 .syncTimer {gap:18px;min-height:32px}
 .syncInterval {width:132px}
 .syncInterval .edit {height:31px}
-.gitSettings {gap:10px;padding-right:7px}
+.gitSettings {gap:10px}
 .gitBlock {gap:8px}
 .gitBlock .btn {height:30px;padding:0 9px}
 .gitIdentity {gap:15px;padding-bottom:6px}

@@ -29,13 +29,13 @@ public sealed partial class MainPage
         string[] paths=[..savedServices.Paths],models=[..savedServices.Models];
         string key=apiKey;
         string[] availableModels=[];
-        bool modelListOpen=false,filterModels=false;
+        bool filterModels=false;
         int start=-1,end=-1,editVersion=0;
         string? promptPreview=null;
         bool example=false;
         void Change(Action change)=>Update(()=>{change();error=null;});
         void Edit(Action change)=>Change(()=>{
-            change();promptPreview=null;dropdown=Dropdown.None;modelListOpen=filterModels=false;start=end=-1;editVersion++;
+            change();promptPreview=null;dropdown=Dropdown.None;filterModels=false;start=end=-1;editVersion++;
         });
         bool ServiceChanged(int id)=>paths[id]!=savedServices.Paths[id]||models[id]!=savedServices.Models[id];
         bool Changed(int id)=>id switch{
@@ -137,29 +137,33 @@ public sealed partial class MainPage
             else Notify(ToastKind.Warning,"设置已保存，但仓库刷新失败",warning);
         });
         void ChangeSource(Action change)=>Change(()=>{
-            change();availableModels=[];modelListOpen=filterModels=false;
+            change();availableModels=[];dropdown=Dropdown.None;filterModels=false;
         });
         void FetchModels()=>RunAi("正在获取模型列表",async ct=>{
-            modelListOpen=filterModels=false;
+            dropdown=Dropdown.None;filterModels=false;
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(25));
             int id=form.Provider;
             var items=await generator.ListModels(id,paths[id],id==0?key:"",timeout.Token);
             ct.ThrowIfCancellationRequested();
-            availableModels=items;modelListOpen=true;
+            availableModels=items;
+            if(items.Length>0)dropdown=Dropdown.Model;
         });
         Node Services()
         {
             int id=form.Provider;
             var picker=new AwAUI.Controls.AutoCompleteBox{
-                Key="model"+id,Class="modelPicker",AriaLabel="模型名称",
+                Key="model"+id,Class="modelPicker dropdown",AriaLabel="模型名称",
                 Watermark="选择或手动输入模型名称",Text=models[id],
                 ItemsSource=availableModels,MaxDropDownHeight=170,
                 ItemFilter=(item,query)=>!filterModels||item is string name&&name.Contains(query.Trim(),StringComparison.OrdinalIgnoreCase),
-                IsDropDownOpen=modelListOpen,
+                IsDropDownOpen=dropdown==Dropdown.Model,
                 IsDropDownOpenChanged=open=>Update(()=>{
-                    modelListOpen=open&&availableModels.Length>0;
-                    if(!modelListOpen)filterModels=false;
+                    if(open&&availableModels.Length>0)dropdown=Dropdown.Model;
+                    else{
+                        if(dropdown==Dropdown.Model)dropdown=Dropdown.None;
+                        filterModels=false;
+                    }
                 }),
                 TextChanged=value=>{
                     if(models[id]==value)return;
