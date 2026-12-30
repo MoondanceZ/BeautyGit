@@ -3,7 +3,7 @@ name: Release MSI
 on:
   push:
     tags:
-      - 'v*'
+      - 'v[0-9]*'
   workflow_dispatch:
     inputs:
       version:
@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve release version
         id: ver
@@ -45,14 +47,18 @@ jobs:
           } elseif (-not [string]::IsNullOrWhiteSpace('${{ inputs.version }}')) {
             '${{ inputs.version }}'
           } else {
-            git fetch --tags --force --quiet 2>$null
-            $tag = (git describe --tags --abbrev=0 --match 'v*' 2>$null)
-            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($tag)) { $tag.Trim() } else { '0.0.0' }
+            $tags = @(git tag --merged HEAD --list 'v[0-9]*' 2>$null) | Where-Object { $_ -match '^v\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$' }
+            $latest = $tags | Sort-Object {
+              $null = $_ -match '^v(?<maj>\d+)\.(?<min>\d+)\.(?<pat>\d+)(?:\.(?<rev>\d+))?(?:-(?<pre>.+))?$'
+              [tuple]::Create([int]$Matches['maj'], [int]$Matches['min'], [int]$Matches['pat'], $(if ($Matches['rev']) { [int]$Matches['rev'] } else { 0 }), $(if ($Matches['pre']) { 0 } else { 1 }), $(if ($Matches['pre']) { $Matches['pre'] } else { '' }))
+            } -Descending | Select-Object -First 1
+            if ($latest) { $latest.Trim() } else { '0.0.0' }
           }
 
-          $releaseVersion = $raw.Trim().TrimStart('v', 'V')
+          $releaseVersion = $raw.Trim()
+          if ($releaseVersion.StartsWith('v')) { $releaseVersion = $releaseVersion.Substring(1) }
           if ($releaseVersion -notmatch '^(?<num>\d+\.\d+\.\d+(?:\.\d+)?)(?<pre>-[0-9A-Za-z.-]+)?$') {
-            throw "版本号格式无效：$raw（应为 vX.Y.Z 或 vX.Y.Z-rc.1）"
+            throw "版本号格式无效：$raw（应为小写 v 开头的版本号，如 v0.20.1 或 v0.21.0-rc.1）"
           }
 
           $msiVersion = $Matches['num']
@@ -165,8 +171,18 @@ jobs:
           TAG_NAME: ${{ steps.ver.outputs.tag_name }}
           RELEASE_VERSION: ${{ steps.ver.outputs.release_version }}
           IS_PRERELEASE: ${{ steps.ver.outputs.is_prerelease }}
+          REPO_NAME: ${{ github.repository }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $notesPath = 'artifacts/release/RELEASE_NOTES.md'
+          pwsh -NoProfile -File scripts/New-ReleaseNotes.ps1 `
+            -Tag $env:TAG_NAME `
+            -Repository $env:REPO_NAME `
+            -TargetRef 'HEAD' `
+            -OutputPath $notesPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content -LiteralPath $notesPath
+
           $assets = @(
             "artifacts/release/BeautyGit-$env:RELEASE_VERSION-win-x64.msi",
             "artifacts/release/BeautyGit-$env:RELEASE_VERSION-win-x64.zip",
@@ -175,10 +191,12 @@ jobs:
 
           gh release view $env:TAG_NAME *> $null
           if ($LASTEXITCODE -eq 0) {
+            gh release edit $env:TAG_NAME --title "BeautyGit $env:TAG_NAME" --notes-file $notesPath
+            if ($LASTEXITCODE -ne 0) { throw '更新 Release 说明失败' }
             gh release upload $env:TAG_NAME @assets --clobber
             if ($LASTEXITCODE -ne 0) { throw '上传 Release 附件失败' }
           } else {
-            $args = @('release', 'create', $env:TAG_NAME) + $assets + @('--title', "BeautyGit $env:TAG_NAME", '--generate-notes')
+            $args = @('release', 'create', $env:TAG_NAME) + $assets + @('--title', "BeautyGit $env:TAG_NAME", '--notes-file', $notesPath)
             if ($env:IS_PRERELEASE -eq 'true') { $args += '--prerelease' }
             gh @args
             if ($LASTEXITCODE -ne 0) { throw '创建 GitHub Release 失败' }

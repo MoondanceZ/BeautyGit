@@ -29,14 +29,15 @@ try {
     }
 
     if ([string]::IsNullOrWhiteSpace($Version)) {
-        $tag = (& git describe --tags --abbrev=0 --match 'v*' 2>$null)
-        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($tag)) {
-            $Version = $tag.Trim()
-        } else {
-            $Version = '0.0.0'
-        }
+        $tags = @(& git tag --merged HEAD --list 'v[0-9]*' 2>$null) | Where-Object { $_ -match '^v\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$' }
+        $latest = $tags | Sort-Object {
+            $null = $_ -match '^v(?<maj>\d+)\.(?<min>\d+)\.(?<pat>\d+)(?:\.(?<rev>\d+))?(?:-(?<pre>.+))?$'
+            [tuple]::Create([int]$Matches['maj'], [int]$Matches['min'], [int]$Matches['pat'], $(if ($Matches['rev']) { [int]$Matches['rev'] } else { 0 }), $(if ($Matches['pre']) { 0 } else { 1 }), $(if ($Matches['pre']) { $Matches['pre'] } else { '' }))
+        } -Descending | Select-Object -First 1
+        $Version = if ($latest) { $latest.Trim() } else { '0.0.0' }
     }
-    $releaseVersion = $Version.Trim().TrimStart('v', 'V')
+    $releaseVersion = $Version.Trim()
+    if ($releaseVersion.StartsWith('v')) { $releaseVersion = $releaseVersion.Substring(1) }
     if ($releaseVersion -notmatch '^(?<num>\d+\.\d+\.\d+(?:\.\d+)?)(?<pre>-[0-9A-Za-z.-]+)?$') {
         throw "版本号格式无效：$Version（应为 X.Y.Z、vX.Y.Z 或 vX.Y.Z-rc.1）"
     }

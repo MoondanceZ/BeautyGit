@@ -22,14 +22,16 @@ function Invoke-BeautyGitCommand {
 }
 
 function Get-BeautyGitVersion {
-    $raw = (& git describe --tags --abbrev=0 --match 'v*' 2>$null)
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($raw)) {
+    $tags = @(& git tag --merged HEAD --list 'v[0-9]*' 2>$null) | Where-Object { $_ -match '^v\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$' }
+    $raw = $tags | Sort-Object {
+        $null = $_ -match '^v(?<maj>\d+)\.(?<min>\d+)\.(?<pat>\d+)(?:\.(?<rev>\d+))?(?:-(?<pre>.+))?$'
+        [tuple]::Create([int]$Matches['maj'], [int]$Matches['min'], [int]$Matches['pat'], $(if ($Matches['rev']) { [int]$Matches['rev'] } else { 0 }), $(if ($Matches['pre']) { 0 } else { 1 }), $(if ($Matches['pre']) { $Matches['pre'] } else { '' }))
+    } -Descending | Select-Object -First 1
+    if ([string]::IsNullOrWhiteSpace($raw)) {
         return [pscustomobject]@{ Release = '0.0.0'; Numeric = '0.0.0' }
     }
-    $clean = $raw.Trim().TrimStart('v', 'V')
-    if ($clean -notmatch '^(?<num>\d+\.\d+\.\d+(?:\.\d+)?)(?<pre>-[0-9A-Za-z.-]+)?$') {
-        throw "最近的 Git 标签版本号格式无效：$raw（应为 vX.Y.Z 或 vX.Y.Z-rc.1）"
-    }
+    $clean = $raw.Trim().Substring(1)
+    $null = $clean -match '^(?<num>\d+\.\d+\.\d+(?:\.\d+)?)(?<pre>-[0-9A-Za-z.-]+)?$'
     return [pscustomobject]@{ Release = $clean; Numeric = $Matches['num'] }
 }
 
