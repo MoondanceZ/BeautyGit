@@ -1,6 +1,8 @@
 ﻿[CmdletBinding()]
 param(
     [string]$Version,
+    [switch]$NewVersion,
+    [switch]$PushTag,
     [switch]$SkipTag,
     [switch]$NoExplorer,
     [switch]$NoPause,
@@ -42,28 +44,16 @@ function Get-Sha256Hex {
     }
 }
 
-function Resolve-NextVersion {
-    param([string]$ExplicitVersion)
+function Get-LatestReleaseTag {
+    param([switch]$MergedOnly)
 
-    if (-not [string]::IsNullOrWhiteSpace($ExplicitVersion)) {
-        $ver = $ExplicitVersion.Trim()
-        if ($ver.StartsWith('v')) { $ver = $ver.Substring(1) }
-        if ($ver -notmatch '^(?<num>\d+\.\d+\.\d+(?:\.\d+)?)(?<pre>-[0-9A-Za-z.-]+)?$') {
-            throw "版本号格式无效：$ExplicitVersion（示例：0.20.3、v0.20.3 或 v0.21.0-rc.1）"
-        }
-        return [PSCustomObject]@{
-            LatestTag      = $null
-            ReleaseVersion = $ver
-            MsiVersion     = $Matches['num']
-            TagName        = "v$ver"
-        }
-    }
-
-    $tags = @(& git tag --list 'v[0-9]*' 2>$null) | Where-Object {
+    $tagArgs = @('tag', '--list', 'v[0-9]*')
+    if ($MergedOnly) { $tagArgs += @('--merged', 'HEAD') }
+    $tags = Invoke-Step git $tagArgs | Where-Object {
         $_ -match '^v\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$'
     }
 
-    $latest = $tags | Sort-Object {
+    $tags | Sort-Object {
         $null = $_ -match '^v(?<maj>\d+)\.(?<min>\d+)\.(?<pat>\d+)(?:\.(?<rev>\d+))?(?:-(?<pre>.+))?$'
         [tuple]::Create(
             [int]$Matches['maj'],
@@ -74,38 +64,38 @@ function Resolve-NextVersion {
             $(if ($Matches['pre']) { $Matches['pre'] } else { '' })
         )
     } -Descending | Select-Object -First 1
+}
 
-    if (-not $latest) {
-        return [PSCustomObject]@{
-            LatestTag      = '(无)'
-            ReleaseVersion = '0.1.0'
-            MsiVersion     = '0.1.0'
-            TagName        = 'v0.1.0'
-        }
-    }
+function Get-NextReleaseVersion {
+    param([string]$LatestTag)
 
-    $latest = $latest.Trim()
-    $null = $latest -match '^v(?<maj>\d+)\.(?<min>\d+)\.(?<pat>\d+)(?:\.(?<rev>\d+))?(?:-(?<pre>.+))?$'
+    if (-not $LatestTag) { return '0.1.0' }
+    $null = $LatestTag -match '^v(?<maj>\d+)\.(?<min>\d+)\.(?<pat>\d+)(?:\.(?<rev>\d+))?(?:-(?<pre>.+))?$'
     $maj = [int]$Matches['maj']
     $min = [int]$Matches['min']
     $pat = [int]$Matches['pat']
 
     if ($Matches['rev']) {
         $rev = [int]$Matches['rev'] + 1
-        $next = "$maj.$min.$pat.$rev"
-    } elseif ($Matches['pre']) {
-        $next = "$maj.$min.$pat"
-    } else {
-        $pat = $pat + 1
-        $next = "$maj.$min.$pat"
+        return "$maj.$min.$pat.$rev"
     }
+    if ($Matches['pre']) { return "$maj.$min.$pat" }
+    return "$maj.$min.$($pat + 1)"
+}
 
-    return [PSCustomObject]@{
-        LatestTag      = $latest
-        ReleaseVersion = $next
-        MsiVersion     = $next
-        TagName        = "v$next"
+function Publish-ReleaseTag {
+    param([string]$Name)
+
+    Write-Host "推送标签 $Name 到 origin..." -ForegroundColor Cyan
+    # Limit the push to this tag even when push.followTags is enabled.
+    $ref = "refs/tags/$Name"
+    $pushArgs = @('push', '--no-follow-tags', 'origin', "${ref}:$ref")
+    try {
+        Invoke-Step git $pushArgs
+    } catch {
+        throw "$($_.Exception.Message)。本地标签 $Name 已保留。排查后可单独重试：git $($pushArgs -join ' ')"
     }
+    Write-Host "标签 $Name 已与 origin 同步。可在 GitHub Actions 查看 Release MSI 工作流进度。" -ForegroundColor Green
 }
 
 $failed = $false
@@ -114,27 +104,66 @@ try {
     if (-not (Test-Path -LiteralPath '.git') -or -not (Test-Path -LiteralPath 'BeautyGit.slnx')) {
         throw '请在 BeautyGit 仓库根目录运行此脚本。'
     }
-    foreach ($tool in @('git', 'dotnet', 'wix', 'pwsh')) {
+    if ($SkipTag -and $PushTag) {
+        throw '-SkipTag 与 -PushTag 不能同时使用。'
+    }
+    $pushOnly = $PushTag -and -not $NewVersion
+    $tools = @('git')
+    if (-not ($pushOnly -or $DryRun)) { $tools += @('dotnet', 'wix', 'pwsh') }
+    foreach ($tool in $tools) {
         if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
             throw "未找到必需工具：$tool，请确认已安装并加入 PATH。"
         }
     }
 
-    $verInfo = Resolve-NextVersion -ExplicitVersion $Version
-    $releaseVersion = $verInfo.ReleaseVersion
-    $msiVersion = $verInfo.MsiVersion
-    $tagName = $verInfo.TagName
-
-    if (-not $SkipTag) {
-        $existing = @(& git tag --list $tagName 2>$null)
-        if ($existing.Count -gt 0) {
-            throw "本地标签 $tagName 已存在。如需指定其他版本号，请传入 -Version，或加 -SkipTag 仅重新打包。"
+    $latestTag = $null
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        # Rebuild the current branch by default. A new version must avoid tags on other branches too.
+        $latestTag = Get-LatestReleaseTag -MergedOnly:(-not $NewVersion)
+        $releaseVersion = if ($NewVersion) {
+            Get-NextReleaseVersion $latestTag
+        } elseif ($latestTag) {
+            $latestTag.Substring(1)
+        } elseif ($pushOnly) {
+            throw '当前提交历史中没有可推送的本地版本标签。'
+        } else {
+            '0.0.0'
         }
+    } else {
+        $releaseVersion = $Version.Trim() -creplace '^v', ''
+    }
+    if ($releaseVersion -notmatch '^(?<num>\d+\.\d+\.\d+(?:\.\d+)?)(?:-[0-9A-Za-z.-]+)?$') {
+        throw "版本号格式无效：$Version（示例：0.20.3、v0.20.3 或 v0.21.0-rc.1）"
+    }
+    $msiVersion = $Matches['num']
+    $tagName = "v$releaseVersion"
+    $createTag = $NewVersion -and -not $SkipTag
+    $tagRef = "refs/tags/$tagName"
+
+    if ($pushOnly) {
+        if (-not (Invoke-Step git @('tag', '--list', $tagName))) {
+            throw "本地标签 $tagName 不存在。请检查 -Version，或用 -NewVersion 创建新版本。"
+        }
+        $targetCommit = Invoke-Step git @('rev-parse', '--verify', "${tagRef}^{commit}")
+        Write-Host "仅推送已有标签 $tagName 到 origin，不重新打包。目标提交 $targetCommit"
+        if ($DryRun) {
+            Write-Host '[DryRun] 仅预览，不连接远程。' -ForegroundColor Yellow
+        } else {
+            Publish-ReleaseTag $tagName
+        }
+        return
     }
 
-    $dirty = @(& git status --porcelain 2>$null)
-    if ($dirty.Count -gt 0) {
-        Write-Warning "当前工作区有 $($dirty.Count) 项未提交改动：本地安装包将包含当前工作区代码，而标签 $tagName 会打在当前 HEAD。"
+    if ($createTag) {
+        $targetCommit = Invoke-Step git @('rev-parse', '--verify', 'HEAD')
+        if (Invoke-Step git @('tag', '--list', $tagName)) {
+            throw "本地标签 $tagName 已存在。可用 -PushTag -Version $tagName 单独推送，或去掉 -NewVersion 和 -PushTag 重新打包。"
+        }
+
+        $dirty = @(Invoke-Step git @('status', '--porcelain'))
+        if ($dirty.Count -gt 0) {
+            Write-Warning "工作区有 $($dirty.Count) 项未提交改动。本地打包使用工作区代码，标签 $tagName 只包含已提交的内容。"
+        }
     }
 
     $msiPath = Join-Path $artifacts "BeautyGit-$releaseVersion-win-x64.msi"
@@ -142,23 +171,40 @@ try {
     $sumsPath = Join-Path $artifacts "BeautyGit-$releaseVersion-SHA256SUMS.txt"
 
     Write-Host ''
-    Write-Host '=== BeautyGit 本地发版 ===' -ForegroundColor Cyan
-    if ($verInfo.LatestTag) {
-        Write-Host "当前最新标签：$($verInfo.LatestTag)"
+    Write-Host '=== BeautyGit 打包与发布 ===' -ForegroundColor Cyan
+    if ($latestTag) {
+        Write-Host "基准版本标签：$latestTag"
     }
-    Write-Host "本次发布版本：$releaseVersion（标签：$tagName，仅本地不推送远程）"
+    Write-Host "本次打包版本：$releaseVersion"
+    if ($PushTag) {
+        Write-Host "标签计划：    创建 $tagName 并推送到 origin，触发 GitHub Release 工作流"
+    } elseif ($createTag) {
+        Write-Host "标签计划：    仅在本地创建 $tagName，不推送"
+    } else {
+        Write-Host '标签计划：    仅打包，不创建或推送标签'
+        if (-not $NewVersion -and -not $SkipTag) {
+            Write-Host '              加 -NewVersion 创建本地版本，加 -NewVersion -PushTag 同时发布到远程。'
+        }
+    }
     Write-Host "输出目录：    $artifacts"
     Write-Host ''
 
     if ($DryRun) {
-        Write-Host '[DryRun] 预览模式，未执行构建与打标签：' -ForegroundColor Yellow
+        Write-Host '[DryRun] 仅预览，不构建、不创建标签、不连接远程。' -ForegroundColor Yellow
         Write-Host "  - MSI:    $msiPath"
         Write-Host "  - ZIP:    $zipPath"
         Write-Host "  - SHA256: $sumsPath"
-        if (-not $SkipTag) {
-            Write-Host "  - Tag:    $tagName -> $(& git rev-parse --short HEAD)"
+        if ($createTag) {
+            Write-Host "  - Tag:    $tagName -> $targetCommit"
         }
         return
+    }
+
+    if ($PushTag) {
+        Write-Host "检查 origin 上的标签 $tagName..." -ForegroundColor Cyan
+        if (Invoke-Step git @('ls-remote', '--refs', '--tags', 'origin', $tagRef)) {
+            throw "origin 已有标签 $tagName。请先执行 git fetch origin --tags 同步标签或用 -Version 指定新版本。"
+        }
     }
 
     New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
@@ -219,31 +265,36 @@ try {
     )
     [System.IO.File]::WriteAllLines($sumsPath, $sumLines, (New-Object System.Text.UTF8Encoding($false)))
 
-    if (-not $SkipTag) {
+    if ($createTag) {
         Write-Host "[4/4] 创建本地 Git 标签 $tagName..." -ForegroundColor Cyan
-        Invoke-Step git @('tag', $tagName)
+        Invoke-Step git @('tag', $tagName, $targetCommit)
+        if ($PushTag) { Publish-ReleaseTag $tagName }
     } else {
-        Write-Host '[4/4] 已跳过创建 Git 标签（-SkipTag）。' -ForegroundColor Yellow
+        Write-Host '[4/4] 仅本地打包，未创建或推送 Git 标签。' -ForegroundColor Cyan
     }
 
     Write-Host ''
-    Write-Host '=== 本地发布完成 ===' -ForegroundColor Green
+    Write-Host '=== 打包完成 ===' -ForegroundColor Green
     Write-Host ("MSI：   {0} ({1:N2} MB)" -f $msiFile.FullName, ($msiFile.Length / 1MB))
     Write-Host ("ZIP：   {0} ({1:N2} MB)" -f $zipFile.FullName, ($zipFile.Length / 1MB))
     Write-Host "SHA256：$sumsPath"
     Write-Host "  $msiHash  $($msiFile.Name)"
     Write-Host "  $zipHash  $($zipFile.Name)"
-    if (-not $SkipTag) {
-        Write-Host "标签：  $tagName（仅本地，未推送；如需触发 GitHub Release 可执行：git push origin $tagName）"
+    if ($createTag -and -not $PushTag) {
+        Write-Host "标签：  $tagName 仅在本地创建。稍后可用 -PushTag -Version $tagName 单独推送。"
     }
 
     if (-not $NoExplorer) {
-        Start-Process -FilePath 'explorer.exe' -ArgumentList "/select,`"$($msiFile.FullName)`""
+        try {
+            Start-Process -FilePath 'explorer.exe' -ArgumentList "/select,`"$($msiFile.FullName)`""
+        } catch {
+            Write-Warning "未能打开资源管理器，请直接前往 $artifacts 查看打包文件。"
+        }
     }
 } catch {
     $failed = $true
     Write-Host ''
-    Write-Host "本地发布失败：$($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "发布失败：$($_.Exception.Message)" -ForegroundColor Red
 } finally {
     Pop-Location
     if ((Test-Path -LiteralPath $run) -and
