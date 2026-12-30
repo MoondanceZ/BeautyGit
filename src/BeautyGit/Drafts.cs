@@ -3,35 +3,33 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     readonly CommitDraftStore draftStore=new(SettingsPath);
-    readonly Dictionary<string,CommitDraft> pendingDrafts=new(Projects.Paths);
+    readonly Dictionary<string,string> pendingDrafts=new(Projects.Paths);
     CancellationTokenSource? draftDelay;
-    CommitDraft draft=CommitDraft.Empty;
-    string summary=>draft.Title;
-    string description=>draft.Body;
+    string draftMessage="";
     string commit
     {
-        get=>draft.Message;
-        set=>EditDraft(CommitDraft.FromMessage(value));
+        get=>draftMessage;
+        set=>EditDraft(value);
     }
 
     void RestoreDraft(string root)
     {
-        draft=CommitDraft.Empty;
-        try{draft=pendingDrafts.TryGetValue(root,out var pending)?pending:draftStore.Read(root);}
+        draftMessage="";
+        try{draftMessage=pendingDrafts.TryGetValue(root,out var pending)?pending:draftStore.Read(root).Message;}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
         {
             error="无法读取提交草稿。"+ex.Message;
         }
     }
 
-    void EditDraft(CommitDraft next)
+    void EditDraft(string text)
     {
-        draft=next;
+        draftMessage=text.Replace("\r\n","\n");
         if(repo==null)return;
         // An unchanged amend prefill belongs to HEAD, never to a new commit.
-        pendingDrafts[repo.Root]=prefilledMessage==commit?CommitDraft.Empty:draft;
+        pendingDrafts[repo.Root]=prefilledMessage==commit?"":commit;
         draftDelay?.Cancel();
-        if(next==CommitDraft.Empty){FlushDrafts();return;}
+        if(commit.Length==0){FlushDrafts();return;}
         draftDelay=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         _=SaveDraftAfterPause(draftDelay);
     }
@@ -61,7 +59,7 @@ public sealed partial class MainPage
         {
             try
             {
-                draftStore.Write(path,value);
+                draftStore.Write(path,CommitDraft.FromMessage(value));
                 pendingDrafts.Remove(path);
             }
             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)

@@ -36,16 +36,9 @@
 .draftTool.mutedTool,.draftTool.mutedTool:hover {color:#86919d;background-color:var(--hover);cursor:default}
 .messageEditor {border:1px solid #d9dee5;border-radius:8px;background-color:white}
 .messageEditor:focus-within {border-color:var(--accent);box-shadow:0 0 0 2px var(--tint)}
-.draftHeading {height:35px;margin:0 10px;border-bottom:1px solid var(--line);gap:6px}
-.summaryInput,.bodyInput {font-size:var(--ui-small);color:var(--ink);background-color:transparent;border:none;outline:none;border-radius:0;padding:0;line-height:21px;caret-color:var(--green)}
-.messageEditor .summaryInput:focus,.messageEditor .bodyInput:focus {outline:none;border:none;box-shadow:none}
-.summaryInput {flex:1;min-width:0;height:32px;font-weight:500}
-.draftScroll {height:58px}
-/* The native textarea minimum is taller than the two-line draft viewport. */
-.draftScroll .bodyInput {min-height:0}
-.draftScroll .editorText {padding:6px 10px;color:#465061;font-size:var(--ui-small)}
-.summaryInput.draftHint,.bodyInput.draftHint {font-weight:400;color:#8793a2}
-.frame .lengthLabel {font-size:11px;line-height:18px;text-align:right}
+.draftScroll {height:102px}
+.draftScroll .editorText {min-height:0;padding:8px 10px;color:var(--ink);font-size:var(--ui-small);caret-color:var(--green)}
+.draftScroll .draftHint {color:#8793a2}
 .draftOptions,.amendBox {font-size:var(--ui-tiny);gap:6px;height:22px}
 .amendBox:hover {color:var(--green)}
 .currentRef {max-width:110px}
@@ -58,10 +51,7 @@
 .inactive {background-color:#e6e9eb;color:#77808c}
 @media (max-width:1250px) {
     .composer {padding:8px 10px 10px;gap:6px}
-    .draftHeading {height:32px}
-    .draftScroll {height:50px}
-    .draftScroll .editorText {padding:4px 10px}
-    .summaryInput {height:30px}
+    .draftScroll {height:82px}
     .currentRef {max-width:94px}
     .changeItem {gap:6px;padding:0 3px 0 7px;height:33px}
 }

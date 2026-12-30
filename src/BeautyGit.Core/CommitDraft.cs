@@ -12,12 +12,11 @@ public sealed record CommitDraft(string Title,string Body)
 
     public static CommitDraft FromMessage(string message)
     {
+        // Retain the existing on-disk layout only where it round-trips exactly.
+        // A single Enter or a trailing blank line is part of the editor text.
         string text=message.Replace("\r\n","\n");
-        int first=text.IndexOf('\n');
-        if(first<0)return new(text,"");
-        int start=first+1;
-        if(start<text.Length&&text[start]=='\n')start++;
-        return new(text[..first],text[start..]);
+        int separator=text.IndexOf("\n\n",StringComparison.Ordinal);
+        return separator<0||separator+2==text.Length?new(text,""):new(text[..separator],text[(separator+2)..]);
     }
 }
 

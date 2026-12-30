@@ -321,16 +321,16 @@ public sealed partial class MainPage
                     }
                     const string name="origin/deploy";
                     const string nested="origin/qyk/重构招聘";
+                    void Key(PhysicalKey key,KeyModifiers modifiers=KeyModifiers.None)
+                    {
+                        foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
+                        {
+                            var ev=new RawKeyEvent(type,key,modifiers,false,0,TimeSpan.FromMilliseconds(ms+=40));
+                            Root!.Input.DispatchKey(ev,key.ToString().Replace("Key",""));
+                        }
+                    }
                     if(testTabs)
                     {
-                        void Key(PhysicalKey key,KeyModifiers modifiers=KeyModifiers.None)
-                        {
-                            foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
-                            {
-                                var ev=new RawKeyEvent(type,key,modifiers,false,0,TimeSpan.FromMilliseconds(ms+=40));
-                                Root!.Input.DispatchKey(ev,key.ToString().Replace("Key",""));
-                            }
-                        }
                         async Task Menu(int index,string cls="repoTab")
                         {
                             string expected=tabs[index];
@@ -437,19 +437,19 @@ public sealed partial class MainPage
                         {
                             Tap("nav",1);await Idle();
                             Check(Names("unavailable").Length==2&&Names("mutedTool").Length==1,"Clean disabled actions");
-                            Tap("bodyInput");await Idle();await Capture("composer-empty");
-                            Tap("summaryInput");Root!.Input.DispatchTextInput("feat(home): 添加欢迎标题");await Idle();
-                            Check(summary=="feat(home): 添加欢迎标题","Type subject");
+                            Tap("commitInput");await Idle();await Capture("composer-empty");
+                            Root!.Input.DispatchTextInput("feat(home): 添加欢迎标题");await Idle();
+                            Check(commit=="feat(home): 添加欢迎标题","Type message");
                             await Capture("composer-title");
                             File.WriteAllText(homeFile,"public class Home {\n    public string Title => \"Aurora\";\n}\n");
                             await WaitFor(()=>data.Changes.Length==1&&picked?.Path=="Home.cs"&&patch.Contains("+    public string Title"),"First external save");
                             Root.Input.DispatchTextInput("栏");await Idle();
-                            Check(summary.EndsWith("标题栏"),"Subject focus survived refresh");
-                            Tap("bodyInput");Root.Input.DispatchTextInput("显示项目名称");await Idle();
+                            Check(commit.EndsWith("标题栏"),"Message focus survived refresh");
+                            Key(PhysicalKey.Enter);Root.Input.DispatchTextInput("显示项目名称");await Idle();
                             File.WriteAllText(homeFile,"public class Home {\n    public string Title => \"Aurora UI\";\n}\n");
                             await WaitFor(()=>patch.Contains("Aurora UI"),"Repeated edit refreshes same file diff");
                             Root.Input.DispatchTextInput("，方便区分当前仓库。");await Idle();
-                            Check(description=="显示项目名称，方便区分当前仓库。","Body focus survived refresh");
+                            Check(commit=="feat(home): 添加欢迎标题栏\n显示项目名称，方便区分当前仓库。","Single newline and focus survive refresh");
                             var draft=commit;
                             await client.Stage(data.Changes.Single());
                             await WaitFor(()=>stagedSide&&data.Changes.Single().Staged&&Names("unavailable").Length==0,"External staging");
@@ -481,7 +481,7 @@ public sealed partial class MainPage
                                     File.WriteAllText(homeFile,"public class Home {\n    public int Limit => "+i+";\n}\n");
                             });
                             await WaitFor(()=>patch.Contains("=> 79;"),"Last save of burst");
-                            Tap("summaryInput");await Idle();await Capture("composer-compact");
+                            Tap("commitInput");await Idle();await Capture("composer-compact");
                             Check(Find("currentRef").BoundingRect.Right<=Find("composer").BoundingRect.Right&&
                                 Find("pushBtn").BoundingRect.Right<=Find("composer").BoundingRect.Right,"Compact controls fit");
                             File.WriteAllText(homeFile,original);
@@ -702,14 +702,6 @@ public sealed partial class MainPage
                         var fork=data.History.Single(x=>x.Labels.Any(l=>l.Name=="qyk/重构招聘"));
                         var tagged=data.History.Single(x=>x.Labels.Any(l=>l.Tag));
                         var tip=data.History.First(x=>x.Id==data.Head);
-                        void Key(PhysicalKey key,KeyModifiers modifiers=KeyModifiers.None)
-                        {
-                            foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
-                            {
-                                var ev=new RawKeyEvent(type,key,modifiers,false,0,TimeSpan.FromMilliseconds(ms+=40));
-                                Root!.Input.DispatchKey(ev,key.ToString().Replace("Key",""));
-                            }
-                        }
                         async Task Context(Revision r)
                         {
                             if(dialog!=null)Dismiss();
@@ -1094,7 +1086,7 @@ public sealed partial class MainPage
                 await Click("changeItem",0);
                 HostWindow!.Resize(new Size(1080,660));await Capture("compact");
                 await Click("amendBox");
-                if(!amend||summary.Length==0)throw new Exception("Previous message not loaded");
+                if(!amend||commit.Length==0)throw new Exception("Previous message not loaded");
                 await Click("amendBox");
                 if(amend||commit.Length>0)throw new Exception("Amend was not reset");
                 await Click("amendBox");

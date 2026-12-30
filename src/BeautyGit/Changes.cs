@@ -8,7 +8,7 @@ public sealed partial class MainPage
     bool amend=>amendHead!=null;
     void ClearAmend()
     {
-        if(prefilledMessage==commit)draft=CommitDraft.Empty;
+        if(prefilledMessage==commit)draftMessage="";
         prefilledMessage=amendHead=null;
     }
     readonly HashSet<string> closedGroups=[];
@@ -177,7 +177,7 @@ public sealed partial class MainPage
         if(amend){ClearAmend();return;}
         if(string.IsNullOrWhiteSpace(commit))
         {
-            draft=CommitDraft.FromMessage(await repo!.HeadMessage());
+            draftMessage=(await repo!.HeadMessage()).Replace("\r\n","\n");
             prefilledMessage=commit;
         }
         amendHead=data!.Head;
@@ -199,7 +199,7 @@ public sealed partial class MainPage
         {
             if(s.Changes.Any(c=>c.Conflict))throw new InvalidOperationException("请先处理全部冲突。");
             if(!s.Changes.Any(c=>c.Staged)&&!s.Merging&&!replace)throw new InvalidOperationException("请先暂存需要提交的文件。");
-            if(string.IsNullOrWhiteSpace(summary))throw new InvalidOperationException("请填写提交标题。");
+            if(string.IsNullOrWhiteSpace(commit))throw new InvalidOperationException("请填写提交说明。");
             if(replace||push)
             {
                 var current=await repo!.Load();
@@ -261,7 +261,7 @@ public sealed partial class MainPage
     {
         int count=list.StagedCount;
         bool canCommit=(count>0||s.Merging||amend)&&!s.Changes.Any(c=>c.Conflict)&&
-            !string.IsNullOrWhiteSpace(summary);
+            !string.IsNullOrWhiteSpace(commit);
         Node ActionButton(bool push)
         {
             string label=push?"提交并推送":amend?"修补提交":count>0?$"提交 ({count})":"提交";
@@ -277,13 +277,10 @@ public sealed partial class MainPage
             count>0?Hit("line draftTool aiDraft",()=>GenerateMessage(),Icon(L.Sparkles,14),T("AI 生成")):
             Box("line draftTool aiDraft mutedTool",Icon(L.Sparkles,14),T("AI 生成"));
         ai.AriaDisabled=count==0;
-        var editor=Box("messageEditor",
-            Box("line draftHeading",
-                new Input{Class="summaryInput"+(summary.Length==0?" draftHint":""),Placeholder="提交标题",AriaLabel="提交标题",
-                    Key="draftTitle",Value=summary,OnInput=e=>Update(()=>EditDraft(draft with{Title=e.Value}))},
-                T($"{summary.Length} / 72",summary.Length>72?"lengthLabel error":"lengthLabel muted")),
-            ScrollEditor("draftScroll",new TextArea{Class="editorText bodyInput"+(description.Length==0?" draftHint":""),Placeholder="补充说明（可选）",AriaLabel="提交正文",
-                Key="draftBody",Value=description,OnInput=e=>Update(()=>EditDraft(draft with{Body=e.Value}))}));
+        var editor=Box("messageEditor",ScrollEditor("draftScroll",new TextArea{
+            Class="editorText commitInput"+(commit.Length==0?" draftHint":""),
+            Placeholder="输入提交说明",AriaLabel="提交说明",Key="draftMessage",
+            Value=commit,OnInput=e=>Update(()=>commit=e.Value)}));
         editor.Key="commitEditor:"+repo!.Root;
         return Box("composer",
             Box("line draftToolbar",T("提交说明","strong small"),Gap(),s.Head==null?null:Tool(L.Clock,"最近提交说明",PriorDrafts,"recentDrafts"),template,

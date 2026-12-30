@@ -25,6 +25,11 @@ static class DraftChecks
         check(reopened.Read(a+Path.DirectorySeparatorChar)==first&&reopened.Read(b)==second,"same-name repositories persist separate titles and bodies");
         check(!File.Exists(settings)&&!Directory.EnumerateFiles(a).Any()&&!Directory.EnumerateFiles(b).Any(),"drafts do not enter preferences or the working tree");
         check(CommitDraft.FromMessage(first.Message)==first&&CommitDraft.FromMessage("a\r\n\r\nb")==new CommitDraft("a","b"),"multiline message round trip");
+        foreach(var message in new[]{"第一行\n第二行","首行\n","末尾空行\n\n","\n说明","a\nb\n\n  c\n",new string('长',10000)})
+        {
+            store.Write(a,CommitDraft.FromMessage(message));
+            check(reopened.Read(a).Message==message,"draft preserves single breaks, blank lines and long messages");
+        }
         check(new CommitDraftStore(settings+".other").Read(a)==CommitDraft.Empty,"separate profile cannot read a draft");
         store.Write(a,new("覆盖","完成"));
         check(reopened.Read(a).Title=="覆盖","replace existing draft");

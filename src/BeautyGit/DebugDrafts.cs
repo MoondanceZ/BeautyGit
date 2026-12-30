@@ -75,7 +75,7 @@ public sealed partial class MainPage
             Check(true,$"Median {(samples[4]+samples[5])/2.0}ms");
             return;
         }
-        const string titleA="fix(client): 调整布局";
+        string titleA="fix(client): 调整布局 "+new string('长',100);
         const string titleB="feat(server): 保存草稿";
         const string bodyB="第一行\n\n  另一行";
         var disk=new CommitDraftStore(SettingsPath);
@@ -99,27 +99,26 @@ public sealed partial class MainPage
         {
             commit="";
             await WorkTab();
-            InputText("summaryInput",titleA);
-            InputText("bodyInput","初稿");
+            InputText("commitInput",titleA+"\n初稿");
             await Task.Delay(600);
-            Check(disk.Read(a)==new CommitDraft(titleA,"初稿"),"Typed title and body autosave after idle");
+            Check(disk.Read(a).Message==titleA+"\n初稿","Long message autosaves without inserting a blank line");
             await ClickTab(1);
             commit=titleB+"\n\n"+bodyB;
             await ClickTab(0);
-            Check(disk.Read(b)==new CommitDraft(titleB,bodyB)&&commit==titleA+"\n\n初稿","Switch flushes generated multiline draft and restores typed draft");
+            Check(disk.Read(b)==new CommitDraft(titleB,bodyB)&&commit==titleA+"\n初稿","Switch flushes generated multiline draft and restores typed draft");
             CloseTab(b);
             await WaitIdle();
             await Open(b);await WaitIdle();
             Check(commit==titleB+"\n\n"+bodyB,"Reopening a closed tab restores its draft");
             await ClickTab(0);
             await WorkTab();
-            EditDraft(draft with{Body="最后一次输入"});
+            commit=titleA+"\n最后一次输入";
             // No delay before the real window closes.
             return;
         }
         if(phase=="restart")
         {
-            Check(page=="work"&&commit==titleA+"\n\n最后一次输入","Close before the debounce expires still saves the last input");
+            Check(page=="work"&&commit==titleA+"\n最后一次输入","Close before the debounce expires still saves the last input");
             Check(disk.Read(b)==new CommitDraft(titleB,bodyB),"Other repository survives restart");
             if(data!.Changes.Length!=0||data.Email!="local@example.invalid")throw new Exception("Unexpected test repository");
             var priorHistory=data.History;
@@ -143,7 +142,7 @@ public sealed partial class MainPage
             Submit(false);await WaitIdle();
             Check(commit==""&&disk.Read(a)==CommitDraft.Empty&&disk.Read(b).Title==titleB,"Successful commit clears only this draft");
             ToggleAmend();await WaitIdle();await Task.Delay(430);
-            Check(amend&&commit.StartsWith(titleA)&&disk.Read(a)==CommitDraft.Empty,"Unedited amend prefill is not a new draft");
+            Check(amend&&commit==titleA+"\n最后一次输入"&&disk.Read(a)==CommitDraft.Empty,"Amend restores the exact commit without persisting it as a draft");
             ClearAmend();
             await ClickTab(1);commit="";
             await ClickTab(0);
