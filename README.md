@@ -55,7 +55,10 @@ dotnet run --project tests/BeautyGit.Tests -c Release
 # 本地开发运行
 dotnet run --project src/BeautyGit
 
-# 打包 Windows x64 MSI 安装包（自动读取最近 v* 标签作为版本号）
+# 一键本地发布新版本（自动递增本地 v* 标签，生成 MSI、便携版 ZIP 与 SHA256，并打开输出目录）
+.\scripts\Publish-LocalRelease.ps1
+
+# 仅按当前标签重新打包 MSI 安装包
 pwsh -File scripts/Build-BeautyGitMsi.ps1
 ```
 
