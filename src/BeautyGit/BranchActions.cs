@@ -10,7 +10,14 @@ public sealed partial class MainPage
         );
 
     static readonly SvgDocument SwitchIcon = BranchIcon("M3 7h17l-4-4m5 14H4l4 4");
-    static readonly SvgDocument LocateIcon = BranchIcon("M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v4m0 12v4M2 12h4m12 0h4M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0");
+    static readonly SvgDocument LocateIcon = SvgDocument.Parse(
+        """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="12" cy="12" r="8"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>
+            <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/>
+        </svg>
+        """
+    );
     static readonly SvgDocument MergeIcon = BranchIcon(
         "M6 8v8M6 8a7 7 0 0 0 7 7h2M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0"
     );

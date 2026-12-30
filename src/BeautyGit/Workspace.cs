@@ -147,23 +147,25 @@ public sealed partial class MainPage
         );
     }
 
+    void LocateHead()
+    {
+        var s = data;
+        if (s?.Head == null)
+            return;
+        focusDiff = false;
+        if (s.Branch == "HEAD")
+            Run("定位当前提交", () => GoToCommit(s.Head));
+        else
+            NavigateBranch(s.Branch);
+    }
+
     Node HeadIndicator()
     {
         var s = data!;
         var name = s.Branch == "HEAD" && s.Head != null ? "分离 HEAD · " + s.Head[..8] : s.Branch;
-        void Locate()
-        {
-            if (s.Head == null)
-                return;
-            focusDiff = false;
-            if (s.Branch == "HEAD")
-                Run("定位当前提交", () => GoToCommit(s.Head));
-            else
-                NavigateBranch(s.Branch);
-        }
         var row = Hit(
             "branchBtn" + (s.Head == null ? " unborn" : " headLocation"),
-            Locate,
+            LocateHead,
             s.Branch == "HEAD" ? Icon(DetachIcon, 17, "accent") : Logo("branch", 17),
             CurrentBranchName(name, s.Head == null ? name : name + " · 定位到当前提交"),
             s.Ahead > 0 ? T("↑" + s.Ahead, "accent") : null,
@@ -177,6 +179,23 @@ public sealed partial class MainPage
         return row;
     }
 
+    Node? HeadLocator()
+    {
+        if (data?.Head == null)
+            return null;
+        var label = data.Branch == "HEAD" ? "定位到当前提交" : "定位到当前分支";
+        var button = Hit("tool locateHead", LocateHead, Icon(LocateIcon, 18));
+        button.AriaLabel = label;
+        var hint = new AwAUI.Controls.ToolTip
+        {
+            Content = label,
+            Side = AwAUI.Controls.Primitives.Side.Bottom,
+            ShowDelay = 400,
+            Children = [HintTarget(button)],
+        };
+        return Box("line headLocator", Box("vline"), hint);
+    }
+
     Node Bar() =>
         Box(
             "bar",
@@ -188,6 +207,7 @@ public sealed partial class MainPage
             Btn("分支", () => GitInput("新建并切换", "branch", "新分支名"), Graphic("branch"), "flat"),
             Btn("合并", SelectMergeBranch, L.Share2, "flat"),
             Btn("储藏", () => StashDialog(), StashIcon, "flat stashAction"),
+            HeadLocator(),
             Gap(),
             Search(NarrowWindow ? "搜索提交" : "搜索提交、作者或哈希", historyFilter, FilterHistory, "history"),
             InPreferences ? null : Tool(L.Clock, "引用日志 · Reflog", ShowReflog, "openReflog"),

@@ -30,7 +30,9 @@
 .tagRow:hover,.treeEntry:hover,.deltaRow:hover {background-color:var(--hover)}
 .bar {gap:6px}
 .bar .btn {gap:8px}
-.bar .find {width:220px}
+.bar .headLocator {gap:3px}
+.bar .locateHead:hover,.bar .locateHead:focus-visible {color:var(--accent);background-color:var(--tint)}
+.bar .find {width:220px;flex-shrink:1}
 
 /* Commit list */
 .branchFocus {background-color:var(--tint)}
@@ -132,6 +134,8 @@
     .branchBlock .branchRow {gap:4px;padding-right:3px}
     .branchBlock .remoteRoot {padding-left:6px}
     .branchRow {padding-left:25px;gap:7px}
+    .bar .btn {gap:6px}
+    .bar .vline {margin:0 6px}
     .bar .find {width:161px}
     .author {width:88px}
     .date {width:78px}

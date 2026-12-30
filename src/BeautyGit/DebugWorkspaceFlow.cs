@@ -306,6 +306,8 @@ public sealed partial class MainPage
         FilterHistory("");
         await Idle();
         Check(older != null && ViewedCommit == older && historyOffset > 0, "search back to graph");
+        await Mouse(Find("locateHead"));
+        Check(ViewedCommit == data!.Head && locatedBranch == data.Branch && historyOffset == 0, "toolbar returns from older history to the current branch");
         await click("nav", 1);
         await Wait(() => picked != null);
         Root.Input.DispatchClick(Find("changeItem", 0));
@@ -436,6 +438,15 @@ public sealed partial class MainPage
         (await Runner.Run(source.Root, "git", ["switch", "-c", "feature/external"])).Require();
         await Wait(() => data!.Branch == "feature/external");
         Check(page == "history", "external checkout refreshes history");
+        var originalWidth = prefs.SidebarWidth;
+        prefs.SidebarWidth = SidebarLimit;
+        FilterHistory("first marker");
+        await Idle();
+        Check(sidebarWidth == SidebarLimit && Find("openIdentity").BoundingRect.Right <= Find("bar").BoundingRect.Right, "compact toolbar fits with the widest branch panel");
+        Find("locateHead").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
+        await Key(PhysicalKey.Enter);
+        Check(historyFilter == "" && ViewedCommit == data!.Head && locatedBranch == "feature/external", "keyboard locates the new branch from filtered history");
+        prefs.SidebarWidth = originalWidth;
         await Key(PhysicalKey.KeyP, KeyModifiers.Control);
         await Task.Delay(200);
         await capture("quick-compact");
