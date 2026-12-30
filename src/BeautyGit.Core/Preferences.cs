@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace BeautyGit.Core;
 
@@ -23,8 +24,18 @@ public sealed class Preferences
     public int? InspectorHeight {get;set;}
     public double? CommitMessageRatio {get;set;}
     List<CommitTemplate>? templates;
+    // Read full lists from legacy profiles. New profiles only persist edits and custom templates.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWriting)]
     public List<CommitTemplate> Templates {get=>templates??=CommitTemplate.Defaults();set=>templates=value;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWriting)]
     public int Template {get;set;}
+    TemplateSettings? savedTemplates;
+    [JsonInclude]
+    internal TemplateSettings CommitTemplates
+    {
+        get=>TemplateSettings.Capture(Templates,Template);
+        set=>savedTemplates=value;
+    }
     public int Provider {get;set;}
     public string ApiBase {get;set;}="";
     public string Model {get;set;}="";
@@ -114,9 +125,10 @@ public sealed class Preferences
             foreach(var (root,mode) in overrides)
                 if(!string.IsNullOrWhiteSpace(root))p.SetRepositoryPull(root,mode);
         p.RepositoryNames=new(p.RepositoryNames,BeautyGit.Core.Projects.Paths);
-        if(p.Templates.Count==0)p.Templates=CommitTemplate.Defaults();
-        else CommitTemplate.UpgradeSavedPresets(p.Templates);
-        p.Provider=Math.Clamp(p.Provider,0,2);p.Template=Math.Clamp(p.Template,0,p.Templates.Count-1);
+        var settings=p.savedTemplates??TemplateSettings.ImportLegacy(p.templates??[],p.Template);
+        (p.Templates,p.Template)=settings.Restore();
+        p.savedTemplates=null;
+        p.Provider=Math.Clamp(p.Provider,0,2);
         return p;
     }
     public string Serialize()=>JsonSerializer.Serialize(this,ProfileJson.Default.Preferences);

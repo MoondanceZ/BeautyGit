@@ -2,7 +2,4 @@
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="../../提交模板/*.txt" LogicalName="Prompts.%(Filename)" />
-  </ItemGroup>
 </Project>

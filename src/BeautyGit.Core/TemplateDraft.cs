@@ -1,15 +1,14 @@
 namespace BeautyGit.Core;
 
-/// <summary>Edits stay local until Save. Presets keep their original slots so they can be restored.</summary>
+/// <summary>Edits stay local until Save. Renaming a template keeps its identity.</summary>
 public sealed class TemplateDraft(Preferences prefs)
 {
-    readonly List<CommitTemplate> presets=CommitTemplate.Defaults();
     readonly List<CommitTemplate> items=[..prefs.Templates];
     public IReadOnlyList<CommitTemplate> Items=>items;
     public int Selected {get;private set;}=prefs.Template;
     public int Default {get;private set;}=prefs.Template;
-    public bool IsPreset=>Selected<presets.Count;
-    public CommitTemplate Current {get=>items[Selected];set=>items[Selected]=value;}
+    public bool IsPreset=>BuiltInCommitTemplates.Find(Current.Id)!=null;
+    public CommitTemplate Current {get=>items[Selected];set=>items[Selected]=value with{Id=Current.Id};}
     public void Select(int index)=>Selected=index;
     public void SetDefault()=>Default=Selected;
     public void Add(bool duplicate)
@@ -24,7 +23,7 @@ public sealed class TemplateDraft(Preferences prefs)
     }
     public void ResetOrRemove()
     {
-        if(IsPreset){Current=presets[Selected];return;}
+        if(BuiltInCommitTemplates.Find(Current.Id) is {} preset){Current=preset;return;}
         items.RemoveAt(Selected);
         if(Default==Selected)Default=0;
         else if(Default>Selected)Default--;

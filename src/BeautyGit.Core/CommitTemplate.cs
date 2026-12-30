@@ -5,33 +5,8 @@ namespace BeautyGit.Core;
 
 public sealed record CommitTemplate(string Name, string Prompt)
 {
-    static readonly Lazy<CommitTemplate[]> BuiltIn=new(ReadDefaults);
-    public static List<CommitTemplate> Defaults()=>[..BuiltIn.Value];
-    static CommitTemplate[] ReadDefaults()
-    {
-        var asm = typeof(CommitTemplate).Assembly;
-        return asm.GetManifestResourceNames().Where(n=>n.StartsWith("Prompts.")).Order().Select(n=>{
-            using var reader=new StreamReader(asm.GetManifestResourceStream(n)!);
-            return new CommitTemplate(n[(n.IndexOf('-')+1)..], reader.ReadToEnd().Trim());
-        }).ToArray();
-    }
-
-    // Preferences persist the full text of presets. Only replace an old prompt
-    // if the result matches the shipped preset, preserving any user edits.
-    internal static void UpgradeSavedPresets(List<CommitTemplate> items)
-    {
-        var presets=BuiltIn.Value;
-        for(int i=0;i<Math.Min(items.Count,presets.Length);i++)
-        {
-            if(items[i]?.Prompt is not {} saved)continue;
-            var updated=saved
-                .Replace("标题不超过 72 个字符。必要时空一行，补充一到三条具体变化。","必要时空一行，补充具体变化。")
-                .Replace("，控制在 36 个汉字以内","")
-                .Replace("，不超过 72 个字符。空一行后用短列表说明","。空一行后分条说明");
-            if(updated!=saved&&updated.ReplaceLineEndings("\n")==presets[i].Prompt.ReplaceLineEndings("\n"))
-                items[i]=items[i] with{Prompt=presets[i].Prompt};
-        }
-    }
+    public string Id {get;init;}=Guid.NewGuid().ToString("N");
+    public static List<CommitTemplate> Defaults()=>BuiltInCommitTemplates.Defaults();
 
     public const int MaxPromptLength = 100_000;
     const int MaxFilesSummaryLength = 12_000;
