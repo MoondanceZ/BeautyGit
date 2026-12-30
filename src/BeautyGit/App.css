@@ -199,6 +199,8 @@
 }
 /* Size to content first. Only the body and its lists may shrink at the window limit. */
 .frame .modalBody,.modalBody .form,.modalBody .listGroup,.modalBody .scroll {flex-shrink:1}
+/* Keep the outer scrollbar in the dialog inset without narrowing short forms. */
+.modalBody {margin-right:-10px;padding-right:10px}
 .modalBody .doc {flex:0 1 auto}
 .modalBody .picker {max-height:none;flex-shrink:1}
 .field {gap:7px}

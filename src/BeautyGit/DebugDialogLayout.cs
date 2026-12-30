@@ -124,6 +124,28 @@ public sealed partial class MainPage
             if(Math.Abs(Find("modal").BoundingRect.Height-height)>1)throw new Exception(key+" did not grow back");
             Tap("cancelDialog");await Idle();
         }
+        async Task CheckOuterScroll()
+        {
+            var subject=string.Concat(Enumerable.Repeat("调整工作区文件列表与提交历史的显示，补充不同窗口尺寸下的布局测试。",24));
+            ResetDialog(commit with{Commit=commit.Commit with{Subject=subject}});
+            await Idle();
+            var body=Find("modalBody");
+            var scroll=body.ScrollController??throw new Exception("Missing dialog scroller");
+            var footer=Find("modalFooter").BoundingRect;
+            // Allow at least 8px of clear space beside the 8px scrollbar.
+            if(scroll.MaxOffset.Y<1||scroll.MaxOffset.X>.001||
+                body.BoundingRect.Right-Find("commitCard").BoundingRect.Right<16)
+                throw new Exception("Long reset dialog needs space between the commit card and scrollbar");
+            using var image=Root!.CaptureElementSnapshot(Find("modal"),1.25f)!;
+            AwAUI.Imaging.PngCodec.Save(image,Path.Combine(output,size+"-longReset.png"));
+            scroll.JumpTo(0,scroll.MaxOffset.Y);await Idle();
+            if(scroll.OffsetY<1||Math.Abs(Find("modalFooter").BoundingRect.Top-footer.Top)>1||
+                Find("resetHard").BoundingRect.Bottom>body.BoundingRect.Bottom+1)
+                throw new Exception("Reset options must scroll into view above the fixed footer");
+            await Key(PhysicalKey.Escape);
+            if(dialog!=null)throw new Exception("Escape did not cancel the reset dialog");
+            File.AppendAllText(Path.Combine(output,"dialogs.log"),size+"/longReset 重置分支外层滚动与取消\n");
+        }
         async Task CheckMergeScroll(string branch)
         {
             PreviewMerge(branch);await Idle();
@@ -262,6 +284,7 @@ public sealed partial class MainPage
             await Check("newBranch",()=>NewAt(commit,false),"switchAfter");
             await Check("newTag",()=>NewAt(commit,true),"annotate");
             await Check("reset",()=>ResetDialog(commit),"resetHard");
+            await CheckOuterScroll();
             await Check("detach",()=>DetachDialog(commit));
             await Check("cherry",()=>ApplyDialog(commit,CommitAction.CherryPick));
             await Check("revert",()=>ApplyDialog(commit,CommitAction.Revert));
