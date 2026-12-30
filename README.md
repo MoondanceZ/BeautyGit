@@ -47,15 +47,24 @@ dotnet run --project tests/BeautyGit.Tests -c Release
 dotnet run --project src/BeautyGit
 ```
 
+```powershell
+# 一键本地发布新版本（自动递增版本号，创建本地 v* 标签并打开输出目录，不推送）
+.\scripts\Publish-LocalRelease.ps1 -NewVersion
+```
+
 | 操作 | 命令 |
 | --- | --- |
 | 按当前版本打包 | `.\scripts\Publish-LocalRelease.ps1` |
 | 仅生成 MSI | `.\scripts\Build-BeautyGitMsi.ps1` |
-| 递增版本并创建本地标签 | `.\scripts\Publish-LocalRelease.ps1 -NewVersion` |
+| 预览下一版本，不打包 | `.\scripts\Publish-LocalRelease.ps1 -NewVersion -DryRun` |
+| 按下一版本打包，不创建标签 | `.\scripts\Publish-LocalRelease.ps1 -NewVersion -SkipTag` |
+| 指定版本号打包 | `.\scripts\Publish-LocalRelease.ps1 -Version 0.21.0` |
 | 仅推送已有版本标签 | `.\scripts\Publish-LocalRelease.ps1 -PushTag` |
 | 打包新版本并推送标签 | `.\scripts\Publish-LocalRelease.ps1 -NewVersion -PushTag` |
 
-MSI、便携版 ZIP 和 SHA256 校验文件保存在 `artifacts/`。**只有加上 `-PushTag` 才会推送标签**，新标签会触发 GitHub Actions 发布流程。
+MSI、便携版 ZIP 和 SHA256 校验文件保存在 `artifacts/`。给 `Publish-LocalRelease.ps1` 加 `-NoExplorer` 可跳过打开目录，加 `-NoPause` 可跳过回车等待。
+
+**只有加上 `-PushTag` 才会推送标签**，新标签会触发 GitHub Actions 发布流程。
 
 ### 目录结构
 
