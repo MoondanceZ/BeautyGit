@@ -566,6 +566,9 @@ public sealed partial class MainPage : Component
             _ => "正在" + caption,
         };
 
+    static Div ActionProgress(string progress, bool loading = true) =>
+        Box("line " + (loading ? "actionSpinner" : "actionSizer"), loading ? Icon(L.LoaderCircle, 14, "actionRing") : Box("ringSpace"), T(progress, "actionText"));
+
     // Both states use the progress label's natural width, including the
     // spinner. This keeps the button still even at custom font sizes.
     Div ActionButton(string caption, Action click, string css, object key, SvgDocument? icon = null, bool disabled = false)
@@ -575,7 +578,7 @@ public sealed partial class MainPage : Component
         var button = Hit(
             "btn actionButton " + css + (loading ? " pendingAction" : ""),
             click,
-            Box("line " + (loading ? "actionSpinner" : "actionSizer"), loading ? Icon(L.LoaderCircle, 14, "actionRing") : Box("ringSpace"), T(progress, "actionText")),
+            ActionProgress(progress, loading),
             loading ? null : Box("line buttonCaption", icon == null ? null : Icon(icon, 16), T(caption))
         );
         button.AriaLabel = loading ? progress : caption;

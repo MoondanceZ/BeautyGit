@@ -323,8 +323,15 @@ public sealed partial class MainPage
             amendHead = data!.Head;
         });
 
+    enum SubmitAction
+    {
+        Commit,
+        CommitAndPush,
+    }
+
     void Submit(bool push)
     {
+        var action = push ? SubmitAction.CommitAndPush : SubmitAction.Commit;
         var s = data!;
         var replace = amend && !s.Merging && s.Head != null;
         var destination = push ? s.CurrentPush() : null;
@@ -365,7 +372,11 @@ public sealed partial class MainPage
             commit = "";
             ClearAmend();
             if (replace)
+            {
                 Dismiss();
+                // The confirmation dialog owned the spinner until the amend succeeded.
+                busyButton = action;
+            }
             await Refresh();
             if (destination == null)
                 Notify(ToastKind.Success, "已完成本地提交");
@@ -393,7 +404,7 @@ public sealed partial class MainPage
             );
         }
         else
-            Run("提交中", ApplyCommit);
+            Run("提交中", ApplyCommit, action);
     }
 
     static Node CommitContents(WorkList list)
@@ -434,20 +445,42 @@ public sealed partial class MainPage
     Node Composer(Snapshot s, WorkList list)
     {
         var count = list.StagedCount;
-        var canCommit = (count > 0 || s.Merging || amend) && !s.Changes.Any(c => c.Conflict) && !string.IsNullOrWhiteSpace(commit);
-        Node ActionButton(bool push)
+        // The push continues in the background after Run has cleared the local commit state.
+        var transfer = transfers.FirstOrDefault(job => job.Running && job.FromCommit && IsActiveTab(job.Path));
+        var canCommit =
+            busyButton is not SubmitAction && transfer == null && (count > 0 || s.Merging || amend) && !s.Changes.Any(c => c.Conflict) && !string.IsNullOrWhiteSpace(commit);
+        Node CommitButton(SubmitAction action)
         {
+            var push = action == SubmitAction.CommitAndPush;
+            var css = "btn " + (push ? "pushBtn outline" : "submitBtn primary");
+            var progress =
+                push && transfer != null
+                    ? transfer.Status switch
+                    {
+                        "等待中" => "等待中",
+                        "正在取消" => "取消中",
+                        _ => "推送中",
+                    }
+                : Equals(busyButton, action) ? "提交中"
+                : null;
+            if (progress != null)
+            {
+                var pending = Box(css + " pendingAction", ActionProgress(progress));
+                pending.AriaLabel = progress;
+                pending.AriaDisabled = true;
+                return pending;
+            }
             var label =
                 push ? "提交并推送"
                 : amend ? "修补提交"
                 : count > 0 ? $"提交 ({count})"
                 : "提交";
             var icon = push ? L.ArrowUp : L.Check;
-            var css = "btn " + (push ? "pushBtn outline" : "submitBtn primary");
-            if (canCommit)
-                return Hit(css, () => Submit(push), Icon(icon, 15), T(label));
-            var button = Box(css + " unavailable", Icon(icon, 15), T(label));
-            button.AriaDisabled = true;
+            var button = canCommit
+                ? Hit(css, () => Submit(push), Icon(icon, 15, "draftActionIcon"), T(label))
+                : Box(css + " unavailable", Icon(icon, 15, "draftActionIcon"), T(label));
+            button.AriaLabel = label;
+            button.AriaDisabled = !canCommit;
             return button;
         }
         var template = Hit("line draftTool", () => PreferencesPage(3), Icon(L.SquarePen, 14), T("模板"));
@@ -497,7 +530,7 @@ public sealed partial class MainPage
                     T($"将提交 {count} 个，含 {list.HiddenStaged} 个隐藏项", "tiny grow scopeWarning wrap"),
                     T("查看全部", "tiny medium accent")
                 ),
-            Box("line draftActions", ActionButton(false), ActionButton(true))
+            Box("line draftActions", CommitButton(SubmitAction.Commit), CommitButton(SubmitAction.CommitAndPush))
         );
     }
 }

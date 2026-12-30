@@ -14,8 +14,11 @@ public sealed partial class MainPage
         async Task Tap(string cls)
         {
             await click(cls, 0);
-            if (cls is not ("applyDialog" or "pushBtn"))
-                return;
+            if (cls is "applyDialog" or "pushBtn")
+                await WaitForTransfer();
+        }
+        async Task WaitForTransfer()
+        {
             for (var i = 0; i < 700 && (transfers.Any(t => t.Running) || dialog == null && ActiveSnapshot?.NetworkChanged == true); i++)
                 await Task.Delay(40);
             Check(!transfers.Any(t => t.Running), "后台同步已结束");
@@ -121,7 +124,35 @@ public sealed partial class MainPage
         commit = "补充项目介绍";
         await Refresh();
         await Idle();
-        await Tap("pushBtn");
+        Element Button(string name) => walk(Root!.RootElement).Single(e => e.HasClass(name));
+        var pushButton = Button("pushBtn");
+        var pushBounds = pushButton.BoundingRect;
+        // Keep the push queued so even a fast local remote exercises the handoff from Run.
+        var slots = networkSlots.CurrentCount;
+        for (var i = 0; i < slots; i++)
+            await networkSlots.WaitAsync();
+        try
+        {
+            Root!.Input.DispatchClick(pushButton);
+            Check(Equals(busyButton, SubmitAction.CommitAndPush), "提交并推送点击后立即标记发起按钮");
+            await Idle();
+            var pending = Button("pushBtn");
+            Check(
+                commit == ""
+                    && pending.AriaLabel == "等待中"
+                    && pending.BoundingRect == pushBounds
+                    && walk(pending).Any(e => e.HasClass("actionRing"))
+                    && Button("submitBtn").HasClass("unavailable"),
+                "本地提交完成后原按钮在等待推送时保持加载状态和尺寸"
+            );
+        }
+        finally
+        {
+            if (slots > 0)
+                networkSlots.Release(slots);
+        }
+        await WaitForTransfer();
+        Check(!Button("pushBtn").HasClass("pendingAction"), "推送完成后恢复提交按钮");
         Check(
             dialog == null && commit == "" && await Git("log", "-1", "--format=%s") == "补充项目介绍" && await Git("--git-dir", bare, "rev-parse", "main") == data!.Head,
             "点击提交并推送直接更新远程分支"

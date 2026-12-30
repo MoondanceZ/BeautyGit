@@ -155,11 +155,12 @@ public sealed partial class MainPage
             await Refresh();
             await repo.Unstage(data.Changes.Single());
             Submit(false);
+            Check(Equals(busyButton, SubmitAction.Commit), "Local commit marks the submit button immediately");
             await WaitIdle();
             if (error == null)
                 throw new Exception("Expected git commit failure after external unstage");
             error = null;
-            Check(disk.Read(a).Message == commit && commit.StartsWith(titleA), "Rejected commit preserves the draft");
+            Check(busyButton == null && disk.Read(a).Message == commit && commit.StartsWith(titleA), "Rejected commit restores the button and preserves the draft");
             await repo.Stage(data.Changes.Single());
             await Refresh();
             Submit(false);

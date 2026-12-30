@@ -1,5 +1,5 @@
 /* File list and commit form */
-.slimWork .draftActions svg,.slimWork .draftTool svg {display:none}
+.slimWork .draftActions .draftActionIcon,.slimWork .draftTool svg {display:none}
 .slimWork .composer {padding-left:9px;padding-right:9px}
 .slimWork .draftTool {padding:0 5px}
 .slimWork .draftActions .btn {padding:0 3px;font-size:var(--ui-small)}
@@ -47,6 +47,8 @@
 .submitBtn,.pushBtn {height:33px;gap:6px;padding:0 6px;font-weight:500;border-radius:6px}
 .submitBtn {flex:1}
 .pushBtn {width:43%}
+.frame .draftActions .actionSpinner {gap:5px;padding:0}
+.frame .draftActions .pushBtn.pendingAction {color:var(--green);border-color:var(--accent);background-color:var(--tint)}
 .submitBtn.unavailable,.submitBtn.unavailable:hover {background-color:#e9edf0;color:#838d9b;cursor:default}
 .pushBtn.unavailable,.pushBtn.unavailable:hover {background-color:white;border-color:var(--line);color:#919aa8;cursor:default}
 .inactive {background-color:#e6e9eb;color:#77808c}

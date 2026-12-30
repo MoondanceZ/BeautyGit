@@ -61,30 +61,28 @@ public sealed partial class MainPage
             && mode != PushRejectionMode.Stop;
         var source = repo!;
         var stash = prefs.Sync.AutoStash;
-        StartTransfer(source.Root, "推送", async (job, ct) =>
-        {
-            RejectedPush? pending = null;
-            try
+        StartTransfer(
+            source.Root,
+            "推送",
+            async (job, ct) =>
             {
+                RejectedPush? pending = null;
                 if (eligible)
                     pending = await source.PushOrRequestUpdate(options, ct);
                 else
                     await source.Push(options, ct);
-            }
-            catch (Exception ex) when (committed && ex is not OperationCanceledException)
-            {
-                throw new InvalidOperationException("本地提交已成功，推送未完成。" + ex.Message, ex);
-            }
-            if (pending == null)
-                return committed ? "提交并推送成功" : "推送成功";
-            if (mode == PushRejectionMode.Ask)
-            {
-                job.Warning = true;
-                job.Review = () => AskPushUpdate(pending, committed);
-                return "远程分支有新提交，请选择更新方式";
-            }
-            return await UpdatePush(source, job, pending, mode == PushRejectionMode.Merge ? PullMode.Merge : PullMode.Rebase, stash, ct);
-        });
+                if (pending == null)
+                    return committed ? "提交并推送成功" : "推送成功";
+                if (mode == PushRejectionMode.Ask)
+                {
+                    job.Warning = true;
+                    job.Review = () => AskPushUpdate(pending, committed);
+                    return "远程分支有新提交，请选择更新方式";
+                }
+                return await UpdatePush(source, job, pending, mode == PushRejectionMode.Merge ? PullMode.Merge : PullMode.Rebase, stash, ct);
+            },
+            fromCommit: committed
+        );
         return Task.CompletedTask;
     }
 
@@ -133,7 +131,7 @@ public sealed partial class MainPage
     Task RetryPush(RejectedPush rejected, PullMode mode, bool stash, bool committed)
     {
         var source = repo!;
-        StartTransfer(source.Root, "更新并推送", (job, ct) => UpdatePush(source, job, rejected, mode, stash, ct));
+        StartTransfer(source.Root, "更新并推送", (job, ct) => UpdatePush(source, job, rejected, mode, stash, ct), fromCommit: committed);
         return Task.CompletedTask;
     }
 

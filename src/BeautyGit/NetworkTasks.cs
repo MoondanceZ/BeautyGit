@@ -7,6 +7,7 @@ public sealed partial class MainPage
         public readonly string Path = path,
             Label = label;
         public readonly CancellationTokenSource Stop = stop;
+        public bool FromCommit { get; init; }
         public Task Completion = Task.CompletedTask;
         public string Status = "等待中";
         public string? Details;
@@ -23,7 +24,7 @@ public sealed partial class MainPage
 
     bool Transferring(string path) => transfers.Any(t => t.Running && Projects.Paths.Equals(path, t.Path));
 
-    void StartTransfer(string path, string label, Func<Transfer, CancellationToken, Task<string>> execute, bool batch = false, bool fetchOnly = false)
+    void StartTransfer(string path, string label, Func<Transfer, CancellationToken, Task<string>> execute, bool batch = false, bool fetchOnly = false, bool fromCommit = false)
     {
         if (IsActiveTab(path) && !fetchOnly && AwaitingReferences())
             return;
@@ -35,7 +36,7 @@ public sealed partial class MainPage
         }
         if (IsActiveTab(path) && remoteFetch != null)
             _ = remoteFetch.CancelAsync();
-        var job = new Transfer(path, label, CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token));
+        var job = new Transfer(path, label, CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token)) { FromCommit = fromCommit };
         transfers.RemoveAll(t => !t.Running && Projects.Paths.Equals(t.Path, path));
         transfers.Insert(0, job);
         // Keep completed results available even after their toast has gone.
@@ -68,13 +69,14 @@ public sealed partial class MainPage
         {
             job.Failed = true;
             job.Cancelled = ex is OperationCanceledException && job.Status == "正在取消";
-            job.Status =
-                ex is OperationCanceledException
-                    ? job.Cancelled
-                        ? "已取消，请核对仓库状态"
-                        : "操作超时，请核对仓库状态"
-                    : ex.Message;
-            job.Retry = () => StartTransfer(path, job.Label, execute, fetchOnly: fetchOnly);
+            job.Status = ex switch
+            {
+                OperationCanceledException when job.FromCommit => job.Cancelled ? "本地提交已成功，推送已取消，请核对远程状态" : "本地提交已成功，推送超时，请核对远程状态",
+                OperationCanceledException => job.Cancelled ? "已取消，请核对仓库状态" : "操作超时，请核对仓库状态",
+                _ when job.FromCommit => "本地提交已成功，推送未完成。" + ex.Message,
+                _ => ex.Message,
+            };
+            job.Retry = () => StartTransfer(path, job.Label, execute, fetchOnly: fetchOnly, fromCommit: job.FromCommit);
         }
         finally
         {
