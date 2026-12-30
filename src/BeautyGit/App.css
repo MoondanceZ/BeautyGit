@@ -225,6 +225,7 @@
 .dropdownControl:hover,.dropdownControl:focus-within {border-color:var(--accent)}
 .dropdownPanel {background-color:white;border:1px solid var(--line);padding:5px;border-radius:8px;box-shadow:0 4px 20px #1b294721;gap:4px}
 .dropdownPanel .choice,.picker .choice {height:auto;min-height:35px;padding:5px 10px}
+.dropdownPanel .choice:focus-visible {background-color:var(--tint);outline:1px solid var(--accent);outline-offset:-1px}
 .picker .choice svg {flex-shrink:0}
 .picker .choice.chosen:hover,.picker .choice.on:hover {background-color:var(--tint)}
 .picker .btn {justify-content:flex-start;padding:5px 10px;gap:10px}

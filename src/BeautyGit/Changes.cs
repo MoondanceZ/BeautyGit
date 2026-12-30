@@ -201,8 +201,7 @@ public sealed partial class MainPage
                     )
             );
             row.Key = c.Path;
-            row.AriaLabel = c.Path;
-            EnableFileSelection(row, c, group.Visible, index);
+            EnableFileSelection(row, c, group, index);
             if (!c.Conflict)
                 PrepareOnHover(row, new(c, index, null, null, repo!.IgnoreCrAtEol));
             return row;

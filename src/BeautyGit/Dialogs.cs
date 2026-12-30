@@ -69,7 +69,7 @@ public sealed partial class MainPage
                     "projectForm",
                     Box(
                         "column projectDetails",
-                        Field("项目名称", Box("line", Mark(draft), Txt("输入项目名称", draft.Name, v => Update(() => draft.Name = v), "name"))),
+                        Field("项目名称", Box("line", Mark(draft), Txt("输入项目名称", draft.Name, v => Update(() => draft.Name = v), "name", submit: true))),
                         group?.Folder is { } folder ? Field("项目文件夹", Box("line", Icon(L.Folder, 15, "muted"), Hint(folder, T(folder, "small muted grow")))) : null,
                         Field(
                             "项目图标",

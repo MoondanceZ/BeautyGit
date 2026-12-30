@@ -18,6 +18,8 @@ public sealed partial class MainPage
 
     void FilterHistory(string text)
     {
+        if (ProtectPreferences(() => FilterHistory(text)))
+            return;
         if (InPreferences)
             Dismiss();
         CancelPreview();

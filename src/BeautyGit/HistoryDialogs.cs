@@ -64,7 +64,7 @@ public sealed partial class MainPage
             Box(
                 "form opForm",
                 CommitCard(target),
-                Field(tag ? "标签名" : "分支名", Txt(tag ? "例如 v1.0.0" : "例如 feature/search", name, v => Update(() => name = v), "createName")),
+                Field(tag ? "标签名" : "分支名", Txt(tag ? "例如 v1.0.0" : "例如 feature/search", name, v => Update(() => name = v), "createName", submit: true)),
                 tag ? Option("annotate", "创建附注标签", annotated, () => Update(() => annotated = !annotated))
                     : canCheckout
                         ? Option("switchAfter", "创建后切换到新分支", checkout, () =>

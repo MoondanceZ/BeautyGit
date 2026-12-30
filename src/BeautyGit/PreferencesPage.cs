@@ -3,6 +3,34 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     const string PreferencesTitle = "偏好设置";
+    Func<Action?, bool>? preferencesGuard;
+    Func<Node>? preferencesPrompt;
+
+    bool ProtectPreferences(Action? resume = null) => InPreferences && preferencesGuard?.Invoke(resume) == true;
+
+    void StayInPreferences() => Update(() => preferencesPrompt = null);
+
+    Node ConfirmPreferencesExit(Action discard, Action save)
+    {
+        const string question = "要保存设置更改吗？";
+        var panel = Box(
+            "modal",
+            Box("line modalHeader", T(question, "headline grow wrap"), Tool(L.X, "继续编辑", StayInPreferences, "modalClose")),
+            Box("modalBody", T("放弃后，所有分类中未保存的更改都会丢失。", "wrap")),
+            Box(
+                "line modalFooter",
+                Btn("放弃更改", discard, null, "flat error discardPrefs"),
+                Gap(),
+                Btn("继续编辑", StayInPreferences, null, "outline cancelDialog"),
+                Btn("保存并退出", save, L.Check, "primary saveAndExitPrefs")
+            )
+        );
+        panel.Ref = dialogFrame;
+        panel.Role = Role.AlertDialog;
+        panel.AriaLabel = question;
+        panel.TabIndex = -1;
+        return DialogScope(panel);
+    }
 
     void Settings()
     {
@@ -101,7 +129,7 @@ public sealed partial class MainPage
                 var diff = example ? "diff --git a/src/search.ts b/src/search.ts\n@@ -3 +3 @@\n-const limit = 10\n+const limit = 25" : await repo!.StagedPatch();
                 promptPreview = draft.Current.Expand(example ? "main" : data!.Branch, example ? ["src/search.ts"] : files, diff, form.Language);
             });
-        void SaveAll() => Run("保存设置", async () =>
+        void SaveAll(Action? saved = null) => Run("保存设置", async () =>
             {
                 if (!HasChanges())
                 {
@@ -195,7 +223,34 @@ public sealed partial class MainPage
                     Notify(ToastKind.Success, "保存成功");
                 else
                     Notify(ToastKind.Warning, "设置已保存，但仓库刷新失败", warning);
+                saved?.Invoke();
             });
+        void Leave(Action? resume)
+        {
+            preferencesGuard = null;
+            preferencesPrompt = null;
+            Dismiss();
+            if (resume != null)
+                Root!.RequestAfterLayout(resume);
+        }
+        bool ConfirmLeave(Action? resume)
+        {
+            if (preferencesPrompt != null)
+                return true;
+            if (!HasChanges())
+                return false;
+            dropdown = Dropdown.None;
+            void Exit() => Leave(resume);
+            void SaveAndExit()
+            {
+                // On a validation error the original draft remains mounted, on the invalid page.
+                StayInPreferences();
+                SaveAll(Exit);
+            }
+            preferencesPrompt = () => ConfirmPreferencesExit(Exit, SaveAndExit);
+            Invalidate();
+            return true;
+        }
         void ChangeSource(Action change) =>
             Change(() =>
             {
@@ -341,20 +396,22 @@ public sealed partial class MainPage
                 DropdownButton(Dropdown.Template, "templateSelect", current.Name, trailing: isDefault ? T("默认", "accent small") : null),
                 Box("field templateName", T("模板名称", "strong small"), Txt("填写模板名称", current.Name, v => SetText(draft.Current with { Name = v }), "tplName" + editVersion)),
                 open
-                    ? ListBox(
-                        "templateChoices picker dropdown dropdownPanel",
-                        draft.Items.Select(
-                            (t, i) =>
-                                Hit(
-                                    "choice" + (draft.Selected == i ? " on" : ""),
-                                    () =>
-                                    {
-                                        CloseDropdown();
-                                        Edit(() => draft.Select(i));
-                                    },
-                                    T(t.Name, "grow"),
-                                    i == draft.Default ? T("默认", "small muted") : null
-                                )
+                    ? DropdownOptions(
+                        ListBox(
+                            "templateChoices picker",
+                            draft.Items.Select(
+                                (t, i) =>
+                                    Hit(
+                                        "choice" + (draft.Selected == i ? " on" : ""),
+                                        () =>
+                                        {
+                                            CloseDropdown();
+                                            Edit(() => draft.Select(i));
+                                        },
+                                        T(t.Name, "grow"),
+                                        i == draft.Default ? T("默认", "small muted") : null
+                                    )
+                            )
                         )
                     )
                     : null
@@ -452,7 +509,7 @@ public sealed partial class MainPage
                         "line prefsActions",
                         T(dirty ? "有未保存的更改" : "修改后可统一保存", "small muted grow"),
                         Btn("取消", Dismiss, null, "outline cancelPrefs"),
-                        Btn(busy == "保存设置" ? "保存中…" : "保存设置", SaveAll, L.Check, "primary savePrefs")
+                        Btn(busy == "保存设置" ? "保存中…" : "保存设置", () => SaveAll(), L.Check, "primary savePrefs")
                     )
                 )
             );
@@ -484,6 +541,7 @@ public sealed partial class MainPage
             };
         }
         Show(PreferencesTitle, Page);
+        preferencesGuard = ConfirmLeave;
         if (section == 1)
             DetectGit(git);
     }

@@ -6,6 +6,7 @@ public sealed partial class MainPage
     bool fileTree;
     readonly HashSet<string> foldedPaths = [];
     WorkList? workList;
+    const int WorkRowPitch = 35;
     static readonly SvgDocument FileListIcon = BranchIcon("M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11");
 
     sealed record WorkListRow(string Path, int Depth, Change? Item);
@@ -121,12 +122,12 @@ public sealed partial class MainPage
             if (!folded && count > 120)
             {
                 windowed = true;
-                first = Math.Clamp((int)((y - top) / 35) - 32, 0, count);
-                end = Math.Clamp((int)((y + height - top) / 35) + 32, first, count);
+                first = Math.Clamp((int)((y - top) / WorkRowPitch) - 32, 0, count);
+                end = Math.Clamp((int)((y + height - top) / WorkRowPitch) + 32, first, count);
             }
             panel.Children.Add(ChangeGroup(title, group, first, end, index, conflict));
             if (!folded && count > 0)
-                top += 35 * count + 1;
+                top += WorkRowPitch * count + 1;
         }
         if (list.Conflicts.Files.Length > 0)
             Add(ConflictGroup(s), list.Conflicts, false, true);
@@ -147,7 +148,7 @@ public sealed partial class MainPage
         void Spacer(int count, string key)
         {
             if (count > 0)
-                box.Children.Add(new Div { Key = key, Style = $"height:{count * 35 - 2}px;flex-shrink:0" });
+                box.Children.Add(new Div { Key = key, Style = $"height:{count * WorkRowPitch - 2}px;flex-shrink:0" });
         }
         Spacer(first, "/before");
         for (var i = first; i < end; i++)

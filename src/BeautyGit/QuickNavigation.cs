@@ -82,8 +82,13 @@ public sealed partial class MainPage
     {
         if (!e.HasPrimaryModifier || e.Key == "Control")
             cycle = null;
-        if (e.IsComposing || busy != "" || MenuVisible || dropdown != Dropdown.None || tabPress != null || panelDrag != null)
+        if (e.IsComposing || busy != "" || MenuVisible || tabPress != null || panelDrag != null)
             return;
+        if (dropdown != Dropdown.None)
+        {
+            DropdownKey(e);
+            return;
+        }
         if (CustomKey(e) || QuickKey(e))
             return;
         // When a zoom button unmounts there may no longer be a focused control.
@@ -141,6 +146,7 @@ public sealed partial class MainPage
             var box = new Input
             {
                 Class = "edit quickInput",
+                Ref = initialDialogInput,
                 Value = text,
                 Key = "quick",
                 Placeholder = "搜索仓库、项目或路径",

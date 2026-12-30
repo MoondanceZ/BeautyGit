@@ -65,7 +65,7 @@ public sealed partial class MainPage
         var current = repo!;
         var target = await current.LocateCommit(id, data!.History, historyOffset, lifetime.Token);
         RevealCommit(target, lifetime.Token);
-        if (dialog != null)
+        if (dialog != null && !InPreferences)
             Dismiss();
     }
 
@@ -73,6 +73,8 @@ public sealed partial class MainPage
     {
         ct.ThrowIfCancellationRequested();
         var tip = target.Items[target.Index];
+        if (ProtectPreferences(branch != null ? () => NavigateBranch(branch, remote) : () => NavigateCommit(tip.Id)))
+            return;
         if (record)
             RecordCommit(tip.Id);
         StopSearch();
@@ -132,7 +134,7 @@ public sealed partial class MainPage
         var arg = "";
         Show(
             name,
-            () => Field(label, Txt(op == "branch" ? "例如 feature/search" : "例如 v1.0.0", arg, s => Update(() => arg = s), "gitArg")),
+            () => Field(label, Txt(op == "branch" ? "例如 feature/search" : "例如 v1.0.0", arg, s => Update(() => arg = s), "gitArg", submit: true)),
             name,
             () => Execute(op, arg.Trim()),
             () => !string.IsNullOrWhiteSpace(arg)

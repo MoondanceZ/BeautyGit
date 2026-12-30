@@ -24,7 +24,11 @@ public sealed partial class MainPage
                 }
                 FindCode(state, state.Query);
             });
-            Root!.RequestAfterLayout(() => state.Input.Current?.Focus());
+            Root!.RequestAfterLayout(() =>
+            {
+                if (state.FindOpen && state.Input.Current is InputElement input && input.Focus())
+                    input.SelectAll();
+            });
         }
         else if (e.Key == "Escape" && state.FindOpen)
             CloseFind(state);

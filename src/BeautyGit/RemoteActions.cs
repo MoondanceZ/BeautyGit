@@ -88,6 +88,8 @@ public sealed partial class MainPage
     {
         if (busy != "" || data!.Rebase != null)
             return;
+        if (ProtectPreferences(() => CheckoutRemote(branch)))
+            return;
         if (InPreferences)
             Dismiss();
         if (branch.TrackedLocal(data) is { } local)
@@ -125,7 +127,7 @@ public sealed partial class MainPage
                 Box(
                     "form",
                     Box("line", Icon(L.Cloud, 16), T(branch.FullName, "strong grow wrap")),
-                    Field("本地分支名", Txt("输入本地分支名", name, v => name = v, "trackingName")),
+                    Field("本地分支名", Txt("输入本地分支名", name, v => Update(() => name = v), "trackingName", submit: true)),
                     exists ? T("已存在同名本地分支，请为新分支使用其他名称。", "small wrap") : null,
                     folder == null ? T("创建并切换到跟踪该远程分支的本地分支。", "muted small wrap") : T(folder, "muted small wrap"),
                     folder == null && s.Changes.Length > 0
@@ -144,7 +146,8 @@ public sealed partial class MainPage
                 RevealBranch(local);
                 if (folder == null && page == "history")
                     await LocateBranch(local, lifetime.Token);
-            }
+            },
+            () => !string.IsNullOrWhiteSpace(name)
         );
     }
 }

@@ -2068,6 +2068,9 @@ public sealed partial class MainPage
         }
         finally
         {
+            // Unattended capture teardown must also work after an assertion with a dirty form.
+            preferencesGuard = null;
+            preferencesPrompt = null;
             HostWindow!.Close();
         }
     }

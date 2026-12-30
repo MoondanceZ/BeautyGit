@@ -15,6 +15,7 @@ public sealed partial class MainPage
             return;
         window.NonClientHitTest = HitTestWindowChrome;
         window.StateChanged += OnWindowStateChanged;
+        window.ClosingRequested += OnWindowClosing;
     }
 
     void UnbindWindowChrome()
@@ -24,6 +25,13 @@ public sealed partial class MainPage
         if (window.NonClientHitTest == HitTestWindowChrome)
             window.NonClientHitTest = null;
         window.StateChanged -= OnWindowStateChanged;
+        window.ClosingRequested -= OnWindowClosing;
+    }
+
+    void OnWindowClosing(AwAUI.UI.WindowClosingEventArgs e)
+    {
+        if (e.Reason is AwAUI.UI.WindowCloseReason.UserClosing or AwAUI.UI.WindowCloseReason.Programmatic && InPreferences)
+            e.Cancel |= busy == "保存设置" || ProtectPreferences(() => HostWindow?.Close());
     }
 
     void OnWindowStateChanged(AwAUI.UI.Window _) => Invalidate();

@@ -93,11 +93,11 @@ public sealed partial class MainPage
             if (key == PhysicalKey.KeyS)
                 await AfterLayout();
         }
-        async Task Rejected(string reason, int tab)
+        async Task Rejected(string reason, int tab, string button = "savePrefs")
         {
             try
             {
-                await Tap("savePrefs");
+                await Tap(button);
             }
             catch (Exception) when (error?.Contains(reason) == true) { }
             await Task.Delay(150);
@@ -280,11 +280,14 @@ public sealed partial class MainPage
                 SizeOf("sampleTitle") == 14 && SizeOf("sourceLine") == 13 && FamilyOf("sourceLine") == "Consolas",
                 $"默认字号与字体 · {SizeOf("sampleTitle")} / {SizeOf("sourceLine")} / {FamilyOf("sourceLine")}"
             );
+            var initialFamily = FamilyOf("sampleTitle");
             await Mouse("uiFont");
             await capture("appearance-menu");
             Check(Math.Abs(Find("dropdownPanel").BoundingRect.Width - Find("uiFont").BoundingRect.Width) < 1, "字体下拉框与控件等宽");
+            await Key(PhysicalKey.ArrowDown);
+            Check(walk(Find("dropdownPanel")).Where(x => x.HasClass("fontChoice")).ElementAt(1).IsFocused, "方向键移动候选项");
             await Key(PhysicalKey.Escape);
-            Check(dropdown == Dropdown.None && InPreferences, "Esc 只关闭字体选择");
+            Check(dropdown == Dropdown.None && InPreferences && Find("uiFont").IsFocused && FamilyOf("sampleTitle") == initialFamily, "Esc 取消字体选择并返回控件");
             await Mouse("codeFont");
             await Mouse("prefTitle", 1);
             Check(dropdown == Dropdown.None && InPreferences, "点击标题收起字体列表");
@@ -293,12 +296,14 @@ public sealed partial class MainPage
             await Mouse("spacingCompact");
             Check(SizeOf("sampleTitle") == 15 && SizeOf("sourceLine") == 12 && prefs.Fonts == new FontPreferences(), "调节界面字号、代码字号只影响预览");
             await Mouse("cancelPrefs");
+            await Mouse("discardPrefs");
             Check(!InPreferences && Disk().Fonts == new FontPreferences(), "取消不写入");
             Check(settings.IsFocused && string.IsNullOrEmpty(settings.GetAttribute("aria-describedby")), "取消后焦点回到设置按钮");
             Settings();
             await Task.Delay(200);
-            await Mouse("uiFont");
-            await Mouse("fontChoice", 1);
+            Find("uiFont").Focus();
+            await Key(PhysicalKey.ArrowDown);
+            await Key(PhysicalKey.Enter);
             await Key(PhysicalKey.Tab);
             Check(Find("uiFontDown").IsFocused, "选中字体后 Tab 移到字号调节按钮");
             await Mouse("codeFont");
@@ -338,6 +343,7 @@ public sealed partial class MainPage
             await Mouse("resetFonts");
             Check(SizeOf("sampleTitle") == 14 && SizeOf("sourceLine") == 13 && SizeOf("uiFont") == 14, "恢复默认仅重置预览");
             await Mouse("cancelPrefs");
+            await Mouse("discardPrefs");
             var sample = Path.Combine(output, "sample");
             if (Directory.Exists(sample))
             {
@@ -486,6 +492,7 @@ public sealed partial class MainPage
             "五页同时编辑，停顿、失焦和切页均不写入"
         );
         await Tap("cancelPrefs");
+        await Tap("discardPrefs");
         Check(
             !InPreferences
                 && prefs.Templates.Count == 3
@@ -513,12 +520,21 @@ public sealed partial class MainPage
         await Task.Delay(160);
         Check(InPreferences && walk(Find("prefsNav")).Any(e => e.HasClass("prefsChanged")) && prefs.Avatars, "再次点击设置后保留头像草稿");
         await Tap("closePrefs");
-        Check(!InPreferences && prefs.Avatars && File.ReadAllText(path) == originalFile, "关闭按钮丢弃修改");
+        Check(InPreferences && Find("cancelDialog").IsFocused && File.ReadAllText(path) == originalFile, "关闭设置前聚焦继续编辑");
+        await Key(PhysicalKey.Escape);
+        Check(InPreferences && preferencesPrompt == null && walk(Find("prefsNav")).Any(e => e.HasClass("prefsChanged")), "Esc 返回设置并保留草稿");
+        await Tap("closePrefs");
+        await Tap("discardPrefs");
+        Check(!InPreferences && prefs.Avatars && File.ReadAllText(path) == originalFile, "明确放弃后关闭设置");
         Settings();
         await Task.Delay(220);
         Type("#123456");
         await Key(PhysicalKey.Escape);
-        Check(!InPreferences && File.ReadAllText(path) == originalFile, "Esc 丢弃输入中的修改");
+        await Tap("cancelDialog");
+        Check(InPreferences && walk(Find("accentRow")).OfType<InputElement>().Single().Value == "#123456", "Esc 后取消退出保留当前输入");
+        await Key(PhysicalKey.Escape);
+        await Tap("discardPrefs");
+        Check(!InPreferences && File.ReadAllText(path) == originalFile, "确认丢弃不写入");
         Settings();
         await Task.Delay(220);
         double bottom = Find("savePrefs").BoundingRect.Bottom;
@@ -605,6 +621,7 @@ public sealed partial class MainPage
         Check(SavedOn(2) && (await source.ReadGitSettings()).Local.UserName == "Editor", "可以改回第一次保存的 Git 身份");
         Type("https://other.invalid/v1");
         await Tap("cancelPrefs");
+        await Tap("discardPrefs");
         Check(apiKey == "private-session" && prefs.ApiBase == saved.ApiBase, "取消切换地址不会更换会话密钥");
         Settings();
         await Task.Delay(220);
@@ -659,13 +676,26 @@ public sealed partial class MainPage
         Check(SavedOn(1) && Disk().IgnoreCrAtEol, "刷新恢复后可以继续保存");
         await Tap("cancelPrefs");
         Settings();
+        await Task.Delay(220);
+        Type("invalid");
+        await Tap("closePrefs");
+        await Rejected("#RRGGBB", 0, "saveAndExitPrefs");
+        Check(InPreferences && preferencesPrompt == null && walk(Find("accentRow")).OfType<InputElement>().Single().Value == "invalid", "保存校验失败后保留原输入");
+        Type("#238067");
+        await Tap("closePrefs");
+        await Tap("saveAndExitPrefs");
+        Check(!InPreferences && Disk().Accent == "#238067", "保存并退出在写入成功后才关闭设置");
+        Settings();
         await Task.Delay(210);
         ScrollAppearanceTo(true);
         await Task.Delay(120);
         await Tap("avatarCheck");
         await Tap("prefsTab1");
         Type("Not saved", 0, "repoUser");
-        // The debug harness now closes the native window with unsaved input.
+        HostWindow!.Close();
+        await Task.Delay(220);
+        Check(InPreferences && Find("cancelDialog").IsFocused, "关闭窗口前保护设置草稿");
+        await Tap("cancelDialog");
     }
 }
 #endif

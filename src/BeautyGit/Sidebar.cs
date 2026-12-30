@@ -150,28 +150,31 @@ public sealed partial class MainPage
     {
         var s = data!;
         PrepareGraph(s.History);
+        void Navigate(string id)
+        {
+            if (ProtectPreferences(() => Navigate(id)))
+                return;
+            if (InPreferences)
+                Dismiss();
+            CancelPreview();
+            if (id == "history")
+                ShowHistory();
+            else
+            {
+                StopWarmup();
+                page = id;
+                SaveNavigation();
+                if (id == "stash")
+                    OpenStashPage();
+                if (id == "work")
+                    checkWorkspace = true;
+            }
+            Invalidate();
+        }
         Node Nav(string label, string id, SvgDocument icon, int n = 0) =>
             Hit(
                 "nav" + (!InPreferences && page == id ? " navHere" : ""),
-                () =>
-                    Update(() =>
-                    {
-                        if (InPreferences)
-                            Dismiss();
-                        CancelPreview();
-                        if (id == "history")
-                        {
-                            ShowHistory();
-                            return;
-                        }
-                        StopWarmup();
-                        page = id;
-                        SaveNavigation();
-                        if (id == "stash")
-                            OpenStashPage();
-                        if (id == "work")
-                            checkWorkspace = true;
-                    }),
+                () => Navigate(id),
                 !InPreferences && page == id ? Box("navMarker") : null,
                 Icon(icon, 17),
                 T(label, !InPreferences && page == id ? "strong" : "medium"),

@@ -275,6 +275,7 @@ public sealed partial class MainPage
         await Idle();
         await Tap("repoPullInherit");
         await Tap("cancelPrefs");
+        await Tap("discardPrefs");
         Check(Preferences.Load(SettingsPath).RepositoryPull(client.Root) == PullMode.Merge, "取消设置保留仓库覆盖");
         PreferencesPage(4);
         await Idle();

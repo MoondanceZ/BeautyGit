@@ -23,8 +23,9 @@ public sealed partial class MainPage
             index
         );
 
-    void EnableFileSelection(Div row, Change file, Change[] group, bool index)
+    void EnableFileSelection(Div row, Change file, WorkGroup section, bool index)
     {
+        var group = section.Visible;
         row.AriaLabel = file.Path;
         row.OnClick = e =>
         {
@@ -59,7 +60,10 @@ public sealed partial class MainPage
         {
             if (dialog != null || busy != "" || MenuVisible)
                 return;
-            FileShortcut(e, TargetFiles(file, group, index), false);
+            if (ListKey(e, out var all))
+                MoveFile(e, file, section, index, all);
+            else
+                FileShortcut(e, TargetFiles(file, group, index), false);
         };
         AttachActions(row, menu => BuildFileMenu(menu, TargetFiles(file, group, index)));
     }

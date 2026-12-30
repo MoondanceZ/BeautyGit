@@ -268,6 +268,21 @@ public sealed partial class MainPage
         var tagsOpen = showTags;
         await Mouse(Find("groupLabel", 2), twice: true);
         Check(showTags == tagsOpen && !Root!.Selection.HasSelection, "double-clicking the tags heading leaves no text selection");
+        var search = walk(Find("refSearch")).OfType<InputElement>().Single();
+        await Mouse(search);
+        Root!.Input.DispatchTextInput("main");
+        await Idle();
+        await Mouse(walk(Find("refSearch")).Single(e => e.HasClass("clear")));
+        Check(search.IsFocused && search.Value == "", "clearing a search keeps the input focused");
+        await Mouse(Find("commitRow", 2));
+        await Key(PhysicalKey.ArrowDown);
+        await Key(PhysicalKey.ArrowUp, KeyModifiers.Shift);
+        Check(selected == 2 && selectedCommits.Count == 2, "keyboard extends the history selection");
+        var last = HistoryRows.Length - 1;
+        await Key(PhysicalKey.End);
+        Check(selected == last && Root.FocusManager.FocusedElement?.AriaLabel == ViewedCommit, "End focuses the last loaded commit");
+        await Key(PhysicalKey.Home);
+        Check(selected == 0 && Root.FocusManager.FocusedElement?.AriaLabel == ViewedCommit, "Home returns focus to the first commit");
         await Mouse(Find("commitRow", 2));
         await Mouse(Find("commitSubject"), twice: true);
         Check(Root!.Selection.SelectedText == "rev", "commit details still support word selection");
@@ -286,8 +301,7 @@ public sealed partial class MainPage
         Check(pair.Length == 2 && selectedCommits.SetEquals(pair), "refresh retains pair comparison");
         await Mouse(Find("commitRow", 5));
         await Key(PhysicalKey.KeyP, KeyModifiers.Control);
-        Check(!Find("quickInput").IsFocused, "quick picker opens without text focus");
-        await Mouse(Find("quickInput"));
+        Check(Find("quickInput").IsFocused, "Ctrl+P focuses the search field immediately");
         Root!.Input.DispatchTextInput("Library");
         await Task.Delay(220);
         Check(All("quickItem").Length == 1, "Ctrl+P filters repositories");
@@ -310,6 +324,21 @@ public sealed partial class MainPage
         Check(ViewedCommit == data!.Head && locatedBranch == data.Branch && historyOffset == 0, "toolbar returns from older history to the current branch");
         await click("nav", 1);
         await Wait(() => picked != null);
+        await Mouse(Find("changeItem"));
+        await Key(PhysicalKey.ArrowDown, KeyModifiers.Shift);
+        Check(workSelection.Count == 2 && picked?.Name == "Small.cs" && Find("changeItem", 1).IsFocused, "Shift+Down extends the selection and follows the file preview");
+        await Key(PhysicalKey.ArrowUp, KeyModifiers.Shift);
+        Check(workSelection.Count == 1 && picked?.Name == "Example.cs", "Shift+Up contracts the file selection");
+        await Key(PhysicalKey.KeyA, KeyModifiers.Control);
+        Check(workSelection.Count == 2 && !Root.Selection.HasSelection, "Ctrl+A selects files without selecting page text");
+        await Key(PhysicalKey.Escape);
+        FilterFiles("Small", false);
+        await Idle();
+        await Mouse(Find("changeItem"));
+        await Key(PhysicalKey.KeyA, KeyModifiers.Control);
+        Check(workSelection.SetEquals(["Small.cs"]), "Ctrl+A respects the file filter");
+        FilterFiles("", false);
+        await Idle();
         Root.Input.DispatchClick(Find("changeItem", 0));
         Root.Input.DispatchClick(Find("changeItem", 1));
         await Idle();
@@ -400,6 +429,7 @@ public sealed partial class MainPage
         await Key(PhysicalKey.KeyF, KeyModifiers.Control);
         Check(mainDiff.Full != null && mainDiff.FindOpen && mainDiff.Hits.Count == 100, "full file search");
         await Key(PhysicalKey.KeyF, KeyModifiers.Control);
+        Check(((InputElement)Find("codeFindInput")).SelectedText == "find-me-", "Ctrl+F selects the existing search term");
         await Key(PhysicalKey.Escape);
         Check(Find("fullMode").IsFocused, "repeated Ctrl+F keeps the original focus on Escape");
         await click("inlineMode", 0);
@@ -450,9 +480,7 @@ public sealed partial class MainPage
         await Key(PhysicalKey.KeyP, KeyModifiers.Control);
         await Task.Delay(200);
         await capture("quick-compact");
-        await Key(PhysicalKey.Tab);
-        await Key(PhysicalKey.Tab);
-        Check(Find("quickInput").IsFocused, "Tab reaches the quick picker search field");
+        Check(Find("quickInput").IsFocused, "compact quick picker focuses the search field");
         await Key(PhysicalKey.ArrowDown);
         await Key(PhysicalKey.Enter);
         Check(IsActiveTab(first.Root), "quick picker keyboard selection");
@@ -483,6 +511,14 @@ public sealed partial class MainPage
         await Idle();
         Check(All("toast").Length == 4 && toasts[0].Shift < 1, "stack settles");
         await capture("compact");
+        await Key(PhysicalKey.KeyB, KeyModifiers.Control | KeyModifiers.Alt);
+        await Mouse(Find("edit"));
+        await Key(PhysicalKey.Enter);
+        Check(dialog != null && canConfirm?.Invoke() == false, "Enter respects form validation");
+        Root.Input.DispatchTextInput("test/enter");
+        await Idle();
+        await Key(PhysicalKey.Enter);
+        Check(dialog == null && data!.Branch == "test/enter", "Enter creates the named branch");
     }
 }
 #endif

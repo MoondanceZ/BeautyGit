@@ -361,8 +361,8 @@ public sealed partial class MainPage
             await HoverHint();
             await Key(PhysicalKey.KeyP, KeyModifiers.Control);
             await Task.Delay(250);
-            if (!Find("modal").IsFocused || HintOpen())
-                throw new Exception("Quick open should leave the search field unfocused");
+            if (!Find("quickInput").IsFocused || HintOpen())
+                throw new Exception("Quick open should focus the search field and hide the tooltip");
             await Key(PhysicalKey.Escape);
             await CheckReturn();
             await HoverHint();

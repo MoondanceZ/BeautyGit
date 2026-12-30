@@ -136,7 +136,7 @@ public sealed partial class MainPage
         return Box("column editorScroll " + css, Box("column editorContent", measure, input));
     }
 
-    Node Txt(string placeholder, string value, Action<string> edit, string key, bool multi = false, bool secret = false)
+    Node Txt(string placeholder, string value, Action<string> edit, string key, bool multi = false, bool secret = false, bool submit = false)
     {
         if (multi)
             return ScrollEditor(
@@ -159,6 +159,7 @@ public sealed partial class MainPage
             IsSensitive = secret,
             Value = value,
             Placeholder = placeholder,
+            OnKeyDown = submit ? SubmitInput : null,
             OnInput = e =>
             {
                 edit(e.Value);
@@ -168,21 +169,39 @@ public sealed partial class MainPage
         };
     }
 
-    static Div Search(string label, string value, Action<string> edit, string key) =>
-        Box(
-            "find",
-            Icon(L.Search, 15),
-            new Input
-            {
-                Class = value.Length == 0 ? "searchInput emptyInput" : "searchInput",
-                Key = key,
-                AriaLabel = label,
-                Placeholder = label,
-                Value = value,
-                OnInput = e => edit(e.Value),
-            },
-            value.Length > 0 ? Hit("clear", () => edit(""), Icon(L.X, 13)) : null
-        );
+    // Opt in only on simple forms. In particular, typing a deletion confirmation must never submit it.
+    void SubmitInput(KeyEvent e)
+    {
+        if (e.DefaultPrevented || e.IsComposing || e.Key != "Enter" || e.Modifiers != KeyModifiers.None || dropdown != Dropdown.None || MenuVisible)
+            return;
+        e.StopPropagation();
+        e.PreventDefault();
+        if (!e.IsRepeat && busy == "" && dialog != null)
+            Apply();
+    }
+
+    static Div Search(string label, string value, Action<string> edit, string key)
+    {
+        var input = new Input
+        {
+            Class = value.Length == 0 ? "searchInput emptyInput" : "searchInput",
+            Key = key,
+            AriaLabel = label,
+            Placeholder = label,
+            Value = value,
+            Ref = new(),
+            OnInput = e => edit(e.Value),
+        };
+        void Clear()
+        {
+            input.Ref?.Current?.Focus(new FocusOptions { PreventScroll = true });
+            edit("");
+        }
+        var clear = value.Length > 0 ? Hit("clear", Clear, Icon(L.X, 13)) : null;
+        if (clear != null)
+            clear.AriaLabel = "清空搜索";
+        return Box("find", Icon(L.Search, 15), input, clear);
+    }
 
     static string Shorten(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
 

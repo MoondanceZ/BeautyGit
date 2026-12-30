@@ -54,7 +54,7 @@ public sealed partial class MainPage
             PickCommit(HistoryRows[visible[0]].Id, KeyModifiers.None, visible[0]);
     }
 
-    void PickCommit(string id, KeyModifiers modifiers, int index = -1)
+    void PickCommit(string id, KeyModifiers modifiers, int index = -1, bool selectAll = false)
     {
         if (MenuVisible || busy != "" || dialog != null)
             return;
@@ -88,7 +88,9 @@ public sealed partial class MainPage
             anchor = rows[selected].Id;
             current = [anchor];
         }
-        var chosen = ExtendSelection(visible, current, id, ref anchor, modifiers);
+        if (selectAll)
+            anchor = id;
+        var chosen = selectAll ? visible.ToHashSet() : ExtendSelection(visible, current, id, ref anchor, modifiers);
         if (chosen.Count == 1 && selectedCommits.Count == 0 && selected >= 0 && chosen.Contains(rows[selected].Id) && details != null)
             return;
         ClearInspector();

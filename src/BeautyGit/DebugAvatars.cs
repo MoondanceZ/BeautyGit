@@ -120,6 +120,7 @@ public sealed partial class MainPage
         await Tap("avatarCheck");
         await capture("draft");
         await Tap("cancelPrefs");
+        await Tap("discardPrefs");
         check(
             prefs.AvatarSource == AvatarSource.Default && prefs.AvatarCacheDays == 13 && prefs.Avatars && images.Calls == authors,
             "取消丢弃来源、显示位置、默认样式和天数，预览不联网"

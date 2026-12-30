@@ -210,7 +210,10 @@ public sealed partial class MainPage
                 Box(
                     "form",
                     Box("line", Icon(Graphic("branch"), 15, "muted"), T(action == "rename" ? "原分支名" : "起始分支", "muted small"), T(branch, "medium small grow wrap")),
-                    Field(action == "tag" ? "标签名" : "新分支名", Txt(action == "tag" ? "例如 v1.0.0" : "例如 feature/search", value, s => Update(() => value = s), "branchName"))
+                    Field(
+                        action == "tag" ? "标签名" : "新分支名",
+                        Txt(action == "tag" ? "例如 v1.0.0" : "例如 feature/search", value, s => Update(() => value = s), "branchName", submit: true)
+                    )
                 ),
             action == "rename" ? "重命名" : "创建",
             async () =>

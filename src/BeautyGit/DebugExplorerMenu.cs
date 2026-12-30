@@ -116,6 +116,7 @@ public sealed partial class MainPage
                 "开启草稿展示菜单层级与两个动作，取消前不写注册表"
             );
             await click("cancelPrefs", 0);
+            await click("discardPrefs", 0);
             Check(!InPreferences && !prefs.ExplorerMenu.Enabled && ExplorerContextMenu.Inspect(currentExe, testRoot).State == ExplorerMenuState.Disabled, "取消丢弃右键菜单草稿");
 
             // 3. Keyboard toggle + flat mode + Ctrl+S save.

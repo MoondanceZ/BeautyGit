@@ -242,6 +242,8 @@ public sealed partial class MainPage
             KeepRemaining();
             return;
         }
+        if (ProtectPreferences(() => CloseTab(path, scope)))
+            return;
 
         async Task SwitchAndClose(CancellationToken token)
         {

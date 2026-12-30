@@ -95,7 +95,7 @@ public sealed partial class MainPage
                             "form",
                             T(item.Action, "strong wrap selectable"),
                             T(item.Id, "small mono wrap muted selectable"),
-                            Field("新分支名称", Txt("分支名称", branch, x => branch = x, "recoverBranch")),
+                            Field("新分支名称", Txt("分支名称", branch, x => branch = x, "recoverBranch", submit: true)),
                             T("仅创建分支，保留当前分支和工作区。", "muted small")
                         ),
                     "创建分支",

@@ -20,8 +20,51 @@ public sealed partial class MainPage
 
     Dropdown dropdown;
     readonly Dictionary<Dropdown, Ref<Element>> dropdownAnchors = [];
+    readonly Ref<Element> dropdownPanel = new();
 
     void ToggleDropdown(Dropdown kind) => Update(() => dropdown = dropdown == kind ? Dropdown.None : kind);
+
+    Div DropdownOptions(Div list)
+    {
+        list.Class += " dropdown dropdownPanel";
+        list.Ref = dropdownPanel;
+        return list;
+    }
+
+    void MoveChoice(string key)
+    {
+        if (dropdownPanel.Current is not { IsAttached: true } panel)
+            return;
+        var choices = Root!.FocusManager.GetTabOrder(panel).Where(x => x.HasClass("choice")).ToArray();
+        if (choices.Length == 0)
+            return;
+        var at = Array.FindIndex(choices, x => x.IsFocused);
+        if (at < 0)
+            at = Array.FindIndex(choices, x => x.HasClass("chosen") || x.HasClass("on"));
+        var next = key switch
+        {
+            "Home" => 0,
+            "End" => choices.Length - 1,
+            "ArrowUp" => at < 0 ? choices.Length - 1 : Math.Max(0, at - 1),
+            _ => Math.Min(choices.Length - 1, at + 1),
+        };
+        choices[next].Focus(new FocusOptions { Origin = FocusOrigin.Keyboard, FocusVisible = true });
+    }
+
+    void DropdownKey(KeyEvent e)
+    {
+        // The model combobox provides its own editable keyboard navigation.
+        if (dropdown == Dropdown.Model || e.Modifiers != KeyModifiers.None)
+            return;
+        if (e.Key == "Escape")
+            Update(CloseDropdown);
+        else if (e.Key is "ArrowDown" or "ArrowUp" || e.Key is "Home" or "End" && Root!.FocusManager.FocusedElement is not InputElement)
+            MoveChoice(e.Key);
+        else
+            return;
+        e.StopPropagation();
+        e.PreventDefault();
+    }
 
     void CloseOutsideDropdown(Element? target)
     {
@@ -67,6 +110,20 @@ public sealed partial class MainPage
             Icon(dropdown == kind ? L.ChevronUp : L.ChevronDown, 14, "muted")
         );
         button.Ref = DropdownAnchor(kind);
+        button.OnKeyDown += e =>
+        {
+            if (e.IsComposing || dropdown != Dropdown.None || e.Modifiers != KeyModifiers.None || e.Key is not ("ArrowDown" or "ArrowUp"))
+                return;
+            e.StopPropagation();
+            e.PreventDefault();
+            ToggleDropdown(kind);
+            var key = e.Key;
+            Root!.RequestAfterLayout(() =>
+            {
+                if (dropdown == kind)
+                    MoveChoice(key);
+            });
+        };
         return button;
     }
 
@@ -91,8 +148,7 @@ public sealed partial class MainPage
         var field = Box("column dropdownField " + css, control);
         if (dropdown != kind || anchor.Current is not { } element)
             return field;
-        var list = options();
-        list.Class += " dropdown dropdownPanel";
+        var list = DropdownOptions(options());
         list.Style = FormattableString.Invariant($"width:{element.BoundingRect.Width}px");
         field.Children.Add(
             new AwAUI.Controls.Popup

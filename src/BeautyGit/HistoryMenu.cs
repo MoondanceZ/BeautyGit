@@ -25,7 +25,9 @@ public sealed partial class MainPage
         {
             if (dialog != null || MenuVisible || busy != "")
                 return;
-            if (e.Key == "ContextMenu" || e.Key == "F10" && e.Modifiers.HasFlag(KeyModifiers.Shift))
+            if (ListKey(e, out var all))
+                MoveCommit(e, revision, all);
+            else if (e.Key == "ContextMenu" || e.Key == "F10" && e.Modifiers.HasFlag(KeyModifiers.Shift))
             {
                 e.PreventDefault();
                 e.StopPropagation();

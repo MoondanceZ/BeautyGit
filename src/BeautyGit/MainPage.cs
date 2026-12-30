@@ -261,6 +261,9 @@ public sealed partial class MainPage : Component
     {
         if (apply != null && AwaitingReferences())
             return;
+        if (ProtectPreferences(() => Show(heading, view, caption, apply, enabled, footer, returnTo)))
+            return;
+        preferencesGuard = null;
         // A shortcut can cover the hovered control without a pointer move.
         Root?.Input.UpdateHover(null, default);
         CancelTabNavigation();
@@ -279,6 +282,14 @@ public sealed partial class MainPage : Component
 
     void Dismiss()
     {
+        if (preferencesPrompt != null)
+        {
+            StayInPreferences();
+            return;
+        }
+        if (ProtectPreferences())
+            return;
+        preferencesGuard = null;
         var previous = onDismiss;
         retryTransferDialog = null;
         dropdown = Dropdown.None;
@@ -312,6 +323,8 @@ public sealed partial class MainPage : Component
 
     void Home(ProjectGroup? group = null, bool other = false)
     {
+        if (ProtectPreferences(() => Home(group, other)))
+            return;
         if (InPreferences)
             Dismiss();
         RememberTab();
@@ -333,6 +346,10 @@ public sealed partial class MainPage : Component
 
     async Task Open(string path, string? restorePage = null, CancellationToken token = default)
     {
+        if (ProtectPreferences(() => SelectTab(path)))
+            return;
+        if (InPreferences)
+            Dismiss();
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         if (!token.CanBeCanceled)
             token = lifetime.Token;
@@ -361,6 +378,7 @@ public sealed partial class MainPage : Component
         data = fresh;
         home = false;
         filter = "";
+        preferencesGuard = null;
         dialog = null;
         dropdown = Dropdown.None;
         if (!tabs.Contains(next.Root, Projects.Paths))
@@ -535,6 +553,7 @@ public sealed partial class MainPage : Component
     bool InPreferences => dialog != null && title == PreferencesTitle;
     string AccentColor => System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent, @"^#[0-9A-Fa-f]{6}$") ? prefs.Accent : Preferences.DefaultAccent;
     readonly Ref<Element> dialogFrame = new();
+    readonly Ref<Element> initialDialogInput = new();
 
     static string PendingCaption(string caption) =>
         caption switch
@@ -636,10 +655,11 @@ public sealed partial class MainPage : Component
                 {
                     if (!IsMounted || frame.Root != Root)
                         return;
-                    // Keep keyboard navigation in the dialog without starting text entry.
                     var initial = dialogFrame.Current;
                     if (initial == null || initial.Role == Role.AlertDialog)
                         initial = Root.FocusManager.GetTabOrder(frame).FirstOrDefault(x => x.HasClass("cancelDialog") || x.HasClass("closeComparison"));
+                    else if (initialDialogInput.Current is { } input && frame.IsInclusiveAncestorOf(input))
+                        initial = input;
                     initial?.Focus(new FocusOptions { PreventScroll = true, FocusVisible = false });
                 });
             },
@@ -677,7 +697,7 @@ public sealed partial class MainPage : Component
                 showRail ? Rail() : null
             ),
             Footer(),
-            dialog != null && !InPreferences ? Overlay() : null,
+            dialog != null && !InPreferences ? Overlay() : preferencesPrompt?.Invoke(),
             MenuVisible ? ContextPopup() : null,
             Notifications()
         );
