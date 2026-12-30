@@ -4,7 +4,10 @@
 
 ## 代码更新后的默认流程
 
-每次完成一批代码更新后，主动验证、提交到当前本地分支并重启 BeautyGit。无需再次询问是否提交或重启。仅阅读代码、回答问题时不执行此流程。用户明确要求推送时才向远程推送。
+每次完成一批改动并在结束当前会话前，必须主动完成验证并自动提交到当前本地分支，无需再次询问是否提交或重启，也不要把本次任务产生的改动以未提交或仅暂存状态遗留在工作区。仅阅读代码、回答问题或用户明确要求暂不提交时不执行提交流程。用户明确要求推送时才向远程推送。
+
+- 修改源码、嵌入资源或界面逻辑时，通过 `scripts/Update-BeautyGit.ps1` 验证、构建、自动提交并重启 BeautyGit。
+- 仅修改文档、协作规则或非编译脚本（如 `AGENTS.md`、`README.md`）时，核对差异后直接在当前本地分支完成提交，无需无故重启应用。
 
 1. 开工时检查 `git status --short --branch`、工作区差异和已暂存内容。多人或多个任务可能同时修改同一个文件。保留已有改动，按路径或按修改块暂存本次工作，不使用全量暂存、重置或清理命令。
 2. 先验证受影响的功能。界面修改要检查常规窗口和 1080 × 660 小窗口，覆盖鼠标点击、键盘操作和取消路径。测试使用独立的 `BEAUTYGIT_SETTINGS`、临时仓库和临时 Git 配置。涉及核心逻辑时运行 `dotnet run --project tests/BeautyGit.Tests -c Release`。
@@ -17,13 +20,14 @@
 
 5. 脚本从暂存区构建 Release 并发布 Windows x64 单文件版，构建通过后自动执行本地提交。先正常关闭本项目的旧预览版，再关闭常用入口启动的实例。确认旧进程都已退出后，备份并替换 `artifacts/win-x64/BeautyGit.exe`，只启动一个新版窗口。其他项目、编辑器和后台测试进程保持原样。
 6. 需要保留其他任务已经交付到本机的改动时，验证当前工作区后可加 `-PublishWorkspace` 发布集成版。这个选项仍单独编译暂存区，仍只提交经核对的内容。集成版会单独存档，并在交付时说明。
-7. 如果构建或提交失败，修复后再执行。旧窗口未响应时先检查是否有待处理的对话框，不强制结束进程。已提交后若仅重启失败，使用该提交的发布存档完成恢复，避免重复提交。最后核对提交哈希、运行版本、窗口响应和工作区状态，并告知用户。
+7. 如果构建或提交失败，修复后再执行。旧窗口未响应时先检查是否有待处理的对话框，不强制结束进程。已提交后若仅重启失败，使用该提交的发布存档完成恢复，避免重复提交。
+8. 会话结束前，最后核对最新提交哈希、工作区状态（确认本次相关改动均已提交且未遗留临时文件）以及应用运行版本与窗口响应，并在最终回复中告知用户。
 
 ## 开发约定
 
-- 主程序在 `src/BeautyGit`，Git 操作和数据模型在 `src/BeautyGit.Core`，回归测试在 `tests/BeautyGit.Tests`。按现有职责组织代码。
+- 主程序在 `src/BeautyGit`，Git 操作和数据模型在 `src/BeautyGit.Core`，回归测试在 `tests/BeautyGit.Tests`，WiX 5 安装包工程在 `installer/`。按现有职责组织代码。
 - 新的单选下拉优先复用 `Dropdowns.cs`。列表与控件等宽，选项之间留 4 像素间距。点击外部或按 Esc 先收起列表，选中后再由所在表单决定何时保存。多选列表保留连续选择能力。
-- 更新版本号时同步检查 `src/BeautyGit/BeautyGit.csproj` 和 `README.md`。临时构建和测试放在 `.work/`，发布存档放在 `artifacts/`。
+- 更新版本号时同步检查 `src/BeautyGit/BeautyGit.csproj` 和 `README.md`。临时构建和测试放在 `.work/`，发布存档和 MSI 安装包放在 `artifacts/`，需要生成或刷新 MSI 时运行 `scripts/Build-BeautyGitMsi.ps1`。
 - C# 代码统一使用项目本地工具 CSharpier（`.csharpierrc.json`，行宽 180、4 空格缩进）和 `.editorconfig` 格式化，局部变量优先使用 `var`（`IDE0007`）；修改 `.cs` 文件后在提交前运行 `dotnet format style BeautyGit.slnx --diagnostics IDE0007 --severity info`（如有需要）及 `dotnet csharpier format <修改的文件>`（首次使用先执行 `dotnet tool restore`），可用 `dotnet csharpier check src tests` 校验。
 
 <!-- postman-cli:installation:start -->
