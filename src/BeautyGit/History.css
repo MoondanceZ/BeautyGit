@@ -107,8 +107,7 @@
 .person {gap:11px}
 .messagePane .person,.commitMeta .mono,.commitRow .hash,.pairRef .mono,.compareRef .mono {user-select:text}
 .messageBody {gap:7px;user-select:text;margin-right:-20px;padding-right:20px}
-.frame .commitSubject {line-height:23px}
-.frame .commitBody {line-height:22px}
+.frame .commitSubject,.frame .commitBody {line-height:22px}
 .commitMeta {gap:7px;height:27px;overflow:hidden}
 .commitMeta .tool {width:22px;height:24px}
 .commitMeta .vline {margin:0 3px}

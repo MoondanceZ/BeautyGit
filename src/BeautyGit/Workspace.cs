@@ -163,7 +163,7 @@ public sealed partial class MainPage
         );
     }
 
-    void SelectMergeBranch() => PickLocalBranch("合并到 " + data!.Branch, b => PreviewMerge(b));
+    void SelectMergeBranch() => PickBranch("合并到 " + data!.Branch, b => PreviewMerge(b.Name, b.Remote != null));
 
     void LocateHead()
     {

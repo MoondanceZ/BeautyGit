@@ -4,7 +4,7 @@ public sealed partial class MainPage
 {
     static readonly SvgDocument RebaseIcon = BranchIcon("M6 8v8m0 3h5c5 0 7-3 7-8V5m-4 4 4-4 4 4M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0");
 
-    void ChooseRebaseTarget() => PickLocalBranch("选择变基目标", n => PreviewRebase(n, false));
+    void ChooseRebaseTarget() => PickBranch("选择变基目标", b => PreviewRebase(b.Name, false, b.Remote != null));
 
     void PreviewRebase(string target, bool interactive, bool remote = false) => Run("读取变基提交", async () =>
         {
@@ -32,11 +32,21 @@ public sealed partial class MainPage
         }
         var originalPlan = commits?.ToArray();
         var autoStash = prefs.Sync.AutoStash;
-        Node Ref(string label, string name, string id, int count) =>
-            Box("line planRef", T(label, "tiny muted"), Logo("branch", 14), T(name, "small strong wrap grow"), T(id[..8], "tiny mono"), T($"独有 {count} 个提交", "tiny muted"));
+        Node Ref(string label, string name, string id, int count, bool remote = false) =>
+            Box(
+                "line planRef",
+                T(label, "tiny muted"),
+                Icon(remote ? L.Cloud : Graphic("branch"), 14),
+                T(name, "small strong wrap grow"),
+                T(id[..8], "tiny mono"),
+                T($"独有 {count} 个提交", "tiny muted")
+            );
         Node Plan()
         {
-            var form = Box("form", Box("column planRefs", Ref("当前分支", plan.Branch, plan.Head, plan.LocalCount), Ref("变基目标", plan.Target, plan.Onto, plan.TargetCount)));
+            var form = Box(
+                "form",
+                Box("column planRefs", Ref("当前分支", plan.Branch, plan.Head, plan.LocalCount), Ref("变基目标", plan.Target, plan.Onto, plan.TargetCount, plan.Remote))
+            );
             if (commits != null)
             {
                 if (commits.Count == 0)

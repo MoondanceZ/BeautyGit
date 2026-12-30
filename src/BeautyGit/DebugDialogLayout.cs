@@ -512,6 +512,32 @@ public sealed partial class MainPage
                 throw new Exception("Enter should only open a merge preview");
             await Key(PhysicalKey.Escape);
 
+            SelectMergeBranch();
+            await Idle();
+            var choices = walk(Find("branchResults")).Where(e => e.HasClass("branchResult")).ToArray();
+            if (!choices.Any(e => e.TextContent == topic) || choices.Any(e => e.TextContent == data!.Branch))
+                throw new Exception("Merge sources must include other local branches and exclude the current one");
+            Click(choices.Single(e => e.TextContent == remote.FullName));
+            await InspectDialog("mergeRemote");
+            if (title != "合并分支" || !Find("planRefs").TextContent.Contains(remote.Tip[..8]))
+                throw new Exception("Expected a merge preview using the remote tip");
+            await Key(PhysicalKey.Escape);
+
+            ChooseRebaseTarget();
+            await Idle();
+            Find("branchQuery").Focus();
+            Root.Input.DispatchTextInput(remote.FullName);
+            await Idle();
+            if (Find("branchActive").TextContent != remote.FullName)
+                throw new Exception("Remote branch search");
+            await Key(PhysicalKey.Enter);
+            await InspectDialog("rebaseRemote");
+            if (title != "变基 (rebase)" || !Find("planRefs").TextContent.Contains(remote.Tip[..8]))
+                throw new Exception("Expected a rebase preview using the remote tip");
+            await Key(PhysicalKey.Escape);
+            if (dialog != null || await Git("rev-parse", "HEAD") != commit.Head)
+                throw new Exception("Cancelling remote previews must keep HEAD unchanged");
+
             CreateTagFromHead();
             await Idle();
             var initialHeight = Find("multi").BoundingRect.Height;
@@ -554,7 +580,7 @@ public sealed partial class MainPage
             names[0] = "master";
             names[1] = "qyk/迁移招聘V2";
             string? selectedBranch = null;
-            BranchPicker("选择变基目标", names, name => selectedBranch = name);
+            BranchPicker("选择变基目标", names.Select(name => new BranchTarget(name)).ToArray(), target => selectedBranch = target.Name);
             await InspectDialog("manyBranches", "branchResults");
             var rows = walk(Find("branchResults")).Where(e => e.HasClass("branchResult")).ToArray();
             if (rows.Any(row => Math.Abs(row.BoundingRect.Height - rows[0].BoundingRect.Height) > 1) || rows[1].TextContent != names[1] || !rows[^1].TextContent.Contains('…'))

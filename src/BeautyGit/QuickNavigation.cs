@@ -140,7 +140,7 @@ public sealed partial class MainPage
         Div Row(string path, bool active)
         {
             var tech = summaries.GetValueOrDefault(path)?.Technology ?? Technology.Empty;
-            return Hit(
+            var row = Hit(
                 "line quickItem" + (active ? " quickActive" : ""),
                 () => OpenPath(path),
                 Logo(tech.Icon, 16),
@@ -151,45 +151,56 @@ public sealed partial class MainPage
                 ),
                 IsActiveTab(path) ? Icon(L.Check, 14, "accent") : null
             );
+            row.AriaLabel = path;
+            return row;
         }
         ShowPicker("快速打开仓库", paths, OpenPath, Row, path => projects.DisplayName(path) + " " + path + " " + projects.For(path)?.Name);
     }
 
-    void PickLocalBranch(string heading, Action<string> select) => BranchPicker(heading, data!.OrderedBranches.Where(b => b != data.Branch).ToArray(), select);
-
-    void BranchPicker(string heading, string[] names, Action<string> select)
+    void PickBranch(string heading, Action<BranchTarget> select)
     {
-        if (names.Length == 0)
+        var s = data!;
+        var locals = s.OrderedBranches.Where(name => name != s.Branch).Select(name => new BranchTarget(name));
+        var remotes = s.RemoteTrees.SelectMany(tree => tree.Nodes.SelectMany(node => node.Leaves()).Select(name => tree.Branches[name]));
+        BranchPicker(heading, [.. locals, .. remotes.Select(branch => new BranchTarget(branch.FullName, branch))], select);
+    }
+
+    void BranchPicker(string heading, BranchTarget[] targets, Action<BranchTarget> select)
+    {
+        if (targets.Length == 0)
         {
-            Show(heading, () => T("当前没有可选的本地分支。", "small muted"));
+            Show(heading, () => T("当前没有可选的分支。", "small muted"));
             return;
         }
-        Div Row(string name, bool active)
+        Div Row(BranchTarget target, bool active)
         {
+            var name = target.Name;
+            var remote = target.Remote != null;
             // Keep the same text width when the selection arrow moves between rows.
             var label = FitLabel(name, 390, prefs.Fonts.UiSize - 1, 500);
             var caption = T(label, "small medium grow");
-            return Hit(
+            var row = Hit(
                 "line branchResult" + (active ? " branchActive" : ""),
-                () => select(name),
-                Icon(Graphic("branch"), 15, active ? "accent" : "muted"),
+                () => select(target),
+                Icon(remote ? L.Cloud : Graphic("branch"), 15, active ? "accent" : "muted"),
                 label == name ? caption : Hint(name, caption),
                 active ? Icon(L.ChevronRight, 15, "accent") : null
             );
+            row.AriaLabel = remote ? $"远程分支 {name}" : name;
+            return row;
         }
-        ShowPicker(heading, names, select, Row);
+        ShowPicker(heading, targets, select, Row, target => target.Name, branches: true);
     }
 
-    void ShowPicker(string heading, string[] items, Action<string> select, Func<string, bool, Div> render, Func<string, string>? searchText = null)
+    void ShowPicker<TItem>(string heading, TItem[] items, Action<TItem> select, Func<TItem, bool, Div> render, Func<TItem, string> searchText, bool branches = false)
     {
-        var branches = searchText == null;
         var text = "";
         var cursor = 0;
         var scroll = new ScrollController { ScrollAnchoring = false };
         Node Picker()
         {
-            var results = items.Where(item => Match(searchText?.Invoke(item) ?? item, text)).ToArray();
-            var placeholder = branches ? "搜索本地分支" : "搜索仓库、项目或路径";
+            var results = items.Where(item => Match(searchText(item), text)).ToArray();
+            var placeholder = branches ? "搜索本地和远程分支" : "搜索仓库、项目或路径";
             var box = new Input
             {
                 Class = (branches ? "edit branchQuery" : "edit quickInput") + (text.Length == 0 ? " emptyInput" : ""),
@@ -221,7 +232,6 @@ public sealed partial class MainPage
                 var row = render(results[i], cursor == i);
                 row.Key = results[i];
                 row.TabIndex = -1;
-                row.AriaLabel = results[i];
                 list.Children.Add(row);
             }
             if (results.Length == 0)

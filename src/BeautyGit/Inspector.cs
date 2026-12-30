@@ -383,7 +383,7 @@ public sealed partial class MainPage
 
     Node CommitOverview(Revision r, CommitDetail? d)
     {
-        var body = Box("messageBody scroll grow", T(r.Subject, "strong wrap commitSubject"), d is { Body.Length: > 0 } ? T(d.Body, "wrap small muted commitBody") : null);
+        var body = Box("messageBody scroll grow", T(r.Subject, "wrap small muted commitSubject"), d is { Body.Length: > 0 } ? T(d.Body, "wrap small muted commitBody") : null);
         body.Key = r.Id;
         TrackPanel("message", body);
         var meta = Box("commitMeta", T("提交", "tiny muted"), T(r.Short, "mono"), CopyButton(r.Id, "复制完整提交哈希"));
