@@ -35,15 +35,6 @@ public sealed partial class MainPage
 
     PushRejectionMode CurrentPushPolicy => prefs.Sync.RejectionFor(prefs.PullFor(repo?.Root));
 
-    Node? PushPolicyHint()
-    {
-        var policy = CurrentPushPolicy;
-        if (policy == PushRejectionMode.Ask || prefs.Sync.RejectedPush == PushRejectionMode.Stop)
-            return null;
-        var hint = policy == PushRejectionMode.Stop ? "本仓库仅允许快进。远程有新提交时将停止推送。" : RejectionHint(policy);
-        return Box("line", Icon(L.Info, 15, "muted"), T(hint, "small muted grow wrap"));
-    }
-
     Task SendPush(PushOptions options, bool committed = false, bool allowUpdate = true)
     {
         var mode = CurrentPushPolicy;

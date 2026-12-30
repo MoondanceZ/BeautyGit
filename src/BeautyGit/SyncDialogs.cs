@@ -279,9 +279,7 @@ public sealed partial class MainPage
                             true
                         )
                 ),
-                force ? T("可能覆盖远程历史。远程分支发生变化时，Git 会拒绝推送。", "small error wrap")
-                    : same && !tags && name == s.Branch ? PushPolicyHint()
-                    : null
+                force ? T("可能覆盖远程历史。远程分支发生变化时，Git 会拒绝推送。", "small error wrap") : null
             );
         }
         Show("推送分支", Content, "推送", () =>
