@@ -6,7 +6,7 @@
            Manufacturer="BeautyGit"
            Version="$(var.ProductVersion)"
            UpgradeCode="A9F7D4E2-6B51-4C8A-9310-7C2F5D8E14B6"
-           Scope="perUser"
+           Scope="perMachine"
            Language="2052"
            Codepage="utf-8"
            InstallerVersion="500">
@@ -18,20 +18,47 @@
                   Schedule="afterInstallInitialize"
                   DowngradeErrorMessage="!(loc.DowngradeError)" />
 
-    <!-- Remember the previous installation directory across upgrades, reinstalls, and uninstall+reinstall. -->
+    <!-- Remember the previous installation directory across upgrades, reinstalls, and uninstall+reinstall.
+         Prefer HKLM (per-machine), falling back to legacy HKCU (older per-user installs). -->
     <Property Id="INSTALLFOLDER" Secure="yes" />
-    <Property Id="SAVED_INSTALLFOLDER" Secure="yes">
-      <RegistrySearch Id="FindSavedInstallFolder"
+    <Property Id="SAVED_MACHINE_INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="FindMachineInstallFolder"
+                      Root="HKLM"
+                      Key="Software\BeautyGit"
+                      Name="InstallFolder"
+                      Type="raw" />
+    </Property>
+    <Property Id="SAVED_USER_INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="FindUserInstallFolder"
                       Root="HKCU"
                       Key="Software\BeautyGit"
                       Name="InstallFolder"
                       Type="raw" />
     </Property>
-    <SetProperty Id="INSTALLFOLDER"
-                 Value="[SAVED_INSTALLFOLDER]"
-                 After="AppSearch"
-                 Sequence="both"
-                 Condition="NOT INSTALLFOLDER AND SAVED_INSTALLFOLDER" />
+    <CustomAction Id="SetInstallFolderFromMachine"
+                  Property="INSTALLFOLDER"
+                  Value="[SAVED_MACHINE_INSTALLFOLDER]" />
+    <CustomAction Id="SetInstallFolderFromUser"
+                  Property="INSTALLFOLDER"
+                  Value="[SAVED_USER_INSTALLFOLDER]" />
+
+    <InstallUISequence>
+      <Custom Action="SetInstallFolderFromMachine"
+              After="AppSearch"
+              Condition="NOT INSTALLFOLDER AND SAVED_MACHINE_INSTALLFOLDER" />
+      <Custom Action="SetInstallFolderFromUser"
+              After="SetInstallFolderFromMachine"
+              Condition="NOT INSTALLFOLDER AND SAVED_USER_INSTALLFOLDER" />
+    </InstallUISequence>
+
+    <InstallExecuteSequence>
+      <Custom Action="SetInstallFolderFromMachine"
+              After="AppSearch"
+              Condition="NOT INSTALLFOLDER AND SAVED_MACHINE_INSTALLFOLDER" />
+      <Custom Action="SetInstallFolderFromUser"
+              After="SetInstallFolderFromMachine"
+              Condition="NOT INSTALLFOLDER AND SAVED_USER_INSTALLFOLDER" />
+    </InstallExecuteSequence>
 
     <!-- Gracefully ask any running BeautyGit window to close before updating or removing files. -->
     <util:CloseApplication Id="CloseBeautyGit"
@@ -55,10 +82,8 @@
 
     <UIRef Id="BeautyGitUI" />
 
-    <StandardDirectory Id="LocalAppDataFolder">
-      <Directory Id="ProgramsFolder" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="BeautyGit" />
-      </Directory>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="BeautyGit" />
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
     <StandardDirectory Id="DesktopFolder" />
@@ -71,27 +96,15 @@
     </Feature>
 
     <Component Id="BeautyGitApp" Directory="INSTALLFOLDER" Guid="5F4C2A19-8D0E-4B61-A532-691E7C3B0D48">
-      <File Id="BeautyGitExe" Source="$(var.ExePath)" />
-      <RegistryValue Root="HKCU"
-                     Key="Software\BeautyGit"
-                     Name="Installed"
-                     Type="integer"
-                     Value="1"
-                     KeyPath="yes" />
-      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\shell\BeautyGit" />
-      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\shell\BeautyGitOpen" />
-      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\shell\BeautyGitClone" />
-      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\Background\shell\BeautyGit" />
-      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\Background\shell\BeautyGitOpen" />
-      <RemoveRegistryKey Action="removeOnUninstall" Root="HKCU" Key="Software\Classes\Directory\Background\shell\BeautyGitClone" />
+      <File Id="BeautyGitExe" Source="$(var.ExePath)" KeyPath="yes" />
     </Component>
 
-    <!-- Keep the remembered folder in HKCU so reinstalling after uninstall also defaults to it. -->
+    <!-- Keep the remembered folder in HKLM so reinstalling after uninstall also defaults to it. -->
     <Component Id="RememberInstallFolder"
                Directory="INSTALLFOLDER"
                Guid="D38B7E91-2E64-4A18-9F53-8B4E21C67A04"
                Permanent="yes">
-      <RegistryValue Root="HKCU"
+      <RegistryValue Root="HKLM"
                      Key="Software\BeautyGit"
                      Name="InstallFolder"
                      Type="string"
@@ -106,7 +119,7 @@
                 Target="[INSTALLFOLDER]BeautyGit.exe"
                 WorkingDirectory="INSTALLFOLDER"
                 Icon="BeautyGit.ico" />
-      <RegistryValue Root="HKCU"
+      <RegistryValue Root="HKLM"
                      Key="Software\BeautyGit"
                      Name="StartMenuShortcut"
                      Type="integer"
@@ -121,7 +134,7 @@
                 Target="[INSTALLFOLDER]BeautyGit.exe"
                 WorkingDirectory="INSTALLFOLDER"
                 Icon="BeautyGit.ico" />
-      <RegistryValue Root="HKCU"
+      <RegistryValue Root="HKLM"
                      Key="Software\BeautyGit"
                      Name="DesktopShortcut"
                      Type="integer"
