@@ -14,7 +14,7 @@ public sealed partial class MainPage
         async Task Tap(string cls)
         {
             await click(cls,0);
-            if(cls!="applyDialog")return;
+            if(cls is not ("applyDialog" or "pushBtn"))return;
             for(int i=0;i<700&&(transfers.Any(t=>t.Running)||dialog==null&&ActiveSnapshot?.NetworkChanged==true);i++)
                 await Task.Delay(40);
             Check(!transfers.Any(t=>t.Running),"后台同步已结束");
@@ -87,6 +87,15 @@ public sealed partial class MainPage
         RemoteEditor("backup");await Idle();await Tap("applyDialog");
         Check(dialog==null&&await NoBackupRefs(),"编辑远程仓库时默认不获取分支");
         await Git("remote","remove","backup");await Git("remote","remove","mirror");await Refresh();
+
+        HostWindow!.Resize(new Size(1080,660));
+        await StageFile("readme.md","Aurora");
+        page="work";commit="补充项目介绍";await Refresh();await Idle();
+        await Tap("pushBtn");
+        Check(dialog==null&&commit==""&&await Git("log","-1","--format=%s")=="补充项目介绍"&&
+            await Git("--git-dir",bare,"rev-parse","main")==data!.Head,"点击提交并推送直接更新远程分支");
+        HostWindow!.Resize(new Size(1440,900));
+        page="history";await Refresh();
         PullDialog();await Idle();
         await Tap("remoteChoice");await Tap("planRefs");
         Check(dropdown==Dropdown.None&&title=="拉取分支"&&dialog!=null,"点击外部只收起远程仓库列表");
@@ -149,7 +158,7 @@ public sealed partial class MainPage
         finally{await Git("remote","set-url","origin",bare);}
         await StageFile("search.cs","// filter");
         page="work";await Refresh();Invalidate();await Task.Delay(280);
-        await Tap("pushBtn");await Tap("applyDialog");
+        await Tap("pushBtn");
         Check(title=="远程分支有新提交"&&dialog!=null&&commit==""&&data.Ahead==1&&data.Behind==1,"提交并推送遇到远程更新时询问");
         Check(LastPush().Contains("--recurse-submodules=check"),"提交并推送沿用子模块检查选项");
         await Tap("rememberRetry");await capture("rejected");await Tap("applyDialog");

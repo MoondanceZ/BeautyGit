@@ -370,10 +370,11 @@ public sealed partial class MainPage : Component
             var frame=e.Container;
             Root!.RequestAfterLayout(()=>{
                 if(!IsMounted||frame.Root!=Root)return;
-                var controls=Root.FocusManager.GetTabOrder(frame);
-                var initial=controls.OfType<InputElement>().FirstOrDefault()??
-                    controls.FirstOrDefault(x=>x.HasClass("cancelDialog")||x.HasClass("closeComparison"));
-                initial?.Focus(new FocusOptions{PreventScroll=true});
+                // Keep keyboard navigation in the dialog without starting text entry.
+                var initial=dialogFrame.Current;
+                if(initial==null||initial.Role==Role.AlertDialog)
+                    initial=Root.FocusManager.GetTabOrder(frame).FirstOrDefault(x=>x.HasClass("cancelDialog")||x.HasClass("closeComparison"));
+                initial?.Focus(new FocusOptions{PreventScroll=true,FocusVisible=false});
             });
         }};
     protected override Node Build()

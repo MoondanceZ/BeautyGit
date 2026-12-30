@@ -198,6 +198,7 @@ public sealed partial class MainPage
             for(int i=0;path!=null&&i<100&&!walk(Find("compareSheet")).Any(e=>e.HasClass("codeScroll"));i++)await Task.Delay(40);
             if(zoom){Tap("zoomComparison");await Idle();}
             var panel=Find("compareSheet");
+            if(Root!.FocusManager.FocusedElement is InputElement)throw new Exception("Comparison focused an input on open");
             using var image=Root!.CaptureElementSnapshot(panel,1.25f)!;
             AwAUI.Imaging.PngCodec.Save(image,Path.Combine(output,size+"-"+key+".png"));
             if(panel.BoundingRect.Height>HostWindow!.ClientSize.Height*.9+1||panel.BoundingRect.Top<0)
@@ -244,7 +245,11 @@ public sealed partial class MainPage
             await Idle();
             if(!HintOpen())throw new Exception("Keyboard focus should show the branch tooltip");
             await Key(PhysicalKey.Enter);
-            if(!Find("edit").IsFocused||canConfirm?.Invoke()!=false)throw new Exception("Missing initial name focus or validation");
+            if(!Find("modal").IsFocused||canConfirm?.Invoke()!=false)throw new Exception("Expected focus on the branch dialog");
+            await Key(PhysicalKey.Tab);
+            if(!Find("modalClose").IsFocused)throw new Exception("Tab should start inside the dialog");
+            await Key(PhysicalKey.Tab);
+            if(!Find("edit").IsFocused)throw new Exception("Tab should reach the branch name");
             await Key(PhysicalKey.Tab);
             if(!Find("cancelDialog").IsFocused)throw new Exception("Disabled submit is in the tab order");
             await Key(PhysicalKey.Tab);
@@ -259,7 +264,7 @@ public sealed partial class MainPage
             await HoverHint();
             await Key(PhysicalKey.KeyP,KeyModifiers.Control);
             await Task.Delay(250);
-            if(!Find("quickInput").IsFocused||HintOpen())throw new Exception("Shortcut left a tooltip above the dialog");
+            if(!Find("modal").IsFocused||HintOpen())throw new Exception("Quick open should leave the search field unfocused");
             await Key(PhysicalKey.Escape);
             await CheckReturn();
             await HoverHint();
@@ -296,6 +301,7 @@ public sealed partial class MainPage
         {
             show();
             await InspectDialog(key);
+            if(Root!.FocusManager.FocusedElement is InputElement)throw new Exception(key+" focused an input on open");
             if((key is "clone" or "init" or "rename" or "project")&&canConfirm?.Invoke()!=false)
                 throw new Exception("Invalid initial form enabled: "+key);
             if(key=="discard"&&(!Find("cancelDialog").IsFocused||Find("modal").Role!=Role.AlertDialog))

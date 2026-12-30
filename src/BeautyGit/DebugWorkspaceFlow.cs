@@ -189,6 +189,8 @@ public sealed partial class MainPage
         Check(pair.Length==2&&selectedCommits.SetEquals(pair),"refresh retains pair comparison");
         await Mouse(Find("commitRow",5));
         await Key(PhysicalKey.KeyP,KeyModifiers.Control);
+        Check(!Find("quickInput").IsFocused,"quick picker opens without text focus");
+        await Mouse(Find("quickInput"));
         Root!.Input.DispatchTextInput("Library");await Task.Delay(220);
         Check(All("quickItem").Length==1,"Ctrl+P filters repositories");
         await capture("quick");
@@ -272,7 +274,9 @@ public sealed partial class MainPage
         await Wait(()=>data!.Branch=="feature/external");
         Check(page=="history","external checkout refreshes history");
         await Key(PhysicalKey.KeyP,KeyModifiers.Control);await Task.Delay(200);
-        await capture("quick-compact");await Key(PhysicalKey.ArrowDown);await Key(PhysicalKey.Enter);
+        await capture("quick-compact");await Key(PhysicalKey.Tab);await Key(PhysicalKey.Tab);
+        Check(Find("quickInput").IsFocused,"Tab reaches the quick picker search field");
+        await Key(PhysicalKey.ArrowDown);await Key(PhysicalKey.Enter);
         Check(IsActiveTab(first.Root),"quick picker keyboard selection");
         foreach(var item in toasts.ToArray())RemoveToast(item);
         for(int i=0;i<4;i++)Notify(ToastKind.Success,"已完成 "+(i+1));

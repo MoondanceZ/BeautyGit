@@ -193,8 +193,6 @@ public sealed partial class MainPage
             else Update(()=>error="无法确定推送目标。请先检出本地分支并设置远程上游，或单独提交后选择推送目标。");
             return;
         }
-        string label=replace?"修补上次提交":"提交";
-        if(push)label+="并推送";
         async Task ApplyCommit()
         {
             if(s.Changes.Any(c=>c.Conflict))throw new InvalidOperationException("请先处理全部冲突。");
@@ -207,10 +205,10 @@ public sealed partial class MainPage
                     throw new InvalidOperationException("当前分支、提交或推送目标已变化，请刷新后重试。");
             }
             try{await repo!.CheckCommitSnapshot(s,lifetime.Token);}
-            catch(InvalidOperationException){if(push||replace)Dismiss();checkWorkspace=true;throw;}
+            catch(InvalidOperationException){if(replace)Dismiss();checkWorkspace=true;throw;}
             await repo!.Commit(commit,replace);
             commit="";ClearAmend();
-            if(push||replace)Dismiss();
+            if(replace)Dismiss();
             await Refresh();
             if(destination==null)Notify(ToastKind.Success,"已完成本地提交");
             if(destination!=null)
@@ -221,15 +219,15 @@ public sealed partial class MainPage
                 await SendPush(options with{CheckSubmodules=prefs.Sync.CheckSubmodules},committed:true,allowUpdate:!replace);
             }
         }
-        if(push||replace)
+        if(replace)
         {
-            var hint=(replace?"将改写当前分支的最后一次提交。":"")+
+            string label=push?"修补上次提交并推送":"修补上次提交";
+            var hint="将改写当前分支的最后一次提交。"+
                 (destination==null?"":$"提交后将推送到 {destination.Remote}/{destination.Destination}。")+
                 (push&&prefs.Sync.CheckSubmodules?"推送前将检查子模块提交。":"");
             var scope=workList?.Source==s.Changes?workList:new WorkList(this,s.Changes);
             Show(label,()=>Box("form",T(s.Branch,"strong"),T(hint,"wrap"),T(commit,"wrap muted small"),
-                scope.HiddenStaged>0?CommitContents(scope):null,
-                !replace&&destination?.SetUpstream==false?PushPolicyHint():null),label,ApplyCommit);
+                scope.HiddenStaged>0?CommitContents(scope):null),label,ApplyCommit);
         }
         else Run("提交中",ApplyCommit);
     }
