@@ -189,15 +189,40 @@ jobs:
             "artifacts/release/SHA256SUMS.txt"
           )
 
-          gh release view $env:TAG_NAME *> $null
+          $tag = $env:TAG_NAME
+          $metadata = @('--title', "BeautyGit $tag", '--notes-file', $notesPath, "--prerelease=$env:IS_PRERELEASE")
+          gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release edit $env:TAG_NAME --title "BeautyGit $env:TAG_NAME" --notes-file $notesPath
+            gh release edit $tag @metadata
             if ($LASTEXITCODE -ne 0) { throw '更新 Release 说明失败' }
-            gh release upload $env:TAG_NAME @assets --clobber
-            if ($LASTEXITCODE -ne 0) { throw '上传 Release 附件失败' }
           } else {
-            $args = @('release', 'create', $env:TAG_NAME) + $assets + @('--title', "BeautyGit $env:TAG_NAME", '--notes-file', $notesPath)
-            if ($env:IS_PRERELEASE -eq 'true') { $args += '--prerelease' }
-            gh @args
-            if ($LASTEXITCODE -ne 0) { throw '创建 GitHub Release 失败' }
+            gh release create $tag --verify-tag --draft @metadata
+            if ($LASTEXITCODE -ne 0) { throw '创建 Release 草稿失败' }
           }
+
+          # 首次发布和中断后重跑都先核对附件，再公开草稿。
+          gh release upload $tag @assets --clobber
+          if ($LASTEXITCODE -ne 0) { throw '上传 Release 附件失败' }
+
+          function Get-VerifiedRelease {
+            $release = gh release view $tag --json tagName,isDraft,isPrerelease,publishedAt,assets,url | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $release.tagName -cne $tag -or $release.isPrerelease -ne ($env:IS_PRERELEASE -eq 'true')) {
+              throw "无法确认 $tag 的版本及预发布状态"
+            }
+            foreach ($path in $assets) {
+              $name = Split-Path -Leaf $path
+              $asset = $release.assets | Where-Object name -CEQ $name
+              $digest = 'sha256:' + (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+              if ($asset.state -ne 'uploaded' -or $asset.digest -ne $digest) { throw "Release 附件校验失败 $name" }
+            }
+            return $release
+          }
+
+          $release = Get-VerifiedRelease
+          if ($release.isDraft) {
+            gh release edit $tag --draft=false
+            if ($LASTEXITCODE -ne 0) { throw "发布 $tag 失败" }
+            $release = Get-VerifiedRelease
+          }
+          if ($release.isDraft -ne $false -or !$release.publishedAt) { throw "$tag 仍未发布" }
+          Write-Host "已发布 $($release.url)"
