@@ -84,6 +84,7 @@ public sealed partial class MainPage
             T(showPerformance?"本次会话每项保留最近 100 次耗时，P95 表示 95% 的操作在该时间内完成。":
                 matches.Length!=rows.Length?$"找到 {matches.Length} 条记录，共 {rows.Length} 条。":
                 $"仅显示本次会话最近 {CommandLimit} 条记录，已省略部分命令参数。","small"),
+            !showPerformance&&transfers.Count>0?Btn("同步记录",ShowTransfers,null,"flat accent transferHistory"):null,
             Btn(showPerformance?"返回日志":"性能统计",()=>Update(()=>showPerformance=!showPerformance),null,"flat accent perfToggle")));
     }
 }

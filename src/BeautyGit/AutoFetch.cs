@@ -31,6 +31,7 @@ public sealed partial class MainPage
     {
         using var request=CancellationTokenSource.CreateLinkedTokenSource(session);
         remoteFetch=request;
+        Invalidate();
         var ct=request.Token;
         bool Ready()=>!ct.IsCancellationRequested&&IsMounted&&source==repo&&!home&&
             busy==""&&dialog==null&&!MenuVisible&&merge==null&&branchLookup==null&&prefs.Sync.AutoFetch;
@@ -51,6 +52,13 @@ public sealed partial class MainPage
             notice="";
             Notify(ToastKind.Error,"定时获取失败，请手动获取以查看详情");
         }
-        finally{if(remoteFetch==request)remoteFetch=null;}
+        finally
+        {
+            if(remoteFetch==request)
+            {
+                remoteFetch=null;
+                if(IsMounted)Invalidate();
+            }
+        }
     }
 }

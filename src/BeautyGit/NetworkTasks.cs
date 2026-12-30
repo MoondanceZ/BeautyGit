@@ -22,7 +22,7 @@ public sealed partial class MainPage
         if(IsActiveTab(path)&&!fetchOnly&&AwaitingReferences())return;
         if(Transferring(path))
         {
-            if(!batch)Notify(ToastKind.Info,"此仓库已有网络任务",path:path);
+            if(!batch)Notify(ToastKind.Info,"此仓库正在同步",path:path);
             return;
         }
         if(IsActiveTab(path)&&remoteFetch!=null)_=remoteFetch.CancelAsync();
@@ -97,12 +97,27 @@ public sealed partial class MainPage
 
     Node? TransferStatus()
     {
-        if(transfers.Count==0)return null;
-        int count=transfers.Count(x=>x.Running);
-        bool warning=transfers.Any(x=>x.Failed&&!x.Cancelled||x.Review!=null);
-        return Hit("line openTransfers",ShowTransfers,
-            Icon(count>0?L.LoaderCircle:L.Cloud,14,count>0?"actionRing accent":warning?"error":"muted"),
-            T(count>0?$"网络任务 {count}":"网络任务","tiny"));
+        var job=transfers.FirstOrDefault(t=>t.Running);
+        if(job==null)
+        {
+            if(transfers.Any(t=>t.Review!=null))
+                return Hit("line openTransfers",ShowTransfers,Icon(L.CircleAlert,14,"scopeWarning"),T("推送待处理","tiny scopeWarning"));
+            return remoteFetch is {IsCancellationRequested:false}?ProgressCaption("正在获取"):null;
+        }
+
+        int count=transfers.Count(t=>t.Running);
+        string text=job.Status;
+        if(count>1)
+        {
+            bool same=transfers.All(t=>!t.Running||t.Label==job.Label);
+            text=$"正在{(same?job.Label:"同步")} · {count} 个仓库";
+        }
+        else if(!IsActiveTab(job.Path))
+            text+=" · "+Shorten(projects.DisplayName(job.Path),NarrowWindow?12:20);
+
+        var button=Hit("line openTransfers",ShowTransfers,ProgressCaption(text));
+        button.AriaLabel=text+"，查看同步记录";
+        return Hint("查看同步记录",button);
     }
 
     Func<Node>? retryTransferDialog;
@@ -114,6 +129,7 @@ public sealed partial class MainPage
             {
                 Show("重试"+item.Label,()=>Box("form",T(item.Path,"small wrap"),
                 T("请先核对仓库状态，已完成的远程操作无法通过取消撤回。","small wrap")),"重试",()=>{
+                    onDismiss=null;
                     Dismiss();item.Retry?.Invoke();return Task.CompletedTask;
                 },returnTo:ShowTransfers);
                 retryTransferDialog=dialog;
@@ -129,7 +145,7 @@ public sealed partial class MainPage
                 item.Review!=null?Btn(IsActiveTab(item.Path)?"处理":"打开仓库",()=>ReviewJob(item),null,"flat accent"):
                 item.Retry!=null?Btn("重试",Retry,null,"flat accent retryTransfer"):null);
         }
-        Show("网络任务",()=>ListBox("column scroll refLogRows",transfers.Select(Row)));
+        Show("同步记录",()=>ListBox("column scroll refLogRows",transfers.Select(Row)));
     }
 
     void NetworkOperation(string label,string description,Func<Repository,CancellationToken,Task> action)=>
@@ -163,7 +179,6 @@ public sealed partial class MainPage
         var members=group.Members.Distinct(Projects.Paths).Where(p=>!Transferring(p)).ToArray();
         foreach(string path in members)FetchJob(path,batch:true);
         if(members.Length>0)_=ReportBatch(group.Name,transfers.Take(members.Length).ToArray());
-        ShowTransfers();
     }
 
     async Task ReportBatch(string name,Transfer[] batch)

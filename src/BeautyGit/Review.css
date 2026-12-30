@@ -13,13 +13,16 @@
 .commitPaths {max-height:235px;min-height:64px}
 .toast .toastUndo {height:24px;gap:4px;padding:0 5px;font-size:var(--ui-small)}
 .frame .commitScope:focus,.frame .commitPaths:focus,.frame .toastUndo:focus {outline:1px solid var(--accent);outline-offset:-1px}
-.undoDiscard,.openTransfers:hover {color:var(--green)}
+.undoDiscard {color:var(--green)}
 .priorItem.on {color:var(--green);background-color:var(--tint)}
 .refLogRows {height:309px;gap:3px}
 .refLogRow,.transferRow {padding:8px;gap:10px;border-bottom:1px solid var(--line)}
 .refLogRow .column,.transferRow .column {gap:3px;min-width:0}
 .openTransfers,.priorItem {cursor:pointer}
-.openTransfers {padding:0 5px;gap:5px}
+.foot.withStatus .statusRef {max-width:21vw;text-overflow:ellipsis}
+.footerProgress,.openTransfers {height:24px;gap:6px}
+.openTransfers {border-radius:5px}
+.openTransfers:hover,.openTransfers:focus-visible {background-color:var(--tint)}
 .priorList {height:214px;gap:2px}
 .priorItem {gap:9px;height:32px;padding:0 9px;border-radius:5px}
 .priorText {max-height:83px;padding:9px;border-radius:6px;background-color:var(--hover)}

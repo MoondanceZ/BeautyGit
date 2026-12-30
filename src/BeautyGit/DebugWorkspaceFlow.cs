@@ -133,20 +133,26 @@ public sealed partial class MainPage
             HostWindow!.Resize(new Size(1080,660));await Task.Delay(300);await capture("small-files");
             await Mouse(Find("recentDrafts"));await capture("small-recent");await Key(PhysicalKey.Escape);
             int tries=0;
-            StartTransfer(source.Root,"获取",async(_,ct)=>{
+            StartTransfer(source.Root,"推送",async(_,ct)=>{
                 if(++tries==1)await Task.Delay(Timeout.Infinite,ct);
-                return "获取完成";
+                return "推送成功";
             });
-            await Idle();await Mouse(Find("repoTab",0));
+            await Idle();
+            Check(Find("openTransfers").TextContent=="正在推送"&&walk(Find("openTransfers")).Any(x=>x.HasClass("actionRing")),
+                "push shows the active operation with a spinner");
+            Check(Find("openTransfers").BoundingRect.Right<Find("foot").BoundingRect.Center.X,"push uses the left status area");
+            await capture("small-pushing");
+            await Mouse(Find("repoTab",0));
             Check(IsActiveTab(first.Root)&&Transferring(source.Root)&&busy=="","switch while another tab synchronizes");
+            Check(Find("openTransfers").TextContent.Contains(projects.DisplayName(source.Root)),"background push identifies its repository");
             await Mouse(Find("openTransfers"));await capture("small-tasks");
             await Mouse(Find("stopTransfer"));await Wait(()=>All("retryTransfer").Length==1);
             Check(transfers.First().Failed&&!Transferring(source.Root),"stop only the selected job");
             await click("retryTransfer",0);await Key(PhysicalKey.Escape);
-            Check(tries==1,"cancel retry");
-            if(dialog==null){ShowTransfers();await Idle();}
+            Check(tries==1&&All("retryTransfer").Length==1,"cancel retry returns to the sync list");
             await click("retryTransfer",0);await click("applyDialog",0);await Idle();
             Check(tries==2&&!transfers[0].Failed&&IsActiveTab(first.Root),"retry preserves focus and repository");
+            Check(dialog==null&&All("openTransfers").Length==0,"completed retry leaves no modal or footer task");
             var bare=Path.Combine(output,"local.git");
             (await Runner.Run(output,"git",["init","--bare",bare])).Require();
             await first.SaveRemote(null,"origin",bare);
@@ -155,6 +161,10 @@ public sealed partial class MainPage
             FetchProject(group);
             await Wait(()=>!transfers.Any(x=>x.Running));
             Check(transfers.Count==2&&transfers.Count(x=>x.Failed)==1,"batch fetch collects independent outcomes");
+            Check(dialog==null&&All("openTransfers").Length==0,"batch fetch finishes without a modal or stale progress");
+            await Mouse(Find("openCommandLog"));await capture("small-sync-log");
+            await Mouse(Find("transferHistory"));
+            Check(All("retryTransfer").Length==1,"failed sync can be retried from the log");
             await capture("small-results");await Key(PhysicalKey.Escape);
             PreferencesPage(6);await Idle();await capture("small-keys");await click("cancelPrefs",0);
             await Key(PhysicalKey.KeyR,KeyModifiers.Control|KeyModifiers.Alt);await capture("small-reflog");
