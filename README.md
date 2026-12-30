@@ -1,6 +1,8 @@
 # BeautyGit
 
 基于 .NET 10 与 AwAUI 构建的 Windows 轻量级原生 Git 桌面客户端，直接调用本机 Git 读写仓库，支持 Native AOT 单文件运行。
+<img width="1802" height="1126" alt="image" src="https://github.com/user-attachments/assets/e3aa9741-16cb-467b-9948-99c4b8276d06" />
+
 
 ## 主要特性
 
