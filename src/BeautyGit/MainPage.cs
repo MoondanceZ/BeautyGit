@@ -504,9 +504,7 @@ public sealed partial class MainPage : Component
             Tool(L.PanelRight, RailVisible ? "收起项目栏" : "显示项目栏", ToggleRail),
             Tool(L.Settings, "偏好设置", Settings),
             Box("vline"),
-            minBtn,
-            maxBtn,
-            closeBtn
+            Box("windowControls", minBtn, maxBtn, closeBtn)
         );
         top.Ref = headerRef;
         return top;

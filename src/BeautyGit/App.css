@@ -28,9 +28,10 @@
     align-items:center;justify-content:center;
 }
 .tool,.clear,.windowBtn,.btn,.branchBtn,.word,.tab,.nav,.branchRow,.pick,.file,.rev,.homeTab,.repoLine,.projName,.groupHead,.repoRow,.choice {cursor:pointer}
-.tool,.clear,.windowBtn {border-radius:6px;width:30px;height:30px;color:var(--mute)}
+.tool,.clear {border-radius:6px;width:30px;height:30px;color:var(--mute)}
 .clear {width:22px;height:22px}
-.windowBtn {width:40px;height:44px;border-radius:0;color:var(--ink)}
+.windowControls {flex-direction:row;align-self:stretch;align-items:stretch}
+.windowBtn {width:45px;color:var(--ink)}
 .btn,.pick {flex-direction:row;gap:7px;padding:0 13px;height:35px;border-radius:7px;font-size:var(--ui-small)}
 .outline,.pick {background-color:#fff;border:1px solid #d9dde3}
 .flat {padding:0 8px}
@@ -41,7 +42,7 @@
 .primary {background-color:#181e25;color:white}
 .primary:hover {background-color:#343d46}
 .chosen,.on,.ref,.changeCount {color:var(--green);background-color:var(--tint)}
-.top {height:49px;padding:0 5px 0 17px;gap:5px;border-bottom:1px solid var(--line)}
+.top {height:49px;padding-left:17px;gap:5px;border-bottom:1px solid var(--line)}
 .frame .brand {font-size:20px;font-weight:700;line-height:30px}
 .word {gap:6px}
 .vline {height:17px;width:1px;background-color:#dbe0e6;margin:0 10px}

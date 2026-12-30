@@ -71,11 +71,28 @@ public sealed partial class MainPage
             return HitTestScreen(sx, sy);
         }
 
+        void CheckButtonLayout(string tag)
+        {
+            var bar = Find("top").BoundingRect;
+            var right = window.ClientSize.Width;
+            // The one-DIP separator rounds to the nearest physical pixel.
+            var scale = GetDpiForWindow(hwnd) / 96.0;
+            foreach (var name in new[] { "quit", "maxBtn", "minBtn" })
+            {
+                var bounds = Find(name).BoundingRect;
+                Check(Math.Abs(bounds.Right - right) < 0.01, $"{tag}: gap or overlap to the right of {name}");
+                var dividerPixels = (bar.Bottom - bounds.Bottom) * scale;
+                Check(Math.Abs(bounds.Top) < 0.01 && Math.Abs(dividerPixels - scale) <= 0.51, $"{tag}: {name} must fill the title bar up to its divider");
+                right = bounds.Left;
+            }
+        }
+
         foreach (var compact in new[] { false, true })
         {
             var tag = compact ? "1080" : "1440";
             window.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
             await Idle();
+            CheckButtonLayout(tag);
 
             var dragRect = Find("drag").BoundingRect;
             var maxRect = Find("maxBtn").BoundingRect;
@@ -109,6 +126,7 @@ public sealed partial class MainPage
         SendMessageW(hwnd, WmNcLButtonDblClk, HtCaption, PackPoint(dx, dy));
         await Idle();
         Check(window.IsMaximized && Find("maxBtn").AriaLabel == "还原", "Double-clicking title bar did not maximize window");
+        CheckButtonLayout("maximized");
         await capture("chrome-maximized");
 
         // While maximized, top edge over empty title bar must return HTCAPTION (for Aero Tear-Off & top double-click restore).
