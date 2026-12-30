@@ -69,41 +69,22 @@ public sealed partial class MainPage
                     .Concat(data.Tags.Select(n => (n, "refs/tags/" + n, L.Tag)));
             var sourceRef = isTag ? "refs/tags/" + branch : Repository.BranchReference(branch, remote);
             var list = references.Where(i => i.Ref != sourceRef).ToArray();
-            var search = "";
-            Node Content()
+            void Select((string Name, string Ref, SvgDocument Icon) item)
             {
-                var items = list.Where(i => Match(i.Name, search)).ToArray();
-                return Box(
-                    "form referenceForm",
-                    T(branch, "strong wrap"),
-                    Search(track ? "搜索远程分支" : "搜索分支或标签", search, s => Update(() => search = s), "pickRef"),
-                    items.Length == 0
-                        ? T("没有匹配的引用", "small muted")
-                        : ListBox(
-                            "picker branchPicker",
-                            items.Select(i =>
-                                Btn(
-                                    i.Name,
-                                    () =>
-                                    {
-                                        if (!track)
-                                        {
-                                            if (isTag)
-                                                CompareRefs(i.Ref, i.Name, sourceRef, branch);
-                                            else
-                                                CompareBranch(branch, i.Ref, i.Name, remote);
-                                        }
-                                        else
-                                            BranchOperation("设置上游", $"将 {branch} 的上游设为 {i.Name}。", () => repo.Track(branch, i.Name));
-                                    },
-                                    i.Icon,
-                                    "flat"
-                                )
-                            )
-                        )
-                );
+                if (track)
+                    BranchOperation("设置上游", $"将 {branch} 的上游设为 {item.Name}。", () => repo.Track(branch, item.Name));
+                else
+                    CompareRefs(item.Ref, item.Name, sourceRef, branch);
             }
-            Show(track ? "选择上游分支" : "选择比较对象", Content);
+            ShowPicker(
+                track ? "选择上游分支" : "选择比较对象",
+                list,
+                Select,
+                (item, active) => PickerRow(item.Name, item.Icon, active, () => Select(item), item.Ref),
+                item => item.Name,
+                track ? "搜索远程分支" : "搜索分支或标签",
+                branch
+            );
         });
 
     void BranchOperation(string title, string message, Func<Task> operation) => Show(title, () => Box("form", T(message, "wrap")), title, () => WithRefresh(operation));

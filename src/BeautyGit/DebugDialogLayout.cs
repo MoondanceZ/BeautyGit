@@ -180,7 +180,7 @@ public sealed partial class MainPage
         async Task CheckReferenceSearch(string key, bool track, string prefix, string suffix)
         {
             ChooseReference("main", track);
-            await InspectDialog(key, "branchPicker");
+            await InspectDialog(key, "branchResults");
             var bounds = Find("modal").BoundingRect;
             if (bounds.Height > 540)
                 throw new Exception(key + " dialog is too tall");
@@ -189,16 +189,70 @@ public sealed partial class MainPage
             {
                 Root!.Input.DispatchTextInput(query);
                 await InspectDialog(key + "-" + count);
-                if (Find("modal").BoundingRect != bounds || walk(Find("referenceForm")).Count(e => e.HasClass("btn")) != count)
+                if (Find("modal").BoundingRect != bounds || walk(Find("branchResults")).Count(e => e.HasClass("branchResult")) != count)
                     throw new Exception($"Expected {count} results without moving or resizing {key}");
             }
             Tap("clear");
-            await InspectDialog(key + "-cleared", "branchPicker");
+            await InspectDialog(key + "-cleared", "branchResults");
             if (Find("modal").BoundingRect != bounds)
                 throw new Exception("Clearing search moved " + key);
             await Key(PhysicalKey.Escape);
             if (dialog != null)
                 throw new Exception("Escape did not close " + key);
+        }
+        async Task CheckPickerActions()
+        {
+            var snapshot = data!;
+            var upstream = await Git("rev-parse", "--symbolic-full-name", "@{upstream}");
+            ChooseReference("main", true);
+            await Idle();
+            var rows = walk(Find("branchResults")).Where(e => e.HasClass("branchResult")).ToArray();
+            if (Find("branchQuery").IsFocused || rows.Length != 2 || rows.Any(e => !e.TextContent.StartsWith("origin/")))
+                throw new Exception("Upstream choices should only include remote branches");
+            Click(rows.Single(e => e.TextContent == remote.FullName));
+            await Idle();
+            if (title != "设置上游" || !Find("modalBody").TextContent.Contains(remote.FullName))
+                throw new Exception("Click should preview the selected upstream");
+            await Key(PhysicalKey.Escape);
+            if (await Git("rev-parse", "--symbolic-full-name", "@{upstream}") != upstream)
+                throw new Exception("Cancelling changed the upstream");
+
+            await Git("update-ref", "refs/tags/main", commit.Id);
+            data = snapshot with { Tags = ["main"], Remotes = ["origin", "mirror"] };
+            ChooseReference("main", false);
+            await Idle();
+            Tap("branchQuery");
+            Root!.Input.DispatchTextInput("main");
+            await Idle();
+            await Key(PhysicalKey.ArrowDown);
+            if (Find("branchActive").AriaLabel != "refs/tags/main")
+                throw new Exception("Comparing main should keep the tag of the same name");
+            await Key(PhysicalKey.Enter);
+            if (title != "比较分支" || !Find("compareDirection").TextContent.Contains(commit.Id[..8]))
+                throw new Exception("Expected comparison against the selected tag");
+            await Key(PhysicalKey.Escape);
+            await Git("update-ref", "-d", "refs/tags/main");
+
+            PushTagDialog("v1");
+            await InspectDialog("tagRemotes");
+            await Key(PhysicalKey.ArrowDown);
+            await Key(PhysicalKey.Enter);
+            if (title != "推送标签" || !Find("modalBody").TextContent.Contains("mirror"))
+                throw new Exception("Enter should preview only the selected remote");
+            await Key(PhysicalKey.Escape);
+            PushTagDialog("v1");
+            await Idle();
+            Tap("branchQuery");
+            Root.Input.DispatchTextInput("missing");
+            await Key(PhysicalKey.Enter);
+            if (title != "推送标签 v1")
+                throw new Exception("An empty search must not choose all remotes");
+            Tap("pushAllRemotes");
+            await Idle();
+            if (title != "推送标签" || !Find("modalBody").TextContent.Contains("全部 2 个远程仓库"))
+                throw new Exception("The explicit all-remotes action should preview every target");
+            await Key(PhysicalKey.Escape);
+            data = snapshot;
         }
         async Task CheckOuterScroll()
         {
@@ -611,6 +665,7 @@ public sealed partial class MainPage
             await Task.Delay(200);
             await CheckBranchDialog();
             await CheckFormInteractions();
+            await CheckPickerActions();
             await CheckMenus();
             await Check("merge", () => PreviewMerge(topic), "mergeFastForward", "mergeNoFastForward", "mergeEdit", "testMerge", "mergeSquash", "mergeNoCommit");
             await Check("conflict", () => PreviewMerge("feat/conflict"), "mergeEdit", "testMerge");

@@ -172,49 +172,60 @@ public sealed partial class MainPage
             Show(heading, () => T("当前没有可选的分支。", "small muted"));
             return;
         }
-        Div Row(BranchTarget target, bool active)
-        {
-            var name = target.Name;
-            var remote = target.Remote != null;
-            // Keep the same text width when the selection arrow moves between rows.
-            var label = FitLabel(name, 390, prefs.Fonts.UiSize - 1, 500);
-            var caption = T(label, "small medium grow");
-            var row = Hit(
-                "line branchResult" + (active ? " branchActive" : ""),
-                () => select(target),
-                Icon(remote ? L.Cloud : Graphic("branch"), 15, active ? "accent" : "muted"),
-                label == name ? caption : Hint(name, caption),
-                active ? Icon(L.ChevronRight, 15, "accent") : null
-            );
-            row.AriaLabel = remote ? $"远程分支 {name}" : name;
-            return row;
-        }
-        ShowPicker(heading, targets, select, Row, target => target.Name, branches: true);
+        ShowPicker(
+            heading,
+            targets,
+            select,
+            (target, active) =>
+                PickerRow(target.Name, target.Remote == null ? Graphic("branch") : L.Cloud, active, () => select(target), target.Remote == null ? null : $"远程分支 {target.Name}"),
+            target => target.Name,
+            "搜索本地和远程分支"
+        );
     }
 
-    void ShowPicker<TItem>(string heading, TItem[] items, Action<TItem> select, Func<TItem, bool, Div> render, Func<TItem, string> searchText, bool branches = false)
+    Div PickerRow(string name, SvgDocument icon, bool active, Action select, string? accessibleName = null)
     {
+        // Keep the same text width when the selection arrow moves between rows.
+        var label = FitLabel(name, 382, prefs.Fonts.UiSize - 1, 500);
+        var caption = T(label, "small medium grow");
+        var row = Hit(
+            "line branchResult" + (active ? " branchActive" : ""),
+            select,
+            Icon(icon, 15, active ? "accent" : "muted"),
+            label == name ? caption : Hint(name, caption),
+            active ? Icon(L.ChevronRight, 15, "accent") : null
+        );
+        row.AriaLabel = accessibleName ?? name;
+        return row;
+    }
+
+    void ShowPicker<TItem>(
+        string heading,
+        TItem[] items,
+        Action<TItem> select,
+        Func<TItem, bool, Div> render,
+        Func<TItem, string> searchText,
+        string? placeholder = null,
+        string? source = null,
+        Func<Node>? footer = null
+    )
+    {
+        var quick = placeholder == null;
         var text = "";
+        var results = items;
         var cursor = 0;
         var scroll = new ScrollController { ScrollAnchoring = false };
+        void Filter(string value) =>
+            Update(() =>
+            {
+                text = value;
+                // Enter may arrive before the next render. Resolve it against the new query.
+                results = value.Length == 0 ? items : items.Where(item => Match(searchText(item), value)).ToArray();
+                cursor = 0;
+            });
         Node Picker()
         {
-            var results = items.Where(item => Match(searchText(item), text)).ToArray();
-            var placeholder = branches ? "搜索本地和远程分支" : "搜索仓库、项目或路径";
-            var box = new Input
-            {
-                Class = (branches ? "edit branchQuery" : "edit quickInput") + (text.Length == 0 ? " emptyInput" : ""),
-                AriaLabel = placeholder,
-                Value = text,
-                Key = "quick",
-                Placeholder = placeholder,
-                OnInput = e =>
-                    Update(() =>
-                    {
-                        text = e.Value;
-                        cursor = 0;
-                    }),
-            };
+            var box = Search(placeholder ?? "搜索仓库、项目或路径", text, Filter, "quick", quick ? "searchInput quickInput" : "searchInput branchQuery");
             void Navigate(KeyEvent e)
             {
                 if (e.IsComposing || e.DefaultPrevented || e.Modifiers != KeyModifiers.None || results.Length == 0 || e.Key is not ("ArrowDown" or "ArrowUp" or "Enter"))
@@ -226,7 +237,7 @@ public sealed partial class MainPage
                 else if (!e.IsRepeat)
                     select(results[cursor]);
             }
-            var list = Box(branches ? "column branchResults scroll" + (items.Length >= 6 ? " manyBranches" : "") : "column quickList scroll");
+            var list = Box(quick ? "column quickList scroll" : "column branchResults scroll" + (items.Length >= 7 ? " manyBranches" : ""));
             for (var i = 0; i < results.Length; i++)
             {
                 var row = render(results[i], cursor == i);
@@ -235,10 +246,12 @@ public sealed partial class MainPage
                 list.Children.Add(row);
             }
             if (results.Length == 0)
-                list.Children.Add(Box("empty", T(branches ? "没有匹配的分支" : "没有匹配的仓库", "muted small")));
+                list.Children.Add(Box("empty", T(quick ? "没有匹配的仓库" : "没有匹配的结果", "muted small")));
             list.ScrollController = scroll;
-            if (!branches)
+            if (quick)
                 list.Style = $"height:{Math.Clamp(items.Length, 2, 5) * 52 + 4}px";
+            else if (items.Length < 7)
+                list.Style = $"height:{Math.Max(1, items.Length) * 39 - 3}px";
             Root!.RequestAfterLayout(() =>
             {
                 if (scroll.Element is not { } panel || cursor >= panel.Children.Count)
@@ -249,7 +262,13 @@ public sealed partial class MainPage
                 if (Math.Abs(shift) > .5)
                     scroll.JumpTo(0, Math.Clamp(scroll.OffsetY + shift, 0, Math.Max(0, scroll.MaxOffset.Y)));
             });
-            var form = Box("form", branches ? Box("line", box, T($"{results.Length} / {items.Length}", "tiny muted")) : box, list);
+            var form = Box(
+                source == null ? "form pickerForm" : "form pickerForm referenceForm",
+                source == null ? null : Hint(source, T(FitLabel(source, 450, prefs.Fonts.UiSize, 600), "strong")),
+                Box("line", box, quick ? null : T($"{results.Length} / {items.Length}", "tiny muted")),
+                list,
+                footer?.Invoke()
+            );
             form.Ref = pickerFrame;
             form.TabIndex = -1;
             form.OnKeyDown = Navigate;

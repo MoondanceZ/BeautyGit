@@ -183,11 +183,11 @@ public sealed partial class MainPage
             Apply();
     }
 
-    static Div Search(string label, string value, Action<string> edit, string key)
+    static Div Search(string label, string value, Action<string> edit, string key, string inputClass = "searchInput")
     {
         var input = new Input
         {
-            Class = value.Length == 0 ? "searchInput emptyInput" : "searchInput",
+            Class = value.Length == 0 ? inputClass + " emptyInput" : inputClass,
             Key = key,
             AriaLabel = label,
             Placeholder = label,

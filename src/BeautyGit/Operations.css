@@ -51,7 +51,7 @@
 .targetInfo {padding:0 1px;color:var(--green)}
 .opChecks {gap:2px}
 .modalBody .branchResults {max-height:320px;gap:3px}
-.branchResults.manyBranches {height:320px}
+.branchResults.manyBranches {height:320px;padding-right:6px}
 .branchResult {padding:0 10px;height:36px;cursor:pointer;border-radius:6px}
 .branchResult:hover {background-color:var(--hover)}
 .branchResult.branchActive {background-color:var(--tint);color:var(--green)}

@@ -190,17 +190,15 @@ public sealed partial class MainPage
             Send([remotes[0]]);
             return;
         }
-        Show("推送标签 " + tag, () =>
-            Box(
-                "form",
-                T("选择要推送的目标远程仓库：", "small muted"),
-                ListBox(
-                    "picker",
-                    remotes
-                        .Select(r => Btn(r, () => Send([r]), L.Cloud, "flat"))
-                        .Append(Btn($"推送到所有远程仓库（共 {remotes.Length} 个）", () => Send(remotes), L.Upload, "flat accent"))
-                )
-            )
+        void Select(string remote) => Send([remote]);
+        ShowPicker(
+            "推送标签 " + tag,
+            remotes,
+            Select,
+            (remote, active) => PickerRow(remote, L.Cloud, active, () => Select(remote)),
+            remote => remote,
+            "搜索远程仓库",
+            footer: () => Btn($"推送到所有远程仓库（共 {remotes.Length} 个）", () => Send(remotes), L.Upload, "flat accent pushAllRemotes")
         );
     }
 
