@@ -19,8 +19,8 @@ public sealed partial class MainPage
         var form = prefs.SettingsDraft();
         var git = new GitDraft(form, home ? null : data, home ? null : repo);
         var syncRoot = git.Source?.Root;
-        string interval = form.Sync.FetchMinutes.ToString();
-        string cacheDays = form.AvatarCacheDays.ToString();
+        var interval = form.Sync.FetchMinutes.ToString();
+        var cacheDays = form.AvatarCacheDays.ToString();
         void ClearAvatars() => Run("正在清除头像缓存", async () =>
             {
                 ResetPhotos();
@@ -32,14 +32,14 @@ public sealed partial class MainPage
         var savedServices = SavedServices();
         string[] paths = [.. savedServices.Paths],
             models = [.. savedServices.Models];
-        string key = apiKey;
+        var key = apiKey;
         string[] availableModels = [];
-        bool filterModels = false;
+        var filterModels = false;
         int start = -1,
             end = -1,
             editVersion = 0;
         string? promptPreview = null;
-        bool example = false;
+        var example = false;
         void Change(Action change) =>
             Update(() =>
             {
@@ -81,8 +81,8 @@ public sealed partial class MainPage
         void Insert(string variable)
         {
             var text = draft.Current.Prompt;
-            int a = start < 0 ? text.Length : Math.Clamp(start, 0, text.Length);
-            int b = Math.Clamp(end, a, text.Length);
+            var a = start < 0 ? text.Length : Math.Clamp(start, 0, text.Length);
+            var b = Math.Clamp(end, a, text.Length);
             Edit(() => draft.Current = draft.Current with { Prompt = text[..a] + variable + text[b..] });
             start = end = a + variable.Length;
         }
@@ -107,7 +107,7 @@ public sealed partial class MainPage
                 }
                 Snapshot? refreshed;
                 string? warning;
-                int tab = 0;
+                var tab = 0;
                 try
                 {
                     if (failedSettings)
@@ -118,11 +118,11 @@ public sealed partial class MainPage
                     pending.AvatarUrls = form.AvatarUrls.Trim();
                     if (form.AvatarSource == AvatarSource.Custom)
                         AvatarProvider.Validate(pending.AvatarUrls);
-                    if (!int.TryParse(cacheDays, out int days) || days is < 1 or > 365)
+                    if (!int.TryParse(cacheDays, out var days) || days is < 1 or > 365)
                         throw new ArgumentException("头像缓存时长请输入 1 到 365 之间的整数天数。");
                     pending.AvatarCacheDays = days;
                     tab = 4;
-                    if (!int.TryParse(interval, out int minutes) || minutes is < 1 or > 1440)
+                    if (!int.TryParse(interval, out var minutes) || minutes is < 1 or > 1440)
                     {
                         if (form.Sync.AutoFetch)
                             throw new ArgumentException("请输入 1 到 1440 之间的整数分钟数。");
@@ -134,9 +134,9 @@ public sealed partial class MainPage
                     {
                         if (string.IsNullOrWhiteSpace(form.Language))
                             throw new ArgumentException("请填写生成语言。");
-                        for (int i = 0; i < paths.Length; i++)
+                        for (var i = 0; i < paths.Length; i++)
                         {
-                            bool active = i == form.Provider;
+                            var active = i == form.Provider;
                             if (!ServiceChanged(i) && !(active && (form.Provider != prefs.Provider || i == 0 && key != apiKey)))
                                 continue;
                             try
@@ -185,7 +185,7 @@ public sealed partial class MainPage
                 paths = [.. savedServices.Paths];
                 models = [.. savedServices.Models];
                 key = apiKey;
-                int selected = draft.Selected;
+                var selected = draft.Selected;
                 draft = new TemplateDraft(form);
                 draft.Select(selected);
                 if (warning == null)
@@ -207,7 +207,7 @@ public sealed partial class MainPage
                 filterModels = false;
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(TimeSpan.FromSeconds(25));
-                int id = form.Provider;
+                var id = form.Provider;
                 var items = await generator.ListModels(id, paths[id], id == 0 ? key : "", timeout.Token);
                 ct.ThrowIfCancellationRequested();
                 availableModels = items;
@@ -216,7 +216,7 @@ public sealed partial class MainPage
             });
         Node Services()
         {
-            int id = form.Provider;
+            var id = form.Provider;
             var picker = new AwAUI.Controls.AutoCompleteBox
             {
                 Key = "model" + id,
@@ -314,7 +314,7 @@ public sealed partial class MainPage
         Node Templates()
         {
             var current = draft.Current;
-            bool isDefault = draft.Selected == draft.Default;
+            var isDefault = draft.Selected == draft.Default;
             void SetText(CommitTemplate value) => Change(() => draft.Current = value);
             var prompt = ScrollEditor(
                 "edit promptEditor",
@@ -332,7 +332,7 @@ public sealed partial class MainPage
                     },
                 }
             );
-            bool open = dropdown == Dropdown.Template;
+            var open = dropdown == Dropdown.Template;
             var fields = Box(
                 "column templateFields grow",
                 DropdownButton(Dropdown.Template, "templateSelect", current.Name, trailing: isDefault ? T("默认", "accent small") : null),
@@ -401,9 +401,9 @@ public sealed partial class MainPage
         Node Page()
         {
             var sidebar = Box("prefsNav", T(PreferencesTitle, "prefTitle"));
-            foreach (int i in new[] { 0, 1, 4, 2, 3, 6 })
+            foreach (var i in new[] { 0, 1, 4, 2, 3, 6 })
             {
-                int id = i;
+                var id = i;
                 sidebar.Children.Add(
                     Hit(
                         "nav prefTab prefsTab" + id + (section == id ? " navHere" : ""),
@@ -437,7 +437,7 @@ public sealed partial class MainPage
                 ),
                 _ => Templates(),
             };
-            bool dirty = HasChanges();
+            var dirty = HasChanges();
             var view = Box(
                 "prefsPage",
                 sidebar,

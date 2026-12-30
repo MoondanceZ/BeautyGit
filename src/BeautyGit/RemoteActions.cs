@@ -28,13 +28,13 @@ public sealed partial class MainPage
     void RemoteBranchMenu(RemoteRef branch, MenuItem Item, Action Divider)
     {
         var s = data!;
-        string name = branch.FullName;
-        bool ready = s.Rebase == null && s.Pending == null;
-        bool integrate = ready && !s.Merging && s.Head != null && s.LocalRefs.ContainsKey(s.Branch);
+        var name = branch.FullName;
+        var ready = s.Rebase == null && s.Pending == null;
+        var integrate = ready && !s.Merging && s.Head != null && s.LocalRefs.ContainsKey(s.Branch);
         var local = branch.TrackedLocal(s);
         if (ready)
         {
-            string checkout =
+            var checkout =
                 local == null ? "检出 (checkout)  " + name
                 : local == s.Branch ? "当前分支已跟踪 " + name
                 : s.LocalRefs[local].Worktree.Length > 0 ? "打开工作树 " + local
@@ -117,8 +117,8 @@ public sealed partial class MainPage
     void NewTrackingBranch(RemoteRef branch, string? folder)
     {
         var s = data!;
-        bool exists = s.LocalRefs.ContainsKey(branch.Name);
-        string name = exists ? branch.Name + "-" + branch.Remote.Replace('/', '-') : branch.Name;
+        var exists = s.LocalRefs.ContainsKey(branch.Name);
+        var name = exists ? branch.Name + "-" + branch.Remote.Replace('/', '-') : branch.Name;
         Show(
             folder == null ? "检出远程分支" : "创建工作树",
             () =>
@@ -135,7 +135,7 @@ public sealed partial class MainPage
             folder == null ? "检出" : "创建",
             async () =>
             {
-                string local = name.Trim();
+                var local = name.Trim();
                 if (data!.LocalRefs.ContainsKey(local))
                     throw new InvalidOperationException("本地分支已存在，请更换名称。");
                 if (folder == null && (data.Merging || data.Changes.Any(c => c.Conflict)))

@@ -11,7 +11,7 @@ static class CommitGeneratorChecks
         var generator = new CommitGenerator(http);
         var prefs = new Preferences { ApiBase = "https://example.invalid/custom/v1/chat/completions/" };
         const string key = "session-key";
-        foreach (int provider in new[] { 0, 1, 2 })
+        foreach (var provider in new[] { 0, 1, 2 })
         {
             var address =
                 provider == 0 ? prefs.ApiBase
@@ -20,7 +20,7 @@ static class CommitGeneratorChecks
             CommitGenerator.ValidateService(provider, address, "");
         }
         test(api.Requests == 0, "validating service settings before choosing a model sends no request");
-        bool unsafeEndpoint = false;
+        var unsafeEndpoint = false;
         try
         {
             CommitGenerator.ValidateService(0, "http://example.invalid/v1", "");
@@ -36,7 +36,7 @@ static class CommitGeneratorChecks
         foreach (var provider in new[] { 0, 1, 2 })
         {
             prefs.Provider = provider;
-            bool blocked = false;
+            var blocked = false;
             try
             {
                 await generator.Generate(prefs, "draft", key, default);
@@ -73,10 +73,10 @@ static class CommitGeneratorChecks
             CommitGenerator.ReadModels(2, "Fetching available models...\r\none\tFirst model\r\ntwo\tSecond\r\none\tFirst model\r\n").SequenceEqual(["one", "two"]),
             "agy catalog uses model IDs"
         );
-        foreach (string body in new[] { "{}", """{"data":[]}""", "not json" })
+        foreach (var body in new[] { "{}", """{"data":[]}""", "not json" })
         {
             api.Response = body;
-            bool empty = false;
+            var empty = false;
             try
             {
                 await generator.ListModels(0, "https://example.invalid/custom/v1/", key, default);
@@ -87,8 +87,8 @@ static class CommitGeneratorChecks
             }
             test(empty && prefs.Model.Trim() == api.Model, "Missing or malformed catalog preserves manual model");
         }
-        int count = api.Requests;
-        bool refused = false;
+        var count = api.Requests;
+        var refused = false;
         try
         {
             await generator.ListModels(0, "http://example.invalid/v1", key, default);
@@ -99,7 +99,7 @@ static class CommitGeneratorChecks
         }
         test(refused && api.Requests == count, "Catalog uses the same endpoint policy as generation");
         api.Status = HttpStatusCode.Unauthorized;
-        bool failed = false;
+        var failed = false;
         try
         {
             await generator.ListModels(0, prefs.ApiBase, key, default);

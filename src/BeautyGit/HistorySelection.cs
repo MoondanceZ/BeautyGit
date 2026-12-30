@@ -11,13 +11,13 @@ public sealed partial class MainPage
 
     static HashSet<string> ExtendSelection(string[] visible, HashSet<string> current, string id, ref string? anchor, KeyModifiers modifiers)
     {
-        bool control = modifiers.HasFlag(KeyModifiers.Control);
+        var control = modifiers.HasFlag(KeyModifiers.Control);
         int start = Array.IndexOf(visible, anchor),
             end = Array.IndexOf(visible, id);
         var result = control ? new HashSet<string>(current) : [];
         if (start >= 0 && end >= 0 && modifiers.HasFlag(KeyModifiers.Shift))
         {
-            for (int i = Math.Min(start, end); i <= Math.Max(start, end); i++)
+            for (var i = Math.Min(start, end); i <= Math.Max(start, end); i++)
                 result.Add(visible[i]);
         }
         else
@@ -71,7 +71,7 @@ public sealed partial class MainPage
             if (selectedCommits.Count == 0 && selected == index && (details != null || singleRequest != null))
                 return;
             RecordCommit(id);
-            bool rapid = singleRequest != null;
+            var rapid = singleRequest != null;
             ClearInspector();
             locatedBranch = null;
             error = null;

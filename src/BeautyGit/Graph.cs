@@ -49,7 +49,7 @@ public sealed partial class MainPage
 
     int LineHue(int color)
     {
-        int slot = color % LinePalette.Length;
+        var slot = color % LinePalette.Length;
         return LinePalette[
             slot == primaryLine ? 0
             : slot == 0 ? primaryLine
@@ -74,12 +74,12 @@ public sealed partial class MainPage
     static GraphLayout BuildGraph(Revision[] revisions, string? sha, GraphRow[]? reused = null)
     {
         var rows = reused ?? HistoryGraph.Trace(revisions);
-        int head = Array.FindIndex(revisions, r => r.Id == sha);
-        int primary = head < 0 ? 0 : rows[head].Color % LinePalette.Length;
+        var head = Array.FindIndex(revisions, r => r.Id == sha);
+        var primary = head < 0 ? 0 : rows[head].Color % LinePalette.Length;
         Dictionary<string, int> hues = new(StringComparer.Ordinal);
-        for (int i = 0; i < revisions.Length; i++)
+        for (var i = 0; i < revisions.Length; i++)
         {
-            int slot = rows[i].Color % LinePalette.Length;
+            var slot = rows[i].Color % LinePalette.Length;
             foreach (var label in revisions[i].Labels)
                 hues[label.Reference] = LinePalette[
                     slot == primary ? 0
@@ -87,7 +87,7 @@ public sealed partial class MainPage
                     : slot
                 ];
         }
-        int width = rows.Length == 0 ? 1 : rows.Max(r => r.LaneCount);
+        var width = rows.Length == 0 ? 1 : rows.Max(r => r.LaneCount);
         return new(rows, hues, Math.Clamp(115 / Math.Max(1, width - 1), 1, 13), primary);
     }
 
@@ -95,18 +95,18 @@ public sealed partial class MainPage
     {
         var r = graph[index];
         int X(int lane) => 8 + lane * pitch;
-        int width = X(r.LaneCount - 1) + 8;
+        var width = X(r.LaneCount - 1) + 8;
         var key = new GraphKey(r, pitch, primaryLine, AccentColor, active);
         if (graphArt.TryGetValue(key, out var image))
             return new Svg(image) { Width = width, Height = RowHeight };
         string Ink(int i)
         {
-            int hue = LineHue(i);
+            var hue = LineHue(i);
             return hue == 0 ? key.Accent : Colors[hue];
         }
         var svg = new StringBuilder($"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="32" viewBox="0 0 {width} 32">""");
         void Line(string d, int color) => svg.Append($"""<path d="{d}" stroke="{Ink(color)}" fill="none" stroke-width="1.8"/>""");
-        int center = X(r.Lane);
+        var center = X(r.Lane);
         if (r.Incoming)
             Line($"M{center} 0V16", r.Color);
         foreach (var edge in r.Edges)

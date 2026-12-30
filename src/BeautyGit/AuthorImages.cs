@@ -40,7 +40,7 @@ public sealed partial class MainPage
     {
         AvatarPhoto? photo = null;
         var provider = new AvatarProvider(prefs.AvatarSource, prefs.AvatarStyle, prefs.AvatarUrls);
-        int days = prefs.AvatarCacheDays;
+        var days = prefs.AvatarCacheDays;
         try
         {
             photo = await Task.Run(() => avatarCache.Read(provider, name, mail, days, token), token);
@@ -86,19 +86,19 @@ public sealed partial class MainPage
     {
         if (localFaces.TryGetValue((style, code), out var face))
             return face;
-        string color = Colors[code % Colors.Length];
+        var color = Colors[code % Colors.Length];
         string Grid()
         {
             var blocks = new System.Text.StringBuilder();
-            for (int y = 0; y < 5; y++)
-            for (int x = 0; x < 5; x++)
+            for (var y = 0; y < 5; y++)
+            for (var x = 0; x < 5; x++)
                 if ((x == 2 && y == 2) || ((code >> (3 * y + Math.Min(x, 4 - x))) & 1) != 0)
                     blocks.Append($"M{2 + x * 4} {2 + y * 4}h4v4h-4z");
             return $"<path d='{blocks}'/>";
         }
-        string eyes = $"<circle cx='8' cy='{10 + code % 3}' r='2' fill='white'/><circle cx='16' cy='{10 + code % 3}' r='2' fill='white'/>";
-        string smile = "<path d='M9 16q3 3 6 0' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round'/>";
-        string body = style switch
+        var eyes = $"<circle cx='8' cy='{10 + code % 3}' r='2' fill='white'/><circle cx='16' cy='{10 + code % 3}' r='2' fill='white'/>";
+        var smile = "<path d='M9 16q3 3 6 0' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round'/>";
+        var body = style switch
         {
             AvatarStyle.MonsterId => "<path d='M4 9 2 2l7 3q3-1 6 0l7-3-2 7q6 13-8 13T4 9Z'/>" + eyes + smile,
             AvatarStyle.Wavatar => $"<ellipse cx='12' cy='12' rx='{9 + code % 2}' ry='11'/>" + eyes + smile + "<path d='M3 8Q5-2 16 2l5 6-8-3-4 2V5Z' fill='#35445f'/>",
@@ -125,10 +125,10 @@ public sealed partial class MainPage
 
     static Node AuthorBadge(string name, string mail, int size, AvatarStyle style, ImageSource? image = null)
     {
-        int code = 0;
-        foreach (char c in mail.Length > 0 ? mail : name)
+        var code = 0;
+        foreach (var c in mail.Length > 0 ? mail : name)
             code = unchecked(code * 31 + char.ToLowerInvariant(c)) & int.MaxValue;
-        string cls = "avatar" + (size > 22 ? " largeAvatar" : "");
+        var cls = "avatar" + (size > 22 ? " largeAvatar" : "");
         if (image != null)
             return Box(
                 cls + " authorPhoto",
@@ -140,7 +140,7 @@ public sealed partial class MainPage
                     Height = size,
                 }
             );
-        int iconSize = size > 22 ? 25 : 15;
+        var iconSize = size > 22 ? 25 : 15;
         Node content = style == AvatarStyle.Initials ? T(Initials(name), "medium") : Icon(LocalFace(style, code), iconSize);
         return Box(cls + " hue" + code % Colors.Length, content);
     }

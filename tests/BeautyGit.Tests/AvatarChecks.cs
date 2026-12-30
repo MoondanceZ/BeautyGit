@@ -24,7 +24,7 @@ static class AvatarChecks
 
     public static async Task Run(DirectoryInfo dir, Action<bool, string> test)
     {
-        string profile = Path.Combine(dir.FullName, "avatar-settings.json");
+        var profile = Path.Combine(dir.FullName, "avatar-settings.json");
         test(Preferences.Load(profile).AvatarSource == AvatarSource.Default, "new profiles use GitHub and Gravatar");
         File.WriteAllText(profile, "{\"AvatarSource\":0}");
         test(Preferences.Load(profile).SettingsDraft().AvatarSource == AvatarSource.None, "explicit local-only choice is preserved");
@@ -53,7 +53,7 @@ static class AvatarChecks
             "invalid avatar options fall back to the default provider and initials"
         );
 
-        string folder = Path.Combine(dir.FullName, "avatar-cache");
+        var folder = Path.Combine(dir.FullName, "avatar-cache");
         var handler = new Images();
         using var http = new HttpClient(handler);
         static byte[] Decode(byte[] bytes) => bytes is [1, 2, 3] ? bytes : throw new InvalidDataException();
@@ -76,9 +76,9 @@ static class AvatarChecks
         test(await cache.Read(local, "Sample", mail, 13, CancellationToken.None) == null && handler.Requests.Count == 0, "no provider, no network even with a generated style");
         test(await Load("") == null && await Load("invalid") == null && handler.Requests.Count == 0, "invalid addresses skip requests");
         var photo = await Load("  Author@Example.Invalid ");
-        string id = AvatarProvider.Hash(mail);
+        var id = AvatarProvider.Hash(mail);
         var uri = handler.Requests.Single();
-        string path = Path.Combine(folder, AvatarProvider.Hash(uri.AbsoluteUri) + ".avatar");
+        var path = Path.Combine(folder, AvatarProvider.Hash(uri.AbsoluteUri) + ".avatar");
         test(
             photo?.Png is [1, 2, 3]
                 && id.Length == 64
@@ -95,7 +95,7 @@ static class AvatarChecks
         test(await Load(mail) != null && handler.Requests.Count == 2, "expired avatar is fetched again");
         File.WriteAllBytes(path, [9, 8]);
         test(await Load(mail) != null && handler.Requests.Count == 3, "corrupt cached images are replaced");
-        string old = Path.Combine(folder, AvatarProvider.Hash("old@example.invalid") + ".avatar");
+        var old = Path.Combine(folder, AvatarProvider.Hash("old@example.invalid") + ".avatar");
         File.Copy(path, old);
         File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-5));
         await cache.Read(automatic, "Sample", mail, 3, CancellationToken.None);
@@ -113,7 +113,7 @@ static class AvatarChecks
         test(Directory.GetFiles(folder, "*.avatar").Length == 2, "changing provider separates cached identities");
         foreach (var value in new[] { "", "file:///tmp/a", "https://{email}/u", "https://name:pass@test.invalid/", "https://example.invalid/{typo}" })
         {
-            bool rejected = false;
+            var rejected = false;
             try
             {
                 AvatarProvider.Validate(value);

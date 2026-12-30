@@ -39,7 +39,7 @@ public sealed partial class MainPage
 
     Node TabStrip()
     {
-        int count = pinnedTabs.Count;
+        var count = pinnedTabs.Count;
         if (count == 0)
             return TabGroup(regularRail, 0, tabs.Count);
         if (count == tabs.Count)
@@ -67,8 +67,8 @@ public sealed partial class MainPage
 
     Node TabArrow(TabRail group, bool right, bool enabled)
     {
-        string title = right ? "向右滚动标签页" : "向左滚动标签页";
-        string css = "tool tabStep " + (right ? "tabRight" : "tabLeft");
+        var title = right ? "向右滚动标签页" : "向左滚动标签页";
+        var css = "tool tabStep " + (right ? "tabRight" : "tabLeft");
         var icon = Icon(right ? L.ChevronRight : L.ChevronLeft, 16);
         var arrow = enabled ? Hit(css, () => StepTabs(group.Scroll, right), icon) : Box(css + " atEdge", icon);
         arrow.AriaLabel = title;
@@ -84,9 +84,9 @@ public sealed partial class MainPage
         if (!IsMounted || scroll.Element?.Parent is not { } rail)
             return;
         double available = rail.BoundingRect.Width;
-        bool overflow = available > 0 && scroll.ContentSize.Width > available + .5;
-        bool left = overflow && scroll.OffsetX > .5;
-        bool right = overflow && scroll.MaxOffset.X - scroll.OffsetX > .5;
+        var overflow = available > 0 && scroll.ContentSize.Width > available + .5;
+        var left = overflow && scroll.OffsetX > .5;
+        var right = overflow && scroll.MaxOffset.X - scroll.OffsetX > .5;
         if (group.Left == left && group.Right == right)
             return;
         group.Left = left;
@@ -128,21 +128,21 @@ public sealed partial class MainPage
     {
         if (!IsMounted)
             return;
-        int count = pinnedTabs.Count;
+        var count = pinnedTabs.Count;
         if (count > 0 && count < tabs.Count && pinnedRail.Scroll.Element?.Parent?.Parent is { } bands)
         {
             // Keep a group whole if it fits with room for a regular tab and
             // its arrows on the other side. Split evenly if both need scrolling.
-            int available = Math.Max(0, (int)bands.BoundingRect.Width - 11); // divider and margins
-            int pins = (int)Math.Ceiling(pinnedRail.Scroll.ContentSize.Width);
-            int normal = (int)Math.Ceiling(regularRail.Scroll.ContentSize.Width);
-            int reserve = Math.Min(available / 2, Math.Max(218, available * 2 / 5));
-            int split =
+            var available = Math.Max(0, (int)bands.BoundingRect.Width - 11); // divider and margins
+            var pins = (int)Math.Ceiling(pinnedRail.Scroll.ContentSize.Width);
+            var normal = (int)Math.Ceiling(regularRail.Scroll.ContentSize.Width);
+            var reserve = Math.Min(available / 2, Math.Max(218, available * 2 / 5));
+            var split =
                 pins <= available - reserve ? pins
                 : normal <= available - reserve ? available - normal
                 : available / 2;
-            int fixedWidth = Math.Min(split, pins);
-            int normalWidth = Math.Min(available - split, normal);
+            var fixedWidth = Math.Min(split, pins);
+            var normalWidth = Math.Min(available - split, normal);
             if (pinnedRail.Minimum != fixedWidth || regularRail.Minimum != normalWidth)
             {
                 pinnedRail.Minimum = fixedWidth;
@@ -159,17 +159,17 @@ public sealed partial class MainPage
 
     void LayoutGroup(TabRail group, int start)
     {
-        bool hadArrows = group.Overflow;
+        var hadArrows = group.Overflow;
         UpdateTabArrows(group);
         if (group.Scroll.Element is not { } panel || hadArrows != group.Overflow)
             return;
         CheckTabEdges(group);
         var view = panel.BoundingRect;
-        bool resized = Math.Abs(view.Width - group.Viewport) > .5;
+        var resized = Math.Abs(view.Width - group.Viewport) > .5;
         group.Viewport = view.Width;
         if (tabPress != null || view.Width <= 0)
             return;
-        bool requested = revealTab != null && pinnedTabs.Contains(revealTab) == (group == pinnedRail);
+        var requested = revealTab != null && pinnedTabs.Contains(revealTab) == (group == pinnedRail);
         var path =
             requested ? revealTab
             : !home ? repo?.Root
@@ -181,14 +181,14 @@ public sealed partial class MainPage
             revealTab = null;
             group.WheelVersion++;
         }
-        int index = tabs.FindIndex(p => Projects.Paths.Equals(p, path)) - start;
+        var index = tabs.FindIndex(p => Projects.Paths.Equals(p, path)) - start;
         if (index < 0 || index >= panel.Children.Count)
             return;
         var item = panel.Children[index].BoundingRect;
         // Changes to earlier captions and status badges can clip the active tab too.
         // A manual scroll must still be free to move it out of view.
-        double first = item.Left - view.Left + group.Scroll.OffsetX;
-        bool moved = Math.Abs(first - group.ActiveStart) > 1 || Math.Abs(item.Width - group.ActiveWidth) > 1;
+        var first = item.Left - view.Left + group.Scroll.OffsetX;
+        var moved = Math.Abs(first - group.ActiveStart) > 1 || Math.Abs(item.Width - group.ActiveWidth) > 1;
         group.ActiveStart = first;
         group.ActiveWidth = item.Width;
         if (!requested && !resized && !moved)
@@ -200,7 +200,7 @@ public sealed partial class MainPage
 
     static void ScrollTabsBy(ScrollController tabScroll, double delta)
     {
-        double next = Math.Clamp(tabScroll.OffsetX + delta, 0, tabScroll.MaxOffset.X);
+        var next = Math.Clamp(tabScroll.OffsetX + delta, 0, tabScroll.MaxOffset.X);
         if (next != tabScroll.OffsetX)
             tabScroll.JumpTo(next, 0);
     }
@@ -212,7 +212,7 @@ public sealed partial class MainPage
         var view = panel.BoundingRect;
         // Expose the first clipped tab in the requested direction, regardless of
         // caption length. The selected repository does not change.
-        for (int i = 0; i < panel.Children.Count; i++)
+        for (var i = 0; i < panel.Children.Count; i++)
         {
             var item = panel.Children[right ? i : panel.Children.Count - 1 - i].BoundingRect;
             double delta = right ? item.Right - view.Right : item.Left - view.Left;
@@ -271,14 +271,14 @@ public sealed partial class MainPage
 
     void BindTabGestures(Div tab, string path, int index)
     {
-        bool pinned = pinnedTabs.Contains(path);
+        var pinned = pinnedTabs.Contains(path);
         var rail = pinned ? pinnedRail : regularRail;
         var clipped = rail.Leading?.Path == path ? rail.Leading : rail.Trailing;
         if (clipped is { } edge && edge.Path == path)
         {
             // Keep the original box in the scroll layout. Use its visible part for a
             // short, clickable name and show close/pin only on fully visible tabs.
-            double visible = edge.Width - edge.Left - edge.Right;
+            var visible = edge.Width - edge.Left - edge.Right;
             if (visible < 46)
                 tab.Class += " edgeTab";
             else
@@ -291,7 +291,7 @@ public sealed partial class MainPage
         {
             if (tabPress != null || rail.Scroll.Element is not { } panel)
                 return;
-            int offset = index - (pinned ? 0 : pinnedTabs.Count);
+            var offset = index - (pinned ? 0 : pinnedTabs.Count);
             if (offset < 0 || offset >= panel.Children.Count)
                 return;
             var view = panel.BoundingRect;
@@ -305,7 +305,7 @@ public sealed partial class MainPage
         };
         if (tabPress is { Moving: true } drag && pinnedTabs.Contains(drag.Path) == pinned)
         {
-            int end = pinned ? pinnedTabs.Count : tabs.Count;
+            var end = pinned ? pinnedTabs.Count : tabs.Count;
             if (Projects.Paths.Equals(path, drag.Path))
                 tab.Class += " draggingTab";
             if (drag.Slot == index)
@@ -417,13 +417,13 @@ public sealed partial class MainPage
         var strip = press.Source.Parent;
         if (strip == null)
             return;
-        int slot = -1;
+        var slot = -1;
         var point = press.Position;
         var bounds = strip.BoundingRect;
         if (point.Y >= bounds.Top - 10 && point.Y <= bounds.Bottom + 10)
         {
             slot = 0;
-            int from = press.Source.IndexInParent;
+            var from = press.Source.IndexInParent;
             foreach (var child in strip.Children)
             {
                 double center = child.BoundingRect.Center.X;
@@ -455,13 +455,13 @@ public sealed partial class MainPage
             var point = press.Position;
             if (point.Y < rect.Top - 10 || point.Y > rect.Bottom + 10)
                 continue;
-            int step =
+            var step =
                 point.X < rect.Left + 22 ? -16
                 : point.X > rect.Right - 22 ? 16
                 : 0;
             if (step == 0)
                 continue;
-            double next = Math.Clamp(tabScroll.OffsetX + step, 0, tabScroll.MaxOffset.X);
+            var next = Math.Clamp(tabScroll.OffsetX + step, 0, tabScroll.MaxOffset.X);
             if (next == tabScroll.OffsetX)
                 continue;
             tabScroll.JumpTo(next, 0);

@@ -15,7 +15,7 @@ public sealed partial class MainPage
         var effective = localPull ?? sync.DefaultPull;
         Node ForRepository(PullMode? value, string label) => Strategy("repoPull" + (value?.ToString() ?? "Inherit"), label, localPull == value, () => setLocalPull(value));
         Node WhenRejected(PushRejectionMode value, string label) => Strategy("onReject" + value, label, sync.RejectedPush == value, () => edit(sync with { RejectedPush = value }));
-        string rejection =
+        var rejection =
             sync.RejectedPush == PushRejectionMode.FollowPull ? "按各仓库的默认方式自动变基或合并，再重试一次推送。选择「仅快进」时停止推送。" : RejectionHint(sync.RejectedPush);
 
         return Box(

@@ -41,7 +41,7 @@ public sealed record DiffHunk(string Label, string Raw, DiffLine[] Lines)
     // Pair contiguous deletion/insertion runs without shifting subsequent context lines.
     public IEnumerable<LinePair> SideBySide()
     {
-        int i = 0;
+        var i = 0;
         while (i < Lines.Length)
         {
             var line = Lines[i];
@@ -51,18 +51,18 @@ public sealed record DiffHunk(string Label, string Raw, DiffLine[] Lines)
                 i++;
                 continue;
             }
-            int left = i;
+            var left = i;
             while (i < Lines.Length && Lines[i].Kind == '-')
                 i++;
-            int deletions = i - left;
+            var deletions = i - left;
             // Git may insert a missing-newline marker between the old and new lines.
             DiffLine? oldNote = deletions > 0 && i < Lines.Length && Lines[i].Kind == '\\' ? Lines[i++] : null;
-            int right = i;
+            var right = i;
             while (i < Lines.Length && Lines[i].Kind == '+')
                 i++;
-            int additions = i - right;
+            var additions = i - right;
             DiffLine? newNote = additions > 0 && i < Lines.Length && Lines[i].Kind == '\\' ? Lines[i++] : null;
-            for (int j = 0; j < Math.Max(deletions, additions); j++)
+            for (var j = 0; j < Math.Max(deletions, additions); j++)
                 yield return new(j < deletions ? Lines[left + j] : null, j < additions ? Lines[right + j] : null);
             if (oldNote != null || newNote != null)
                 yield return new(oldNote, newNote);
@@ -82,16 +82,16 @@ public sealed partial record PatchView(string Header, DiffHunk[] Hunks, int Adde
         oldGap = newGap = false;
         if (!row.StartsWith("@@ -"))
             return false;
-        int sign = row.IndexOf(" +");
+        var sign = row.IndexOf(" +");
         if (sign < 4)
             return false;
         var right = row[(sign + 2)..];
-        int end = right.IndexOf(" @@");
+        var end = right.IndexOf(" @@");
         return end >= 0 && Range(row[4..sign], out old, out oldGap) && Range(right[..end], out next, out newGap);
 
         static bool Range(ReadOnlySpan<char> value, out int start, out bool gap)
         {
-            int comma = value.IndexOf(',');
+            var comma = value.IndexOf(',');
             gap = false;
             start = 0;
             if (comma >= 0)
@@ -111,7 +111,7 @@ public sealed partial record PatchView(string Header, DiffHunk[] Hunks, int Adde
         ct.ThrowIfCancellationRequested();
         // Keep offsets into the original text so staging gets the exact bytes
         // for each hunk, including CRLFs and a missing final newline.
-        string label = "";
+        var label = "";
         var hunks = new List<DiffHunk>();
         var content = new List<DiffLine>();
         var changes = new List<DiffChange>();
@@ -141,15 +141,15 @@ public sealed partial record PatchView(string Header, DiffHunk[] Hunks, int Adde
             hunks.Add(new(label, patch.AsMemory(at, end - at), content.ToArray()));
             content.Clear();
         }
-        int i = 0;
+        var i = 0;
         foreach (var range in patch.AsSpan().Split('\n'))
         {
             if ((i++ & 1023) == 0)
                 ct.ThrowIfCancellationRequested();
             var row = patch.AsSpan()[range];
-            if (TryHeader(row, out int left, out int right, out _, out bool gap))
+            if (TryHeader(row, out var left, out var right, out _, out var gap))
             {
-                int offset = range.Start.Value;
+                var offset = range.Start.Value;
                 Finish(offset);
                 at = offset;
                 if (first < 0)

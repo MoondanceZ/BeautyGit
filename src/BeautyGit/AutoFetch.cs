@@ -12,7 +12,7 @@ public sealed partial class MainPage
     Revision[] ReconcileHistory(Snapshot fresh, out bool refreshed)
     {
         var history = data!.History;
-        int index = selected < 0 ? -1 : Array.FindIndex(fresh.History, r => r.Id == ViewedCommit);
+        var index = selected < 0 ? -1 : Array.FindIndex(fresh.History, r => r.Id == ViewedCommit);
         refreshed =
             historyOffset == 0
             && history.Length <= Repository.HistoryPageSize
@@ -24,8 +24,8 @@ public sealed partial class MainPage
             return history;
         if (history.Length > 0 && historyScroll.OffsetY >= RowHeight)
         {
-            int top = Math.Min(history.Length - 1, (int)(historyScroll.OffsetY / RowHeight));
-            int to = Array.FindIndex(fresh.History, r => r.Id == history[top].Id);
+            var top = Math.Min(history.Length - 1, (int)(historyScroll.OffsetY / RowHeight));
+            var to = Array.FindIndex(fresh.History, r => r.Id == history[top].Id);
             if (to >= 0 && to != top)
                 restoreHistoryY = to * RowHeight + historyScroll.OffsetY % RowHeight;
         }

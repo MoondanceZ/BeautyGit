@@ -23,7 +23,7 @@ public sealed partial class MainPage
             labelFont = prefs.Fonts.UiFamily;
         }
         var key = (value, size, weight);
-        if (labelWidths.TryGetValue(key, out int width))
+        if (labelWidths.TryGetValue(key, out var width))
             return width;
         return labelWidths[key] = TextWidth(value, size, weight);
     }
@@ -41,8 +41,8 @@ public sealed partial class MainPage
                 hi = starts.Length;
             while (hi - lo > 1)
             {
-                int mid = (lo + hi) / 2;
-                string part = fromEnd ? "…" + name[starts[^mid]..] : name[..starts[mid]];
+                var mid = (lo + hi) / 2;
+                var part = fromEnd ? "…" + name[starts[^mid]..] : name[..starts[mid]];
                 if (LabelWidth(part, size, weight) <= width)
                     lo = mid;
                 else
@@ -50,14 +50,14 @@ public sealed partial class MainPage
             }
             return lo;
         }
-        string prefix = "";
+        var prefix = "";
         if (twoLines)
         {
-            int first = FittingLength(false);
+            var first = FittingLength(false);
             if (first == 0)
                 return "…";
-            int split = starts[first];
-            int boundary = name.LastIndexOfAny(['/', '-', '_'], split - 1) + 1;
+            var split = starts[first];
+            var boundary = name.LastIndexOfAny(['/', '-', '_'], split - 1) + 1;
             if (boundary > 0)
                 split = boundary;
             prefix = name[..split] + "\n";
@@ -66,7 +66,7 @@ public sealed partial class MainPage
         }
         else
         {
-            int slash = name.LastIndexOf('/');
+            var slash = name.LastIndexOf('/');
             if (slash >= 0 && LabelWidth(name[(slash + 1)..], size, weight) <= width)
                 return LabelWidth("…" + name[slash..], size, weight) <= width ? "…" + name[slash..] : name[(slash + 1)..];
             // Preserve the part that distinguishes "order-management" from "store-management".
@@ -74,11 +74,11 @@ public sealed partial class MainPage
             if (leaf.Count(c => c is '-' or '_') < 2)
                 return FitLabel(leaf, width, size, weight);
         }
-        int count = FittingLength(true);
+        var count = FittingLength(true);
         if (count == 0)
             return prefix + "…";
-        int start = starts[^count];
-        for (int i = start; i < name.Length; i++)
+        var start = starts[^count];
+        for (var i = start; i < name.Length; i++)
             if ((name[i - 1] is '/' or '-' or '_') && name.Length - i >= count / 2)
                 return prefix + "…" + name[i..];
         return prefix + "…" + name[start..];
@@ -89,21 +89,21 @@ public sealed partial class MainPage
     {
         if (value.Length == 0 || LabelWidth(value, size, weight) <= width)
             return value;
-        int slash = path ? value.LastIndexOfAny(['/', '\\']) : -1;
+        var slash = path ? value.LastIndexOfAny(['/', '\\']) : -1;
         if (slash >= 0)
         {
-            string tail = "…" + value[slash..];
+            var tail = "…" + value[slash..];
             if (LabelWidth(tail, size, weight) <= width)
             {
-                int root = value.IndexOfAny(['/', '\\']);
-                for (int at = slash; at > root; )
+                var root = value.IndexOfAny(['/', '\\']);
+                for (var at = slash; at > root; )
                 {
                     at = value.LastIndexOfAny(['/', '\\'], at - 1);
                     if (at <= root || LabelWidth("…" + value[at..], size, weight) > width)
                         break;
                     tail = "…" + value[at..];
                 }
-                string both = value[..(root + 1)] + tail;
+                var both = value[..(root + 1)] + tail;
                 return root != slash && LabelWidth(both, size, weight) <= width ? both : tail;
             }
             value = value[(slash + 1)..];
@@ -115,12 +115,12 @@ public sealed partial class MainPage
             hi = starts.Length;
         string Fit(int length)
         {
-            int end = path ? (length + 1) / 2 : Math.Min(8, (length + 1) / 2);
+            var end = path ? (length + 1) / 2 : Math.Min(8, (length + 1) / 2);
             return value[..starts[length - end]] + "…" + (end == 0 ? "" : value[starts[^end]..]);
         }
         while (hi - lo > 1)
         {
-            int mid = (lo + hi) / 2;
+            var mid = (lo + hi) / 2;
             if (LabelWidth(Fit(mid), size, weight) <= width)
                 lo = mid;
             else
@@ -143,7 +143,7 @@ public sealed partial class MainPage
     Node FileLabel(string path, Dictionary<string, string> labels, int width)
     {
         var label = labels.TryGetValue(path, out var unique) ? unique : Path.GetFileName(path);
-        int size = prefs.Fonts.UiSize - 1;
+        var size = prefs.Fonts.UiSize - 1;
         if (label.Length * size > width)
             label = FitLabel(label, width, size);
         return T(label, "small grow");

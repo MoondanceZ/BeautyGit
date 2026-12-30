@@ -22,7 +22,7 @@ public sealed partial class MainPage
 
         void Write(string rel, string content)
         {
-            string full = source.WorkPath(rel);
+            var full = source.WorkPath(rel);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllText(full, content);
         }
@@ -34,13 +34,13 @@ public sealed partial class MainPage
         // 1. Create a 34-file >600KB staged change + lockfile (reproducing real-world jsdh_admin_new scenario)
         Write("src/router/customerService.ts", "export const route = { title: '客服管理', permCode: 'CustomerServiceManage' };\n");
         Write("package-lock.json", string.Concat(Enumerable.Range(0, 600).Select(i => $"\"pkg-{i}\": {{\"version\": \"1.0.{i}\"}},\n")));
-        for (int i = 0; i < 20; i++)
+        for (var i = 0; i < 20; i++)
             Write($"src/helpers/item-{i:D2}.ts", $"export const item{i} = {i};\n");
-        for (int i = 0; i < 12; i++)
+        for (var i = 0; i < 12; i++)
         {
             var sb = new StringBuilder();
             sb.AppendLine($"// Major Component {i}");
-            for (int line = 0; line < 650; line++)
+            for (var line = 0; line < 650; line++)
                 sb.AppendLine($"export const c_{i}_{line} = 'customer-service-{i}-{line}-{new string('a', 40)}';");
             Write($"src/components/Panel{i:D2}.vue", sb.ToString());
         }
@@ -48,7 +48,7 @@ public sealed partial class MainPage
 
         // Local loopback OpenAI-compatible mock server.
         var requests = new List<string>();
-        int delayMs = 0;
+        var delayMs = 0;
         int port;
         using (var probe = new TcpListener(IPAddress.Loopback, 0))
         {
@@ -79,7 +79,7 @@ public sealed partial class MainPage
                         string bodyText;
                         using (var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8))
                             bodyText = await reader.ReadToEndAsync(serverStop.Token);
-                        string prompt = "";
+                        var prompt = "";
                         try
                         {
                             using var doc = JsonDocument.Parse(bodyText);
@@ -88,12 +88,12 @@ public sealed partial class MainPage
                         catch { }
                         lock (requests)
                             requests.Add(prompt);
-                        int wait = Volatile.Read(ref delayMs);
+                        var wait = Volatile.Read(ref delayMs);
                         if (wait > 0)
                             await Task.Delay(wait, serverStop.Token);
-                        string reply = "feat(customer-service): 新增客服工作台主要组件并补充路由权限";
-                        string json = "{\"choices\":[{\"message\":{\"content\":\"" + JsonEncodedText.Encode(reply) + "\"}}]}";
-                        byte[] payload = Encoding.UTF8.GetBytes(json);
+                        var reply = "feat(customer-service): 新增客服工作台主要组件并补充路由权限";
+                        var json = "{\"choices\":[{\"message\":{\"content\":\"" + JsonEncodedText.Encode(reply) + "\"}}]}";
+                        var payload = Encoding.UTF8.GetBytes(json);
                         ctx.Response.StatusCode = 200;
                         ctx.Response.ContentType = "application/json; charset=utf-8";
                         ctx.Response.ContentLength64 = payload.Length;
@@ -125,10 +125,10 @@ public sealed partial class MainPage
             HostWindow!.Resize(new Size(1440, 900));
             await Task.Delay(250);
 
-            long time = Environment.TickCount64;
+            var time = Environment.TickCount64;
             async Task Idle(bool allowDialog = true)
             {
-                for (int i = 0; i < 400 && (busy != "" || tabRead != null); i++)
+                for (var i = 0; i < 400 && (busy != "" || tabRead != null); i++)
                     await Task.Delay(25);
                 if (busy != "" || error != null)
                     throw new Exception($"AI flow failed: title={title} busy={busy} error={error}");
@@ -136,7 +136,7 @@ public sealed partial class MainPage
                     throw new Exception($"Unexpected dialog: {title}");
                 var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 Root!.RequestAfterLayout(() => frame.TrySetResult());
-                for (int i = 0; i < 20 && !frame.Task.IsCompleted; i++)
+                for (var i = 0; i < 20 && !frame.Task.IsCompleted; i++)
                 {
                     Invalidate();
                     await Task.WhenAny(frame.Task, Task.Delay(200));
@@ -231,7 +231,7 @@ public sealed partial class MainPage
             // Flow 3: Existing draft -> direct generation opens only "预览 AI 提交说明" (normal & compact 1080x660)
             foreach (var compact in new[] { false, true })
             {
-                string sz = compact ? "compact" : "normal";
+                var sz = compact ? "compact" : "normal";
                 HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
                 await Task.Delay(200);
                 Update(() => commit = "chore: 已有草稿");
@@ -262,7 +262,7 @@ public sealed partial class MainPage
             await Git("add", ".env.local");
             await Refresh();
             Update(() => commit = "");
-            int preSens = requests.Count;
+            var preSens = requests.Count;
             await Tap("aiDraft");
             await Idle();
             if (title != "检查 AI 提交内容")
@@ -280,11 +280,11 @@ public sealed partial class MainPage
             await Refresh();
             await Idle(allowDialog: false);
             Volatile.Write(ref delayMs, 6000);
-            foreach (bool useButton in new[] { false, true })
+            foreach (var useButton in new[] { false, true })
             {
                 Update(() => commit = "keep-original");
                 await Tap("aiDraft");
-                for (int i = 0; i < 80 && aiRequest == null; i++)
+                for (var i = 0; i < 80 && aiRequest == null; i++)
                     await Task.Delay(30);
                 if (aiRequest == null)
                     throw new Exception("Expected active AI request to cancel");

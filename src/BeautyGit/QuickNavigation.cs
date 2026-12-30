@@ -37,7 +37,7 @@ public sealed partial class MainPage
         if (home || page != "history" || merge != null || dialog != null || MenuVisible || busy != "" || tabRead != null)
             return;
         var trail = Trail();
-        int index = trail.At + direction;
+        var index = trail.At + direction;
         if (index >= 0 && index < trail.Items.Count)
             NavigateCommit(trail.Items[index], index);
     }
@@ -46,7 +46,7 @@ public sealed partial class MainPage
     {
         var source = repo!;
         var rows = data!.History;
-        int offset = historyOffset;
+        var offset = historyOffset;
         branchLookup?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         branchLookup = request;
@@ -126,8 +126,8 @@ public sealed partial class MainPage
 
     void QuickOpen()
     {
-        string text = "";
-        int cursor = 0;
+        var text = "";
+        var cursor = 0;
         var scroll = new ScrollController { ScrollAnchoring = false };
         var paths = snapshots.Select(t => t.Source.Root).Concat(tabs).Concat(prefs.Recent).Distinct(Projects.Paths).ToArray();
         void OpenPath(string path)
@@ -163,7 +163,7 @@ public sealed partial class MainPage
                     Update(() => cursor = (cursor + results.Length + (e.Key == "ArrowDown" ? 1 : -1)) % results.Length);
             };
             var list = Box("column quickList scroll");
-            for (int i = 0; i < results.Length; i++)
+            for (var i = 0; i < results.Length; i++)
             {
                 var path = results[i];
                 var tech = summaries.GetValueOrDefault(path)?.Technology ?? Technology.Empty;

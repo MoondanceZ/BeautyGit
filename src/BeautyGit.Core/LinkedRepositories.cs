@@ -15,7 +15,7 @@ public sealed partial class Repository
             var fields = record.Split('\0');
             string Value(string key) => fields.FirstOrDefault(s => s.StartsWith(key + " ", StringComparison.Ordinal))?[(key.Length + 1)..] ?? "";
             var folder = Path.GetFullPath(Value("worktree"));
-            string branch = Value("branch");
+            var branch = Value("branch");
             if (branch.StartsWith("refs/heads/", StringComparison.Ordinal))
                 branch = branch[11..];
             result.Add(
@@ -82,9 +82,9 @@ public sealed partial class Repository
         {
             token.ThrowIfCancellationRequested();
             var path = entry.Key;
-            string folder = WorkPath(path);
+            var folder = WorkPath(path);
             var parts = entry.First()[0].Split(' ');
-            bool conflict = parts[2] != "0";
+            var conflict = parts[2] != "0";
             string? head = null;
             if (!conflict && Path.Exists(Path.Combine(folder, ".git")))
             {

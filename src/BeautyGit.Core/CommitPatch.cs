@@ -78,7 +78,7 @@ public sealed record CommitPatchPlan(
             parts.Add($"其余 {OmittedCoreFiles} 个次要文件仅保留统计");
         if (NoiseFiles > 0)
             parts.Add($"{NoiseFiles} 个锁文件/生成物已跳过正文");
-        string details = $"共 {Files.Length} 个文件（+{TotalAdded} / -{TotalDeleted} 行）：" + string.Join("，", parts) + "。";
+        var details = $"共 {Files.Length} 个文件（+{TotalAdded} / -{TotalDeleted} 行）：" + string.Join("，", parts) + "。";
         return (summary, details);
     }
 }
@@ -217,8 +217,8 @@ public static class CommitPatchPlanner
             return "二进制文件";
         if (byteSize > OversizedBlobBytes)
             return $"超大文件 ({byteSize / 1_048_576.0:F1} MB)";
-        string normalized = path.Replace('\\', '/');
-        string name = Path.GetFileName(normalized);
+        var normalized = path.Replace('\\', '/');
+        var name = Path.GetFileName(normalized);
         if (LockFiles.Contains(name))
             return "锁文件";
         if (
@@ -233,15 +233,15 @@ public static class CommitPatchPlanner
             return "构建产物";
 
         var segments = normalized.Split('/');
-        for (int i = 0; i < segments.Length - 1; i++)
+        for (var i = 0; i < segments.Length - 1; i++)
             if (AlwaysNoiseDirs.Contains(segments[i]))
                 return "依赖或构建产物";
 
         if (!allowSoftSkip)
             return null;
 
-        bool largeSoft = churn > 80 || byteSize > 16_000;
-        for (int i = 0; i < segments.Length - 1; i++)
+        var largeSoft = churn > 80 || byteSize > 16_000;
+        for (var i = 0; i < segments.Length - 1; i++)
         {
             if (SoftNoiseDirs.Contains(segments[i]) && largeSoft)
                 return "构建或三方产物";
@@ -256,7 +256,7 @@ public static class CommitPatchPlanner
         if ((name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".snap", StringComparison.OrdinalIgnoreCase)) && largeSoft)
             return "资源或快照文件";
 
-        bool largeGen = churn > 120 || byteSize > 24_000;
+        var largeGen = churn > 120 || byteSize > 24_000;
         if (
             largeGen
             && (
@@ -283,7 +283,7 @@ public static class CommitPatchPlanner
     {
         if (meta.Status == 'D' || (meta.Status == 'R' && meta.Churn == 0))
             return 4;
-        string ext = Path.GetExtension(meta.File.Path);
+        var ext = Path.GetExtension(meta.File.Path);
         if (CodeExtensions.Contains(ext))
             return meta.Status is 'M' or 'R' or 'T' ? 1 : 2;
         if (StyleOrDataExtensions.Contains(ext) && (meta.Churn > 300 || meta.ByteSize > 32_000))
@@ -293,7 +293,7 @@ public static class CommitPatchPlanner
 
     internal static string TopDirectory(string path)
     {
-        string normalized = path.Replace('\\', '/');
+        var normalized = path.Replace('\\', '/');
         var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length <= 1)
             return "根目录";
@@ -305,11 +305,11 @@ public static class CommitPatchPlanner
     internal static Dictionary<string, int> BuildHeaderLookup(IReadOnlyList<Change> files)
     {
         var map = new Dictionary<string, int>(files.Count * 2, StringComparer.Ordinal);
-        for (int i = 0; i < files.Count; i++)
+        for (var i = 0; i < files.Count; i++)
         {
             var f = files[i];
-            string p = f.Path;
-            string from = f.Index == 'R' && f.From != null ? f.From : p;
+            var p = f.Path;
+            var from = f.Index == 'R' && f.From != null ? f.From : p;
             map.TryAdd($"diff --git a/{from} b/{p}", i);
             map.TryAdd($"diff --git a/{p} b/{p}", i);
             if (f.From != null)
@@ -320,12 +320,12 @@ public static class CommitPatchPlanner
 
     internal static int MatchHeaderIndex(string line, Dictionary<string, int> lookup, IReadOnlyList<Change> files)
     {
-        if (lookup.TryGetValue(line, out int idx))
+        if (lookup.TryGetValue(line, out var idx))
             return idx;
         if (line.StartsWith("diff --git ", StringComparison.Ordinal))
         {
-            string rest = line["diff --git ".Length..];
-            for (int i = 0; i < files.Count; i++)
+            var rest = line["diff --git ".Length..];
+            for (var i = 0; i < files.Count; i++)
             {
                 var f = files[i];
                 if (rest.EndsWith("b/" + f.Path, StringComparison.Ordinal) || rest.EndsWith($"\"b/{f.Path}\"", StringComparison.Ordinal))
@@ -339,8 +339,8 @@ public static class CommitPatchPlanner
     {
         if (metas.Length == 0 || metas.Length > FastPathMaxFiles)
             return false;
-        int churn = 0;
-        for (int i = 0; i < metas.Length; i++)
+        var churn = 0;
+        for (var i = 0; i < metas.Length; i++)
         {
             if (skipReasons[i] != null)
                 return false;
@@ -356,10 +356,10 @@ public static class CommitPatchPlanner
     internal static int ChooseContextLines(RawFileMeta[] metas, IReadOnlyList<int> selectedCore, int remainingBudget)
     {
         long estimate = 0;
-        foreach (int i in selectedCore)
+        foreach (var i in selectedCore)
         {
-            long byLines = (long)metas[i].Churn * 75 + 220;
-            long bySize = metas[i].Status == 'A' && metas[i].ByteSize > 0 ? Math.Min(metas[i].ByteSize, 300_000) : 0;
+            var byLines = (long)metas[i].Churn * 75 + 220;
+            var bySize = metas[i].Status == 'A' && metas[i].ByteSize > 0 ? Math.Min(metas[i].ByteSize, 300_000) : 0;
             estimate += Math.Max(byLines, bySize);
         }
         if (estimate <= remainingBudget * 0.85)
@@ -374,7 +374,7 @@ public static class CommitPatchPlanner
     internal static (int[] MajorIndices, int[] SmallModifiedIndices) SelectDetailedTargets(RawFileMeta[] metas, string?[] skipReasons, int budget)
     {
         var core = new List<int>();
-        for (int i = 0; i < metas.Length; i++)
+        for (var i = 0; i < metas.Length; i++)
             if (skipReasons[i] == null)
                 core.Add(i);
 
@@ -382,7 +382,7 @@ public static class CommitPatchPlanner
             return ([], []);
 
         // If the total file count is modest and churn is light, include all core files.
-        int maxMajor = Math.Clamp(budget / 2_200, 4, MaxMajorFiles);
+        var maxMajor = Math.Clamp(budget / 2_200, 4, MaxMajorFiles);
         if (core.Count <= maxMajor)
         {
             var allOrdered = core.OrderBy(i => FileTier(metas[i])).ThenByDescending(i => metas[i].Churn).ThenBy(i => i).ToArray();
@@ -410,8 +410,8 @@ public static class CommitPatchPlanner
 
     internal static string BuildOverview(RawFileMeta[] metas, string?[] skipReasons, int maxChars)
     {
-        int totalAdded = metas.Sum(m => m.Added);
-        int totalDeleted = metas.Sum(m => m.Deleted);
+        var totalAdded = metas.Sum(m => m.Added);
+        var totalDeleted = metas.Sum(m => m.Deleted);
         var sb = new StringBuilder();
         sb.Append($"变更概览（共 {metas.Length} 个文件，+{totalAdded} / -{totalDeleted} 行，按改动量排序）：");
 
@@ -424,15 +424,15 @@ public static class CommitPatchPlanner
             .ThenBy(x => x.Index)
             .ToArray();
 
-        int shown = 0;
+        var shown = 0;
         const int tailReserve = 240;
-        for (int i = 0; i < ordered.Length; i++)
+        for (var i = 0; i < ordered.Length; i++)
         {
             var (m, skip, _) = ordered[i];
-            string path = m.Status == 'R' && m.File.From != null ? $"{m.File.From} -> {m.File.Path}" : m.File.Path;
-            string stat = m.Binary ? "二进制" : $"+{m.Added} / -{m.Deleted}";
-            string suffix = skip != null ? $"，{skip}，已省略正文" : "";
-            string row = $"\n- {m.Status} {path} ({stat}{suffix})";
+            var path = m.Status == 'R' && m.File.From != null ? $"{m.File.From} -> {m.File.Path}" : m.File.Path;
+            var stat = m.Binary ? "二进制" : $"+{m.Added} / -{m.Deleted}";
+            var suffix = skip != null ? $"，{skip}，已省略正文" : "";
+            var row = $"\n- {m.Status} {path} ({stat}{suffix})";
             if (sb.Length + row.Length + (i < ordered.Length - 1 ? tailReserve : 0) > maxChars)
                 break;
             sb.Append(row);
@@ -441,7 +441,7 @@ public static class CommitPatchPlanner
 
         if (shown < ordered.Length)
         {
-            int rest = ordered.Length - shown;
+            var rest = ordered.Length - shown;
             var groups = ordered
                 .Skip(shown)
                 .GroupBy(x => TopDirectory(x.Meta.File.Path), StringComparer.OrdinalIgnoreCase)
@@ -466,16 +466,16 @@ public static class CommitPatchPlanner
         string? fastPathDiff = null
     )
     {
-        int effectiveBudget = fastPathDiff != null ? diffBudget : Math.Clamp(Math.Min(diffBudget, DefaultDiffBudget), MinDiffBudget, diffBudget);
-        int overviewLimit = Math.Min(10_000, Math.Max(1_800, effectiveBudget / 3));
-        string overview = BuildOverview(metas, skipReasons, overviewLimit);
+        var effectiveBudget = fastPathDiff != null ? diffBudget : Math.Clamp(Math.Min(diffBudget, DefaultDiffBudget), MinDiffBudget, diffBudget);
+        var overviewLimit = Math.Min(10_000, Math.Max(1_800, effectiveBudget / 3));
+        var overview = BuildOverview(metas, skipReasons, overviewLimit);
 
         if (fastPathDiff != null && fastPathRawLength is int fastLen)
         {
             var fastEntries = new CommitFileEntry[metas.Length];
-            for (int i = 0; i < metas.Length; i++)
+            for (var i = 0; i < metas.Length; i++)
             {
-                string part = captured.TryGetValue(i, out var cap) ? cap.Buffer.ToString() : "";
+                var part = captured.TryGetValue(i, out var cap) ? cap.Buffer.ToString() : "";
                 fastEntries[i] = new CommitFileEntry(
                     metas[i].File,
                     metas[i].Status,
@@ -493,24 +493,24 @@ public static class CommitPatchPlanner
             return new CommitPatchPlan(metas.Select(m => m.File).ToArray(), fastEntries, overview, fastPathDiff, 3, 0, metas.Length, 0, 0, fastLen, fastLen, FastPath: true);
         }
 
-        int noiseFiles = skipReasons.Count(r => r != null);
-        int totalCore = metas.Length - noiseFiles;
-        string sectionHeader = "\n\n主要改动文件差异：\n";
-        int bodyBudget = Math.Max(0, effectiveBudget - overview.Length - sectionHeader.Length - 32);
+        var noiseFiles = skipReasons.Count(r => r != null);
+        var totalCore = metas.Length - noiseFiles;
+        var sectionHeader = "\n\n主要改动文件差异：\n";
+        var bodyBudget = Math.Max(0, effectiveBudget - overview.Length - sectionHeader.Length - 32);
 
         var included = new Dictionary<int, (string Diff, bool Truncated)>();
-        int truncatedFiles = 0;
-        int includedCoreChars = 0;
-        int rawCoreChars = 0;
+        var truncatedFiles = 0;
+        var includedCoreChars = 0;
+        var rawCoreChars = 0;
 
         // First reserve a tiny slice for small modified entry/glue files that fit cleanly.
-        int smallUsed = 0;
+        var smallUsed = 0;
         var keptSmall = new List<(int Index, string Text)>();
-        foreach (int idx in smallModifiedIndices)
+        foreach (var idx in smallModifiedIndices)
         {
             if (!captured.TryGetValue(idx, out var cap) || cap.Buffer.Length == 0)
                 continue;
-            string text = cap.Buffer.ToString();
+            var text = cap.Buffer.ToString();
             rawCoreChars += Math.Max(cap.RawLength, text.Length);
             if (text.Length <= SmallModifiedMaxDiffChars && smallUsed + text.Length + 2 <= SmallModifiedBudgetCap)
             {
@@ -521,41 +521,41 @@ public static class CommitPatchPlanner
 
         // Allocate the main budget across major changed files via fair water-filling.
         var majorItems = new List<(int Index, string Text, int RawLen, bool ReadCapped, int OmittedLines)>();
-        foreach (int idx in majorIndices)
+        foreach (var idx in majorIndices)
         {
             if (!captured.TryGetValue(idx, out var cap) || cap.Buffer.Length == 0)
                 continue;
-            string text = cap.Buffer.ToString();
-            int rawLen = Math.Max(cap.RawLength, text.Length);
+            var text = cap.Buffer.ToString();
+            var rawLen = Math.Max(cap.RawLength, text.Length);
             rawCoreChars += rawLen;
             majorItems.Add((idx, text, rawLen, cap.ReadCapped, cap.OmittedLines));
         }
 
-        int majorBudget = Math.Max(0, bodyBudget - smallUsed);
+        var majorBudget = Math.Max(0, bodyBudget - smallUsed);
         if (majorItems.Count > 0 && majorBudget >= MinFileDiffQuota)
         {
-            int maxKeep = Math.Min(majorItems.Count, Math.Max(1, majorBudget / MinFileDiffQuota));
+            var maxKeep = Math.Min(majorItems.Count, Math.Max(1, majorBudget / MinFileDiffQuota));
             if (majorItems.Count > maxKeep)
                 majorItems = majorItems.Take(maxKeep).ToList();
 
-            int available = Math.Max(0, majorBudget - Math.Max(0, majorItems.Count - 1) * 2);
+            var available = Math.Max(0, majorBudget - Math.Max(0, majorItems.Count - 1) * 2);
             // Cap each single file when multiple major files share the budget so one giant file cannot starve others.
-            int perFileCap = majorItems.Count >= 3 ? Math.Max(MaxSingleFileQuota, available / Math.Max(2, majorItems.Count / 2)) : available;
+            var perFileCap = majorItems.Count >= 3 ? Math.Max(MaxSingleFileQuota, available / Math.Max(2, majorItems.Count / 2)) : available;
             var cappedLengths = majorItems.Select(x => Math.Min(x.Text.Length, perFileCap)).ToArray();
             var quotas = AllocateWaterFill(cappedLengths, available);
 
-            for (int i = 0; i < majorItems.Count; i++)
+            for (var i = 0; i < majorItems.Count; i++)
             {
                 var item = majorItems[i];
-                int quota = quotas[i];
-                bool trunc = item.ReadCapped;
+                var quota = quotas[i];
+                var trunc = item.ReadCapped;
                 string chunk;
                 if (item.Text.Length <= quota)
                 {
                     chunk = item.Text;
                     if (item.ReadCapped && item.OmittedLines > 0)
                     {
-                        string note = $"\n... [该文件差异较长，已省略其余约 {item.OmittedLines} 行]";
+                        var note = $"\n... [该文件差异较长，已省略其余约 {item.OmittedLines} 行]";
                         if (chunk.Length + note.Length <= quota)
                             chunk += note;
                     }
@@ -585,7 +585,7 @@ public static class CommitPatchPlanner
         // Assemble body ordered by impact (major files first by churn descending, then small modified files).
         var bodyOrder = majorIndices.Concat(smallModifiedIndices).Where(included.ContainsKey).Distinct().ToArray();
         var body = new StringBuilder();
-        foreach (int idx in bodyOrder)
+        foreach (var idx in bodyOrder)
         {
             if (body.Length > 0)
                 body.Append("\n\n");
@@ -593,12 +593,12 @@ public static class CommitPatchPlanner
         }
 
         var entries = new CommitFileEntry[metas.Length];
-        int omittedCoreFiles = 0;
-        for (int i = 0; i < metas.Length; i++)
+        var omittedCoreFiles = 0;
+        for (var i = 0; i < metas.Length; i++)
         {
             var m = metas[i];
-            string? skip = skipReasons[i];
-            int rawLen = captured.TryGetValue(i, out var cap) ? Math.Max(cap.RawLength, cap.Buffer.Length) : 0;
+            var skip = skipReasons[i];
+            var rawLen = captured.TryGetValue(i, out var cap) ? Math.Max(cap.RawLength, cap.Buffer.Length) : 0;
             if (skip != null)
             {
                 entries[i] = new CommitFileEntry(m.File, m.Status, m.Added, m.Deleted, m.Binary, m.ByteSize, skip, "", 0, false, false);
@@ -647,18 +647,18 @@ public static class CommitPatchPlanner
 
     internal static int[] AllocateWaterFill(int[] lengths, int budget)
     {
-        int n = lengths.Length;
+        var n = lengths.Length;
         var quotas = new int[n];
         if (n == 0 || budget <= 0)
             return quotas;
         var order = Enumerable.Range(0, n).OrderBy(i => lengths[i]).ToArray();
-        int remaining = budget;
-        for (int pos = 0; pos < n; pos++)
+        var remaining = budget;
+        for (var pos = 0; pos < n; pos++)
         {
-            int left = n - pos;
-            int fair = remaining / left;
-            int idx = order[pos];
-            int give = Math.Min(lengths[idx], fair);
+            var left = n - pos;
+            var fair = remaining / left;
+            var idx = order[pos];
+            var give = Math.Min(lengths[idx], fair);
             quotas[idx] = give;
             remaining -= give;
         }
@@ -673,7 +673,7 @@ public static class CommitPatchPlanner
             return TrimLines(diff, quota, "...");
 
         var lines = diff.Split('\n');
-        int firstHunk = Array.FindIndex(lines, l => l.StartsWith("@@ ", StringComparison.Ordinal));
+        var firstHunk = Array.FindIndex(lines, l => l.StartsWith("@@ ", StringComparison.Ordinal));
         if (firstHunk < 0)
             return TrimLines(diff, quota, "\n... [差异已截断]");
 
@@ -682,8 +682,8 @@ public static class CommitPatchPlanner
             return TrimLines(diff, quota, "\n... [差异已截断]");
 
         var hunks = new List<string[]>();
-        int start = firstHunk;
-        for (int i = firstHunk + 1; i <= lines.Length; i++)
+        var start = firstHunk;
+        for (var i = firstHunk + 1; i <= lines.Length; i++)
         {
             if (i == lines.Length || lines[i].StartsWith("@@ ", StringComparison.Ordinal))
             {
@@ -694,39 +694,39 @@ public static class CommitPatchPlanner
 
         var sb = new StringBuilder(quota);
         sb.Append(header);
-        int bodyBudget = quota - sb.Length - 1;
+        var bodyBudget = quota - sb.Length - 1;
 
         if (hunks.Count == 1)
         {
             var hunk = hunks[0];
             sb.Append('\n').Append(hunk[0]);
-            int innerBudget = quota - sb.Length;
+            var innerBudget = quota - sb.Length;
             if (hunk.Length <= 1 || innerBudget < 80)
                 return TrimLines(sb.ToString(), quota, "\n... [差异已截断]");
 
             var bodyLines = hunk[1..];
             if (status == 'D')
             {
-                string marker = "\n... [已删除文件，其余行已省略]";
-                string head = TakeTopLines(bodyLines, Math.Max(0, innerBudget - marker.Length), out int taken);
+                var marker = "\n... [已删除文件，其余行已省略]";
+                var head = TakeTopLines(bodyLines, Math.Max(0, innerBudget - marker.Length), out var taken);
                 if (head.Length > 0)
                     sb.Append('\n').Append(head);
-                int omitted = bodyLines.Length - taken;
+                var omitted = bodyLines.Length - taken;
                 if (omitted > 0)
                     sb.Append($"\n... [已删除文件，其余约 {omitted} 行已省略]");
                 return sb.Length <= quota ? sb.ToString() : TrimLines(sb.ToString(), quota, "\n... [已截断]");
             }
 
             const string markerTemplate = "\n... [该文件较长，中间省略约 99999 行] ...\n";
-            int usable = Math.Max(0, innerBudget - markerTemplate.Length);
-            int headBudget = (int)(usable * 0.75);
-            int tailBudget = usable - headBudget;
-            string top = TakeTopLines(bodyLines, headBudget, out int topCount);
-            int tailCount = 0;
-            string tail = tailBudget >= 100 && topCount < bodyLines.Length ? TakeBottomLines(bodyLines, topCount, tailBudget, out tailCount) : "";
+            var usable = Math.Max(0, innerBudget - markerTemplate.Length);
+            var headBudget = (int)(usable * 0.75);
+            var tailBudget = usable - headBudget;
+            var top = TakeTopLines(bodyLines, headBudget, out var topCount);
+            var tailCount = 0;
+            var tail = tailBudget >= 100 && topCount < bodyLines.Length ? TakeBottomLines(bodyLines, topCount, tailBudget, out tailCount) : "";
             if (tail.Length == 0)
                 tailCount = 0;
-            int skipped = Math.Max(0, bodyLines.Length - topCount - tailCount);
+            var skipped = Math.Max(0, bodyLines.Length - topCount - tailCount);
             if (top.Length > 0)
                 sb.Append('\n').Append(top);
             if (skipped > 0)
@@ -738,24 +738,24 @@ public static class CommitPatchPlanner
 
         var hunkTexts = hunks.Select(h => string.Join('\n', h)).ToArray();
         const int minHunkQuota = 110;
-        int keptHunks = Math.Min(hunks.Count, Math.Max(1, bodyBudget / minHunkQuota));
-        int footerReserve = keptHunks < hunks.Count ? 42 : 0;
-        int usableHunkBudget = Math.Max(0, bodyBudget - footerReserve - keptHunks);
+        var keptHunks = Math.Min(hunks.Count, Math.Max(1, bodyBudget / minHunkQuota));
+        var footerReserve = keptHunks < hunks.Count ? 42 : 0;
+        var usableHunkBudget = Math.Max(0, bodyBudget - footerReserve - keptHunks);
         var hunkQuotas = AllocateWaterFill(hunkTexts.Take(keptHunks).Select(t => t.Length).ToArray(), usableHunkBudget);
 
-        for (int i = 0; i < keptHunks; i++)
+        for (var i = 0; i < keptHunks; i++)
         {
-            string hText = hunkTexts[i];
-            int hQuota = hunkQuotas[i];
-            string piece = hText.Length <= hQuota ? hText : TrimLines(hText, hQuota, "\n... [块内其余行已省略]");
+            var hText = hunkTexts[i];
+            var hQuota = hunkQuotas[i];
+            var piece = hText.Length <= hQuota ? hText : TrimLines(hText, hQuota, "\n... [块内其余行已省略]");
             if (sb.Length + 1 + piece.Length > quota - footerReserve)
                 break;
             sb.Append('\n').Append(piece);
         }
-        int omittedHunks = hunks.Count - keptHunks;
+        var omittedHunks = hunks.Count - keptHunks;
         if (omittedHunks > 0)
         {
-            string tailNote = $"\n... [其余 {omittedHunks} 处改动块已省略]";
+            var tailNote = $"\n... [其余 {omittedHunks} 处改动块已省略]";
             if (sb.Length + tailNote.Length <= quota)
                 sb.Append(tailNote);
         }
@@ -766,9 +766,9 @@ public static class CommitPatchPlanner
     {
         var sb = new StringBuilder();
         count = 0;
-        for (int i = 0; i < lines.Length; i++)
+        for (var i = 0; i < lines.Length; i++)
         {
-            int add = lines[i].Length + (count > 0 ? 1 : 0);
+            var add = lines[i].Length + (count > 0 ? 1 : 0);
             if (sb.Length + add > budget)
                 break;
             if (count > 0)
@@ -782,10 +782,10 @@ public static class CommitPatchPlanner
     static string TakeBottomLines(string[] lines, int minIndex, int budget, out int count)
     {
         var picked = new List<string>();
-        int len = 0;
-        for (int i = lines.Length - 1; i >= minIndex; i--)
+        var len = 0;
+        for (var i = lines.Length - 1; i >= minIndex; i--)
         {
-            int add = lines[i].Length + (picked.Count > 0 ? 1 : 0);
+            var add = lines[i].Length + (picked.Count > 0 ? 1 : 0);
             if (len + add > budget)
                 break;
             picked.Add(lines[i]);
@@ -802,8 +802,8 @@ public static class CommitPatchPlanner
             return text;
         if (maxChars <= suffix.Length)
             return SafeSubstring(text, maxChars);
-        int limit = maxChars - suffix.Length;
-        int cut = text.LastIndexOf('\n', Math.Min(limit, text.Length - 1));
+        var limit = maxChars - suffix.Length;
+        var cut = text.LastIndexOf('\n', Math.Min(limit, text.Length - 1));
         if (cut < limit / 2)
             cut = limit;
         return SafeSubstring(text, cut) + suffix;
@@ -824,7 +824,7 @@ public static class CommitPatchPlanner
     {
         if (line.Length <= maxChars)
             return line.ToString();
-        int keep = maxChars;
+        var keep = maxChars;
         if (keep > 0 && char.IsHighSurrogate(line[keep - 1]))
             keep--;
         return string.Concat(line[..keep], " ... [行过长已截断]");
@@ -840,7 +840,7 @@ public static class CommitPatchPlanner
         {
             if (line.StartsWith("@@ ", StringComparison.Ordinal) && target.Buffer.Length < PerFileReadLimit + 3_000 && totalCapturedChars < TotalReadLimit)
             {
-                string hunk = ClampLine(line, CompactMaxLineChars);
+                var hunk = ClampLine(line, CompactMaxLineChars);
                 target.Buffer.Append('\n').Append(hunk);
                 totalCapturedChars += hunk.Length + 1;
             }
@@ -851,8 +851,8 @@ public static class CommitPatchPlanner
             return;
         }
 
-        string formatted = compactMetadata ? ClampLine(line, CompactMaxLineChars) : line.ToString();
-        int add = formatted.Length + (target.Buffer.Length > 0 ? 1 : 0);
+        var formatted = compactMetadata ? ClampLine(line, CompactMaxLineChars) : line.ToString();
+        var add = formatted.Length + (target.Buffer.Length > 0 ? 1 : 0);
         if (target.Buffer.Length + add > PerFileReadLimit || totalCapturedChars + add > TotalReadLimit)
         {
             target.ReadCapped = true;
@@ -871,13 +871,13 @@ public static class CommitPatchPlanner
         if (string.IsNullOrEmpty(output))
             return result;
         var tokens = output.Split('\0');
-        for (int i = 0; i < tokens.Length; i++)
+        for (var i = 0; i < tokens.Length; i++)
         {
-            string token = tokens[i];
+            var token = tokens[i];
             if (token.Length == 0)
                 continue;
-            int t1 = token.IndexOf('\t');
-            int t2 = t1 >= 0 ? token.IndexOf('\t', t1 + 1) : -1;
+            var t1 = token.IndexOf('\t');
+            var t2 = t1 >= 0 ? token.IndexOf('\t', t1 + 1) : -1;
             if (t1 < 0 || t2 < 0)
                 continue;
             string a = token[..t1],
@@ -890,12 +890,12 @@ public static class CommitPatchPlanner
                 i++;
                 path = tokens[++i];
             }
-            bool binary = a == "-" || d == "-";
-            int added =
+            var binary = a == "-" || d == "-";
+            var added =
                 binary ? 0
                 : int.TryParse(a, out var av) ? av
                 : 0;
-            int deleted =
+            var deleted =
                 binary ? 0
                 : int.TryParse(d, out var dv) ? dv
                 : 0;
@@ -910,9 +910,9 @@ public static class CommitPatchPlanner
         if (string.IsNullOrEmpty(output))
             return result;
         var tokens = output.Split('\0');
-        for (int i = 0; i < tokens.Length; i++)
+        for (var i = 0; i < tokens.Length; i++)
         {
-            string token = tokens[i];
+            var token = tokens[i];
             if (token.Length == 0 || token[0] != ':')
                 continue;
             var cols = token[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -923,18 +923,18 @@ public static class CommitPatchPlanner
                 oldSha = cols[2],
                 newSha = cols[3],
                 statusText = cols[4];
-            char status = statusText[0];
+            var status = statusText[0];
             if (i + 1 >= tokens.Length)
                 break;
-            string path = tokens[++i];
+            var path = tokens[++i];
             if (status is 'R' or 'C')
             {
                 if (i + 1 >= tokens.Length)
                     break;
                 path = tokens[++i];
             }
-            string? srcBlob = oldMode is "000000" or "160000" || AllZeros(oldSha) ? null : oldSha;
-            string? dstBlob = newMode is "000000" or "160000" || AllZeros(newSha) ? null : newSha;
+            var srcBlob = oldMode is "000000" or "160000" || AllZeros(oldSha) ? null : oldSha;
+            var dstBlob = newMode is "000000" or "160000" || AllZeros(newSha) ? null : newSha;
             result[path] = (status, srcBlob, dstBlob);
         }
         return result;
@@ -944,7 +944,7 @@ public static class CommitPatchPlanner
     {
         if (s.Length == 0)
             return true;
-        foreach (char c in s)
+        foreach (var c in s)
             if (c != '0')
                 return false;
         return true;
@@ -965,11 +965,11 @@ public sealed partial class Repository
         var rawInfo = new Dictionary<string, (char Status, string? OldSha, string? NewSha)>(StringComparer.Ordinal);
         foreach (var paths in WorkBatches(files, true))
         {
-            string ns = (await Run(["diff", "--cached", "-M", "--numstat", "-z", "--no-ext-diff", "--no-textconv", "--", .. paths], ct: ct)).Require();
+            var ns = (await Run(["diff", "--cached", "-M", "--numstat", "-z", "--no-ext-diff", "--no-textconv", "--", .. paths], ct: ct)).Require();
             foreach (var kv in CommitPatchPlanner.ParseNumstat(ns))
                 numstat[kv.Key] = kv.Value;
 
-            string raw = (await Run(["diff", "--cached", "-M", "--raw", "--no-abbrev", "-z", "--no-ext-diff", "--no-textconv", "--", .. paths], ct: ct)).Require();
+            var raw = (await Run(["diff", "--cached", "-M", "--raw", "--no-abbrev", "-z", "--no-ext-diff", "--no-textconv", "--", .. paths], ct: ct)).Require();
             foreach (var kv in CommitPatchPlanner.ParseRaw(raw))
                 rawInfo[kv.Key] = kv.Value;
         }
@@ -987,34 +987,34 @@ public sealed partial class Repository
         var blobSizes = new Dictionary<string, long>(StringComparer.Ordinal);
         if (shas.Count > 0)
         {
-            string batchIn = string.Join('\n', shas) + "\n";
+            var batchIn = string.Join('\n', shas) + "\n";
             var sized = await Run(["cat-file", "--batch-check=%(objectsize)"], stdin: batchIn, ct: ct, log: false);
             if (sized.Code == 0)
             {
                 var sizeLines = sized.Output.Split('\n');
-                for (int i = 0; i < shas.Count && i < sizeLines.Length; i++)
-                    if (long.TryParse(sizeLines[i].Trim(), out long bytes))
+                for (var i = 0; i < shas.Count && i < sizeLines.Length; i++)
+                    if (long.TryParse(sizeLines[i].Trim(), out var bytes))
                         blobSizes[shas[i]] = bytes;
             }
         }
 
         // 3. Build per-file metadata and classify noise.
         var metas = new CommitPatchPlanner.RawFileMeta[files.Length];
-        for (int i = 0; i < files.Length; i++)
+        for (var i = 0; i < files.Length; i++)
         {
             var f = files[i];
             numstat.TryGetValue(f.Path, out var ns);
             rawInfo.TryGetValue(f.Path, out var ri);
-            char status =
+            var status =
                 ri.Status != '\0' ? ri.Status
                 : f.Index is '?' or ' ' ? 'M'
                 : f.Index;
-            long oldSize = ri.OldSha != null && blobSizes.TryGetValue(ri.OldSha, out var os) ? os : 0;
-            long newSize = ri.NewSha != null && blobSizes.TryGetValue(ri.NewSha, out var ns2) ? ns2 : 0;
-            long byteSize = Math.Max(oldSize, newSize);
+            var oldSize = ri.OldSha != null && blobSizes.TryGetValue(ri.OldSha, out var os) ? os : 0;
+            var newSize = ri.NewSha != null && blobSizes.TryGetValue(ri.NewSha, out var ns2) ? ns2 : 0;
+            var byteSize = Math.Max(oldSize, newSize);
             int added = ns.Added,
                 deleted = ns.Deleted;
-            bool binary = ns.Binary;
+            var binary = ns.Binary;
             if (f.Index == 'R' && f.From != null && !numstat.ContainsKey(f.Path) && numstat.TryGetValue(f.From, out var oldNs))
             {
                 deleted += oldNs.Deleted;
@@ -1024,25 +1024,25 @@ public sealed partial class Repository
         }
 
         var skipReasons = new string?[metas.Length];
-        for (int i = 0; i < metas.Length; i++)
+        for (var i = 0; i < metas.Length; i++)
             skipReasons[i] = CommitPatchPlanner.ClassifyNoise(metas[i].File.Path, metas[i].Binary, metas[i].Churn, metas[i].ByteSize, allowSoftSkip: true);
 
         if (skipReasons.All(r => r != null))
         {
-            for (int i = 0; i < metas.Length; i++)
+            for (var i = 0; i < metas.Length; i++)
                 skipReasons[i] = CommitPatchPlanner.ClassifyNoise(metas[i].File.Path, metas[i].Binary, metas[i].Churn, metas[i].ByteSize, allowSoftSkip: false);
         }
 
         // 4. Fast path: modest commits without noise files keep the exact raw unified diff.
-        int fastLimit = Math.Min(diffBudget, CommitPatchPlanner.FastPathDiffLimit);
+        var fastLimit = Math.Min(diffBudget, CommitPatchPlanner.FastPathDiffLimit);
         if (CommitPatchPlanner.CanUseFastPath(metas, skipReasons))
         {
             var fastCaptured = new Dictionary<int, CommitPatchPlanner.CapturedDiff>();
             var lookup = CommitPatchPlanner.BuildHeaderLookup(files);
             var rawSb = new StringBuilder();
-            int currentIdx = -1;
-            int maxLine = 0;
-            bool exceeded = false;
+            var currentIdx = -1;
+            var maxLine = 0;
+            var exceeded = false;
 
             foreach (var paths in WorkBatches(files, true))
             {
@@ -1059,7 +1059,7 @@ public sealed partial class Repository
                             exceeded = true;
                             return;
                         }
-                        string line = span.ToString();
+                        var line = span.ToString();
                         if (rawSb.Length > 0)
                             rawSb.Append('\n');
                         rawSb.Append(line);
@@ -1079,7 +1079,7 @@ public sealed partial class Repository
 
             if (!exceeded && rawSb.Length > 0)
             {
-                string rawText = rawSb.ToString();
+                var rawText = rawSb.ToString();
                 return CommitPatchPlanner.BuildCompactPlan(
                     metas,
                     skipReasons,
@@ -1096,29 +1096,29 @@ public sealed partial class Repository
 
         // 5. Focused compact path: full overview + detailed diffs only for major changed core files
         //    (plus a few tiny modified glue files), sized for fast, reliable single-shot generation.
-        int effectiveBudget = Math.Clamp(Math.Min(diffBudget, CommitPatchPlanner.DefaultDiffBudget), CommitPatchPlanner.MinDiffBudget, diffBudget);
+        var effectiveBudget = Math.Clamp(Math.Min(diffBudget, CommitPatchPlanner.DefaultDiffBudget), CommitPatchPlanner.MinDiffBudget, diffBudget);
         var (majorIndices, smallModifiedIndices) = CommitPatchPlanner.SelectDetailedTargets(metas, skipReasons, effectiveBudget);
         var targetIndices = majorIndices.Concat(smallModifiedIndices).Distinct().ToArray();
 
-        int overviewEst = Math.Min(10_000, Math.Max(1_800, effectiveBudget / 3));
-        int ctx = CommitPatchPlanner.ChooseContextLines(metas, targetIndices, Math.Max(2_000, effectiveBudget - overviewEst));
+        var overviewEst = Math.Min(10_000, Math.Max(1_800, effectiveBudget / 3));
+        var ctx = CommitPatchPlanner.ChooseContextLines(metas, targetIndices, Math.Max(2_000, effectiveBudget - overviewEst));
 
         var captured = new Dictionary<int, CommitPatchPlanner.CapturedDiff>();
         if (targetIndices.Length > 0)
         {
             var targetChanges = targetIndices.Select(i => metas[i].File).ToArray();
             var localLookup = CommitPatchPlanner.BuildHeaderLookup(targetChanges);
-            int totalCaptured = 0;
-            bool compactMeta = ctx < 3 || targetIndices.Length > 8 || metas.Sum(m => m.Churn) > 500;
+            var totalCaptured = 0;
+            var compactMeta = ctx < 3 || targetIndices.Length > 8 || metas.Sum(m => m.Churn) > 500;
 
             foreach (var paths in WorkBatches(targetChanges, true))
             {
-                int currentMetaIdx = -1;
+                var currentMetaIdx = -1;
                 (await Run(["diff", "--cached", "-M", $"-U{ctx}", "--no-ext-diff", "--no-textconv", "--", .. paths], ct: ct, stdoutLine: span =>
                     {
                         if (span.StartsWith("diff --git ", StringComparison.Ordinal))
                         {
-                            int local = CommitPatchPlanner.MatchHeaderIndex(span.ToString(), localLookup, targetChanges);
+                            var local = CommitPatchPlanner.MatchHeaderIndex(span.ToString(), localLookup, targetChanges);
                             currentMetaIdx = local >= 0 ? targetIndices[local] : -1;
                         }
                         if (currentMetaIdx < 0)

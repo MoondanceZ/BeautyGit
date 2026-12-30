@@ -26,9 +26,9 @@ public sealed partial class MainPage
         {
             var source = repo!;
             var review = await source.ReviewWork(files, action, lifetime.Token);
-            bool trash = action == WorkAction.Discard && review.Removed.Length > 0;
-            bool onlyTrash = trash && review.Removed.Length == files.Length;
-            string heading = action switch
+            var trash = action == WorkAction.Discard && review.Removed.Length > 0;
+            var onlyTrash = trash && review.Removed.Length == files.Length;
+            var heading = action switch
             {
                 WorkAction.Discard => wholeGroup ? "放弃所有未暂存更改"
                 : onlyTrash ? "移至回收站"
@@ -36,7 +36,7 @@ public sealed partial class MainPage
                 WorkAction.MarkResolved => "标记为已解决",
                 _ => SideCaption(action == WorkAction.Ours),
             };
-            string detail = action switch
+            var detail = action switch
             {
                 WorkAction.Discard => (onlyTrash ? "" : "将跟踪文件恢复到暂存区版本，保留已暂存内容。")
                     + (trash ? "未跟踪文件将移至系统回收站。" : "")
@@ -44,7 +44,7 @@ public sealed partial class MainPage
                 WorkAction.MarkResolved => "将工作区里当前的内容或删除状态写入暂存区。请确认已清除冲突标记。",
                 _ => "使用所选一侧的完整文件覆盖当前编辑，并将结果暂存。" + (review.Removed.Length > 0 ? $"该版本中不存在的 {review.Removed.Length} 个文件将被删除。" : ""),
             };
-            string accept = action switch
+            var accept = action switch
             {
                 WorkAction.Discard => onlyTrash ? "移至回收站" : "确认丢弃",
                 WorkAction.MarkResolved => "标记并暂存",
@@ -68,7 +68,7 @@ public sealed partial class MainPage
     {
         if (source != repo)
             throw new InvalidOperationException("仓库已切换，请重新选择文件。");
-        bool stale = false;
+        var stale = false;
         try
         {
             var backup = await source.DiscardWithUndo(review, lifetime.Token);
@@ -115,7 +115,7 @@ public sealed partial class MainPage
     {
         void Rule(string key, string title, IgnoreScope scope) => add(key, IgnoreFileIcon, title, () =>
             {
-                string[] patterns = Repository.IgnoreRules(files, scope);
+                var patterns = Repository.IgnoreRules(files, scope);
                 Show(
                     "添加到 .gitignore",
                     () =>
@@ -131,9 +131,9 @@ public sealed partial class MainPage
         Rule("ignoreExact", files.Length == 1 ? "仅此文件" : $"仅所选 {files.Length} 个文件", IgnoreScope.Files);
         if (files.Length != 1)
             return;
-        string path = files[0].Path;
-        string ext = Path.GetExtension(path);
-        bool folder = path.Contains('/');
+        var path = files[0].Path;
+        var ext = Path.GetExtension(path);
+        var folder = path.Contains('/');
         if (ext.Length > 0)
         {
             Rule("ignoreExt", "所有 *" + ext + " 文件", IgnoreScope.Extension);
@@ -162,7 +162,7 @@ public sealed partial class MainPage
     void ManageAssumed() => Run("读取已忽略文件", async () =>
         {
             var files = await repo!.AssumedFiles(lifetime.Token);
-            string filter = "";
+            var filter = "";
             async Task Restore(string[] names) => await WithRefresh(() => repo.SetAssumed(names, false, lifetime.Token));
             Node Item(string path) =>
                 Box(
@@ -201,7 +201,7 @@ public sealed partial class MainPage
 
     void ExternalWork(Change file, bool staged, string tool)
     {
-        bool conflict = file.Conflict;
+        var conflict = file.Conflict;
         Show(
             conflict ? "外部合并工具" : "外部差异工具",
             () => Box("form", WorkNames([file]), T($"打开 Git 配置的工具 {tool}。关闭外部工具后，工作区会自动刷新。", "small wrap")),
@@ -215,7 +215,7 @@ public sealed partial class MainPage
         var remotes = data!.Remotes;
         void Track(bool ext)
         {
-            string pattern = ext ? "*" + Path.GetExtension(file.Path) : file.Path;
+            var pattern = ext ? "*" + Path.GetExtension(file.Path) : file.Path;
             Show(
                 "用 Git LFS 跟踪",
                 () => Box("form", T(pattern, "small strong wrap"), T("将更新 .gitattributes。请检查跟踪规则，再将规则和相应文件一起暂存。", "small wrap")),
@@ -234,8 +234,8 @@ public sealed partial class MainPage
             divider();
             void Lock(bool unlock)
             {
-                string remote = remotes[0];
-                string action = unlock ? "解锁" : "锁定";
+                var remote = remotes[0];
+                var action = unlock ? "解锁" : "锁定";
                 Show(
                     "Git LFS " + action,
                     () =>

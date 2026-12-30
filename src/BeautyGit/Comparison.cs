@@ -13,7 +13,7 @@ public sealed partial class MainPage
                 worktree != null
                     ? await repository.CompareWorkingTree(worktree, lifetime.Token)
                     : await repository.CompareBranches(other, label, reference, branch, lifetime.Token);
-            string heading =
+            var heading =
                 worktree != null ? "与工作区比较"
                 : reference == comparison.Right.Id ? "比较提交"
                 : "比较分支";
@@ -23,14 +23,14 @@ public sealed partial class MainPage
     void ShowComparison(BranchComparison comparison, string heading, string? path = null)
     {
         var repository = repo!;
-        bool working = comparison.Left.WorkingTree || comparison.Right.WorkingTree;
+        var working = comparison.Left.WorkingTree || comparison.Right.WorkingTree;
         var expandedDiff = new DiffState();
         FileDelta? selectedFile = null;
-        string search = "";
+        var search = "";
         string? diff = null;
         CancellationTokenSource? reading = null;
-        int limit = 150;
-        bool hideFiles = false;
+        var limit = 150;
+        var hideFiles = false;
         bool Matches(FileDelta f) => Match(f.Path, search) || Match(f.Previous, search);
         // A slow diff must not replace the latest search result or block another file selection.
         async void SelectFile(FileDelta? file, bool filtering = false)
@@ -118,7 +118,7 @@ public sealed partial class MainPage
         }
         Node FileRow(FileDelta file, int max)
         {
-            string directory = Path.GetDirectoryName(file.Path)?.Replace('\\', '/') ?? "";
+            var directory = Path.GetDirectoryName(file.Path)?.Replace('\\', '/') ?? "";
             var row = Hit(
                 "line comparedFile" + (selectedFile == file ? " chosen" : ""),
                 () => SelectFile(file),
@@ -141,12 +141,12 @@ public sealed partial class MainPage
         {
             var changes = comparison.Changes;
             var visible = search.Length == 0 ? changes.Files : changes.Files.Where(Matches).ToArray();
-            int max = visible.Length == 0 ? 1 : Math.Max(1, visible.Max(f => f.Added + f.Deleted));
+            var max = visible.Length == 0 ? 1 : Math.Max(1, visible.Max(f => f.Added + f.Deleted));
             var files = ListBox("column scroll grow comparedFiles", visible.Take(limit).Select(f => FileRow(f, max)));
             files.Key = comparison.Left.Id + search;
             if (visible.Length > limit)
                 GrowAtEnd(files, () => limit += 150);
-            string layout =
+            var layout =
                 changes.Files.Length == 0 ? " emptySheet"
                 : hideFiles ? " expandedSheet"
                 : "";

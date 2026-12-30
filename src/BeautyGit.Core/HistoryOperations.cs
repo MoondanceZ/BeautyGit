@@ -95,7 +95,7 @@ public sealed partial class Repository
     {
         if (target.Branch == "HEAD")
             throw new InvalidOperationException("请先检出本地分支。");
-        string flag = mode switch
+        var flag = mode switch
         {
             ResetMode.Soft => "--soft",
             ResetMode.Mixed => "--mixed",
@@ -112,7 +112,7 @@ public sealed partial class Repository
             return null;
         foreach (var (file, kind) in new[] { ("CHERRY_PICK_HEAD", CommitAction.CherryPick), ("REVERT_HEAD", CommitAction.Revert) })
         {
-            string path = Path.Combine(gitDirectory, file);
+            var path = Path.Combine(gitDirectory, file);
             if (File.Exists(path))
                 return new(kind, File.ReadAllText(path).Trim());
         }
@@ -178,10 +178,10 @@ public sealed partial class Repository
             await ArchiveRevision(id, destination, ct);
             return;
         }
-        string path = Path.GetFullPath(destination);
+        var path = Path.GetFullPath(destination);
         if (File.Exists(path))
             throw new InvalidOperationException("文件已存在，请选择其他文件名。");
-        string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             // format-patch normally skips merges. Explicitly export the first-parent delta for those.
@@ -217,7 +217,7 @@ public sealed partial class Repository
 
     public async Task UpdateTagAt(string tag, string id, string? pushRemote, CancellationToken ct = default)
     {
-        string reference = "refs/tags/" + tag;
+        var reference = "refs/tags/" + tag;
         var value = (await Run(["rev-parse", "--verify", "--end-of-options", reference], ct: ct)).Require().Trim();
         if (await ResolveCommit(value, ct) != CommitId(id))
             throw new InvalidOperationException("标签指向已变化，请刷新后重试。");

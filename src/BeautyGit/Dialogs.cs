@@ -18,7 +18,7 @@ public sealed partial class MainPage
             Mark = group?.Mark ?? (prefs.Projects.Count % Shapes.Length),
         };
         var members = new HashSet<string>(group?.Members ?? [], Projects.Paths);
-        string search = "";
+        var search = "";
         Node Repositories()
         {
             var list = Box("column scroll projectRepos");
@@ -29,7 +29,7 @@ public sealed partial class MainPage
                 var owner = projects.For(path)?.Name ?? "未分组";
                 if (!Match(name, search) && !Match(Path.GetFileName(path), search) && !Match(owner, search))
                     continue;
-                bool selected = members.Contains(path);
+                var selected = members.Contains(path);
                 var row = Hit(
                     selected ? "choice chosen" : "choice",
                     () =>
@@ -123,12 +123,12 @@ public sealed partial class MainPage
         if (item == null || item.Error != null)
             return T(item?.Error ?? "正在分析", "wrap small muted");
         var tech = item.Technology;
-        int total = tech.Languages.Values.Sum();
+        var total = tech.Languages.Values.Sum();
         Node Part(KeyValuePair<string, int> pair)
         {
             var id = TechnologyDetector.IconFor(pair.Key);
-            string shade = TechnologyCatalog.ByName[pair.Key].Color;
-            double percent = 100d * pair.Value / total;
+            var shade = TechnologyCatalog.ByName[pair.Key].Color;
+            var percent = 100d * pair.Value / total;
             var fill = Box("meterFill");
             fill.Style = FormattableString.Invariant($"width:{percent:F2}%;background-color:{shade}");
             return Box("line", Logo(id, 17), T(pair.Key, "langName"), Box("meter grow", fill), T($"{pair.Value} 个", "langCount"), T($"{percent:F1}%", "small muted langCount"));
@@ -151,7 +151,7 @@ public sealed partial class MainPage
     {
         var item = summaries.GetValueOrDefault(path);
         var target = projects.For(path);
-        string alias = prefs.RepositoryNames.GetValueOrDefault(path) ?? "";
+        var alias = prefs.RepositoryNames.GetValueOrDefault(path) ?? "";
         Show(
             editTab ? "编辑仓库" : "仓库信息",
             () =>

@@ -68,8 +68,8 @@ public sealed partial class Repository
             throw new ArgumentException("远程名称无效。");
         if (original != null && await GetRemote(original.Name) != original)
             throw new InvalidOperationException("远程仓库配置已变化，请重新打开窗口。");
-        bool changeUrl = original?.Url != url;
-        bool changePush = (original?.PushUrl ?? "") != pushUrl;
+        var changeUrl = original?.Url != url;
+        var changePush = (original?.PushUrl ?? "") != pushUrl;
         if (original?.Multiple == true && (changeUrl || changePush))
             throw new InvalidOperationException("该远程仓库包含多个地址，请用 Git 分别维护。");
         if (changeUrl)

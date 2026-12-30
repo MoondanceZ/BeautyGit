@@ -34,11 +34,11 @@ static class RemoteChecks
             await repo.Commit(text);
             return await Git("rev-parse", "HEAD");
         }
-        string first = await Save("基础");
+        var first = await Save("基础");
         await Git("branch", name);
         await Git("branch", topic);
         await Git("switch", "-c", "publisher");
-        string published = await Save("远程");
+        var published = await Save("远程");
         await Git("push", "origin", "main", "HEAD:refs/heads/" + topic);
         await Git("remote", "set-head", "origin", "main");
         await Git("switch", "main");
@@ -82,11 +82,11 @@ static class RemoteChecks
         await repo.EditBranch("new", name, "from-remote", true);
         await repo.EditBranch("tag", name, "from-tip", true);
         test(await Git("rev-parse", "from-remote") == published && await Git("rev-parse", "from-tip") == published, "create branch and tag at selected remote tip");
-        string archive = Path.Combine(root.FullName, "remote-export.zip");
+        var archive = Path.Combine(root.FullName, "remote-export.zip");
         await repo.ArchiveBranch(name, archive, default, true);
         using (var zip = System.IO.Compression.ZipFile.OpenRead(archive))
             test(zip.GetEntry("远程.txt") != null, "archive uses qualified remote ref");
-        bool blocked = false;
+        var blocked = false;
         try
         {
             await repo.CheckoutRemote(branch, topic, default);
@@ -105,7 +105,7 @@ static class RemoteChecks
             tracked.Head == published && tracked.Branch == "track/customer" && branch.TrackedLocal(tracked) == tracked.Branch,
             "create and find named tracking local, no detached HEAD"
         );
-        string folder = root.CreateSubdirectory("remote-tree").FullName;
+        var folder = root.CreateSubdirectory("remote-tree").FullName;
         await repo.CheckoutRemote(branch, "tree/customer", default, folder);
         var other = await (await Repository.Open(folder)).Load();
         test(
@@ -123,7 +123,7 @@ static class RemoteChecks
         await repo.StartRebase(plan, replay: await repo.ReplayList(plan));
         test(await Git("rev-parse", "HEAD^") == published && await Git("rev-parse", "refs/heads/" + name) == first, "interactive rebase onto remote tip keeps same-name local");
         await Git("switch", "publisher");
-        string updated = await Save("更新");
+        var updated = await Save("更新");
         await Git("push", bare, "HEAD:" + branch.Source);
         blocked = false;
         try

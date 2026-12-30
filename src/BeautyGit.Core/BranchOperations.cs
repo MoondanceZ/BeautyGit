@@ -59,7 +59,7 @@ public sealed partial class Repository
 
     async Task<RejectedPush?> PushOnce(PushOptions options, bool allowUpdate, CancellationToken ct, bool pinCommit = false)
     {
-        string destination = options.Destination.Trim();
+        var destination = options.Destination.Trim();
         await CheckDestination(options.Remote, destination, ct);
         string from = "refs/heads/" + options.Local,
             to = "refs/heads/" + destination;
@@ -127,8 +127,8 @@ public sealed partial class Repository
     async Task<MergePlan> MergePlanFor(string current, string head, string source, string reference, CancellationToken ct)
     {
         await ValidateHead(current, head, ct);
-        string tip = await ResolveCommit(reference, ct);
-        string[] counts = (await Run(["rev-list", "--left-right", "--count", head + "..." + tip, "--"], ct: ct)).Require().Trim().Split('\t');
+        var tip = await ResolveCommit(reference, ct);
+        var counts = (await Run(["rev-list", "--left-right", "--count", head + "..." + tip, "--"], ct: ct)).Require().Trim().Split('\t');
         return new(current, head, source, reference, tip, int.Parse(counts[0]), int.Parse(counts[1]));
     }
 
@@ -160,10 +160,10 @@ public sealed partial class Repository
         };
         if (mode == MergeMode.FastForward && plan.LocalCount != 0)
             throw new InvalidOperationException("双方均有独立提交，无法快进。");
-        bool custom = !string.IsNullOrWhiteSpace(message) && mode is MergeMode.NoFastForward or MergeMode.Default;
+        var custom = !string.IsNullOrWhiteSpace(message) && mode is MergeMode.NoFastForward or MergeMode.Default;
         if (mode is MergeMode.NoCommit or MergeMode.Squash && await HasStagedChanges(ct))
             throw new InvalidOperationException("请先提交或取消暂存已有修改，避免与合并结果混在一起。");
-        string? file = custom ? Path.GetTempFileName() : null;
+        var file = custom ? Path.GetTempFileName() : null;
         try
         {
             if (file != null)
@@ -195,12 +195,12 @@ public sealed partial class Repository
 
     public async Task<DeletePlan> PrepareDelete(string name, CancellationToken ct = default)
     {
-        string reference = "refs/heads/" + name;
+        var reference = "refs/heads/" + name;
         if (await Optional("symbolic-ref", "-q", "HEAD") == reference)
             throw new InvalidOperationException("无法删除当前分支。");
         var tip = await ResolveCommit(reference, ct);
         var head = await ResolveCommit("HEAD", ct);
-        int count = int.Parse((await Run(["rev-list", "--count", head + ".." + tip, "--"], ct: ct)).Require());
+        var count = int.Parse((await Run(["rev-list", "--count", head + ".." + tip, "--"], ct: ct)).Require());
         return new(name, tip, head, count);
     }
 

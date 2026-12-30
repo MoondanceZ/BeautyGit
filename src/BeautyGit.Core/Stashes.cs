@@ -32,7 +32,7 @@ public sealed partial class Repository
     {
         var fields = (await Run(["stash", "list", "-z", "--format=%H%x00%P%x00%ct%x00%gs"], ct: ct)).Require().Split('\0');
         List<StashEntry> list = [];
-        for (int i = 0; i + 3 < fields.Length; i += 4)
+        for (var i = 0; i + 3 < fields.Length; i += 4)
             list.Add(
                 new(
                     list.Count,
@@ -110,10 +110,10 @@ public sealed partial class Repository
         var available = actual.ToHashSet();
         if (scope.Any(c => !available.Contains(c)))
             throw new ArgumentException("请选择工作区中有修改的文件。");
-        string[] removed = selected == null ? [] : scope.Where(c => c.Index is 'D' or 'R').Select(c => c.From ?? c.Path).Distinct().ToArray();
+        var removed = selected == null ? [] : scope.Where(c => c.Index is 'D' or 'R').Select(c => c.From ?? c.Path).Distinct().ToArray();
         if (removed.Any(p => File.Exists(Path.Combine(Root, p)) || Directory.Exists(Path.Combine(Root, p))))
             throw new InvalidOperationException("已删除的路径被重新占用，请先处理同名文件或使用全部储藏。");
-        bool onlyDeletes = selected != null && scope.All(c => c.Index == 'D');
+        var onlyDeletes = selected != null && scope.All(c => c.Index == 'D');
         if (onlyDeletes)
         {
             mode = StashMode.Staged;
@@ -165,7 +165,7 @@ public sealed partial class Repository
             // --keep-index internally checks out :/ and needs Git's pathspec magic.
             var result = await Run([.. args], input, ct, indexFile: indexFile, literalPaths: selected != null);
             var after = await ReadStashes(ct);
-            bool saved = after.Length != 0 && (after.Length != before.Length || after[0].Id != before[0].Id);
+            var saved = after.Length != 0 && (after.Length != before.Length || after[0].Id != before[0].Id);
             if (result.Code != 0 && saved)
                 throw new InvalidOperationException("储藏已写入，但未能完成工作区清理。请先检查储藏和文件状态。" + result.Error.Trim());
             result.Require();
@@ -254,7 +254,7 @@ public sealed partial class Repository
         var path = Path.GetFullPath(destination);
         if (File.Exists(path))
             throw new InvalidOperationException("文件已存在，请选择其他文件名。");
-        string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             (await Run(["stash", "show", "--no-ext-diff", "--no-textconv", "--include-untracked", "--patch", "--binary", "--output=" + tmp, CommitId(entry.Id)], ct: ct)).Require();

@@ -130,7 +130,7 @@ public sealed partial class MainPage
         // pause dispatch on a foreground read and shrink under memory pressure.
         var token = lifetime.Token;
         var tried = new HashSet<string>(Projects.Paths);
-        long parallelAfter = Environment.TickCount64 + 350;
+        var parallelAfter = Environment.TickCount64 + 350;
         try
         {
             while (true)
@@ -138,9 +138,9 @@ public sealed partial class MainPage
                 token.ThrowIfCancellationRequested();
                 while (busy != "" || tabRead != null || Environment.TickCount64 < foregroundUntil || HostWindow?.WindowState == WindowState.Minimized)
                     await Task.Delay(HostWindow?.WindowState == WindowState.Minimized ? 1000 : 60, token);
-                int slots = Environment.ProcessorCount >= 8 && tabCacheBudget >= 64L << 20 && Environment.TickCount64 >= parallelAfter ? 2 : 1;
+                var slots = Environment.ProcessorCount >= 8 && tabCacheBudget >= 64L << 20 && Environment.TickCount64 >= parallelAfter ? 2 : 1;
                 var loaded = snapshots.Select(t => t.Source.Root).ToHashSet(Projects.Paths);
-                int active = tabs.FindIndex(IsActiveTab);
+                var active = tabs.FindIndex(IsActiveTab);
                 var candidates = tabs.Select((path, i) => (path, i))
                     .Where(x => !tried.Contains(x.path) && !loaded.Contains(x.path))
                     .OrderByDescending(x => x.path == pointedTab)
@@ -150,10 +150,10 @@ public sealed partial class MainPage
                     .Select(x => x.path)
                     .Take(slots + 1)
                     .ToArray();
-                int i = 0;
+                var i = 0;
                 while (i < candidates.Length && pendingTabs.Count < slots)
                 {
-                    string path = candidates[i++];
+                    var path = candidates[i++];
                     tried.Add(path);
                     var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
                     stop.CancelAfter(TimeSpan.FromSeconds(12));
@@ -254,7 +254,7 @@ public sealed partial class MainPage
                     var (file, index) = DefaultPreview(state.Changes, prior, target.Staged);
                     if (file == null || file.Conflict || tab.FileVersion != tab.Watch.Version)
                         return;
-                    long stamp = tab.Watch.TrackPreview(file.Path);
+                    var stamp = tab.Watch.TrackPreview(file.Path);
                     var ready = await Task.Run(
                         async () =>
                         {
@@ -268,7 +268,7 @@ public sealed partial class MainPage
                 }
                 else if (target?.Page != "stash" && state.History.Length > 0)
                 {
-                    string id = target?.Commit ?? state.History[0].Id;
+                    var id = target?.Commit ?? state.History[0].Id;
                     var detail = tab.Details.Get(id);
                     if (detail == null)
                     {

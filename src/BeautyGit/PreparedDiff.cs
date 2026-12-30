@@ -38,13 +38,13 @@ public sealed partial class MainPage
     {
         var options = DiffSettings;
         var tab = ActiveSnapshot;
-        long stamp = tab?.Watch.Version ?? -1;
+        var stamp = tab?.Watch.Version ?? -1;
         var key = new PreviewTarget(file, index, null, null, source.IgnoreCrAtEol);
         var started = Stopwatch.GetTimestamp();
         var result = await Task.Run(
             async () =>
             {
-                string text = await ReadPreview(source, file, index, ct, log);
+                var text = await ReadPreview(source, file, index, ct, log);
                 return options.Parse(file.Path, text, ct);
             },
             ct

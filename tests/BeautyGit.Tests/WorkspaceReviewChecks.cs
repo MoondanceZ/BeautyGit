@@ -40,17 +40,17 @@ static class WorkspaceReviewChecks
         File.WriteAllText(file, "original\n");
         await source.Stage(null);
         await source.Commit("first\n\nbody");
-        string id = await Git("rev-parse", "HEAD");
+        var id = await Git("rev-parse", "HEAD");
         var reflog = await source.Reflog();
         test(reflog.Any(e => e.Id == id) && (await source.PriorMessages()).Single() == "first\n\nbody", "reflog and complete recent messages");
         using (var watch = source.WatchWorkspace())
         {
-            long before = watch.MetadataVersion;
+            var before = watch.MetadataVersion;
             Directory.SetLastWriteTimeUtc(Path.Combine(source.Root, ".git", "refs", "heads"), DateTime.UtcNow.AddMinutes(-3));
             await Task.Delay(160);
             test(watch.MetadataVersion == before, "directory timestamp does not invalidate a warm tab");
             await source.RecoverBranch(id, "restored/topic");
-            for (int n = 0; n < 100 && watch.MetadataVersion == before; n++)
+            for (var n = 0; n < 100 && watch.MetadataVersion == before; n++)
                 await Task.Delay(15);
             test(
                 watch.MetadataVersion > before && await Git("rev-parse", "refs/heads/restored/topic") == id && await Git("branch", "--show-current") != "restored/topic",
@@ -74,7 +74,7 @@ static class WorkspaceReviewChecks
         using (var undo = await Discard())
         {
             File.WriteAllText(file, "newer\n");
-            bool stopped = false;
+            var stopped = false;
             try
             {
                 await undo.Restore();
@@ -88,7 +88,7 @@ static class WorkspaceReviewChecks
         using (var undo = await Discard())
         {
             await Git("restore", "--staged", "--", "render.cs");
-            bool stopped = false;
+            var stopped = false;
             try
             {
                 await undo.Restore();
@@ -106,7 +106,7 @@ static class WorkspaceReviewChecks
             test(!File.Exists(file), "undo reinstates a local deletion");
         }
         var input = new System.Text.StringBuilder();
-        for (int i = 1; i <= 70; i++)
+        for (var i = 1; i <= 70; i++)
             input.Append($"commit refs/heads/stream\ncommitter Local <t@example.invalid> {1700000000 + i} +0000\ndata 6\nneedle\n\n");
         (await Runner.Run(source.Root, "git", ["fast-import", "--quiet"], input.ToString())).Require();
         var batch = new Batch();

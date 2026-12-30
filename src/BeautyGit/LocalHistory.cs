@@ -29,7 +29,7 @@ public sealed partial class MainPage
     void PriorDrafts() => Run("读取最近提交说明", async () =>
         {
             var messages = await repo!.PriorMessages(lifetime.Token);
-            string filter = "";
+            var filter = "";
             string? chosen = null;
             void Pick(string message) => Update(() => chosen = message);
             Node List()
@@ -75,8 +75,8 @@ public sealed partial class MainPage
         {
             var source = repo!;
             List<RefLogEntry> records = [];
-            bool more = true;
-            string filter = "";
+            var more = true;
+            var filter = "";
             async Task Load()
             {
                 var page = await source.Reflog(records.Count, lifetime.Token);
@@ -87,7 +87,7 @@ public sealed partial class MainPage
             await Load();
             void Recover(RefLogEntry item)
             {
-                string branch = "recover/" + item.Id[..8];
+                var branch = "recover/" + item.Id[..8];
                 Show(
                     "从引用日志恢复分支",
                     () =>

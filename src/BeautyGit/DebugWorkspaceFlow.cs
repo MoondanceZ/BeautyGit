@@ -7,7 +7,7 @@ public sealed partial class MainPage
 
     async Task CheckWorkspaceFlow(string output, Func<string, int, Task> click, Func<string, Task> capture, Func<Element, IEnumerable<Element>> walk)
     {
-        string log = Path.Combine(output, "next.log");
+        var log = Path.Combine(output, "next.log");
         void Check(bool ok, string name)
         {
             if (!ok)
@@ -18,7 +18,7 @@ public sealed partial class MainPage
         Element Find(string cls, int n = 0) => All(cls).ElementAtOrDefault(n) ?? throw new Exception($"Missing {cls}[{n}] / {title} / {page}");
         async Task Wait(Func<bool> ready)
         {
-            for (int i = 0; i < 240 && !ready(); i++)
+            for (var i = 0; i < 240 && !ready(); i++)
                 await Task.Delay(40);
             if (!ready())
                 throw new Exception($"Timeout {page} / {title} / {busy} / {error} / {toast?.Message}");
@@ -31,7 +31,7 @@ public sealed partial class MainPage
                 Root!.Input.DispatchKey(new RawKeyEvent(type, key, mods, false, 0, TimeSpan.FromMilliseconds(Environment.TickCount64)), key.ToString().Replace("Key", ""));
             await Idle();
         }
-        long clock = Environment.TickCount64;
+        var clock = Environment.TickCount64;
         async Task Mouse(Element target, PointerButtons button = PointerButtons.Left, KeyModifiers mods = KeyModifiers.None)
         {
             var point = target.BoundingRect.Center;
@@ -73,7 +73,7 @@ public sealed partial class MainPage
         var source = await NewRepo("App");
         if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_REVIEW") == "1")
         {
-            string target = source.WorkPath("Example.cs");
+            var target = source.WorkPath("Example.cs");
             File.WriteAllText(target, "//before\nclass B {}\n");
             await Open(first.Root);
             await Idle();
@@ -154,9 +154,9 @@ public sealed partial class MainPage
             await Key(PhysicalKey.Escape);
             await Task.Run(() =>
             {
-                for (int i = 0; i < 740; i++)
+                for (var i = 0; i < 740; i++)
                 {
-                    string path = source.WorkPath($"src/sub{i / 100}/View{i:D4}.cs");
+                    var path = source.WorkPath($"src/sub{i / 100}/View{i:D4}.cs");
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     File.WriteAllText(path, "// test\n");
                 }
@@ -188,7 +188,7 @@ public sealed partial class MainPage
             await Mouse(Find("recentDrafts"));
             await capture("small-recent");
             await Key(PhysicalKey.Escape);
-            int tries = 0;
+            var tries = 0;
             StartTransfer(source.Root, "推送", async (_, ct) =>
             {
                 if (++tries == 1)
@@ -244,12 +244,12 @@ public sealed partial class MainPage
             return;
         }
         var imports = new System.Text.StringBuilder();
-        for (int i = 0; i < 90; i++)
+        for (var i = 0; i < 90; i++)
             imports.Append(
                 $"commit refs/heads/main\ncommitter Local <test@example.invalid> {1800000000 + i} +0000\ndata 6\nrev {i:D2}\n" + (i == 0 ? "from refs/heads/main^0\n" : "") + "\n"
             );
         (await Runner.Run(source.Root, "git", ["fast-import", "--quiet"], imports.ToString())).Require();
-        string sample = source.WorkPath("Example.cs");
+        var sample = source.WorkPath("Example.cs");
         var lines = Enumerable.Range(1, 20000).Select(i => i % 200 == 0 ? $"// find-me-{i}" : $"int item{i} = {i};");
         File.WriteAllText(sample, string.Join("\n", lines) + "\n");
         File.WriteAllText(source.WorkPath("Small.cs"), "class Small {}\n");
@@ -387,7 +387,7 @@ public sealed partial class MainPage
         Check(IsActiveTab(first.Root), "quick picker keyboard selection");
         foreach (var item in toasts.ToArray())
             RemoveToast(item);
-        for (int i = 0; i < 4; i++)
+        for (var i = 0; i < 4; i++)
             Notify(ToastKind.Success, "已完成 " + (i + 1));
         await Idle();
         NotifyError("模拟错误\n详细信息");

@@ -49,7 +49,7 @@ public sealed partial class MainPage
             var file = File!;
             var files = Files!;
             var tab = owner.ActiveSnapshot;
-            long stamp = tab?.Watch.Version ?? -1;
+            var stamp = tab?.Watch.Version ?? -1;
             var key = new PreviewTarget(
                 null,
                 files.Stash?.Index == true,
@@ -116,9 +116,9 @@ public sealed partial class MainPage
             return Box("empty grow", Icon(L.CircleCheck, 24, "accent"), T(empty, "small muted"));
         Node Row(FileDelta file)
         {
-            string folder = Path.GetDirectoryName(file.Path)?.Replace('\\', '/') ?? "";
-            string secondary = file.Previous != null ? "原 " + file.Previous : folder;
-            bool untracked = file.Status == 'A' && files.Stash?.Untracked.Contains(file.Path) == true;
+            var folder = Path.GetDirectoryName(file.Path)?.Replace('\\', '/') ?? "";
+            var secondary = file.Previous != null ? "原 " + file.Previous : folder;
+            var untracked = file.Status == 'A' && files.Stash?.Untracked.Contains(file.Path) == true;
             var row = Hit(
                 "line previewFile" + (file == browser.File ? " chosen" : ""),
                 () => browser.Select(file),

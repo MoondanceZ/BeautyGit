@@ -7,7 +7,7 @@ public sealed partial class MainPage
     {
         Element[] All(string cls) => walk(Root!.RootElement).Where(e => e.HasClass(cls)).ToArray();
         Element Find(string cls) => All(cls).FirstOrDefault() ?? throw new Exception($"Missing {cls} in {title}");
-        long time = Environment.TickCount64;
+        var time = Environment.TickCount64;
         async Task Tap(string cls, int index = 0)
         {
             var point = All(cls)[index].BoundingRect.Center;
@@ -85,7 +85,7 @@ public sealed partial class MainPage
         PushCurrent();
         await Task.Delay(240);
         await OpenList("localSource", "localSource", "local");
-        int other = Array.FindIndex(All("localOption"), option => !option.HasClass("chosen"));
+        var other = Array.FindIndex(All("localOption"), option => !option.HasClass("chosen"));
         await Tap("localOption", other);
         check(
             dropdown == Dropdown.None
@@ -110,7 +110,7 @@ public sealed partial class MainPage
         await Tap("remoteOption", 1);
         check(dropdown == Dropdown.None && dialog != null && title == "Git LFS 锁定", "只选择 LFS 远程，未执行锁定");
         Dismiss();
-        for (int i = 0; i < 10; i++)
+        for (var i = 0; i < 10; i++)
             projects.Set(null, "项目组 " + (i + 1), i % Shapes.Length, i % Colors.Length, []);
         HostWindow!.Resize(new Size(1080, 660));
         RepoEditor(repo!.Root, true);

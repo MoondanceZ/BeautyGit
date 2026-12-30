@@ -39,7 +39,7 @@ static class ImagePreviewChecks
 
         void WriteBytes(string rel, byte[] bytes)
         {
-            string full = repo.WorkPath(rel);
+            var full = repo.WorkPath(rel);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllBytes(full, bytes);
         }

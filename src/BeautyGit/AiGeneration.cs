@@ -50,7 +50,7 @@ public sealed partial class MainPage
         }
         var initial = data;
         var template = prefs.Templates[prefs.Template];
-        int budget = template.DiffBudget(initial.Branch, files.Select(c => c.Path), prefs.Language);
+        var budget = template.DiffBudget(initial.Branch, files.Select(c => c.Path), prefs.Language);
         RunAi("正在生成提交说明", async ct =>
         {
             await repo.CheckCommitSnapshot(initial, ct);
@@ -61,7 +61,7 @@ public sealed partial class MainPage
                 await SendDraft(initial, template, plan, ct);
                 return;
             }
-            bool include = false;
+            var include = false;
             var clean = plan.Files.Where(f => !flagged.Contains(f)).ToArray();
             Show(
                 "检查 AI 提交内容",
@@ -87,7 +87,7 @@ public sealed partial class MainPage
                             await SendDraft(initial, template, plan, requestToken);
                             return;
                         }
-                        int cleanBudget = template.DiffBudget(initial.Branch, send.Select(c => c.Path), prefs.Language);
+                        var cleanBudget = template.DiffBudget(initial.Branch, send.Select(c => c.Path), prefs.Language);
                         var cleanPlan = await repo.PrepareCommitPatch(send, cleanBudget, requestToken);
                         if (cleanPlan.SuspectFiles().Length > 0)
                             throw new InvalidOperationException("仍含敏感内容，请单独选择文件。");
@@ -122,7 +122,7 @@ public sealed partial class MainPage
             Notify(ToastKind.Success, note.Summary, note.Details);
             return;
         }
-        string original = commit;
+        var original = commit;
         Show(
             "预览 AI 提交说明",
             () =>

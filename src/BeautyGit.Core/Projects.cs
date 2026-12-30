@@ -70,7 +70,7 @@ public sealed class Projects(Preferences config)
         // Importing is additive. Keep manual members, favorites and the actual last-opened time.
         var members = group.Members.ToHashSet(Paths);
         var known = config.Recent.ToHashSet(Paths);
-        int added = 0;
+        var added = 0;
         foreach (var path in available)
         {
             if (!known.TryGetValue(path, out var existing))
@@ -90,10 +90,10 @@ public sealed class Projects(Preferences config)
         var stem = Path.GetFileName(folder).Trim();
         if (stem.Length == 0)
             stem = "本地项目";
-        for (int i = 1; ; i++)
+        for (var i = 1; ; i++)
         {
-            string suffix = i == 1 ? "" : $" ({i})";
-            int length = Math.Min(stem.Length, 40 - suffix.Length);
+            var suffix = i == 1 ? "" : $" ({i})";
+            var length = Math.Min(stem.Length, 40 - suffix.Length);
             if (char.IsHighSurrogate(stem[length - 1]))
                 length--;
             var name = stem[..length].TrimEnd() + suffix;

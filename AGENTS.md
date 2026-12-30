@@ -24,7 +24,7 @@
 - 主程序在 `src/BeautyGit`，Git 操作和数据模型在 `src/BeautyGit.Core`，回归测试在 `tests/BeautyGit.Tests`。按现有职责组织代码。
 - 新的单选下拉优先复用 `Dropdowns.cs`。列表与控件等宽，选项之间留 4 像素间距。点击外部或按 Esc 先收起列表，选中后再由所在表单决定何时保存。多选列表保留连续选择能力。
 - 更新版本号时同步检查 `src/BeautyGit/BeautyGit.csproj` 和 `README.md`。临时构建和测试放在 `.work/`，发布存档放在 `artifacts/`。
-- C# 代码统一使用项目本地工具 CSharpier（`.csharpierrc.json`，行宽 180、4 空格缩进）和 `.editorconfig` 格式化；修改 `.cs` 文件后在提交前运行 `dotnet csharpier format <修改的文件>`（首次使用先执行 `dotnet tool restore`），可用 `dotnet csharpier check src tests` 校验。
+- C# 代码统一使用项目本地工具 CSharpier（`.csharpierrc.json`，行宽 180、4 空格缩进）和 `.editorconfig` 格式化，局部变量优先使用 `var`（`IDE0007`）；修改 `.cs` 文件后在提交前运行 `dotnet format style BeautyGit.slnx --diagnostics IDE0007 --severity info`（如有需要）及 `dotnet csharpier format <修改的文件>`（首次使用先执行 `dotnet tool restore`），可用 `dotnet csharpier check src tests` 校验。
 
 <!-- postman-cli:installation:start -->
 Postman CLI is installed on this device, and can be used for API Engineering work.

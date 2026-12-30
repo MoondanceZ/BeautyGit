@@ -61,11 +61,11 @@ public sealed partial class MainPage
     Div BranchRow(BranchNode branch, bool pinned, RemoteRef? remote, int width)
     {
         var target = new BranchTarget(remote?.FullName ?? branch.Path, remote);
-        string name = target.Name;
-        bool current = remote == null && data!.Branch == name;
+        var name = target.Name;
+        var current = remote == null && data!.Branch == name;
         var reference = Repository.BranchReference(name, remote != null);
-        bool focus = menuTarget == target || menuTarget == null && locatedReference == reference && page == "history";
-        int hue = branchHues.GetValueOrDefault(reference, 3);
+        var focus = menuTarget == target || menuTarget == null && locatedReference == reference && page == "history";
+        var hue = branchHues.GetValueOrDefault(reference, 3);
         var symbol = Box("line localIcon", Icon(current ? CurrentIcon : Graphic("branch"), 15));
         symbol.Style = "color:" + (current ? "var(--accent)" : Colors[hue]) + ";";
         void Locate() => NavigateBranch(name, remote != null);
@@ -161,7 +161,7 @@ public sealed partial class MainPage
         }
         if (dialog != null)
             Dismiss();
-        bool stash = prefs.Sync.AutoStashBranches;
+        var stash = prefs.Sync.AutoStashBranches;
         async Task Switch()
         {
             await ApplyCheckout(() => repo!.Execute("switch", name, lifetime.Token), stash);
@@ -196,7 +196,7 @@ public sealed partial class MainPage
 
     void EditBranch(string branch, string action, string label, bool remote = false)
     {
-        string value = action == "rename" ? branch : "";
+        var value = action == "rename" ? branch : "";
         Show(
             label,
             () =>
@@ -228,12 +228,12 @@ public sealed partial class MainPage
     {
         var s = data!;
         var local = s.LocalRefs[branch];
-        bool current = branch == s.Branch;
-        bool checkedOut = !current && local.Worktree.Length > 0;
-        bool ready = s.Rebase == null && s.Pending == null;
-        bool canIntegrate = ready && !s.Merging && s.Head != null && s.Branches.Contains(s.Branch);
-        bool tracking = local.Upstream.Length > 0;
-        string upstream = local.TrackingName;
+        var current = branch == s.Branch;
+        var checkedOut = !current && local.Worktree.Length > 0;
+        var ready = s.Rebase == null && s.Pending == null;
+        var canIntegrate = ready && !s.Merging && s.Head != null && s.Branches.Contains(s.Branch);
+        var tracking = local.Upstream.Length > 0;
+        var upstream = local.TrackingName;
         if (!current && ready)
         {
             if (checkedOut)

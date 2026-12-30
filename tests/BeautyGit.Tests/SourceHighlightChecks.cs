@@ -8,7 +8,7 @@ static class SourceHighlightChecks
         void Check(SourceHighlighter syntax, string line, params (string Text, SourceKind Kind)[] expected)
         {
             var tokens = syntax.Highlight(line);
-            int end = 0;
+            var end = 0;
             foreach (var t in tokens)
             {
                 if (t.Start < end || t.End <= t.Start || t.End > line.Length)

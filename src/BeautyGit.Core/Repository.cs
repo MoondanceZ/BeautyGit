@@ -68,8 +68,8 @@ public sealed partial class Repository
     )
     {
         string[] paths = literalPaths ? ["--literal-pathspecs"] : [];
-        long started = Stopwatch.GetTimestamp();
-        bool read =
+        var started = Stopwatch.GetTimestamp();
+        var read =
             args
                 is ["status" or "rev-parse" or "rev-list" or "ls-tree" or "ls-files" or "for-each-ref" or "cat-file", ..]
                     or ["config", "--show-scope", "--null", "--get-regexp", ..]
@@ -163,7 +163,7 @@ public sealed partial class Repository
         await Task.WhenAll((Task)status, remote, refs, stashes ?? Task.CompletedTask, config, history);
         var (localConfig, inherited, effective, tools) = await config;
         var locals = new Dictionary<string, LocalRef>(StringComparer.Ordinal);
-        string[] remotes = await remote;
+        var remotes = await remote;
         var remoteRefs = new List<(string Name, string Tip)>();
         List<string> tags = [];
         var references = (await refs).Require();
@@ -172,7 +172,7 @@ public sealed partial class Repository
         {
             if (line.IsEmpty)
                 continue;
-            int count = line.Split(fields, '\t');
+            var count = line.Split(fields, '\t');
             var name = line[fields[0]];
             if (name is "refs/stash")
             {
@@ -202,7 +202,7 @@ public sealed partial class Repository
         tags.Reverse();
         var state = await status;
         var rebase = ReadRebase();
-        string current = state.Branch ?? rebase?.Branch ?? "HEAD";
+        var current = state.Branch ?? rebase?.Branch ?? "HEAD";
         // includeIf.onbranch can change the effective settings on checkout.
         if (previous != null && current != previous.Branch)
             return await Load(ct);
@@ -272,7 +272,7 @@ public sealed partial class Repository
     static Revision ReadRevision(ReadOnlySpan<char> text, ReadOnlySpan<Range> fields)
     {
         var parents = text[fields[1]];
-        string[] ids =
+        var ids =
             parents.IsEmpty ? []
             : parents.Contains(' ') ? parents.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)
             : [parents.ToString()];
@@ -293,7 +293,7 @@ public sealed partial class Repository
     static Revision[] ParseHistory(ReadOnlySpan<char> text)
     {
         Span<Range> fields = stackalloc Range[7];
-        int field = 0;
+        var field = 0;
         List<Revision> log = [];
         foreach (var range in text.Split('\0'))
         {
@@ -310,11 +310,11 @@ public sealed partial class Repository
     {
         if (loaded.Length == 0 || newer && offset == 0)
             return [];
-        int count = HistoryPageSize * Math.Clamp(pages, 1, 8);
+        var count = HistoryPageSize * Math.Clamp(pages, 1, 8);
         if (newer)
             count = Math.Min(count, offset);
         // Verify the shared row before joining two pages. The refs may have moved outside the app.
-        int skip = newer ? offset - count : offset + loaded.Length - 1;
+        var skip = newer ? offset - count : offset + loaded.Length - 1;
         var page = await History(skip, count: count + 1, ct: ct);
         if (newer ? page.Length != count + 1 || page[^1].Id != loaded[0].Id : page.Length == 0 || page[0].Id != loaded[^1].Id)
             throw new InvalidOperationException("提交历史已发生变化，请按 F5 刷新。");
@@ -332,7 +332,7 @@ public sealed partial class Repository
     public async Task<(Revision[] Items, int Offset, int Index)> LocateCommit(string tip, Revision[] loaded, int offset, CancellationToken ct = default)
     {
         CommitId(tip);
-        int local = Array.FindIndex(loaded, r => r.Id == tip);
+        var local = Array.FindIndex(loaded, r => r.Id == tip);
         if (local >= 0)
             return (loaded, offset, local);
         // One ordered walk for the IDs. A fixed-size ring retains just the
@@ -357,9 +357,9 @@ public sealed partial class Repository
         }
         // Bound speculative output on very large repositories. Materializing
         // the selected IDs with --no-walk avoids traversing --skip a second time.
-        for (int batch = 131072; ; batch = 524288)
+        for (var batch = 131072; ; batch = 524288)
         {
-            int prior = seen;
+            var prior = seen;
             (await Run(["rev-list", "--exclude=refs/stash", "--all", "--date-order", "-n", batch.ToString(), $"--skip={prior}"], ct: ct, stdoutLine: Accept)).Require();
             if (seen - prior < batch || found >= 0 && seen - start == HistoryPageSize)
                 break;
@@ -367,7 +367,7 @@ public sealed partial class Repository
         if (found >= 0)
         {
             var ids = new string[seen - start];
-            for (int i = 0; i < ids.Length; i++)
+            for (var i = 0; i < ids.Length; i++)
                 ids[i] = CommitId(new string(window, (start + i) % HistoryPageSize * tip.Length, tip.Length));
             var page = ParseHistory((await Run(["log", "--no-walk=unsorted", .. HistoryFormat, "-z", .. ids, "--"], ct: ct)).Require());
             if (page.Length == ids.Length && page.Select(row => row.Id).SequenceEqual(ids))
@@ -408,7 +408,7 @@ public sealed partial class Repository
         ct.ThrowIfCancellationRequested();
         // Paths and bodies may contain arbitrary punctuation, tabs and line breaks.
         var boundary = Guid.NewGuid().ToString("N");
-        string format = "%x00" + boundary + "%x00%H%x00%b%x00";
+        var format = "%x00" + boundary + "%x00%H%x00%b%x00";
         var raw = (await Run(DetailArguments(format, ids), ct: ct, log: false, background: true)).Require();
         var result = new Dictionary<string, CommitDetail>();
         var text = raw.AsSpan();
@@ -418,7 +418,7 @@ public sealed partial class Repository
             var record = text[range];
             if (record.IsEmpty)
                 continue;
-            int end = record.IndexOf('\0');
+            var end = record.IndexOf('\0');
             var id = end < 0 ? null : record[..end].ToString();
             if (id == null || !ids.Contains(id))
                 throw new InvalidDataException("提交详情与请求不符。");
@@ -465,7 +465,7 @@ public sealed partial class Repository
             throw new ArgumentException("请输入有效名称。");
         if (remote && action is not ("new" or "tag"))
             throw new ArgumentException("请选择本地分支。");
-        string source = BranchReference(branch, remote);
+        var source = BranchReference(branch, remote);
         switch (action)
         {
             case "new":

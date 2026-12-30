@@ -29,7 +29,7 @@ public sealed partial class MainPage
     {
         void Confirm(SubmoduleInfo item, bool sync)
         {
-            string label =
+            var label =
                 sync ? "同步地址"
                 : item.Head == null ? "初始化子模块"
                 : "更新子模块";
@@ -67,8 +67,8 @@ public sealed partial class MainPage
         }
         Node Row(SubmoduleInfo item)
         {
-            bool ready = item.Head != null;
-            string status =
+            var ready = item.Head != null;
+            var status =
                 item.Conflict ? "存在冲突"
                 : !ready ? "未初始化"
                 : item.Head == item.Target ? "已同步 · " + item.Target[..8]
@@ -96,12 +96,12 @@ public sealed partial class MainPage
     {
         void Change(WorktreeInfo item, string operation)
         {
-            bool remove = operation == "remove";
-            string caption =
+            var remove = operation == "remove";
+            var caption =
                 remove ? "删除工作树"
                 : operation == "lock" ? "锁定工作树"
                 : "解锁工作树";
-            string hint =
+            var hint =
                 remove ? "将删除这个工作树的目录，保留分支。有本地文件或更改时会停止。"
                 : operation == "lock" ? "锁定后可防止 Git 清理此工作树。"
                 : "解锁后，Git 可正常移除或清理该工作树。";
@@ -148,8 +148,8 @@ public sealed partial class MainPage
         }
         Node Row(WorktreeInfo item)
         {
-            bool open = tabs.Contains(item.Folder, Projects.Paths);
-            string label = item.Branch == "" ? "分离 HEAD" : item.Branch;
+            var open = tabs.Contains(item.Folder, Projects.Paths);
+            var label = item.Branch == "" ? "分离 HEAD" : item.Branch;
             if (item.Main)
                 label += " · 主工作树";
             if (item.Current)

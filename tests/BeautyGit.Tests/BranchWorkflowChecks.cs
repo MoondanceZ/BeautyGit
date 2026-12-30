@@ -31,11 +31,11 @@ static class BranchWorkflowChecks
                 return true;
             }
         }
-        string first = await Save("基础.txt", "base");
+        var first = await Save("基础.txt", "base");
         await Git("switch", "-c", "topic/source");
         await Git("mv", "基础.txt", "重命名.txt");
         await Save("feature.txt", "feature");
-        string second = await Git("rev-parse", "HEAD");
+        var second = await Git("rev-parse", "HEAD");
         await Git("switch", "main");
         var cmp = await repo.CompareBranches("HEAD", "main", "refs/heads/topic/source", "topic/source");
         test(
@@ -43,7 +43,7 @@ static class BranchWorkflowChecks
             "comparison tracks rename and exclusive commit counts"
         );
         test((await repo.FileComparison(cmp, cmp.Changes.Files.Single(f => f.Path == "feature.txt"))).Contains("+feature"), "comparison reads one file");
-        string path = Path.Combine(dir.FullName, "分支.patch");
+        var path = Path.Combine(dir.FullName, "分支.patch");
         await repo.SaveComparison(cmp, path);
         await Git("apply", "--check", path);
         test(await Refused(() => repo.SaveComparison(cmp, path)), "exported patch applies and never overwrites a file");
@@ -66,7 +66,7 @@ static class BranchWorkflowChecks
         test(!squashed.Merging && squashed.Head == first && squashed.Changes.Any(c => c.Staged), "squash leaves a staged single-parent change");
         await repo.Commit("压缩");
         await Git("switch", "-c", "conflict", first);
-        string own = await Save("feature.txt", "local");
+        var own = await Save("feature.txt", "local");
         var clash = await repo.PrepareMerge("conflict", own, "topic/source");
         test((await repo.CheckMerge(clash)).Contains("feature.txt") && !await repo.HasLocalChanges(), "conflict forecast leaves index and files intact");
         test(await Refused(() => repo.Merge(clash, MergeMode.FastForward)), "divergent fast-forward refused");
@@ -80,14 +80,14 @@ static class BranchWorkflowChecks
         await Save("file3", "three");
         var plan = await repo.PrepareRebase("main");
         var list = await repo.ReplayList(plan);
-        string msg = "重写说明 ' & $(echo hello) \u0022quoted\u0022\n\n保留正文";
+        var msg = "重写说明 ' & $(echo hello) \u0022quoted\u0022\n\n保留正文";
         await repo.StartRebase(
             plan,
             replay: [list[0] with { Action = ReplayAction.Reword, Message = msg }, list[1] with { Action = ReplayAction.Squash }, list[2] with { Action = ReplayAction.Edit }]
         );
         var editing = await repo.Load();
         test(editing.Rebase?.Editing == true, "edit stops on the selected commit");
-        string combined = await Git("show", "-s", "--format=%B", "HEAD^");
+        var combined = await Git("show", "-s", "--format=%B", "HEAD^");
         test(combined.Contains(msg) && combined.Contains("two") && !combined.Contains("three"), "squash combines messages with literal reword text");
         await repo.AmendRebase(editing.Rebase!, editing.Head!, "修改第三条");
         await repo.ResumeRebase((await repo.Load()).Rebase!, RebaseAction.Continue);
@@ -124,8 +124,8 @@ static class BranchWorkflowChecks
         await Git("branch", "-f", "staged", first);
         test(await Refused(() => repo.DeleteLocal(stale, true)), "force delete protects new tip");
 
-        string remote = dir.CreateSubdirectory("服务器 A").FullName;
-        string another = dir.CreateSubdirectory("服务器 B").FullName;
+        var remote = dir.CreateSubdirectory("服务器 A").FullName;
+        var another = dir.CreateSubdirectory("服务器 B").FullName;
         await Git("init", "--bare", "-b", "main", remote);
         await Git("init", "--bare", "-b", "main", another);
         await repo.SaveRemote(null, "one", remote);

@@ -108,7 +108,7 @@ public sealed partial class MainPage
         }
         await SelectFile(earlier);
         check(preview != savedDiff && detailPath == "Test.cs", "Same path has separate diffs at different commits");
-        int previousSkips = performance.Skipped;
+        var previousSkips = performance.Skipped;
         await SelectFile(saved);
         check(preview == savedDiff && performance.Skipped > previousSkips, "Reopening a commit file skips Git");
         await select(2);
@@ -127,7 +127,7 @@ public sealed partial class MainPage
             () => patch.Contains("changed once") && mainDiff.Source == patch && mainDiff.Layout != null
         );
         check(picked?.Path == "Test.cs", $"Selected file change to rendered diff {changeMs}ms");
-        int skipped = performance.Skipped;
+        var skipped = performance.Skipped;
         var original = mainDiff.Patch;
         File.WriteAllText(Path.Combine(tabs[1], "Other.cs"), "// independent\n");
         await wait(() => data!.Changes.Length == 2);
@@ -198,8 +198,8 @@ public sealed partial class MainPage
         Hover("Medium.cs");
         await wait(() => hoverRead == null);
         check(abandoned is { Work: null } && picked?.Path == "Large.cs", "Moving across rows cancels speculative reads without changing selection");
-        int beforeClick = performance.Skipped;
-        long warmMs = await MeasureFrame(() => Root!.Input.DispatchClick(Row("Medium.cs")), () => previewRead == null && mainDiff.Layout?.Path == "Medium.cs");
+        var beforeClick = performance.Skipped;
+        var warmMs = await MeasureFrame(() => Root!.Input.DispatchClick(Row("Medium.cs")), () => previewRead == null && mainDiff.Layout?.Path == "Medium.cs");
         check(
             performance.Skipped > beforeClick && mainDiff.Layout is { Virtual: true, End: < 200, Rows.Count: 541 },
             $"Hover prepares a 540-line diff before click, first viewport {warmMs}ms"

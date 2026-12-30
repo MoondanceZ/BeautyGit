@@ -18,10 +18,10 @@ public static class ImageFiles
 
     public static string FormatDelta(long before, long after)
     {
-        long diff = after - before;
+        var diff = after - before;
         if (diff == 0)
             return "大小不变";
-        string sign = diff > 0 ? "+" : "−";
+        var sign = diff > 0 ? "+" : "−";
         return sign + FormatBytes(Math.Abs(diff));
     }
 }
@@ -34,14 +34,14 @@ public sealed partial class Repository
 {
     public async Task<BinaryFileData> ReadBinary(string path, string? tree, int maxBytes = ImageFiles.MaxPreviewBytes, CancellationToken ct = default)
     {
-        string tooLarge = $"图片超过 {Math.Max(1, maxBytes / (1024 * 1024))} MiB，已跳过预览。";
+        var tooLarge = $"图片超过 {Math.Max(1, maxBytes / (1024 * 1024))} MiB，已跳过预览。";
         if (tree == null)
         {
-            string full = CheckedFile(path);
+            var full = CheckedFile(path);
             if (!File.Exists(full))
                 return new(null, 0, "找不到文件。");
             await using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 8192, FileOptions.Asynchronous);
-            long size = stream.Length;
+            var size = stream.Length;
             if (size == 0)
                 return new(null, 0, "空文件");
             if (size > maxBytes)
@@ -51,16 +51,16 @@ public sealed partial class Repository
             return new(data, size);
         }
 
-        string spec = tree + ":" + path;
+        var spec = tree + ":" + path;
         if (spec.Contains('\0') || spec.Contains('\n') || spec.Contains('\r'))
             throw new ArgumentException("文件路径包含无效字符。");
 
         var check = await Run(["cat-file", "--batch-check=%(objecttype) %(objectsize)"], spec + "\n", ct, log: false);
-        string meta = check.Require().Trim();
+        var meta = check.Require().Trim();
         if (meta.EndsWith(" missing", StringComparison.Ordinal))
             return new(null, 0, "找不到该版本的图片。");
         var parts = meta.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2 || parts[0] != "blob" || !long.TryParse(parts[1], out long blobSize))
+        if (parts.Length < 2 || parts[0] != "blob" || !long.TryParse(parts[1], out var blobSize))
             return new(null, 0, "无法读取图片对象。");
         if (blobSize == 0)
             return new(null, 0, "空文件");

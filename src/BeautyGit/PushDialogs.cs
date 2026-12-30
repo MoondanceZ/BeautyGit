@@ -40,14 +40,14 @@ public sealed partial class MainPage
         var policy = CurrentPushPolicy;
         if (policy == PushRejectionMode.Ask || prefs.Sync.RejectedPush == PushRejectionMode.Stop)
             return null;
-        string hint = policy == PushRejectionMode.Stop ? "本仓库仅允许快进。远程有新提交时将停止推送。" : RejectionHint(policy);
+        var hint = policy == PushRejectionMode.Stop ? "本仓库仅允许快进。远程有新提交时将停止推送。" : RejectionHint(policy);
         return Box("line", Icon(L.Info, 15, "muted"), T(hint, "small muted grow wrap"));
     }
 
     Task SendPush(PushOptions options, bool committed = false, bool allowUpdate = true)
     {
         var mode = CurrentPushPolicy;
-        bool eligible =
+        var eligible =
             allowUpdate
             && options.Local == data!.Branch
             && data.Rebase == null
@@ -60,7 +60,7 @@ public sealed partial class MainPage
             && options.Lease == null
             && mode != PushRejectionMode.Stop;
         var source = repo!;
-        bool stash = prefs.Sync.AutoStash;
+        var stash = prefs.Sync.AutoStash;
         StartTransfer(source.Root, "推送", async (job, ct) =>
         {
             RejectedPush? pending = null;
@@ -139,7 +139,7 @@ public sealed partial class MainPage
 
     static async Task<string> UpdatePush(Repository source, Transfer job, RejectedPush rejected, PullMode mode, bool stash, CancellationToken ct)
     {
-        bool sent = await source.UpdateAndRetry(rejected, mode, stash, ct);
+        var sent = await source.UpdateAndRetry(rejected, mode, stash, ct);
         job.Warning = !sent;
         if (!sent)
         {

@@ -71,8 +71,8 @@ public sealed partial class MainPage
     void BlameView(string head, string path) => Run("读取逐行追溯", async () =>
         {
             var lines = await repo!.BlameAt(head, path, lifetime.Token);
-            string filter = "";
-            int limit = 120;
+            var filter = "";
+            var limit = 120;
             Node Row(BlameLine line)
             {
                 var row = Hit(

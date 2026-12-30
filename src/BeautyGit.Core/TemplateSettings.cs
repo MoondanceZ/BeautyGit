@@ -21,8 +21,8 @@ internal sealed record TemplateSettings(string DefaultId, Dictionary<string, Tem
                 result.Custom.Add(item);
                 continue;
             }
-            string? name = item.Name == preset.Name ? null : item.Name;
-            string? prompt = SamePrompt(item.Prompt, preset.Prompt) ? null : item.Prompt;
+            var name = item.Name == preset.Name ? null : item.Name;
+            var prompt = SamePrompt(item.Prompt, preset.Prompt) ? null : item.Prompt;
             if (name != null || prompt != null)
                 result.Overrides[item.Id] = new(name, prompt);
         }
@@ -32,7 +32,7 @@ internal sealed record TemplateSettings(string DefaultId, Dictionary<string, Tem
     public (List<CommitTemplate> Items, int Selected) Restore()
     {
         var items = CommitTemplate.Defaults();
-        for (int i = 0; i < items.Count; i++)
+        for (var i = 0; i < items.Count; i++)
         {
             var preset = items[i];
             if (Overrides?.GetValueOrDefault(preset.Id) is { } edit)
@@ -53,7 +53,7 @@ internal sealed record TemplateSettings(string DefaultId, Dictionary<string, Tem
     public static TemplateSettings ImportLegacy(List<CommitTemplate> items, int selected)
     {
         string[] slots = ["conventional", "chinese-single", "detailed"];
-        for (int i = 0; i < items.Count; i++)
+        for (var i = 0; i < items.Count; i++)
         {
             var item = items[i];
             if (i >= slots.Length)

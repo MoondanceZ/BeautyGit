@@ -17,7 +17,7 @@ public sealed record BranchNode(string Name, string Path, BranchNode[] Children)
         {
             string Segment(string path)
             {
-                int end = path.IndexOf('/', start);
+                var end = path.IndexOf('/', start);
                 return end < 0 ? path[start..] : path[start..end];
             }
             // Git cannot have both a branch and a folder at the same ref path.
@@ -25,8 +25,8 @@ public sealed record BranchNode(string Name, string Path, BranchNode[] Children)
                 .GroupBy(Segment, StringComparer.Ordinal)
                 .Select(group =>
                 {
-                    int end = start + group.Key.Length;
-                    string first = group.First();
+                    var end = start + group.Key.Length;
+                    var first = group.First();
                     return new BranchNode(group.Key, first[..end], end == first.Length ? [] : ChildrenOf(group, end + 1));
                 })
                 .OrderBy(n => start == 0 && !n.IsFolder ? Priority(n.Name) : 2)

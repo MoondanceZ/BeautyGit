@@ -96,7 +96,7 @@ static class SelectionStashChecks
                 && await Read(FileVersion.At(storedIndex, storedIndex.Changes.Files.Single())) == "a3\n",
             "full file reads untracked and staged stash snapshots"
         );
-        string patch = Path.Combine(dir.FullName, "stash.patch");
+        var patch = Path.Combine(dir.FullName, "stash.patch");
         await repo.ExportStash(entry, patch);
         test(File.ReadAllText(patch).Contains("+draft") && await Refused(() => repo.ExportStash(entry, patch)), "export stash patch without overwriting");
         test(await Refused(() => repo.ApplyStash(saved, entry, false, true)), "protect staged files during index restoration");

@@ -37,7 +37,7 @@ public sealed partial class MainPage
         {
             if (previewVersion != stamp || !CanPreview(stamp))
                 return null;
-            int i = previews.FindIndex(p => p.Key == key);
+            var i = previews.FindIndex(p => p.Key == key);
             if (i < 0)
                 return null;
             var hit = previews[i];
@@ -59,7 +59,7 @@ public sealed partial class MainPage
                 TrimPreviews(0);
                 previewVersion = stamp;
             }
-            int i = previews.FindIndex(p => p.Key == key);
+            var i = previews.FindIndex(p => p.Key == key);
             if (i >= 0)
             {
                 PreviewBytes -= previews[i].Diff.EstimatedBytes;
@@ -109,7 +109,7 @@ public sealed partial class MainPage
         if (ActiveSnapshot is not { } tab || hoverRead?.Key == key)
             return;
         StopHover();
-        long stamp = tab.Watch.Version;
+        var stamp = tab.Watch.Version;
         bool Ready() =>
             IsMounted
             && !home
@@ -179,7 +179,7 @@ public sealed partial class MainPage
     void ReadDiff(PreviewTarget key, Action<PreparedDiff> display, Action starting)
     {
         var tab = ActiveSnapshot;
-        long stamp = tab?.Watch.Version ?? -1;
+        var stamp = tab?.Watch.Version ?? -1;
         var options = DiffSettings;
         if (tab?.FindPreview(key, stamp) is { } cached)
         {

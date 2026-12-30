@@ -7,15 +7,15 @@ public sealed partial class Repository
     static bool IsOutdatedPush(CommandResult result, string from, string to)
     {
         var statuses = Lines(result.Output).Where(line => line.Length > 1 && line[1] == '\t').ToArray();
-        string prefix = "!\t" + from + ":" + to + "\t[rejected] ";
+        var prefix = "!\t" + from + ":" + to + "\t[rejected] ";
         return result.Code == 1 && statuses.Length == 1 && (statuses[0] == prefix + "(fetch first)" || statuses[0] == prefix + "(non-fast-forward)");
     }
 
     async Task<string> CheckPushUpstream(PushOptions options, CancellationToken ct)
     {
         await ValidateHead(options.Local, options.LocalTip!, ct);
-        string from = "refs/heads/" + options.Local;
-        string tracking = BranchReference(options.Remote + "/" + options.Destination, true);
+        var from = "refs/heads/" + options.Local;
+        var tracking = BranchReference(options.Remote + "/" + options.Destination, true);
         var refs = (await Run(["for-each-ref", "--format=%(refname)%09%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream)", from], ct: ct)).Require();
         if (!Lines(refs).Contains($"{from}\t{options.Remote}\trefs/heads/{options.Destination}\t{tracking}"))
             throw new InvalidOperationException("推送被拒。只能自动更新当前分支所跟踪的远程分支，请手动核对上游。");
@@ -72,7 +72,7 @@ public sealed partial class Repository
             throw new InvalidOperationException("本地有合并提交，自动变基可能改变合并历史。请手动选择合并或变基。");
 
         await Verify(options);
-        string stash = autoStash ? "--autostash" : "--no-autostash";
+        var stash = autoStash ? "--autostash" : "--no-autostash";
         if (mode == PullMode.Rebase)
             await RunRebase(["rebase", stash, "--no-update-refs", "--no-fork-point", tip], ct);
         else

@@ -5,9 +5,9 @@ static class DraftChecks
     public static async Task Run(DirectoryInfo temp, Action<bool, string> check)
     {
         var folder = temp.CreateSubdirectory("drafts");
-        string settings = Path.Combine(folder.FullName, "settings.json");
-        string a = folder.CreateSubdirectory("甲/客户端").FullName;
-        string b = folder.CreateSubdirectory("乙/客户端").FullName;
+        var settings = Path.Combine(folder.FullName, "settings.json");
+        var a = folder.CreateSubdirectory("甲/客户端").FullName;
+        var b = folder.CreateSubdirectory("乙/客户端").FullName;
         var store = new CommitDraftStore(settings);
         var first = new CommitDraft("feat: 增加搜索 🔍", "\n说明一\n\n  说明二  \n");
         var second = new CommitDraft("", "只有正文");

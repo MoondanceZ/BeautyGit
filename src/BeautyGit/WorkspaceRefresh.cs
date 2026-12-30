@@ -45,7 +45,7 @@ public sealed partial class MainPage
                     var source = tab.Source;
                     if (IsActiveTab(source.Root) || Transferring(source.Root) || !snapshots.Contains(tab))
                         continue;
-                    long version = tab.Watch.Version;
+                    var version = tab.Watch.Version;
                     if (
                         version == tab.FileVersion && !tab.NetworkChanged
                         || Environment.TickCount64 - tab.Watch.LastSignal < 180
@@ -146,8 +146,8 @@ public sealed partial class MainPage
         bool first = true,
             active = HostWindow?.IsActive == true,
             work = false;
-        int delay = checkWorkspace ? 16 : 0;
-        int failures = 0;
+        var delay = checkWorkspace ? 16 : 0;
+        var failures = 0;
         bool Ready() =>
             !ct.IsCancellationRequested
             && IsMounted
@@ -187,7 +187,7 @@ public sealed partial class MainPage
                     checkWorkspace = true;
                     continue;
                 }
-                long now = Environment.TickCount64;
+                var now = Environment.TickCount64;
                 if (
                     prefs.Sync.AutoFetch
                     && now >= nextRemoteFetch
@@ -200,15 +200,15 @@ public sealed partial class MainPage
                     ResetFetchTimer();
                     _ = FetchWhileIdle(source, ct);
                 }
-                bool force = checkWorkspace || window.IsActive && !active || InWork && !work && (!first || picked == null);
+                var force = checkWorkspace || window.IsActive && !active || InWork && !work && (!first || picked == null);
                 first = false;
                 active = window.IsActive;
                 work = InWork;
-                long version = watch.Version;
+                var version = watch.Version;
                 var tab = ActiveSnapshot;
                 if (tab == null)
                     continue;
-                bool reload = tab.NetworkChanged || verify && tab.NeedsVerification || watch.MetadataVersion != tab.MetadataVersion;
+                var reload = tab.NetworkChanged || verify && tab.NeedsVerification || watch.MetadataVersion != tab.MetadataVersion;
                 if (!force)
                 {
                     // A stage, explicit refresh or another completed status
@@ -219,9 +219,9 @@ public sealed partial class MainPage
                         continue;
                     // Coalesce editor saves and Git's atomic renames. Continuous writes
                     // must not starve refreshes, even during long builds.
-                    long sinceRead = now - lastRead;
-                    long quiet = (work ? 40 : 90) - (now - watch.LastSignal);
-                    long wait = Math.Max((work ? 110 : 250) - sinceRead, Math.Min(quiet, 700 - sinceRead));
+                    var sinceRead = now - lastRead;
+                    var quiet = (work ? 40 : 90) - (now - watch.LastSignal);
+                    var wait = Math.Max((work ? 110 : 250) - sinceRead, Math.Min(quiet, 700 - sinceRead));
                     if (wait > 0)
                     {
                         delay = (int)wait;
@@ -232,7 +232,7 @@ public sealed partial class MainPage
                 lastRead = now;
                 var prior = data!;
                 var previous = picked;
-                bool side = stagedSide;
+                var side = stagedSide;
                 bool StillCurrent() => Ready() && ReferenceEquals(prior, data) && work == InWork && ReferenceEquals(previous, picked) && side == stagedSide;
 
                 try
@@ -250,7 +250,7 @@ public sealed partial class MainPage
                             checkWorkspace = true;
                         continue;
                     }
-                    bool networkChanged = tab.NetworkChanged;
+                    var networkChanged = tab.NetworkChanged;
                     if (full != null)
                     {
                         tab.AcceptSnapshot(full, result.Version, result.Metadata);
@@ -258,14 +258,14 @@ public sealed partial class MainPage
                     }
                     else
                         tab.AcceptChanges(status!, result.Version);
-                    bool changed = prior.StagedVersion != staged || !prior.Changes.SequenceEqual(files);
-                    bool headChanged =
+                    var changed = prior.StagedVersion != staged || !prior.Changes.SequenceEqual(files);
+                    var headChanged =
                         full != null
                         && (
                             full.Head != prior.Head || full.Branch != prior.Branch || full.Merging != prior.Merging || full.Rebase != prior.Rebase || full.Pending != prior.Pending
                         );
                     var (file, index) = DefaultPreview(files, previous, side);
-                    bool verifyFile = now >= nextPoll || statusUnavailable || force;
+                    var verifyFile = now >= nextPoll || statusUnavailable || force;
                     seen = result.Version;
                     nextPoll =
                         Environment.TickCount64
@@ -275,7 +275,7 @@ public sealed partial class MainPage
                             : 30000
                         );
                     failures = 0;
-                    bool redraw = statusUnavailable || full != null || changed;
+                    var redraw = statusUnavailable || full != null || changed;
                     statusUnavailable = false;
                     if (networkChanged && full != null && (full.Rebase != null || full.Merging || full.Changes.Any(x => x.Conflict)))
                     {
@@ -345,7 +345,7 @@ public sealed partial class MainPage
                         performance.Skipped++;
                         continue;
                     }
-                    long stamp = watch.TrackPreview(file.Path);
+                    var stamp = watch.TrackPreview(file.Path);
                     var prepared = await PrepareWorkspaceDiff(source, file, index, ct, log: false);
                     if (!StillCurrent())
                     {

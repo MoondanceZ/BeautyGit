@@ -77,7 +77,7 @@ public static class Runner
         {
             while (true)
             {
-                int n = await stream.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false);
+                var n = await stream.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false);
                 if (n == 0)
                     break;
                 if (n > limit - output.Length)
@@ -228,19 +228,19 @@ public static class Runner
     static async Task<string> ReadRecords(StreamReader stream, int limit, Action<ReadOnlySpan<char>> accept, char separator)
     {
         var buffer = ArrayPool<char>.Shared.Rent(8192);
-        int used = 0;
+        var used = 0;
         try
         {
             while (true)
             {
-                int count = await stream.ReadAsync(buffer.AsMemory(used)).ConfigureAwait(false);
+                var count = await stream.ReadAsync(buffer.AsMemory(used)).ConfigureAwait(false);
                 if (count == 0)
                     break;
                 int end = used + count,
                     start = 0;
-                for (int scan = used; scan < end; scan = start)
+                for (var scan = used; scan < end; scan = start)
                 {
-                    int pos = Array.IndexOf(buffer, separator, scan, end - scan);
+                    var pos = Array.IndexOf(buffer, separator, scan, end - scan);
                     if ((pos < 0 ? end : pos) - start > limit)
                         throw new InvalidOperationException("单条记录超过读取上限。");
                     if (pos < 0)
@@ -288,7 +288,7 @@ public static class Runner
         {
             while (true)
             {
-                int n = await stream.ReadAsync(buffer.AsMemory(used)).ConfigureAwait(false);
+                var n = await stream.ReadAsync(buffer.AsMemory(used)).ConfigureAwait(false);
                 if (n == 0)
                     break;
                 if (n > limit - total)
@@ -298,7 +298,7 @@ public static class Runner
                         while (await stream.ReadAsync(buffer.AsMemory()).ConfigureAwait(false) > 0) { }
                         throw new InvalidOperationException("输出超过大小限制，请缩小变更范围后重试。");
                     }
-                    int keep = limit - total;
+                    var keep = limit - total;
                     total += keep;
                     used += keep;
                     if (used > 0 && char.IsHighSurrogate(buffer[used - 1]))

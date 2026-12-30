@@ -21,7 +21,7 @@ public sealed partial class MainPage
         public WorkGroup(MainPage owner, IEnumerable<Change> source, string prefix)
         {
             Prefix = prefix;
-            string filter = owner.fileQuery.Trim().Replace('\\', '/');
+            var filter = owner.fileQuery.Trim().Replace('\\', '/');
             var all = source.ToArray();
             Total = all.Length;
             Files = filter.Length == 0 ? all : all.Where(c => Match(c.Path, filter) || Match(c.From, filter)).ToArray();
@@ -38,11 +38,11 @@ public sealed partial class MainPage
             List<Change> visible = [];
             foreach (var c in Files.OrderBy(x => x.Path.Replace('/', '\0'), StringComparer.Ordinal))
             {
-                int depth = 0;
-                bool hidden = false;
-                for (int at = c.Path.IndexOf('/'); at >= 0; at = c.Path.IndexOf('/', at + 1))
+                var depth = 0;
+                var hidden = false;
+                for (var at = c.Path.IndexOf('/'); at >= 0; at = c.Path.IndexOf('/', at + 1))
                 {
-                    string path = c.Path[..at];
+                    var path = c.Path[..at];
                     if (seen.Add(path))
                         Rows.Add(new(path, depth, null));
                     if (owner.foldedPaths.Contains(prefix + path))
@@ -108,11 +108,11 @@ public sealed partial class MainPage
         var scroll = panelScrolls["workFiles"].Scroll;
         double y = scroll.OffsetY,
             height = Math.Max(800, scroll.ViewportSize.Height);
-        int top = 0;
-        bool windowed = false;
+        var top = 0;
+        var windowed = false;
         void Add(string title, WorkGroup group, bool index, bool conflict = false)
         {
-            bool folded = closedGroups.Contains(title);
+            var folded = closedGroups.Contains(title);
             int count = group.Rows.Count,
                 first = 0,
                 end = count;
@@ -149,7 +149,7 @@ public sealed partial class MainPage
                 box.Children.Add(new Div { Key = key, Style = $"height:{count * 35 - 2}px;flex-shrink:0" });
         }
         Spacer(first, "/before");
-        for (int i = first; i < end; i++)
+        for (var i = first; i < end; i++)
         {
             var line = group.Rows[i];
             Div node;
@@ -157,8 +157,8 @@ public sealed partial class MainPage
                 node = row(line.Item);
             else
             {
-                string key = group.Prefix + line.Path;
-                bool closed = foldedPaths.Contains(key);
+                var key = group.Prefix + line.Path;
+                var closed = foldedPaths.Contains(key);
                 node = Hit(
                     "line dirEntry",
                     () =>

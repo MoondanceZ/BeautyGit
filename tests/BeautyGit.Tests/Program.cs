@@ -1,7 +1,7 @@
 using System.Net;
 using BeautyGit.Core;
 
-int checks = 0;
+var checks = 0;
 void Test(bool condition, string name)
 {
     if (!condition)

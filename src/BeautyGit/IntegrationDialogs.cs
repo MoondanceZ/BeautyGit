@@ -9,15 +9,15 @@ public sealed partial class MainPage
                 throw new InvalidOperationException("请先检出本地分支。");
             var plan = revision != null ? await repo!.PrepareMerge(revision, lifetime.Token) : await repo!.PrepareMerge(s.Branch, s.Head, branch, remote, lifetime.Token);
             var mode = MergeMode.Default;
-            bool stash = prefs.Sync.AutoStashBranches;
-            string message = $"Merge branch '{branch}' into {s.Branch}";
+            var stash = prefs.Sync.AutoStashBranches;
+            var message = $"Merge branch '{branch}' into {s.Branch}";
             string[]? conflicts = null;
-            bool custom = false;
+            var custom = false;
             Node Choice(MergeMode value, string name) => Strategy("merge" + value, name, mode == value, () => Update(() => mode = value));
             Node Content()
             {
-                bool canEdit = mode == MergeMode.NoFastForward || mode == MergeMode.Default && plan.LocalCount > 0;
-                string hint = mode switch
+                var canEdit = mode == MergeMode.NoFastForward || mode == MergeMode.Default && plan.LocalCount > 0;
+                var hint = mode switch
                 {
                     MergeMode.FastForward => plan.LocalCount == 0 ? "只移动当前分支指针，不生成合并提交。" : "两个分支已分叉，无法快进。请选择其他方式。",
                     MergeMode.NoFastForward => "即使可以快进，也会创建一个合并提交。",
@@ -25,7 +25,7 @@ public sealed partial class MainPage
                     MergeMode.NoCommit => "保留合并关系并停在提交前。可以在工作区检查、提交或中止合并。",
                     _ => "按仓库配置执行合并。通常在可快进时直接快进，分叉时创建合并提交。",
                 };
-                bool showPaths = conflicts is { Length: > 0 };
+                var showPaths = conflicts is { Length: > 0 };
                 return Box(
                     "form opForm mergeForm",
                     Box("column planRefs", FlowRef("合并来源", branch, plan.Tip, remote, singleLine: showPaths), FlowRef("当前分支", s.Branch, plan.Head, singleLine: showPaths)),
@@ -71,7 +71,7 @@ public sealed partial class MainPage
                     "合并",
                     () =>
                     {
-                        bool edit = custom && (mode == MergeMode.NoFastForward || mode == MergeMode.Default && plan.LocalCount > 0);
+                        var edit = custom && (mode == MergeMode.NoFastForward || mode == MergeMode.Default && plan.LocalCount > 0);
                         if (edit && string.IsNullOrWhiteSpace(message))
                             throw new InvalidOperationException("合并提交说明不能为空。");
                         return ApplyIntegration(() => repo.Merge(plan, mode, edit ? message : null, lifetime.Token, stash), mode is MergeMode.Squash or MergeMode.NoCommit);
@@ -110,7 +110,7 @@ public sealed partial class MainPage
             var upstream = data!.LocalRefs[name].TracksRemote ? data.RemoteByName(data.LocalRefs[name].TrackingName) : null;
             bool force = false,
                 removeRemote = false;
-            string typed = "";
+            var typed = "";
             void Change(Action apply) =>
                 Update(() =>
                 {

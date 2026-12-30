@@ -18,7 +18,7 @@ public sealed partial class MainPage
 
         public void Record(string operation, long start)
         {
-            double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            var ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             if (!Samples.TryGetValue(operation, out var times))
                 Samples[operation] = times = new();
             if (times.Count >= 100)
@@ -35,7 +35,7 @@ public sealed partial class MainPage
 
     async Task UpdateCommitGraph(Repository source)
     {
-        long start = Stopwatch.GetTimestamp();
+        var start = Stopwatch.GetTimestamp();
         indexingRoot = source.Root;
         try
         {

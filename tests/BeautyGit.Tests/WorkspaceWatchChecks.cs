@@ -20,7 +20,7 @@ static class WorkspaceWatchChecks
 
         static async Task<bool> Notified(WorkspaceWatch watch, long version)
         {
-            for (int i = 0; watch.Version == version && i < 100; i++)
+            for (var i = 0; watch.Version == version && i < 100; i++)
                 await Task.Delay(30);
             return watch.Version > version;
         }
@@ -42,7 +42,7 @@ static class WorkspaceWatchChecks
         test(changes.Length == 2 && changes.Any(x => x.Staged && x.Unstaged) && changes.Any(x => x.Index == '?'), "mixed status and untracked entries respect ignore rules");
         var fresh = await repo.Load();
         test(Enumerable.SequenceEqual(changes, fresh.Changes), "live status agrees with full refresh");
-        int logged = 0;
+        var logged = 0;
         void Record(GitCommandEntry entry) => Interlocked.Increment(ref logged);
         repo.CommandLogged += Record;
         var warm = await repo.Preload(default);
@@ -54,7 +54,7 @@ static class WorkspaceWatchChecks
                 && logged == 0,
             "a local tab preload returns working state and history without foreground log entries"
         );
-        bool cancelled = false;
+        var cancelled = false;
         try
         {
             await repo.Preload(new CancellationToken(true));

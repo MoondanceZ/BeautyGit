@@ -31,7 +31,7 @@ public sealed partial record PatchView
             List<DiffLine> lines = [],
                 minus = [],
                 plus = [];
-            int initial = changes.Count;
+            var initial = changes.Count;
             void Flush()
             {
                 if (minus.Count + plus.Count == 0)

@@ -31,7 +31,7 @@ public sealed partial class MainPage
     void RemoteEditor(string? remote) => Run("读取远程配置", async () =>
         {
             var original = remote == null ? null : await repo!.GetRemote(remote);
-            string name = remote ?? (data!.Remotes.Contains("origin") ? "" : "origin");
+            var name = remote ?? (data!.Remotes.Contains("origin") ? "" : "origin");
             string url = original?.Url ?? "",
                 push = original?.PushUrl ?? "";
             bool separate = push.Length > 0,
@@ -70,7 +70,7 @@ public sealed partial class MainPage
     void RemoveRemote(string name) => Run("检查远程配置", async () =>
         {
             var config = await repo!.GetRemote(name);
-            int count = data!.RemoteTrees.First(t => t.Name == name).Branches.Count;
+            var count = data!.RemoteTrees.First(t => t.Name == name).Branches.Count;
             Show(
                 "移除远程仓库",
                 () =>

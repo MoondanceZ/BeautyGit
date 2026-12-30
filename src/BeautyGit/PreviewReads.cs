@@ -24,7 +24,7 @@ public sealed partial class MainPage
         CancelTabNavigation();
         CancelPreview();
         var source = repo!;
-        string section = page;
+        var section = page;
         var modal = dialog;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         var ct = request.Token;
@@ -64,7 +64,7 @@ public sealed partial class MainPage
         }
         var tab = ActiveSnapshot;
         var stamp = tab?.Watch.TrackPreview(file.Path) ?? -1;
-        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         ReadDiff(
             new(file, index, null, null, repo!.IgnoreCrAtEol),
             result =>

@@ -26,13 +26,13 @@ static class CommitPatchChecks
 
         void Write(string rel, string content)
         {
-            string full = repo.WorkPath(rel);
+            var full = repo.WorkPath(rel);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllText(full, content);
         }
         void WriteBytes(string rel, byte[] bytes)
         {
-            string full = repo.WorkPath(rel);
+            var full = repo.WorkPath(rel);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllBytes(full, bytes);
         }
@@ -107,24 +107,24 @@ static class CommitPatchChecks
         // Huge CSS stylesheet (should rank below real code files)
         Write("src/styles/customerServiceTheme.css", string.Concat(Enumerable.Range(0, 1200).Select(i => $".cs-rule-{i} {{ color: #00a18b; padding: {i % 16}px; }}\n")));
         // 19 minor helper files (30 lines each)
-        for (int i = 0; i < 19; i++)
+        for (var i = 0; i < 19; i++)
             Write($"src/helpers/helper-{i:D2}.ts", string.Concat(Enumerable.Range(0, 25).Select(l => $"export const h_{i}_{l} = {l};\n")));
         // 12 major feature files (600 lines each -> ~500KB total!)
-        for (int i = 0; i < 12; i++)
+        for (var i = 0; i < 12; i++)
         {
             var sb = new StringBuilder();
             sb.AppendLine($"// Major feature file {i}");
             sb.AppendLine($"export interface FeatureProps{i} {{ id: number; name: string; }}");
-            for (int line = 0; line < 600; line++)
+            for (var line = 0; line < 600; line++)
                 sb.AppendLine($"export const feature_{i}_{line} = 'customer-service-major-{i}-{line}-{new string('a', 40)}';");
             sb.AppendLine($"export default function FeatureView{i}() {{ return 'ok-{i}'; }}");
             Write($"src/views/MajorFeature{i:D2}.vue", sb.ToString());
         }
         await repo.Stage(null);
         var thirtyFour = await Staged();
-        int budget34 = template.DiffBudget("feat/customer-service", thirtyFour.Select(f => f.Path), "简体中文");
+        var budget34 = template.DiffBudget("feat/customer-service", thirtyFour.Select(f => f.Path), "简体中文");
         var plan34 = await repo.PrepareCommitPatch(thirtyFour, budget34);
-        string expanded34 = template.Expand("feat/customer-service", thirtyFour.Select(f => f.Path), plan34.CompactDiff, "简体中文");
+        var expanded34 = template.Expand("feat/customer-service", thirtyFour.Select(f => f.Path), plan34.CompactDiff, "简体中文");
         test(
             thirtyFour.Length == 34 && plan34.CompactDiff.Length <= CommitPatchPlanner.DefaultDiffBudget && expanded34.Length <= CommitTemplate.MaxPromptLength + 120,
             "34-file >500KB staged diff stays within crisp 32KB budget"
@@ -158,8 +158,8 @@ static class CommitPatchChecks
 
         // 6. Huge file list formatting (1500 paths) + multi-hunk truncation + UTF-16 surrogate safety
         var manyPaths = Enumerable.Range(1, 1500).Select(i => $"packages/module-{i % 20}/src/components/Component{i:D4}.vue").ToArray();
-        string formattedMany = CommitTemplate.FormatFiles(manyPaths);
-        int manyBudget = template.DiffBudget("main", manyPaths, "简体中文");
+        var formattedMany = CommitTemplate.FormatFiles(manyPaths);
+        var manyBudget = template.DiffBudget("main", manyPaths, "简体中文");
         test(
             formattedMany.Length <= 12_000
                 && formattedMany.Contains("等共 1500 个文件")
@@ -172,13 +172,13 @@ static class CommitPatchChecks
         multiHunk.AppendLine("diff --git a/src/multi.ts b/src/multi.ts");
         multiHunk.AppendLine("--- a/src/multi.ts");
         multiHunk.AppendLine("+++ b/src/multi.ts");
-        for (int h = 1; h <= 4; h++)
+        for (var h = 1; h <= 4; h++)
         {
             multiHunk.AppendLine($"@@ -{h * 50},5 +{h * 50},25 @@ function section{h}()");
-            for (int l = 0; l < 12; l++)
+            for (var l = 0; l < 12; l++)
                 multiHunk.AppendLine($"+  const line_{h}_{l} = '🚀 payload {h}-{l} ' + '{new string('k', 30)}';");
         }
-        string truncatedMulti = CommitPatchPlanner.TruncateFileDiff(multiHunk.ToString(), 900, 'M');
+        var truncatedMulti = CommitPatchPlanner.TruncateFileDiff(multiHunk.ToString(), 900, 'M');
         test(
             truncatedMulti.Length <= 900 && truncatedMulti.Contains("section1()") && truncatedMulti.Contains("section2()") && IsValidUtf16(truncatedMulti),
             "multi-hunk truncation preserves multiple hunk headers and valid UTF-16 surrogates"
@@ -187,7 +187,7 @@ static class CommitPatchChecks
 
     static bool IsValidUtf16(string s)
     {
-        for (int i = 0; i < s.Length; i++)
+        for (var i = 0; i < s.Length; i++)
         {
             if (char.IsHighSurrogate(s[i]))
             {

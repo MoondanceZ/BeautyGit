@@ -67,7 +67,7 @@ public sealed partial class MainPage
         async Task HoverFor(string cls, int milliseconds)
         {
             // Keep the test pointer over its target even if the desktop mouse moves.
-            for (int elapsed = 0; elapsed < milliseconds; elapsed += 100)
+            for (var elapsed = 0; elapsed < milliseconds; elapsed += 100)
             {
                 Hover(cls);
                 await Task.Delay(100);
@@ -124,7 +124,7 @@ public sealed partial class MainPage
             });
             RunTabRead(_ => Task.CompletedTask);
             Notify(ToastKind.Warning, "推送已暂停，请先处理冲突");
-            string reason = compact ? "确认期间文件或暂存内容已变化，未丢弃更改。请查看最新差异，确认要丢弃的文件后重新选择。" : "Git 无法锁定暂存区，请稍后重试。";
+            var reason = compact ? "确认期间文件或暂存内容已变化，未丢弃更改。请查看最新差异，确认要丢弃的文件后重新选择。" : "Git 无法锁定暂存区，请稍后重试。";
             NotifyError(reason);
             NotifyError(reason);
             Notify(ToastKind.Info, "已取消");
@@ -198,7 +198,7 @@ public sealed partial class MainPage
         }
         if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_APPEARANCE") == "1")
         {
-            long time = Environment.TickCount64;
+            var time = Environment.TickCount64;
             async Task Mouse(string cls, int index = 0)
             {
                 var point = walk(Root!.RootElement).Where(x => x.HasClass(cls)).ElementAt(index).BoundingRect.Center;
@@ -353,7 +353,7 @@ public sealed partial class MainPage
                 Check(SavedOn(0) && prefs.CommitTimeFormat == CommitTimeFormat.Absolute && Disk().CommitTimeFormat == CommitTimeFormat.Absolute, "小窗口保存绝对时间设置");
                 await Mouse("closePrefs");
                 await Tap("commitRow", 0);
-                for (int i = 0; details == null && i < 60; i++)
+                for (var i = 0; details == null && i < 60; i++)
                     await Task.Delay(50);
                 await capture("history-absolute-compact");
                 var fullTimePattern = new System.Text.RegularExpressions.Regex(@"^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}$");
@@ -396,7 +396,7 @@ public sealed partial class MainPage
                 Settings();
                 await Task.Delay(250);
                 await Tap("uiFontUp");
-                for (int i = 15; i < FontPreferences.MaxCodeSize; i++)
+                for (var i = 15; i < FontPreferences.MaxCodeSize; i++)
                     await Tap("codeFontUp");
                 await capture("appearance-max");
                 await Tap("savePrefs");
@@ -522,7 +522,7 @@ public sealed partial class MainPage
         Settings();
         await Task.Delay(220);
         double bottom = Find("savePrefs").BoundingRect.Bottom;
-        foreach (int tab in new[] { 0, 1, 2, 3, 4 })
+        foreach (var tab in new[] { 0, 1, 2, 3, 4 })
         {
             await Tap("prefsTab" + tab);
             var save = Find("savePrefs").BoundingRect;

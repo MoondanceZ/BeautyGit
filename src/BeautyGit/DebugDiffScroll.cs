@@ -14,7 +14,7 @@ public sealed partial class MainPage
         Element? FindOrDefault(string cls, int index = 0) => walk(Root!.RootElement).Where(e => e.HasClass(cls)).ElementAtOrDefault(index);
         async Task Idle()
         {
-            for (int i = 0; i < 2; i++)
+            for (var i = 0; i < 2; i++)
             {
                 var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 Root!.RequestAfterLayout(() => frame.TrySetResult());
@@ -23,7 +23,7 @@ public sealed partial class MainPage
             }
             await Task.Delay(60);
         }
-        long time = Environment.TickCount64;
+        var time = Environment.TickCount64;
         async Task Pointer(RawPointerEventType type, Point pos, PointerButtons button = PointerButtons.Left, PointerButtons pressed = PointerButtons.Left, int clicks = 1)
         {
             Root!.Input.DispatchPointer(
@@ -33,7 +33,7 @@ public sealed partial class MainPage
         }
         async Task Key(PhysicalKey key, KeyModifiers mods = KeyModifiers.None)
         {
-            string name = key switch
+            var name = key switch
             {
                 PhysicalKey.ArrowLeft => "ArrowLeft",
                 PhysicalKey.ArrowRight => "ArrowRight",
@@ -56,9 +56,9 @@ public sealed partial class MainPage
         await click("parallelMode", 0);
         await Idle();
 
-        foreach (bool compact in new[] { false, true })
+        foreach (var compact in new[] { false, true })
         {
-            string tag = compact ? "1080" : "1440";
+            var tag = compact ? "1080" : "1440";
             HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
             await Idle();
             await Task.Delay(120);
@@ -121,7 +121,7 @@ public sealed partial class MainPage
             var trackClickPos = new Point(rightTrackRect.Left + rightTrackRect.Width * 0.65f, rightTrackRect.Center.Y);
             await Pointer(RawPointerEventType.Down, trackClickPos, PointerButtons.Left, PointerButtons.Left);
             await Pointer(RawPointerEventType.Up, trackClickPos, PointerButtons.Left, PointerButtons.None);
-            double rightAfterClick = mainDiff.Layout!.RightOffsetX;
+            var rightAfterClick = mainDiff.Layout!.RightOffsetX;
             Check(rightAfterClick > 80, $"{tag}: clicking right scrollbar track did not scroll ({rightAfterClick:F1})");
 
             var rightPoint = Find("rightCell").BoundingRect.Center;
@@ -142,7 +142,7 @@ public sealed partial class MainPage
                 )
             );
             await Idle();
-            double rightAfterWheel = mainDiff.Layout!.RightOffsetX;
+            var rightAfterWheel = mainDiff.Layout!.RightOffsetX;
             Check(rightAfterWheel > rightAfterClick + 20, $"{tag}: Shift+Wheel did not scroll right pane ({rightAfterClick:F1} -> {rightAfterWheel:F1})");
 
             await capture($"split-scrolled-{tag}");
@@ -171,7 +171,7 @@ public sealed partial class MainPage
             await capture($"split-dragged-{tag}");
 
             // Cancel path: start drag, move left, then press Escape -> restores draggedLeft.
-            double savedRatio = prefs.DiffSplitRatio!.Value;
+            var savedRatio = prefs.DiffSplitRatio!.Value;
             var cancelStart = Find("splitDiffSplit").BoundingRect.Center;
             await Pointer(RawPointerEventType.Down, cancelStart, PointerButtons.Left, PointerButtons.Left);
             await Pointer(RawPointerEventType.Move, new Point(cancelStart.X - 90, cancelStart.Y), PointerButtons.None, PointerButtons.Left);

@@ -37,7 +37,7 @@ public sealed partial class MainPage
         }
         async Task WaitFor(Func<bool> ready)
         {
-            for (int i = 0; i < 1000 && !ready(); i++)
+            for (var i = 0; i < 1000 && !ready(); i++)
                 await Task.Delay(20);
             if (!ready())
                 throw new TimeoutException($"Only {snapshots.Count} of {tabs.Count} loaded. {busy} {error}");
@@ -87,7 +87,7 @@ public sealed partial class MainPage
                 else
                     Root!.Input.DispatchClick(target);
                 await WaitFor(() => tabRead == null && Find("openingTab") == null);
-                string current = tabs[compact ? 2 : 0];
+                var current = tabs[compact ? 2 : 0];
                 Check(IsActiveTab(current) && !pending.Task.IsCompleted, compact ? "Enter bypasses a stalled tab" : "Click bypasses a stalled tab");
                 Begin();
                 Root!.Input.DispatchClick(Find("repoTab", tabs.IndexOf(current))!);
@@ -137,7 +137,7 @@ public sealed partial class MainPage
         }
         if (step is "click" or "queue")
         {
-            int target = step == "click" ? tabs.IndexOf(first.Path) : tabs.Count - 1;
+            var target = step == "click" ? tabs.IndexOf(first.Path) : tabs.Count - 1;
             await Switch(target);
             var current = repo;
             if (step == "queue")
@@ -179,7 +179,7 @@ public sealed partial class MainPage
             var commitId = data!.History[2].Id;
             PickCommit(commitId, KeyModifiers.None, 2);
             await WaitFor(() => singleRequest == null);
-            for (int i = 1; i < tabs.Count; i++)
+            for (var i = 1; i < tabs.Count; i++)
                 await Switch(i);
             Check(tabViews.Values.Count(t => t.Content?.Graph != null) == tabs.Count - 1, "All inactive graphs retained beyond 16 repositories");
             await Switch(0);
@@ -221,7 +221,7 @@ public sealed partial class MainPage
             await Switch(1);
             Check(tabViews[tabs[0]].Content != null, "A revisited tab caches again when pressure subsides");
             await Switch(0);
-            string closed = tabs[1];
+            var closed = tabs[1];
             CloseTab(closed);
             Check(!tabViews.ContainsKey(closed) && snapshots.Count == tabs.Count, "Closing a tab releases the bookmark and watcher");
             nextMemorySample = 0;
@@ -240,7 +240,7 @@ public sealed partial class MainPage
         await Task.Delay(400);
         if (step == "loading")
         {
-            foreach (bool danger in new[] { true, false })
+            foreach (var danger in new[] { true, false })
             {
                 if (!danger)
                 {
@@ -248,7 +248,7 @@ public sealed partial class MainPage
                     await Task.Delay(260);
                 }
                 var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                int calls = 0;
+                var calls = 0;
                 Show(
                     danger ? "丢弃未暂存的更改" : "新建分支",
                     () =>
@@ -314,7 +314,7 @@ public sealed partial class MainPage
             return;
         }
         Check(busy == "" && tabs.Count == 11 && IsActiveTab(tabs[0]) && snapshots.Count == 11, $"Initial {snapshots.Count} snapshots");
-        for (int i = 1; i < tabs.Count; i++)
+        for (var i = 1; i < tabs.Count; i++)
             await Switch(i);
         await Switch(0);
         Check(snapshots.Count == 11, "All 11 tabs cached");

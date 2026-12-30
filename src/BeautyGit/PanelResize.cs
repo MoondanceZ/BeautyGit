@@ -56,7 +56,7 @@ public sealed partial class MainPage
     {
         get
         {
-            int center =
+            var center =
                 InPreferences ? (NarrowWindow ? 800 : 900)
                 : home ? 690
                 : !RailVisible ? (NarrowWindow ? 680 : 805)
@@ -68,7 +68,7 @@ public sealed partial class MainPage
                     )
                 : NarrowWindow ? 550
                 : 710;
-            int minimum = MinSidebar + (RailVisible && !InPreferences ? MinProjects : 0);
+            var minimum = MinSidebar + (RailVisible && !InPreferences ? MinProjects : 0);
             return Math.Max(minimum, panelWindowWidth - center);
         }
     }
@@ -80,16 +80,16 @@ public sealed partial class MainPage
     {
         panelWindowWidth = (int)HostWindow!.ClientSize.Width;
         // A smaller window only constrains the view. Keep the saved sizes for when it grows.
-        int defaultLeft = NarrowWindow ? 196 : 224;
-        int right = panelDrag is { Panel: Panel.Projects } r ? r.Size : prefs.ProjectsWidth ?? (NarrowWindow ? 266 : 302);
-        int left = panelDrag is { Panel: Panel.Branches } l ? l.Size : prefs.SidebarWidth ?? defaultLeft;
+        var defaultLeft = NarrowWindow ? 196 : 224;
+        var right = panelDrag is { Panel: Panel.Projects } r ? r.Size : prefs.ProjectsWidth ?? (NarrowWindow ? 266 : 302);
+        var left = panelDrag is { Panel: Panel.Branches } l ? l.Size : prefs.SidebarWidth ?? defaultLeft;
         projectsWidth = RailVisible && !InPreferences ? Math.Clamp(right, MinProjects, ProjectsLimit(Math.Clamp(left, MinSidebar, defaultLeft))) : 0;
         sidebarWidth = Math.Clamp(left, MinSidebar, SidebarLimit);
     }
 
     void SizeInspector(Div pane)
     {
-        int? height =
+        var height =
             panelDrag is { Panel: Panel.Details } drag ? drag.Size
             : expanded ? null
             : prefs.InspectorHeight;
@@ -103,7 +103,7 @@ public sealed partial class MainPage
     {
         get
         {
-            int minimum = Math.Min(HistoryWidth * 48 / 100, (NarrowWindow ? 260 : 284) + 12 * ExtraFontSize);
+            var minimum = Math.Min(HistoryWidth * 48 / 100, (NarrowWindow ? 260 : 284) + 12 * ExtraFontSize);
             return (minimum, HistoryWidth - minimum);
         }
     }
@@ -112,7 +112,7 @@ public sealed partial class MainPage
     {
         get
         {
-            int width = panelDrag is { Panel: Panel.Message } drag ? drag.Size : (int)Math.Round(HistoryWidth * (prefs.CommitMessageRatio ?? (NarrowWindow ? 0.49 : 0.46)));
+            var width = panelDrag is { Panel: Panel.Message } drag ? drag.Size : (int)Math.Round(HistoryWidth * (prefs.CommitMessageRatio ?? (NarrowWindow ? 0.49 : 0.46)));
             var (min, max) = MessageRange;
             return Math.Clamp(width, min, max);
         }
@@ -122,15 +122,15 @@ public sealed partial class MainPage
 
     static (int Min, int Max) DiffSplitRange(int total)
     {
-        int width = Math.Max(1, total);
-        int minimum = Math.Min(width * 45 / 100, Math.Max(140, width * 18 / 100));
+        var width = Math.Max(1, total);
+        var minimum = Math.Min(width * 45 / 100, Math.Max(140, width * 18 / 100));
         return (minimum, Math.Max(minimum, width - minimum));
     }
 
     int DiffSplitWidth(int total)
     {
-        int width = Math.Max(1, total);
-        int current = panelDrag is { Panel: Panel.DiffSplit } drag ? drag.Size : (int)Math.Round(width * (prefs.DiffSplitRatio ?? 0.5));
+        var width = Math.Max(1, total);
+        var current = panelDrag is { Panel: Panel.DiffSplit } drag ? drag.Size : (int)Math.Round(width * (prefs.DiffSplitRatio ?? 0.5));
         var (min, max) = DiffSplitRange(width);
         return Math.Clamp(current, min, max);
     }
@@ -140,10 +140,10 @@ public sealed partial class MainPage
         if (handle.Parent is { } stage)
         {
             var scroller = stage.Children.FirstOrDefault(e => e.HasClass("codeScroll"))?.ScrollController;
-            int viewport = scroller != null ? (int)Math.Round(scroller.ViewportSize.Width) : 0;
+            var viewport = scroller != null ? (int)Math.Round(scroller.ViewportSize.Width) : 0;
             if (viewport > 0)
                 return viewport;
-            int measured = (int)Math.Round(stage.BoundingRect.Width);
+            var measured = (int)Math.Round(stage.BoundingRect.Width);
             if (measured > 0)
                 return measured;
         }
@@ -152,15 +152,15 @@ public sealed partial class MainPage
 
     (int Min, int Max) FilesRange(Panel panel)
     {
-        bool work = panel == Panel.WorkFiles;
-        int min = work ? 232 + 10 * ExtraFontSize : 164 + 6 * ExtraFontSize;
-        int code = sideBySide ? Math.Clamp(HistoryWidth / 2, 338, 520) : 330;
+        var work = panel == Panel.WorkFiles;
+        var min = work ? 232 + 10 * ExtraFontSize : 164 + 6 * ExtraFontSize;
+        var code = sideBySide ? Math.Clamp(HistoryWidth / 2, 338, 520) : 330;
         return (min, Math.Max(min, Math.Min(work ? 620 : 760, HistoryWidth - code)));
     }
 
     int FilesWidth(Panel panel)
     {
-        int preferred = panel switch
+        var preferred = panel switch
         {
             Panel.WorkFiles => prefs.WorkFilesWidth ?? (NarrowWindow ? 286 : 330),
             Panel.HistoryFiles => prefs.HistoryFilesWidth ?? HistoryWidth * 34 / 100,
@@ -282,8 +282,8 @@ public sealed partial class MainPage
                 Panel.Projects => drag.Start.X - e.Position.X,
                 _ => e.Position.X - drag.Start.X,
             };
-            int move = (int)Math.Round(delta);
-            int next = move == 0 ? drag.Initial : Math.Clamp(drag.Initial + move, drag.Range.Min, drag.Range.Max);
+            var move = (int)Math.Round(delta);
+            var next = move == 0 ? drag.Initial : Math.Clamp(drag.Initial + move, drag.Range.Min, drag.Range.Max);
             if (drag.Size != next)
             {
                 drag.Size = next;
@@ -311,7 +311,7 @@ public sealed partial class MainPage
                 SavePanel(panel, null);
             else
             {
-                int delta =
+                var delta =
                     panel == Panel.Details
                         ? e.Key switch
                         {
@@ -328,9 +328,9 @@ public sealed partial class MainPage
                 if (delta == 0)
                     return;
                 var source = e.CurrentTarget!;
-                int current = PanelSize(panel, source);
+                var current = PanelSize(panel, source);
                 var (min, max) = PanelRange(panel, source);
-                int next = Math.Clamp(current + (panel == Panel.Projects ? -delta : delta), min, max);
+                var next = Math.Clamp(current + (panel == Panel.Projects ? -delta : delta), min, max);
                 if (next != current)
                     SavePanel(panel, next);
             }

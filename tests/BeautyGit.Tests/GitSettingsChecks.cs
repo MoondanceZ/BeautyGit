@@ -4,7 +4,7 @@ static class GitSettingsChecks
 {
     public static async Task Run(DirectoryInfo dir, Action<bool, string> test)
     {
-        string profile = Path.Combine(dir.FullName, "sync-settings.json");
+        var profile = Path.Combine(dir.FullName, "sync-settings.json");
         File.WriteAllText(profile, "{}");
         var prefs = Preferences.Load(profile);
         test(
@@ -90,7 +90,7 @@ static class GitSettingsChecks
         loaded.InspectorHeight = 320;
         loaded.CommitMessageRatio = .57;
         var session = new TabSession([other], other, "work");
-        bool writeFailed = false;
+        var writeFailed = false;
         try
         {
             loaded.SaveSettings(edit, session, Path.Combine(profile, "bad.json"));
@@ -135,7 +135,7 @@ static class GitSettingsChecks
         File.WriteAllText(profile, """{"Sync":{"FetchMinutes":0,"RejectedPush":99,"DefaultPull":42},"RepositoryPullModes":{"bad":99}}""");
         loaded = Preferences.Load(profile);
         test(loaded.Sync == new SyncPreferences() && loaded.RepositoryPull("bad") == null, "invalid sync settings revert to safe defaults");
-        bool blocked = false;
+        var blocked = false;
         try
         {
             GitInstallation.Resolve(profile);
@@ -152,7 +152,7 @@ static class GitSettingsChecks
         await Git("config", "core.hooksPath", Path.Combine(dir.FullName, "nohooks"));
         var original = await repo.ReadGitSettings();
         var changed = new GitSettings("同步测试", "test@example.invalid", "input", "true");
-        bool invalid = false;
+        var invalid = false;
         try
         {
             await repo.SaveGitSettings(original.Local, changed with { Email = "partial@" });
@@ -168,7 +168,7 @@ static class GitSettingsChecks
             settings.Local == changed && settings.Inherited == original.Inherited && settings.Effective == changed,
             "read and write only the repository identity, autocrlf and SSL settings"
         );
-        bool stale = false;
+        var stale = false;
         try
         {
             await repo.SaveGitSettings(original.Local, changed);
@@ -188,7 +188,7 @@ static class GitSettingsChecks
             "inherit removes only selected local overrides"
         );
         await Git("config", "core.autocrlf", "false");
-        string file = Path.Combine(repo.Root, "demo.txt");
+        var file = Path.Combine(repo.Root, "demo.txt");
         File.WriteAllText(file, "base\n");
         await repo.Stage(null);
         await repo.Commit("first");
@@ -202,7 +202,7 @@ static class GitSettingsChecks
         test((await repo.StagedPatch()).Contains("+base"), "ignore CR at EOL leaves staged bytes unchanged");
 
         File.WriteAllText(file, "draft\n");
-        string untracked = Path.Combine(repo.Root, "note.txt");
+        var untracked = Path.Combine(repo.Root, "note.txt");
         File.WriteAllText(untracked, "untracked");
         await repo.CheckoutWithStash(await repo.Load(), () => repo.Execute("switch", "next"));
         test(
@@ -213,7 +213,7 @@ static class GitSettingsChecks
                 && (await repo.ReadStashes()).Length == 0,
             "checkout restores tracked worktree and index, leaves untracked files alone"
         );
-        bool failed = false;
+        var failed = false;
         try
         {
             await repo.CheckoutWithStash(await repo.Load(), () => repo.Execute("switch", "missing"));
@@ -229,7 +229,7 @@ static class GitSettingsChecks
         await repo.Commit("conflicting");
         await repo.Execute("switch", "main");
         File.WriteAllText(file, "pending\n");
-        bool conflict = false;
+        var conflict = false;
         try
         {
             await repo.CheckoutWithStash(await repo.Load(), () => repo.Execute("switch", "next"));
@@ -241,14 +241,14 @@ static class GitSettingsChecks
         test(conflict && await repo.HasConflicts() && (await repo.ReadStashes()).Length == 1, "checkout restore conflict keeps the identified stash");
         await Git("reset", "--hard", "HEAD");
         await repo.Execute("switch", "main");
-        string bare = Path.Combine(dir.FullName, "fetch.git");
+        var bare = Path.Combine(dir.FullName, "fetch.git");
         await Git("init", "--bare", "-b", "main", bare);
         await repo.SaveRemote(null, "origin", bare);
         await Git("push", "-u", "origin", "main");
         await Git("push", "origin", "main:old");
         await Git("push", bare, "next:main");
         await Git("--git-dir", bare, "update-ref", "-d", "refs/heads/old");
-        string before = await Git("rev-parse", "HEAD");
+        var before = await Git("rev-parse", "HEAD");
         await Git("config", "--add", "remote.origin.fetch", "+refs/heads/*:refs/heads/forbidden/*");
         await repo.FetchInBackground(false, default);
         var fresh = await repo.Load();
@@ -260,7 +260,7 @@ static class GitSettingsChecks
         );
         await repo.FetchInBackground(true, default);
         test((await repo.Load()).RemoteByName("origin/old") == null && await Git("rev-parse", "HEAD") == before, "optional pruning deletes stale tracking refs only");
-        bool guarded = false;
+        var guarded = false;
         try
         {
             await repo.FetchRemote("origin", default, true);

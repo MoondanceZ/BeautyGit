@@ -9,7 +9,7 @@ public sealed partial class MainPage
     {
         if (snapshots.Count == 0)
             return;
-        long now = Environment.TickCount64;
+        var now = Environment.TickCount64;
         if (now >= nextMemorySample)
         {
             tabCacheBudget = TabCacheBudget.Current();
@@ -24,13 +24,13 @@ public sealed partial class MainPage
     // discard a bookmark, base Git state or a watcher to meet this budget.
     void TrimTabCache(long budget)
     {
-        long perTab = PreviewBudget(budget);
+        var perTab = PreviewBudget(budget);
         var active = ActiveSnapshot;
         active?.TrimPreviews(perTab);
-        long remaining = budget - (active?.PreviewBytes ?? 0);
+        var remaining = budget - (active?.PreviewBytes ?? 0);
         foreach (var tab in snapshots)
         {
-            string path = tab.Source.Root;
+            var path = tab.Source.Root;
             if (IsActiveTab(path))
                 continue;
             if (Projects.Paths.Equals(path, openingTab))
@@ -39,7 +39,7 @@ public sealed partial class MainPage
                 continue;
             }
             tabViews.TryGetValue(path, out var view);
-            long size =
+            var size =
                 tab.DetailBytes
                 + 1024L * tab.Searches.Sum(x => x.Rows.Length)
                 + 160L * (tab.FirstGraph?.Rows.Length ?? 0)
@@ -75,7 +75,7 @@ public sealed partial class MainPage
             return bytes;
         }
 
-        long bytes = 1024 + Strings(view.Paths) + Text(view.Preview) + Text(view.Patch);
+        var bytes = 1024 + Strings(view.Paths) + Text(view.Preview) + Text(view.Patch);
         if (view.Rows is { } rows && rows != tab.State.History)
             foreach (var row in rows)
                 bytes += 360 + Text(row.Subject) + Text(row.Author) + Text(row.Mail) + Text(row.Decorations) + Strings(row.Parents);

@@ -31,12 +31,12 @@ public sealed partial class MainPage
         var commits = interactive ? (await repo!.ReplayList(plan, lifetime.Token)).ToList() : null;
         if (action is { } preset)
         {
-            int index = commits!.FindIndex(c => c.Id == id);
+            var index = commits!.FindIndex(c => c.Id == id);
             if (index < 0)
                 throw new InvalidOperationException("所选提交不在重放列表中，请刷新后重试。");
             commits[index] = commits[index] with { Action = preset };
         }
-        bool autoStash = prefs.Sync.AutoStash;
+        var autoStash = prefs.Sync.AutoStash;
         Node Ref(string label, string name, string id, int count) =>
             Box("line planRef", T(label, "tiny muted"), Logo("branch", 14), T(name, "small strong wrap grow"), T(id[..8], "tiny mono"), T($"独有 {count} 个提交", "tiny muted"));
         Node Plan()
@@ -52,7 +52,7 @@ public sealed partial class MainPage
                     form.Children.Add(ListBox("column scroll replayList", commits.Select((c, i) => ReplayRow(commits, c, i))));
                 }
             }
-            string hint =
+            var hint =
                 plan.Root ? "从根提交开始重放，会改写当前分支历史。"
                 : commits == null && plan.TargetCount == 0 ? "当前分支已包含目标分支的全部提交。"
                 : plan.LocalCount == 0 ? "当前分支将快进到目标提交。"
@@ -65,7 +65,7 @@ public sealed partial class MainPage
                 form.Children.Add(Option("rebaseStash", "自动储藏并恢复已跟踪文件的修改", autoStash, () => Update(() => autoStash = !autoStash)));
             return form;
         }
-        string title = interactive ? "交互式变基" : "变基 (rebase)";
+        var title = interactive ? "交互式变基" : "变基 (rebase)";
         if (interactive ? commits!.Count == 0 : plan.TargetCount == 0)
             Show(title, Plan);
         else
@@ -79,11 +79,11 @@ public sealed partial class MainPage
             {
                 (items[index], items[to]) = (items[to], items[index]);
             });
-        bool canCombine = items.Take(index).Any(c => c.Action != ReplayAction.Drop);
+        var canCombine = items.Take(index).Any(c => c.Action != ReplayAction.Drop);
         Node Mode(string label, ReplayAction mode)
         {
-            bool enabled = canCombine || mode is not (ReplayAction.Fixup or ReplayAction.Squash);
-            string style =
+            var enabled = canCombine || mode is not (ReplayAction.Fixup or ReplayAction.Squash);
+            var style =
                 "replayMode replay"
                 + mode
                 + (
@@ -150,7 +150,7 @@ public sealed partial class MainPage
 
     void EditStoppedCommit(RebaseState state) => Run("读取提交说明", async () =>
         {
-            string message = await repo!.HeadMessage();
+            var message = await repo!.HeadMessage();
             var head = data!.Head!;
             Show(
                 "修改暂停的提交",
@@ -162,11 +162,11 @@ public sealed partial class MainPage
 
     Node RebaseBar(RebaseState state)
     {
-        int conflicts = data!.Changes.Count(c => c.Conflict);
+        var conflicts = data!.Changes.Count(c => c.Conflict);
         Task Resume(RebaseAction action) => ChangeRebase(() => repo!.ResumeRebase(state, action, lifetime.Token), action == RebaseAction.Abort);
         void Confirm(RebaseAction action)
         {
-            bool abort = action == RebaseAction.Abort;
+            var abort = action == RebaseAction.Abort;
             Show(
                 abort ? "中止变基" : "跳过当前提交",
                 () =>

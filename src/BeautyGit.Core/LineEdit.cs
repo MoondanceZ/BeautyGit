@@ -11,9 +11,9 @@ public readonly record struct LineEdit(int OldStart, int OldEnd, int NewStart, i
             return [];
         // Plain ASCII source has one UTF-16 unit per grapheme (except CRLF).
         // Keep the Unicode segmentation path for combining marks and emoji.
-        bool simple = System.Text.Ascii.IsValid(before) && System.Text.Ascii.IsValid(after) && !before.Contains('\r') && !after.Contains('\r');
-        int[] left = simple ? [] : StringInfo.ParseCombiningCharacters(before);
-        int[] right = simple ? [] : StringInfo.ParseCombiningCharacters(after);
+        var simple = System.Text.Ascii.IsValid(before) && System.Text.Ascii.IsValid(after) && !before.Contains('\r') && !after.Contains('\r');
+        var left = simple ? [] : StringInfo.ParseCombiningCharacters(before);
+        var right = simple ? [] : StringInfo.ParseCombiningCharacters(after);
         int A(int i) =>
             simple ? i
             : i == left.Length ? before.Length
@@ -47,8 +47,8 @@ public readonly record struct LineEdit(int OldStart, int OldEnd, int NewStart, i
         Span<ushort> lengths = stackalloc ushort[cells];
         lengths.Clear();
         int At(int x, int y) => (x - start) * width + y - start;
-        for (int x = m - 1; x >= start; x--)
-        for (int y = n - 1; y >= start; y--)
+        for (var x = m - 1; x >= start; x--)
+        for (var y = n - 1; y >= start; y--)
             lengths[At(x, y)] = Same(x, y) ? (ushort)(1 + lengths[At(x + 1, y + 1)]) : Math.Max(lengths[At(x + 1, y)], lengths[At(x, y + 1)]);
 
         var edits = new List<LineEdit>();

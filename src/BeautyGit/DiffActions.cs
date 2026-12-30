@@ -73,16 +73,16 @@ public sealed partial class MainPage
         {
             // Columns are displayed with four spaces per tab. For ordinary
             // searches only count tabs preceding a hit, without expanding lines.
-            bool tabs = source.Contains('\t');
+            var tabs = source.Contains('\t');
             if (tabs && (query.Contains(' ') || query.Contains('\t')))
             {
                 source = source.ToString().Replace("\t", "    ");
                 tabs = false;
             }
-            int column = 0;
+            var column = 0;
             while (source.Length >= query.Length)
             {
-                int found = source.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+                var found = source.IndexOf(query, StringComparison.OrdinalIgnoreCase);
                 if (found < 0)
                     break;
                 column += found + (tabs ? 3 * source[..found].Count('\t') : 0);
@@ -91,7 +91,7 @@ public sealed partial class MainPage
                 source = source[(found + query.Length)..];
             }
         }
-        for (int i = 0; i < rows.Count; i++)
+        for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
             if (row.File != null)
@@ -108,7 +108,7 @@ public sealed partial class MainPage
     void StepFind(DiffState state, int delta) =>
         Update(() =>
         {
-            int count = state.Hits.Count;
+            var count = state.Hits.Count;
             if (count == 0)
                 return;
             state.MatchAt = (state.MatchAt + delta + count) % count;
@@ -134,7 +134,7 @@ public sealed partial class MainPage
             e.StopPropagation();
             StepFind(state, e.Modifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
         };
-        int count = state.Hits.Count;
+        var count = state.Hits.Count;
         return Box(
             "line diffTools",
             Icon(L.Search, 14, "muted"),
@@ -160,33 +160,33 @@ public sealed partial class MainPage
     static Text MarkedLine(DiffState state, string source, SourceHighlighter syntax, int row, int side, DiffLine? line = null)
     {
         var edits = line is { Number: >= 0 } ? state.Layout!.Replacements.GetValueOrDefault(line.Number)?.Edits : null;
-        bool find = state.FindOpen && state.Hits.Count > 0 && state.Query.Length > 0;
+        var find = state.FindOpen && state.Hits.Count > 0 && state.Query.Length > 0;
         if (!find && edits is not { Length: > 0 })
             return SourceLine(source, syntax);
 
-        string value = source.Replace("\t", "    ");
+        var value = source.Replace("\t", "    ");
         var text = T(value.Length == 0 ? " " : value, "sourceLine");
         var tokens = syntax.Highlight(value);
         var marks = new List<TextHighlightSpan>();
-        bool deletion = line?.Kind == '-';
+        var deletion = line?.Kind == '-';
         int token = 0,
             edit = 0,
             pos = 0;
         int Hit(int from) => find ? value.IndexOf(state.Query, from, StringComparison.OrdinalIgnoreCase) : -1;
-        int hit = Hit(0);
+        var hit = Hit(0);
         // The renderer accepts non-overlapping spans. Search wins only inside a match.
         while (pos < value.Length)
         {
             if (hit == pos)
             {
-                int end = pos + state.Query.Length;
-                bool current = state.Hits[state.MatchAt] == new CodeMatch(row, side, pos);
+                var end = pos + state.Query.Length;
+                var current = state.Hits[state.MatchAt] == new CodeMatch(row, side, pos);
                 marks.Add(new(pos, end, current ? FindCurrent : FindHit, FindInk));
                 pos = end;
                 hit = Hit(pos);
                 continue;
             }
-            int next = hit < 0 ? value.Length : hit;
+            var next = hit < 0 ? value.Length : hit;
             Color? ink = null,
                 background = null;
             while (token < tokens.Count && tokens[token].End <= pos)
@@ -224,21 +224,21 @@ public sealed partial class MainPage
 
     Node CodeCell(DiffState state, DiffLine? line, bool? right, SourceHighlighter syntax, int row, bool partial)
     {
-        string style = line?.Kind switch
+        var style = line?.Kind switch
         {
             '+' => " plusCell",
             '-' => " minusCell",
             '\\' => " noteCell",
             _ => line == null ? " blankCell" : "",
         };
-        bool selectable = partial && line is { Number: >= 0 };
-        int n = line?.Number ?? -1;
-        bool selected = selectable && state.Selected.Contains(n);
+        var selectable = partial && line is { Number: >= 0 };
+        var n = line?.Number ?? -1;
+        var selected = selectable && state.Selected.Contains(n);
         void Choose(bool range) =>
             Update(() =>
             {
                 if (range && state.Anchor >= 0)
-                    for (int i = Math.Min(n, state.Anchor); i <= Math.Max(n, state.Anchor); i++)
+                    for (var i = Math.Min(n, state.Anchor); i <= Math.Max(n, state.Anchor); i++)
                         state.Selected.Add(i);
                 else
                 {
@@ -263,7 +263,7 @@ public sealed partial class MainPage
             return item;
         }
         Node Number(int? value) => Gutter(value?.ToString() ?? "", "lineNo");
-        string sign = line?.Kind switch
+        var sign = line?.Kind switch
         {
             '-' => "−",
             '+' => "+",
@@ -289,8 +289,8 @@ public sealed partial class MainPage
 
     Node LineActions(DiffState state, Change file)
     {
-        bool reverse = stagedSide;
-        string label = reverse ? "取消暂存选中行" : "暂存选中行";
+        var reverse = stagedSide;
+        var label = reverse ? "取消暂存选中行" : "暂存选中行";
         void ApplyLines() => Run(label, async () =>
             {
                 await repo!.StageLines(file, reverse, state.Source!, state.Selected.ToArray(), lifetime.Token);

@@ -21,9 +21,9 @@ public sealed partial class MainPage
         if (InPreferences)
             Dismiss();
         CancelPreview();
-        string? id = ViewedCommit;
+        var id = ViewedCommit;
         StopSearch();
-        bool pair = selectedCommits.Count > 0;
+        var pair = selectedCommits.Count > 0;
         if (pair)
             ClearInspector();
         selected = id == null ? -1 : Array.FindIndex(data!.History, r => r.Id == id);
@@ -49,7 +49,7 @@ public sealed partial class MainPage
     async void SearchAll(string? bookmark = null)
     {
         var source = repo!;
-        string query = historyFilter;
+        var query = historyFilter;
         var initial = ViewedCommit;
         if (historySearch != null)
             _ = historySearch.CancelAsync();
@@ -60,10 +60,10 @@ public sealed partial class MainPage
         try
         {
             var tab = ActiveSnapshot;
-            string key = query.Trim();
+            var key = query.Trim();
             var hits = tab?.FindSearch(key);
-            string? lastChoice = initial;
-            bool previewed = false;
+            var lastChoice = initial;
+            var previewed = false;
             if (hits == null)
             {
                 await Task.Delay(190, ct);

@@ -20,7 +20,7 @@ public sealed partial class MainPage
 
     static string Chord(KeyEvent e)
     {
-        string key = e.Key.ToUpperInvariant();
+        var key = e.Key.ToUpperInvariant();
         bool control = e.HasPrimaryModifier,
             alt = e.Modifiers.HasFlag(KeyModifiers.Alt);
         if (e.Modifiers.HasFlag(KeyModifiers.AltGraph) || key.Length != 1 || !char.IsAsciiLetterOrDigit(key[0]) || !alt && !control)
@@ -103,7 +103,7 @@ public sealed partial class MainPage
         var key = Chord(e);
         if (key == "" || Reserved.Contains(key))
             return false;
-        string? id = Bindings.FirstOrDefault(b => prefs.Shortcuts.GetValueOrDefault(b.Id, b.Default) == key).Id;
+        var id = Bindings.FirstOrDefault(b => prefs.Shortcuts.GetValueOrDefault(b.Id, b.Default) == key).Id;
         if (id == null)
             return false;
         e.PreventDefault();

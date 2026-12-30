@@ -40,8 +40,8 @@ public sealed partial class Repository
     // The per-worktree Git directory also covers linked worktrees where .git is a file.
     RebaseState? ReadRebase()
     {
-        string dir = Path.Combine(gitDirectory, "rebase-merge");
-        bool mergeBackend = Directory.Exists(dir);
+        var dir = Path.Combine(gitDirectory, "rebase-merge");
+        var mergeBackend = Directory.Exists(dir);
         if (!mergeBackend)
         {
             dir = Path.Combine(gitDirectory, "rebase-apply");
@@ -50,10 +50,10 @@ public sealed partial class Repository
         }
         string Read(string name)
         {
-            string file = Path.Combine(dir, name);
+            var file = Path.Combine(dir, name);
             return File.Exists(file) ? File.ReadAllText(file).Trim() : "";
         }
-        int Number(string name) => int.TryParse(Read(name), out int n) ? n : 0;
+        int Number(string name) => int.TryParse(Read(name), out var n) ? n : 0;
         return new(
             LocalName(Read("head-name")),
             Read("orig-head"),
@@ -74,7 +74,7 @@ public sealed partial class Repository
             || File.Exists(Path.Combine(gitDirectory, "REVERT_HEAD"))
         )
             throw new InvalidOperationException("请先完成或中止当前 Git 操作。");
-        string branch = LocalName(await Optional("symbolic-ref", "-q", "HEAD")) ?? throw new InvalidOperationException("请先检出要变基的本地分支。");
+        var branch = LocalName(await Optional("symbolic-ref", "-q", "HEAD")) ?? throw new InvalidOperationException("请先检出要变基的本地分支。");
         if (!remote && branch == target)
             throw new InvalidOperationException("请选择其他分支作为变基目标。");
         async Task<string> Tip(string name, bool remoteRef = false) => (await Run(["show-ref", "--verify", "--hash", BranchReference(name, remoteRef)], ct: ct)).Require().Trim();
@@ -97,10 +97,10 @@ public sealed partial class Repository
             if (target.Commit.Parents.Length > 1 || !await IsAncestor(target.Id, head, ct))
                 throw new InvalidOperationException("只能改写当前分支历史中的普通提交。");
             // To fold a commit into its parent the sequence must include both commits.
-            int depth = prefill is ReplayAction.Squash or ReplayAction.Fixup ? 2 : 1;
-            for (int n = 0; n < depth; n++)
+            var depth = prefill is ReplayAction.Squash or ReplayAction.Fixup ? 2 : 1;
+            for (var n = 0; n < depth; n++)
             {
-                string[] parents = (await Git("show", "-s", "--no-show-signature", "--format=%P", onto, "--")).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var parents = (await Git("show", "-s", "--no-show-signature", "--format=%P", onto, "--")).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (parents.Length > 1)
                     throw new InvalidOperationException("无法将所选提交压缩到合并提交。");
                 if (parents.Length == 0)
@@ -125,7 +125,7 @@ public sealed partial class Repository
             .Require()
             .Split('\0');
         var commits = new List<ReplayCommit>();
-        for (int i = 0; i + 2 < fields.Length; i += 3)
+        for (var i = 0; i + 2 < fields.Length; i += 3)
             commits.Add(new(fields[i], fields[i + 1], Message: fields[i + 2].TrimEnd('\r', '\n')));
         return [.. commits];
     }
@@ -177,8 +177,8 @@ public sealed partial class Repository
             + " "
             + c.Id
         );
-        string path = Path.GetTempFileName();
-        string messages = path + ".messages";
+        var path = Path.GetTempFileName();
+        var messages = path + ".messages";
         try
         {
             await File.WriteAllTextAsync(path, string.Join('\n', lines) + "\n", ct);
@@ -216,7 +216,7 @@ public sealed partial class Repository
             throw new InvalidOperationException("变基进度已变化，请刷新后重试。");
         if (action == RebaseAction.Continue && (await Git("ls-files", "-u", "-z")).Length != 0)
             throw new InvalidOperationException("请先解决冲突并暂存处理结果。");
-        string command = action switch
+        var command = action switch
         {
             RebaseAction.Continue => "--continue",
             RebaseAction.Skip => "--skip",

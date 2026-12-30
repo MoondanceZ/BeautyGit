@@ -48,7 +48,7 @@ static class ProjectChecks
         await Repository.Init(Path.Combine(one, "app"));
         var both = await FolderDrop.Discover([folder, one]);
         check(both.Groups.Length == 2 && both.Repositories.Length == 0, "two parent folders produce separate projects even with a single child");
-        bool abort = false;
+        var abort = false;
         try
         {
             await FolderDrop.Discover([folder, core.Root], new CancellationToken(true));
@@ -124,7 +124,7 @@ static class ProjectChecks
         }
         check(await Rejected(Sub("assets")), "do not create empty group");
         check(await Rejected(Sub("服务")), "do not create group if every repo belongs to other groups");
-        bool cancelled = false;
+        var cancelled = false;
         try
         {
             await ProjectFolder.Discover(folder, new CancellationToken(true));

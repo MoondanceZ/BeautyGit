@@ -12,7 +12,7 @@ static class FileMenuChecks
         await repo.SetIdentity("张三", "test@example.invalid");
         void Write(string path, string value)
         {
-            string full = repo.WorkPath(path);
+            var full = repo.WorkPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllText(full, value + "\n");
         }
@@ -85,7 +85,7 @@ static class FileMenuChecks
         Write(a, "third edit");
         var beforeStage = await repo.ReviewWork([picked], WorkAction.Discard);
         await Git("add", "--", a);
-        bool invalidated = false;
+        var invalidated = false;
         try
         {
             await repo.ApplyWork(beforeStage);

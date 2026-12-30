@@ -11,15 +11,15 @@ public static class TabCacheBudget
             return 0;
         // Leave room for Git and other applications. Use up to 1/16 of the
         // remaining headroom, never more than 1/32 of the memory limit.
-        long reserve = Math.Min(total / 16, 1L << 30);
+        var reserve = Math.Min(total / 16, 1L << 30);
         return Math.Min(total / 32, Math.Max(0, available - reserve) / 16);
     }
 
     public static long Current()
     {
         var gc = GC.GetGCMemoryInfo();
-        long total = gc.TotalAvailableMemoryBytes;
-        long available = total - gc.MemoryLoadBytes;
+        var total = gc.TotalAvailableMemoryBytes;
+        var available = total - gc.MemoryLoadBytes;
         // GC's load is sampled at collection time. Check live physical and
         // commit headroom even while the application is idle or minimized.
         var status = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };

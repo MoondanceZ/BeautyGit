@@ -10,15 +10,15 @@ public static class FileLabels
         var suffixes = conflicts.ToDictionary(p => p, p => p.LastIndexOf('/') + 1, StringComparer.Ordinal);
         while (conflicts.Length > 0)
         {
-            foreach (string path in conflicts)
+            foreach (var path in conflicts)
             {
-                int start = suffixes[path];
+                var start = suffixes[path];
                 if (start == 0)
                 {
                     labels[path] = "./" + path;
                     continue;
                 }
-                int next = start <= 1 ? 0 : path.LastIndexOf('/', start - 2) + 1;
+                var next = start <= 1 ? 0 : path.LastIndexOf('/', start - 2) + 1;
                 labels[path] = path[next..];
                 suffixes[path] = next;
             }

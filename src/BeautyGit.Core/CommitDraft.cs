@@ -14,8 +14,8 @@ public sealed record CommitDraft(string Title, string Body)
     {
         // Retain the existing on-disk layout only where it round-trips exactly.
         // A single Enter or a trailing blank line is part of the editor text.
-        string text = message.Replace("\r\n", "\n");
-        int separator = text.IndexOf("\n\n", StringComparison.Ordinal);
+        var text = message.Replace("\r\n", "\n");
+        var separator = text.IndexOf("\n\n", StringComparison.Ordinal);
         return separator < 0 || separator + 2 == text.Length ? new(text, "") : new(text[..separator], text[(separator + 2)..]);
     }
 }
@@ -40,7 +40,7 @@ public sealed class CommitDraftStore(string settingsPath)
 
     public CommitDraft Read(string root)
     {
-        string path = DraftPath(root);
+        var path = DraftPath(root);
         try
         {
             var draft = JsonSerializer.Deserialize(File.ReadAllText(path), DraftJson.Default.CommitDraft);
@@ -58,7 +58,7 @@ public sealed class CommitDraftStore(string settingsPath)
 
     public void Write(string root, CommitDraft draft)
     {
-        string path = DraftPath(root);
+        var path = DraftPath(root);
         if (draft == CommitDraft.Empty)
         {
             if (Directory.Exists(directory))

@@ -4,7 +4,7 @@ static class StartupChecks
 {
     public static async Task Run(DirectoryInfo root, Action<bool, string> check)
     {
-        string profile = Path.Combine(root.FullName, "startup-settings.json");
+        var profile = Path.Combine(root.FullName, "startup-settings.json");
         File.WriteAllText(profile, "{\"Avatars\":false,\"Templates\":null}", System.Text.Encoding.Unicode);
         var preferences = Preferences.Load(profile);
         preferences.Templates.Add(new("团队", "{{diff}}"));
@@ -26,8 +26,8 @@ static class StartupChecks
         await Git("config", "commit.gpgsign", "false");
         await Git("config", "core.hooksPath", Path.Combine(repo.Root, "disabled-hooks"));
         await repo.SetIdentity("Startup", "startup@example.invalid");
-        string first = new string('a', 8191) + "\r";
-        string last = "src/带空格 𠮷\nfile.cs";
+        var first = new string('a', 8191) + "\r";
+        var last = "src/带空格 𠮷\nfile.cs";
         var key = (await Runner.Run(repo.Root, "git", ["hash-object", "-w", "--stdin"], first + "\0" + last + "\0")).Require().Trim();
         List<string> result = [];
         (await Runner.Run(repo.Root, "git", ["cat-file", "blob", key], stdoutLine: result.Add, nulDelimited: true)).Require();
@@ -43,7 +43,7 @@ static class StartupChecks
         await Git("remote", "add", "origin", Path.Combine(root.FullName, "offline"));
         await Git("branch", "--set-upstream-to=origin/topic", "main");
         await Git("pack-refs", "--all");
-        int stashCalls = 0;
+        var stashCalls = 0;
         repo.CommandLogged += e =>
         {
             if (e.Name == "stash")
@@ -56,7 +56,7 @@ static class StartupChecks
         );
         File.WriteAllText(repo.WorkPath("App.cs"), "edited");
         await Git("stash", "push", "-m", "shared");
-        string linked = Path.Combine(root.FullName, "linked startup");
+        var linked = Path.Combine(root.FullName, "linked startup");
         await Git("worktree", "add", "--detach", linked, "HEAD");
         var other = await Repository.Open(linked);
         var snapshots = await Task.WhenAll(repo.Load(), other.Load());

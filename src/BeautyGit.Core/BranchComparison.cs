@@ -55,7 +55,7 @@ public sealed partial class Repository
         var path = Path.GetFullPath(destination);
         if (File.Exists(path))
             throw new InvalidOperationException("文件已存在，请选择其他文件名。");
-        string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             (await Run(["diff", "--no-ext-diff", "--no-textconv", "-M", "--binary", "--output=" + tmp, .. DiffRange(comparison.Left, comparison.Right), "--"], ct: ct)).Require();

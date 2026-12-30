@@ -5,7 +5,7 @@ public sealed partial class MainPage
     Node MergeView()
     {
         var m = merge!;
-        bool rebasing = data!.Rebase != null;
+        var rebasing = data!.Rebase != null;
         Node Section(MergeRange r, int i)
         {
             if (!r.Conflict)

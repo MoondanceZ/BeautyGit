@@ -21,12 +21,12 @@ public sealed partial class Repository
             effective = new();
         string? diff = null,
             merge = null;
-        bool lfs = false;
+        var lfs = false;
         var fields = result.Output.Split('\0');
-        for (int i = 0; i + 1 < fields.Length; i += 2)
+        for (var i = 0; i + 1 < fields.Length; i += 2)
         {
             var pair = fields[i + 1].Split('\n', 2);
-            string? value = pair.Length == 2 ? pair[1] : null;
+            var value = pair.Length == 2 ? pair[1] : null;
             switch (pair[0])
             {
                 case "filter.lfs.process":

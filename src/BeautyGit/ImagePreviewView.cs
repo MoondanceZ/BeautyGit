@@ -56,7 +56,7 @@ public sealed partial class MainPage
             }
             imageStates[key] = state = new();
         }
-        bool live = version.Tree is null or FileVersion.Index || version.Before?.Tree is null or FileVersion.Index;
+        var live = version.Tree is null or FileVersion.Index || version.Before?.Tree is null or FileVersion.Index;
         long stamp = live ? HashCode.Combine(ActiveSnapshot?.Watch.Version ?? 0, data?.StagedVersion ?? "") : 0;
         if (state.Repository != repo || state.Version != version || state.Stamp != stamp)
         {
@@ -134,8 +134,8 @@ public sealed partial class MainPage
                 return new(null, 0, 0, data.Size, "", "图片尺寸无效");
             // Normalize ICO and BMP to PNG bytes so AwAUI's ImageSource always renders crisply
             // while releasing the temporary native Bitmap immediately.
-            byte[] rendered = format is ImageFormat.Ico or ImageFormat.Bmp ? PngCodec.Encode(bitmap) : bytes;
-            string label = format switch
+            var rendered = format is ImageFormat.Ico or ImageFormat.Bmp ? PngCodec.Encode(bitmap) : bytes;
+            var label = format switch
             {
                 ImageFormat.Png => "PNG",
                 ImageFormat.Jpeg => "JPEG",
@@ -160,9 +160,9 @@ public sealed partial class MainPage
         if (state.Original is { Hunks.Length: > 0 })
             return null;
         var img = EnsureImageState(state, version);
-        string path = version.Path;
-        bool hasBoth = version.Before != null && !version.Deleted && !version.Added;
-        bool hasLoaded = img.Before?.Ready == true || img.After?.Ready == true;
+        var path = version.Path;
+        var hasBoth = version.Before != null && !version.Deleted && !version.Added;
+        var hasLoaded = img.Before?.Ready == true || img.After?.Ready == true;
 
         var zoom =
             file != null ? Tool(focusDiff ? RestoreCodeIcon : FocusCodeIcon, focusDiff ? "退出专注模式" : "放大预览", () => Update(() => focusDiff = !focusDiff), "zoomDiff")
@@ -190,30 +190,30 @@ public sealed partial class MainPage
         if (zoomToggle != null)
             zoomToggle.AriaLabel = img.ActualSize ? "适应窗口大小" : "查看原始尺寸 (100%)";
 
-        int width = state.Width > 0 ? state.Width : 600;
-        int controlsWidth = (hasBoth ? 126 : 0) + (zoomToggle != null ? 66 : 0) + (zoom != null ? 36 : 0) + (copy != null ? 36 : 0);
-        bool stacked = width - controlsWidth < 220;
+        var width = state.Width > 0 ? state.Width : 600;
+        var controlsWidth = (hasBoth ? 126 : 0) + (zoomToggle != null ? 66 : 0) + (zoom != null ? 36 : 0) + (copy != null ? 36 : 0);
+        var stacked = width - controlsWidth < 220;
         if (stacked && workToolbar != null)
             workToolbar.Class += " stackedHead";
 
-        string badgeText =
+        var badgeText =
             version.Deleted ? "已删除"
             : version.Added ? "新增"
             : hasBoth ? "已修改"
             : "图片";
-        string badgeCss =
+        var badgeCss =
             version.Deleted ? "imgBadge imgDeleted"
             : version.Added ? "imgBadge imgAdded"
             : "imgBadge imgModified";
-        string caption = Path.GetFileName(path);
+        var caption = Path.GetFileName(path);
         var labels =
             history && details != null ? HistoryLabels(details.Files)
             : file != null && data != null ? WorkLabels(data.Changes)
             : null;
         if (labels != null && labels.TryGetValue(path, out var unique))
             caption = unique;
-        int nameBudget = Math.Max(90, width - (stacked ? 96 : controlsWidth + 118));
-        string fitted = FitLabel(caption, nameBudget, prefs.Fonts.UiSize - 1, 600);
+        var nameBudget = Math.Max(90, width - (stacked ? 96 : controlsWidth + 118));
+        var fitted = FitLabel(caption, nameBudget, prefs.Fonts.UiSize - 1, 600);
 
         var heading = Box("line grow diffHeading", FileIcon(path), Hint(path, T(fitted, "small strong diffName")), Box("line " + badgeCss, T(badgeText)));
         var controls = Box("line diffControls", modeSwitch, modeSwitch != null && zoomToggle != null ? Box("controlDivider") : null, zoomToggle);
@@ -224,7 +224,7 @@ public sealed partial class MainPage
         {
             if (!IsMounted || headRef.Current is not { } bar)
                 return;
-            int measured = (int)bar.BoundingRect.Width;
+            var measured = (int)bar.BoundingRect.Width;
             if (measured > 0 && Math.Abs(state.Width - measured) > 2)
             {
                 state.Width = measured;
@@ -249,17 +249,17 @@ public sealed partial class MainPage
         if (img.Error is { } err)
             return Box("empty grow", Icon(L.Image, 28, "muted"), T("无法加载图片", "medium"), T(err, "small muted wrap"));
 
-        bool hasBoth = img.Before != null && img.After != null;
-        int stageW = img.StageWidth > 0 ? img.StageWidth : 720;
-        int stageH = img.StageHeight > 0 ? img.StageHeight : 520;
-        bool sideBySideImages = hasBoth && img.Mode == ImageViewMode.SideBySide;
-        bool stackPair = sideBySideImages && stageW < 620;
+        var hasBoth = img.Before != null && img.After != null;
+        var stageW = img.StageWidth > 0 ? img.StageWidth : 720;
+        var stageH = img.StageHeight > 0 ? img.StageHeight : 520;
+        var sideBySideImages = hasBoth && img.Mode == ImageViewMode.SideBySide;
+        var stackPair = sideBySideImages && stageW < 620;
 
         static (int W, int H, int Percent) FitBox(int imgW, int imgH, int availW, int availH, bool actual)
         {
             if (actual)
                 return (imgW, imgH, 100);
-            double scale = Math.Min(1.0, Math.Min((double)Math.Max(80, availW) / imgW, (double)Math.Max(80, availH) / imgH));
+            var scale = Math.Min(1.0, Math.Min((double)Math.Max(80, availW) / imgW, (double)Math.Max(80, availH) / imgH));
             return (Math.Max(1, (int)Math.Round(imgW * scale)), Math.Max(1, (int)Math.Round(imgH * scale)), Math.Max(1, (int)Math.Round(scale * 100)));
         }
 
@@ -311,9 +311,9 @@ public sealed partial class MainPage
         Node content;
         if (sideBySideImages)
         {
-            int availW = stackPair ? Math.Max(160, stageW - 96) : Math.Max(140, (stageW - 164) / 2);
-            int availH = stackPair ? Math.Max(140, (stageH - 152) / 2) : Math.Max(140, stageH - 140);
-            string? delta = img.Before!.Bytes > 0 && img.After!.Bytes > 0 ? ImageFiles.FormatDelta(img.Before.Bytes, img.After.Bytes) : null;
+            var availW = stackPair ? Math.Max(160, stageW - 96) : Math.Max(140, (stageW - 164) / 2);
+            var availH = stackPair ? Math.Max(140, (stageH - 152) / 2) : Math.Max(140, stageH - 140);
+            var delta = img.Before!.Bytes > 0 && img.After!.Bytes > 0 ? ImageFiles.FormatDelta(img.Before.Bytes, img.After.Bytes) : null;
             content = Box(
                 "line imagePair" + (stackPair ? " stackedPair" : ""),
                 RenderCard(img.Before!, "修改前", "beforeDot", availW, availH),
@@ -325,18 +325,18 @@ public sealed partial class MainPage
             var chosen = img.Mode == ImageViewMode.BeforeOnly && img.Before != null ? img.Before : img.After ?? img.Before;
             if (chosen == null)
                 return Box("empty grow", Icon(L.Image, 28, "muted"), T("没有可预览的图片内容", "muted"));
-            string role =
+            var role =
                 version.Deleted ? "删除前"
                 : version.Added ? "新增图片"
                 : img.Mode == ImageViewMode.BeforeOnly ? "修改前"
                 : hasBoth ? "修改后"
                 : "当前版本";
-            int availW = Math.Max(160, stageW - 96);
-            int availH = Math.Max(140, stageH - 132);
+            var availW = Math.Max(160, stageW - 96);
+            var availH = Math.Max(140, stageH - 132);
             content = RenderCard(chosen, role, null, availW, availH);
         }
 
-        string stageClass =
+        var stageClass =
             img.ActualSize ? " actualStage"
             : stackPair ? " stackedStage"
             : " centeredStage";

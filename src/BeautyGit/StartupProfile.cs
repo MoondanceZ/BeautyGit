@@ -14,7 +14,7 @@ internal sealed record StartupProfile(Preferences Settings, bool Failed, string?
     static StartupProfile Load()
     {
         Preferences settings;
-        bool failed = false;
+        var failed = false;
         string? error = null;
         try
         {

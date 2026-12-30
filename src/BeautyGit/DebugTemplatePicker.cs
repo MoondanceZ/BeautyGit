@@ -15,7 +15,7 @@ public sealed partial class MainPage
                 throw new InvalidOperationException(label + " / " + title + " / " + error);
             File.AppendAllText(Path.Combine(output, "templates.log"), (compact ? "小窗口 · " : "常规窗口 · ") + label + "\n");
         }
-        long time = Environment.TickCount64;
+        var time = Environment.TickCount64;
         async Task Tap(Point point)
         {
             time += 700;
@@ -48,7 +48,7 @@ public sealed partial class MainPage
             Aligned(name) && Math.Abs(button.Height - name.Height) < 1 && check.Left - name.Right is > 0 and <= 14 && Math.Abs(check.Center.Y - name.Center.Y) < 1,
             "选择框和名称框对齐，默认选项紧随输入框"
         );
-        string before = Name().Value;
+        var before = Name().Value;
         await Tap(button.Center);
         var hover = Controls("choice")[1].BoundingRect.Center;
         Root!.Input.DispatchPointer(

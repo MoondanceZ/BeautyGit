@@ -67,7 +67,7 @@ public sealed partial class CommitGenerator(HttpClient client)
     {
         Validate(config);
         token.ThrowIfCancellationRequested();
-        string message = config.Provider == 0 ? await ViaApi(config, prompt, key, token) : await ViaCli(config, prompt, token);
+        var message = config.Provider == 0 ? await ViaApi(config, prompt, key, token) : await ViaCli(config, prompt, token);
         if (string.IsNullOrWhiteSpace(message))
             throw new InvalidDataException("服务未返回提交说明。");
         return message.Trim();
@@ -158,7 +158,7 @@ public sealed partial class CommitGenerator(HttpClient client)
 
     private static async Task<string> ViaCli(Preferences c, string prompt, CancellationToken token)
     {
-        bool codex = c.Provider == 1;
+        var codex = c.Provider == 1;
         var exe = CliCommand(c.Provider, codex ? c.Codex : c.Agy);
         var model = (codex ? c.CodexModel : c.AgyModel).Trim();
         var work = Directory.CreateTempSubdirectory("BeautyGit-Generate-");

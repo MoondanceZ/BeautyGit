@@ -239,7 +239,7 @@ public sealed class SourceHighlighter
         )
             return;
 
-        int i = 0;
+        var i = 0;
         bool declaration = false,
             bindings = false;
         void Emit(int end, SourceKind kind)
@@ -249,7 +249,7 @@ public sealed class SourceHighlighter
         }
         void Block(ReadOnlySpan<char> source, string end, SourceKind kind, int skip)
         {
-            int close = source[(i + skip)..].IndexOf(end, StringComparison.Ordinal);
+            var close = source[(i + skip)..].IndexOf(end, StringComparison.Ordinal);
             blockEnd = close < 0 ? end : null;
             blockKind = kind;
             Emit(close < 0 ? source.Length : i + skip + close + end.Length, kind);
@@ -261,13 +261,13 @@ public sealed class SourceHighlighter
                 Block(text, blockEnd, blockKind, 0);
                 continue;
             }
-            char c = text[i];
+            var c = text[i];
             if (char.IsWhiteSpace(c))
             {
                 i++;
                 continue;
             }
-            char next = i + 1 < text.Length ? text[i + 1] : '\0';
+            var next = i + 1 < text.Length ? text[i + 1] : '\0';
             var rest = text[i..];
             if (markup && c == '<' && rest.StartsWith("<!--"))
             {
@@ -276,7 +276,7 @@ public sealed class SourceHighlighter
             }
             if (markup && !inTag && c == '<' && StartsTag(text, i, next))
             {
-                int end = i + (next is '/' or '!' or '?' ? 2 : 1);
+                var end = i + (next is '/' or '!' or '?' ? 2 : 1);
                 while (end < text.Length && NameChar(text[end]))
                     end++;
                 var tag = text[(i + (next == '/' ? 2 : 1))..end];
@@ -306,7 +306,7 @@ public sealed class SourceHighlighter
                 }
                 if (NameChar(c) || c is '@' or '#')
                 {
-                    int end = i + 1;
+                    var end = i + 1;
                     while (end < text.Length && NameChar(text[end]))
                         end++;
                     Emit(end, SourceKind.Property);
@@ -361,7 +361,7 @@ public sealed class SourceHighlighter
             }
             if (c is '"' or '\'' or '`')
             {
-                int end = i + 1;
+                var end = i + 1;
                 while (end < text.Length)
                 {
                     if (text[end] == '\\' && end + 1 < text.Length)
@@ -377,10 +377,10 @@ public sealed class SourceHighlighter
                 Emit(end, mode == "JSON" && Following(text, end) == ':' ? SourceKind.Property : SourceKind.Literal);
                 continue;
             }
-            bool style = mode == "CSS";
+            var style = mode == "CSS";
             if (style && c == '#' && char.IsAsciiHexDigit(next))
             {
-                int end = i + 1;
+                var end = i + 1;
                 while (end < text.Length && char.IsAsciiHexDigit(text[end]))
                     end++;
                 if (end - i is 4 or 5 or 7 or 9 && (end == text.Length || !NameChar(text[end])))
@@ -391,7 +391,7 @@ public sealed class SourceHighlighter
             }
             if (char.IsAsciiDigit(c))
             {
-                int end = i + 1;
+                var end = i + 1;
                 while (
                     end < text.Length && (char.IsAsciiLetterOrDigit(text[end]) || text[end] == '_' || text[end] == '.' && end + 1 < text.Length && char.IsAsciiDigit(text[end + 1]))
                 )
@@ -403,7 +403,7 @@ public sealed class SourceHighlighter
             }
             if (c == '#' && mode is "C#" or "C" or "C++" or "Objective-C" || c == '@' && style)
             {
-                int end = i + 1;
+                var end = i + 1;
                 while (end < text.Length && char.IsLetter(text[end]))
                     end++;
                 Emit(end, SourceKind.Keyword);
@@ -415,11 +415,11 @@ public sealed class SourceHighlighter
                 bindings = false;
             if (char.IsLetter(c) || c is '_' or '$' || style && c == '-' && next == '-')
             {
-                int end = i + 1;
+                var end = i + 1;
                 while (end < text.Length && (char.IsLetterOrDigit(text[end]) || text[end] is '_' or '$' || text[end] == '-' && (style || mode is "Config" or "PowerShell")))
                     end++;
                 var word = text[i..end];
-                char following = Following(text, end);
+                var following = Following(text, end);
                 if (mode == "Config" && following is '=' or ':' || style && following == ':' || mode == "JSON" && following == ':')
                     Emit(end, SourceKind.Property);
                 else if (Keywords.GetAlternateLookup<ReadOnlySpan<char>>().Contains(word))

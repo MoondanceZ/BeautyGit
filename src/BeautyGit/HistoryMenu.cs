@@ -52,8 +52,8 @@ public sealed partial class MainPage
     {
         if (!e.HasPrimaryModifier)
             return false;
-        bool shift = e.Modifiers.HasFlag(KeyModifiers.Shift);
-        string key = e.Key.ToUpperInvariant();
+        var shift = e.Modifiers.HasFlag(KeyModifiers.Shift);
+        var key = e.Key.ToUpperInvariant();
         if (shift ? key is not ("B" or "T") : key != "C")
             return false;
         e.PreventDefault();
@@ -84,7 +84,7 @@ public sealed partial class MainPage
         var s = data!;
         try
         {
-            bool ancestor = s.Head != null && (revision.Id == s.Head || await repo!.IsAncestor(revision.Id, s.Head, request.Token));
+            var ancestor = s.Head != null && (revision.Id == s.Head || await repo!.IsAncestor(revision.Id, s.Head, request.Token));
             RemoteRef? upstream = null;
             if (
                 ancestor
@@ -99,7 +99,7 @@ public sealed partial class MainPage
                 upstream = tracked;
             if (request.IsCancellationRequested || data != s || home || page != "history" || dialog != null)
                 return;
-            int index = Array.FindIndex(HistoryRows, r => r.Id == revision.Id);
+            var index = Array.FindIndex(HistoryRows, r => r.Id == revision.Id);
             if (index < 0)
                 return;
             StartMenu(point);
@@ -133,10 +133,10 @@ public sealed partial class MainPage
     {
         var r = target.Commit;
         var s = data!;
-        bool head = target.Id == target.Head;
-        bool idle = s.Rebase == null && s.Pending == null;
-        bool ready = idle && !s.Merging && !s.Changes.Any(c => c.Conflict) && s.Head != null;
-        bool attached = s.LocalRefs.ContainsKey(s.Branch);
+        var head = target.Id == target.Head;
+        var idle = s.Rebase == null && s.Pending == null;
+        var ready = idle && !s.Merging && !s.Changes.Any(c => c.Conflict) && s.Head != null;
+        var attached = s.LocalRefs.ContainsKey(s.Branch);
         var name = target.Caption;
         foreach (
             var label in r.Labels.OrderBy(l =>
@@ -257,7 +257,7 @@ public sealed partial class MainPage
 
     void CopyRevision(Revision r, string part) => Run("复制提交信息", async () =>
         {
-            string value = part switch
+            var value = part switch
             {
                 "info" => r.Id[..10] + " - " + r.Subject,
                 "sha" => r.Id,

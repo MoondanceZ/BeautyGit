@@ -17,7 +17,7 @@ public sealed record ProjectFolder(string Folder, string[] Repositories, int Ski
                 var pending = new Stack<string>();
                 pending.Push(root);
                 var found = new HashSet<string>(Projects.Paths);
-                int skipped = 0;
+                var skipped = 0;
                 while (pending.TryPop(out var dir))
                 {
                     ct.ThrowIfCancellationRequested();
@@ -62,7 +62,7 @@ public sealed record FolderDrop(string[] Repositories, ProjectFolder[] Groups, i
         var seen = new HashSet<string>(Projects.Paths);
         var repos = new List<string>();
         var groups = new List<ProjectFolder>();
-        int ignored = 0;
+        var ignored = 0;
         foreach (var path in paths)
         {
             ct.ThrowIfCancellationRequested();

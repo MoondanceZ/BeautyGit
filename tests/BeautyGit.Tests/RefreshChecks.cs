@@ -20,11 +20,11 @@ static class RefreshChecks
         {
             async Task Until(Func<bool> seen)
             {
-                for (int i = 0; i < 150 && !seen(); i++)
+                for (var i = 0; i < 150 && !seen(); i++)
                     await Task.Delay(20);
                 check(seen(), "watch signal received");
             }
-            long stamp = watch.TrackPreview(name);
+            var stamp = watch.TrackPreview(name);
             File.WriteAllText(repo.WorkPath("other.cs"), "unrelated");
             await Until(() => watch.Version > 0);
             check(watch.IsPreviewCurrent(name, stamp), "unrelated save retains selected diff");
@@ -63,7 +63,7 @@ static class RefreshChecks
             var switched = await repo.ReloadReferences(refreshed);
             check(switched.Branch == "new-topic" && switched.UserName == "Updated", "checkout during reference read rechecks effective settings");
             await Task.Delay(150);
-            long current = watch.MetadataVersion;
+            var current = watch.MetadataVersion;
             await Git("commit", "--allow-empty", "-m", "external");
             await Until(() => watch.MetadataVersion != current);
             await Task.Delay(100);
@@ -99,7 +99,7 @@ static class RefreshChecks
                 && HistoryGraph.Reuse(old, trace, [old[0], old[2], old[1]]) == null,
             "merges, reordered lanes and shallow boundary changes force retrace"
         );
-        bool cancelled = false;
+        var cancelled = false;
         try
         {
             PatchView.Parse("ignored", new CancellationToken(true));

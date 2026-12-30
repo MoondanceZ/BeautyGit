@@ -6,20 +6,20 @@ public sealed partial class MainPage
     {
         var original = git.Original;
         var next = git.Normalized;
-        bool localChanged = original != null && original != next;
+        var localChanged = original != null && original != next;
         var defaults = git.Defaults;
-        bool globalChanged = git.GlobalChanged;
-        bool pathChanged = prefs.GitPath != pending.GitPath;
-        bool imagesChanged =
+        var globalChanged = git.GlobalChanged;
+        var pathChanged = prefs.GitPath != pending.GitPath;
+        var imagesChanged =
             prefs.AvatarSource != pending.AvatarSource
             || prefs.AvatarCacheDays != pending.AvatarCacheDays
             || prefs.AvatarStyle != pending.AvatarStyle
             || prefs.AvatarUrls != pending.AvatarUrls
             || prefs.Avatars != pending.Avatars
             || prefs.DetailAvatars != pending.DetailAvatars;
-        bool refresh = globalChanged || localChanged || pathChanged || pending.IgnoreCrAtEol != prefs.IgnoreCrAtEol;
-        bool timerChanged = pending.Sync.AutoFetch != prefs.Sync.AutoFetch || pending.Sync.FetchMinutes != prefs.Sync.FetchMinutes;
-        string previousGit = GitInstallation.Executable;
+        var refresh = globalChanged || localChanged || pathChanged || pending.IgnoreCrAtEol != prefs.IgnoreCrAtEol;
+        var timerChanged = pending.Sync.AutoFetch != prefs.Sync.AutoFetch || pending.Sync.FetchMinutes != prefs.Sync.FetchMinutes;
+        var previousGit = GitInstallation.Executable;
 
         if ((pathChanged || globalChanged) && transfers.Any(t => t.Running) || localChanged && git.Source != null && Transferring(git.Source.Root))
             throw new InvalidOperationException("请等网络任务完成后再修改 Git 配置。");

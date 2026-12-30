@@ -5,7 +5,7 @@ public sealed partial class MainPage
     // In-memory lists only need to create the next batch of controls as the user approaches it.
     void GrowAtEnd(Div list, Action grow)
     {
-        bool handled = false;
+        var handled = false;
         list.OnScroll = e =>
         {
             if (handled || e.Target != e.CurrentTarget || (e.Controller ?? e.CurrentTarget?.ScrollController) is not { } scroller || scroller.MaxOffset.Y - e.Offset.Y > 180)
@@ -32,8 +32,8 @@ public sealed partial class MainPage
         visibleSource = revisions;
         visibleFilter = historyFilter;
         var indices = new List<int>(revisions.Length);
-        bool all = string.IsNullOrWhiteSpace(historyFilter);
-        for (int i = 0; i < revisions.Length; i++)
+        var all = string.IsNullOrWhiteSpace(historyFilter);
+        for (var i = 0; i < revisions.Length; i++)
         {
             var r = revisions[i];
             if (all || Repository.Matches(r, historyFilter.Trim()))
@@ -45,8 +45,8 @@ public sealed partial class MainPage
     void BindHistoryScroll(Div list, Revision[] revisions, List<int> visible, Func<int, Node> row, bool filtered)
     {
         list.ScrollController = historyScroll;
-        int target = centerCommit == null ? -1 : visible.FindIndex(i => revisions[i].Id == centerCommit);
-        int reveal =
+        var target = centerCommit == null ? -1 : visible.FindIndex(i => revisions[i].Id == centerCommit);
+        var reveal =
             revealCommit == null ? -1
             : selected >= 0 && selected < revisions.Length && revisions[selected].Id == revealCommit ? visible.BinarySearch(selected)
             : visible.FindIndex(i => revisions[i].Id == revealCommit);
@@ -54,15 +54,15 @@ public sealed partial class MainPage
         centerCommit = null;
         var restore = restoreHistoryY;
         restoreHistoryY = null;
-        double y = target >= 0 ? target * RowHeight : restore ?? historyScroll.OffsetY;
+        var y = target >= 0 ? target * RowHeight : restore ?? historyScroll.OffsetY;
         // Mount the destination in this frame even if a parent link, range selection
         // or cleared search moves us outside the currently rendered rows.
         double RevealTop(double top, double height) => Math.Clamp(top, (reveal + 1) * RowHeight - Math.Max(RowHeight, height), reveal * RowHeight);
         if (target < 0 && restore == null && reveal >= 0)
             y = RevealTop(y, historyScroll.ViewportSize.Height);
         // Keep only a viewport plus a buffer mounted, even after browsing thousands of commits.
-        int first = (int)(y / RowHeight);
-        int rows = Math.Max(18, (int)Math.Ceiling(historyScroll.ViewportSize.Height / RowHeight));
+        var first = (int)(y / RowHeight);
+        var rows = Math.Max(18, (int)Math.Ceiling(historyScroll.ViewportSize.Height / RowHeight));
         renderedFrom = Math.Clamp(first - rows, 0, Math.Max(0, visible.Count - 3 * rows));
         renderedTo = Math.Min(visible.Count, renderedFrom + 3 * rows);
         void Space(int count, string key)
@@ -72,7 +72,7 @@ public sealed partial class MainPage
             list.Children.Add(new Div { Key = key, Style = $"height:{count * RowHeight}px" });
         }
         Space(renderedFrom, "topSpace");
-        for (int n = renderedFrom; n < renderedTo; n++)
+        for (var n = renderedFrom; n < renderedTo; n++)
             list.Children.Add(row(visible[n]));
         Space(visible.Count - renderedTo, "bottomSpace");
         list.OnScroll = e =>
@@ -80,7 +80,7 @@ public sealed partial class MainPage
             if (e.Target != e.CurrentTarget)
                 return;
             double top = e.Offset.Y / RowHeight;
-            double bottom = top + historyScroll.ViewportSize.Height / RowHeight;
+            var bottom = top + historyScroll.ViewportSize.Height / RowHeight;
             if (renderedFrom > 0 && top < renderedFrom + 8 || renderedTo < visible.Count && bottom > renderedTo - 8)
                 Invalidate();
             if (!filtered)
@@ -94,7 +94,7 @@ public sealed partial class MainPage
                 return;
             if (target >= 0 || restore != null)
             {
-                double to = target >= 0 ? (target + .5) * RowHeight - historyScroll.ViewportSize.Height / 2 : restore!.Value;
+                var to = target >= 0 ? (target + .5) * RowHeight - historyScroll.ViewportSize.Height / 2 : restore!.Value;
                 historyScroll.JumpTo(0, Math.Clamp(to, 0, Math.Max(0, historyScroll.MaxOffset.Y)));
             }
             else if (reveal >= 0 && historyScroll.ViewportSize.Height >= RowHeight)
@@ -122,9 +122,9 @@ public sealed partial class MainPage
         var source = repo!;
         var tab = ActiveSnapshot;
         var watch = tab?.Watch;
-        long version = watch?.MetadataVersion ?? -1;
-        int edge = newer ? historyOffset : historyOffset + rows.Length;
-        bool buffer = watch is { CoversRepository: true } && tab!.MetadataVersion == version && !tab.NetworkChanged && tabCacheBudget >= 8L << 20;
+        var version = watch?.MetadataVersion ?? -1;
+        var edge = newer ? historyOffset : historyOffset + rows.Length;
+        var buffer = watch is { CoversRepository: true } && tab!.MetadataVersion == version && !tab.NetworkChanged && tabCacheBudget >= 8L << 20;
         var saved = historyBuffer;
         historyBuffer = null;
         ArraySegment<Revision> batch;
@@ -180,7 +180,7 @@ public sealed partial class MainPage
         )
             return;
         const int threshold = RowHeight * 7;
-        bool newer = historyOffset > 0 && historyScroll.OffsetY <= threshold;
+        var newer = historyOffset > 0 && historyScroll.OffsetY <= threshold;
         if (!newer && (!hasOlder || historyScroll.MaxOffset.Y - historyScroll.OffsetY > threshold))
             return;
         readingHistory = true;

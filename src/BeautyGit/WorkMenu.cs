@@ -67,7 +67,7 @@ public sealed partial class MainPage
     bool FileShortcut(KeyEvent e, FileTarget target, bool inMenu)
     {
         var key = e.Key.ToUpperInvariant();
-        bool shift = e.Modifiers.HasFlag(KeyModifiers.Shift);
+        var shift = e.Modifiers.HasFlag(KeyModifiers.Shift);
         Action? run = null;
         if (e.HasPrimaryModifier && key == "C")
             run = () => CopyFilePaths(target.Files, shift);
@@ -124,7 +124,7 @@ public sealed partial class MainPage
         bool staged = target.Staged,
             single = target.Single,
             conflict = target.Conflict;
-        bool exists = single && File.Exists(repo!.WorkPath(file.Path));
+        var exists = single && File.Exists(repo!.WorkPath(file.Path));
         if (single)
         {
             ClearFileSelection();
@@ -143,7 +143,7 @@ public sealed partial class MainPage
             if (exists)
                 menu.Add("editFile", L.SquarePen, "用记事本打开", () => OpenWorkFile(file, false));
             menu.Add("revealFile", L.FolderOpen, "在文件资源管理器中显示", () => OpenWorkFile(file, true));
-            string? tool = conflict ? s.Tools.Merge : s.Tools.Diff;
+            var tool = conflict ? s.Tools.Merge : s.Tools.Diff;
             if (!string.IsNullOrWhiteSpace(tool) && file.Index != '?')
                 menu.Add("externalDiff", SwitchIcon, conflict ? "使用外部合并工具" : "使用外部差异工具", () => ExternalWork(file, staged, tool), "Ctrl+Shift+D");
             menu.Divider();
@@ -176,7 +176,7 @@ public sealed partial class MainPage
         if (single && s.Head != null && file.Index is not ('?' or 'A' or 'C') && !conflict)
         {
             menu.Divider();
-            string path = file.Index == 'R' ? file.From ?? file.Path : file.Path;
+            var path = file.Index == 'R' ? file.From ?? file.Path : file.Path;
             menu.Add("fileHistory", L.Clock, "文件历史", () => FileHistory(path));
             menu.Add("fileBlame", BlameIcon, "逐行追溯 (HEAD)", () => BlameView(s.Head, path));
         }
@@ -187,14 +187,14 @@ public sealed partial class MainPage
 
     void CopyFilePaths(Change[] files, bool full) => Run("复制路径", async () =>
         {
-            string paths = string.Join(Environment.NewLine, files.Select(c => full ? repo!.WorkPath(c.Path) : c.Path));
+            var paths = string.Join(Environment.NewLine, files.Select(c => full ? repo!.WorkPath(c.Path) : c.Path));
             await CopyToClipboard(paths);
         });
 
     void OpenWorkFile(Change file, bool reveal) => Run(reveal ? "定位文件" : "打开文件", () =>
         {
-            string path = repo!.WorkPath(file.Path);
-            bool exists = File.Exists(path) || Directory.Exists(path);
+            var path = repo!.WorkPath(file.Path);
+            var exists = File.Exists(path) || Directory.Exists(path);
             if (!exists && !reveal)
                 throw new FileNotFoundException("找不到文件，请刷新工作区。");
             var folder = Environment.GetFolderPath(reveal ? Environment.SpecialFolder.Windows : Environment.SpecialFolder.System);

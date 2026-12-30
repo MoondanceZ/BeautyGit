@@ -18,7 +18,7 @@ public sealed partial class MainPage
                 throw new Exception($"{message}. Busy {busy}, dialog {title} {dialog != null}, error {error}");
             Trace(message);
         }
-        int clock = 10000;
+        var clock = 10000;
         void Hover(string cls, int n = 0) =>
             Root!.Input.DispatchPointer(
                 new RawPointerEvent(
@@ -60,16 +60,16 @@ public sealed partial class MainPage
         async Task Idle()
         {
             await Task.Delay(140);
-            for (int i = 0; i < 500 && busy != ""; i++)
+            for (var i = 0; i < 500 && busy != ""; i++)
                 await Task.Delay(40);
             await Task.Delay(190);
         }
         Check(source.Root == Path.Combine(output, "Sample") && data!.Changes is [{ Path: path, Index: ' ', Tree: 'M' }], "Isolated tracked fixture");
-        for (int i = 0; i < 100 && Find("nav", 1) == null; i++)
+        for (var i = 0; i < 100 && Find("nav", 1) == null; i++)
             await Task.Delay(30);
         Root!.Input.DispatchClick(Find("nav", 1) ?? throw new Exception("Workspace tab not rendered"));
         await Idle();
-        for (int i = 0; i < 70 && picked == null; i++)
+        for (var i = 0; i < 70 && picked == null; i++)
             await Task.Delay(50);
         Check(page == "work" && picked?.Path == path, "Initial diff");
         var original = File.ReadAllText(Path.Combine(output, "..", "baseline.txt"));
@@ -252,7 +252,7 @@ public sealed partial class MainPage
         Invalidate();
         await Idle();
 
-        bool expanded = false;
+        var expanded = false;
         Show(
             "新建分支",
             () => Box("form", T("输入名称", "wrap"), expanded ? ListBox("column", Enumerable.Range(0, 50).Select(i => T($"分支 {i}"))) : null),

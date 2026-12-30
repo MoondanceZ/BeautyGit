@@ -18,7 +18,7 @@ static class BranchChecks
             await repo.Commit(line);
         }
         await Save("初始提交");
-        string initial = (await repo.Load()).Head!;
+        var initial = (await repo.Load()).Head!;
         await repo.EditBranch("new", "main", "feature/one");
         await repo.EditBranch("rename", "feature/one", "feature/新功能");
         await Save("第二次提交");
@@ -33,7 +33,7 @@ static class BranchChecks
         test((await repo.Compare("topic")).Contains("-第二次提交") && !await repo.HasLocalChanges(), "compare without changing worktree");
         await repo.EditBranch("delete", "feature/新功能");
         test(!(await repo.Load()).Branches.Contains("feature/新功能"), "delete merged local branch");
-        bool refused = false;
+        var refused = false;
         try
         {
             await repo.EditBranch("delete", "main");

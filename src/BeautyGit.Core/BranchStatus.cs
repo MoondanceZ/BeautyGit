@@ -26,7 +26,7 @@ public sealed partial class Repository
             upstream = null;
         int ahead = 0,
             behind = 0;
-        bool tracking = false;
+        var tracking = false;
         List<Change> changes = [];
         while (rows.MoveNext())
         {
@@ -35,7 +35,7 @@ public sealed partial class Repository
                 continue;
             if (row[0] == '#')
             {
-                int n = row.Split(fields[..4], ' ');
+                var n = row.Split(fields[..4], ' ');
                 if (n < 3)
                     continue;
                 var value = row[fields[2]];
@@ -70,7 +70,7 @@ public sealed partial class Repository
             if (row[0] == '!')
                 continue;
             // Skip just the fixed fields. The remaining path may start with spaces or contain newlines.
-            int count = row[0] switch
+            var count = row[0] switch
             {
                 '1' => 8,
                 '2' => 9,

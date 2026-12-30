@@ -15,7 +15,7 @@ public sealed partial class Repository
         if (query.Length == 0)
             return [];
         List<Revision> matches = [];
-        int next = 32;
+        var next = 32;
         void Accept(ReadOnlySpan<char> line)
         {
             if (ct.IsCancellationRequested || !line.Contains(query, StringComparison.OrdinalIgnoreCase))

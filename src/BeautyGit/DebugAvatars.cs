@@ -23,7 +23,7 @@ public sealed partial class MainPage
     {
         Element[] Rows(string cls) => walk(Root!.RootElement).Where(e => e.HasClass(cls)).ToArray();
         Element Find(string cls) => Rows(cls).First();
-        long time = Environment.TickCount64;
+        var time = Environment.TickCount64;
         async Task Tap(string cls, int index = 0)
         {
             var point = Rows(cls)[index].BoundingRect.Center;
@@ -87,10 +87,10 @@ public sealed partial class MainPage
         await Open(Path.Combine(output, "sample"), "history");
         await Task.Delay(350);
         await click("commitRow", 0);
-        for (int i = 0; details == null && i < 60; i++)
+        for (var i = 0; details == null && i < 60; i++)
             await Task.Delay(50);
         await capture("history");
-        int authors = data!.History.Select(r => r.Mail).Distinct().Count();
+        var authors = data!.History.Select(r => r.Mail).Distinct().Count();
         check(
             prefs.AvatarSource == AvatarSource.Default && images.Calls == authors && Rows("authorPhoto").Length == 3 && Rows("avatar").Length == data.History.Length + 1,
             "初始列表与提交详情默认从 GitHub 和 Gravatar 加载头像"
@@ -192,7 +192,7 @@ public sealed partial class MainPage
         await ScrollAppearance(true);
         await Tap("clearAvatars");
         check(photos.Count == 0 && Directory.GetFiles(directory, "*.avatar").Length == 0, "清除本机图片和内存缓存");
-        int before = images.Calls;
+        var before = images.Calls;
         await Tap("savePrefs");
         await Tap("closePrefs");
         check(Rows("authorPhoto").Length == 0 && images.Calls == before && Preferences.Load(SettingsPath).AvatarSource == AvatarSource.None, "手动选择仅本地后保存选择并停止请求");

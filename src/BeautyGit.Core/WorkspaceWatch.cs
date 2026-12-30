@@ -78,7 +78,7 @@ public sealed class WorkspaceWatch : IDisposable
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
                 InternalBufferSize = 32768,
             };
-            string refsPrefix = (metadataOnly ? "refs" : Path.Combine(".git", "refs")) + Path.DirectorySeparatorChar;
+            var refsPrefix = (metadataOnly ? "refs" : Path.Combine(".git", "refs")) + Path.DirectorySeparatorChar;
             void Changed(object sender, FileSystemEventArgs e)
             {
                 // Windows also reports the .git directory timestamp on every

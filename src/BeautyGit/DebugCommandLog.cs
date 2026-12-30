@@ -6,7 +6,7 @@ public sealed partial class MainPage
     async Task CheckCommandLog(string output, Func<Element, IEnumerable<Element>> walk)
     {
         StopWorkspaceWatch();
-        long time = Environment.TickCount64;
+        var time = Environment.TickCount64;
         Element[] All(string cls)
         {
             var root = Root!.RootElement;
@@ -23,7 +23,7 @@ public sealed partial class MainPage
         async Task Tap(string cls)
         {
             // A repository can finish loading just before the next layout pass.
-            for (int i = 0; i < 40 && All(cls).Length == 0; i++)
+            for (var i = 0; i < 40 && All(cls).Length == 0; i++)
                 await Task.Delay(50);
             var point = Find(cls).BoundingRect.Center;
             time += 800;
@@ -84,11 +84,11 @@ public sealed partial class MainPage
         Check(All("copyLogs").Length == 0 && All("logEntry").Length == 0, "empty session");
         await Tap("modalClose");
         var at = DateTime.Today.AddHours(21).AddMinutes(58).AddSeconds(20);
-        string second = Path.Combine(output, "Storefront");
+        var second = Path.Combine(output, "Storefront");
         summaries[second] = new("main", 0, Technology.Empty with { Icon = "vue" });
         void Add(int ago, string name, string options, int ms, int code = 0, string? root = null) =>
             RecordCommand(new(root ?? repo!.Root, at.AddSeconds(-ago), TimeSpan.FromMilliseconds(ms), code, name, options));
-        for (int i = 0; i < 210; i++)
+        for (var i = 0; i < 210; i++)
             Add(300 - i, "status", "--porcelain=v1 -z --untracked-files=all", 20);
         Add(71, "log", "--all --date-order --decorate=full --decorate-refs-exclude=refs/remotes/*/HEAD -z -n --skip=0 --format=%H%x00%P%x00%an%x00%ae%x00%at%x00%D%x00%s", 84);
         Add(55, "config", "--local --get", 16, 1);
@@ -102,7 +102,7 @@ public sealed partial class MainPage
         var header = Find("logHeading").BoundingRect;
         var panel = Find("logList");
         var scroll = panel.ScrollController ?? panel.GetScrollContainer()!;
-        for (int i = 0; i < 5 && All("logEntry").Length < CommandLimit; i++)
+        for (var i = 0; i < 5 && All("logEntry").Length < CommandLimit; i++)
         {
             scroll.JumpTo(0, scroll.MaxOffset.Y);
             await Task.Delay(240);

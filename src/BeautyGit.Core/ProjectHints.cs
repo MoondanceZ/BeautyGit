@@ -43,7 +43,7 @@ internal sealed class ProjectHints
         // Adjacent ls-files records commonly share the same directory.
         if (!directory.SequenceEqual(lastDirectory))
             lastDirectory = directory.ToString().Replace('\\', '/');
-        string dir = lastDirectory;
+        var dir = lastDirectory;
         var key = (dir, language);
         sourceCounts[key] = sourceCounts.GetValueOrDefault(key) + 1;
         if (sourceCounts[key] == 1 && language is "Vue" or "Svelte" or "Astro")
@@ -64,7 +64,7 @@ internal sealed class ProjectHints
     // Return true only when the marker is metadata rather than a source file.
     public bool Observe(ReadOnlySpan<char> path, ReadOnlySpan<char> file, ReadOnlySpan<char> name, ReadOnlySpan<char> ext, int depth)
     {
-        int w = Weight(depth);
+        var w = Weight(depth);
         if (ext is ".sln" or ".slnx")
         {
             if (depth < solutionDepth || depth == solutionDepth && ext is ".slnx")
@@ -259,7 +259,7 @@ internal sealed class ProjectHints
             void Framework(string kind, int weight, string source) => AddFramework(kind, weight, source, path);
             token.ThrowIfCancellationRequested();
             var text = ReadPrefix(root, path, file == "package.json" ? 512 * 1024 : 64 * 1024);
-            int w = Weight(depth);
+            var w = Weight(depth);
             switch (file)
             {
                 case "package.json":
@@ -312,7 +312,7 @@ internal sealed class ProjectHints
             if (json.ValueKind != JsonValueKind.Object)
                 return;
             HashSet<string> deps = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string field in new[] { "dependencies", "devDependencies", "peerDependencies", "optionalDependencies" })
+            foreach (var field in new[] { "dependencies", "devDependencies", "peerDependencies", "optionalDependencies" })
                 if (json.TryGetProperty(field, out var map) && map.ValueKind == JsonValueKind.Object)
                     foreach (var pair in map.EnumerateObject())
                         deps.Add(pair.Name);
@@ -370,15 +370,15 @@ internal sealed class ProjectHints
                         local[lang] = local.GetValueOrDefault(lang) + n;
             }
         }
-        int totalFiles = counts.Values.Sum();
+        var totalFiles = counts.Values.Sum();
         foreach (var ((kind, scope), w) in frameworks)
         {
             var filesHere = scope.Length == 0 ? counts : scoped[scope];
             int Local(string lang) => filesHere.GetValueOrDefault(lang);
-            int localWeb = Local("JavaScript") + Local("TypeScript");
+            var localWeb = Local("JavaScript") + Local("TypeScript");
             if (w == 4 && kind is "Vue" or "Svelte" or "Astro" && (Local(kind) * 5 < localWeb || localWeb == 0 && !Scores.ContainsKey("TypeScript")))
                 continue;
-            int files = kind switch
+            var files = kind switch
             {
                 "Flutter" => Local("Dart"),
                 "Android" or "Spring Boot" => Local("Java") + Local("Kotlin") + Local("Groovy"),
@@ -390,7 +390,7 @@ internal sealed class ProjectHints
                 "Nuxt" => Local("Vue") + localWeb,
                 _ => localWeb + Local(kind),
             };
-            int strength = w + 2 * files;
+            var strength = w + 2 * files;
             if (kind is "Flutter" or "Laravel" or "Ruby on Rails" or "Blazor" or "ASP.NET Core" or "Nuxt" or "Next.js")
                 strength += 3;
             if (kind == "Android" && w == 2 && files > 0)
@@ -432,8 +432,8 @@ internal sealed class ProjectHints
                     return "";
             }
             using var input = File.OpenRead(path);
-            int size = (int)Math.Min(input.Length, limit);
-            byte[] bytes = new byte[size];
+            var size = (int)Math.Min(input.Length, limit);
+            var bytes = new byte[size];
             input.ReadExactly(bytes);
             if (bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble))
                 return Encoding.UTF8.GetString(bytes, Encoding.UTF8.Preamble.Length, size - Encoding.UTF8.Preamble.Length);

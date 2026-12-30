@@ -52,7 +52,7 @@ public sealed partial class MainPage
                 changed();
             });
         var candidates = target.Remote == "." ? s.OrderedBranches : s.RemoteTrees.FirstOrDefault(r => r.Name == target.Remote)?.Nodes.SelectMany(n => n.Leaves()) ?? [];
-        bool branchOpen = dropdown == Dropdown.Destination;
+        var branchOpen = dropdown == Dropdown.Destination;
         var matches = branchOpen ? candidates.Where(b => Match(b, target.Query)).ToArray() : [];
         return Box(
             "column opFields",
@@ -116,7 +116,7 @@ public sealed partial class MainPage
             Update(() => error = "请先检出本地分支。");
             return;
         }
-        bool localTracking = selectedRemote == null && local.Remote == "." && local.RemoteBranch.StartsWith("refs/heads/");
+        var localTracking = selectedRemote == null && local.Remote == "." && local.RemoteBranch.StartsWith("refs/heads/");
         var target = new Destination(
             selectedRemote?.Remote ?? (localTracking ? "." : PreferredRemote(local)),
             selectedRemote?.Name ?? (local.TracksRemote || localTracking ? local.RemoteBranch[11..] : s.Branch)
@@ -159,7 +159,7 @@ public sealed partial class MainPage
                 throw new InvalidOperationException("仓库已切换，请重新确认拉取目标。");
             if (remember && failedSettings)
                 throw new InvalidOperationException("无法保存设置。请取消勾选记住拉取方式后重试。");
-            bool prune = prefs.Sync.Prune;
+            var prune = prefs.Sync.Prune;
             string remote = target.Remote,
                 branch = target.Branch.Trim();
             StartTransfer(source.Root, "拉取", async (job, ct) =>
@@ -171,7 +171,7 @@ public sealed partial class MainPage
                     job.Warning = true;
                     return "拉取遇到冲突，请在工作区处理";
                 }
-                string result = current.Head == s.Head ? "当前分支已包含来源提交" : "拉取成功";
+                var result = current.Head == s.Head ? "当前分支已包含来源提交" : "拉取成功";
                 if (!remember || previous == mode || !IsMounted || prefs.RepositoryPull(source.Root) != previous)
                     return result;
                 prefs.SetRepositoryPull(source.Root, mode);
@@ -232,7 +232,7 @@ public sealed partial class MainPage
         Node Content()
         {
             var known = target.Known(s);
-            bool same = local.TracksRemote && target.Name == local.TrackingName;
+            var same = local.TracksRemote && target.Name == local.TrackingName;
             return Box(
                 "form opForm",
                 chooseLocal

@@ -20,7 +20,7 @@ public sealed partial class MainPage
 
     void BranchShortcut(KeyEvent e, BranchTarget target)
     {
-        string branch = target.Name;
+        var branch = target.Name;
         Action? command = null;
         if (e.HasPrimaryModifier && e.Key.Equals("c", StringComparison.OrdinalIgnoreCase))
             command = () => CopyBranch(branch);
@@ -47,7 +47,7 @@ public sealed partial class MainPage
 
     void DescribeBranch(string branch, bool remote = false) => Run("读取分支描述", async () =>
         {
-            string text = await repo!.BranchDescription(branch, remote);
+            var text = await repo!.BranchDescription(branch, remote);
             Show(
                 "编辑分支描述",
                 () => Box("form", T(branch, "strong wrap"), Txt("输入分支描述", text, v => text = v, "description", true)),
@@ -66,7 +66,7 @@ public sealed partial class MainPage
                     .Concat(references)
                     .Concat(data.Tags.Select(n => (n, "refs/tags/" + n, L.Tag)));
             var list = references.Where(i => i.Ref != Repository.BranchReference(branch, remote)).ToArray();
-            string search = "";
+            var search = "";
             Node Content()
             {
                 var items = list.Where(i => Match(i.Name, search)).ToArray();

@@ -32,11 +32,11 @@ public sealed partial class MainPage
             snapshot = [.. commands];
         var rows = snapshot.Select(e => new LogRow(e, projects.DisplayName(e.Root))).OrderByDescending(r => r.Entry.CompletedAt).ToArray();
         var matches = rows;
-        int nonzero = rows.Count(r => r.Entry.ExitCode != 0);
+        var nonzero = rows.Count(r => r.Entry.ExitCode != 0);
         bool onlyNonzero = false,
             newestFirst = true;
-        string search = "";
-        int limit = 50;
+        var search = "";
+        var limit = 50;
 
         void Filter(Action change) =>
             Update(() =>

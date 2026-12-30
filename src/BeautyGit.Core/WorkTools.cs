@@ -19,7 +19,7 @@ public sealed partial class Repository
     static string IgnoreLiteral(string text)
     {
         var sb = new StringBuilder();
-        foreach (char c in text)
+        foreach (var c in text)
         {
             if (c is '\n' or '\r' or '\0')
                 throw new ArgumentException("文件名包含换行，无法写入忽略规则。");
@@ -58,10 +58,10 @@ public sealed partial class Repository
             throw new InvalidOperationException(".gitignore 过大，请手动编辑。");
         var bytes = new byte[stream.Length];
         await stream.ReadExactlyAsync(bytes, ct);
-        string old = utf8.GetString(bytes);
+        var old = utf8.GetString(bytes);
         if (old.Contains('\0'))
             throw new InvalidOperationException("请先将 .gitignore 保存为 UTF-8。");
-        string ending = old.Contains("\r\n") ? "\r\n" : "\n";
+        var ending = old.Contains("\r\n") ? "\r\n" : "\n";
         var last = old.TrimStart('\uFEFF').TrimEnd('\r', '\n').Split('\n').Select(x => x.TrimEnd('\r')).TakeLast(rules.Length);
         if (last.SequenceEqual(rules))
             return;
@@ -101,8 +101,8 @@ public sealed partial class Repository
         var authors = new Dictionary<string, string>();
         var dates = new Dictionary<string, string>();
         var rows = new List<BlameLine>();
-        string id = "";
-        int number = 0;
+        var id = "";
+        var number = 0;
         foreach (var line in raw.Split('\n'))
         {
             if (line.StartsWith('\t'))

@@ -17,7 +17,7 @@ static class TabCacheBudgetChecks
             "Cache is bounded by the smaller host or runtime limit"
         );
         test(TabCacheBudget.Calculate(64 * GiB, 5 * GiB) == 256 * MiB, "Large machines keep a bounded reserve");
-        long current = TabCacheBudget.Current();
+        var current = TabCacheBudget.Current();
         test(current >= 0 && current <= GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 32, "Live cache budget fits the runtime limit");
     }
 }

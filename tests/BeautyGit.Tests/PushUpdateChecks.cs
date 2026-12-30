@@ -6,7 +6,7 @@ static class PushUpdateChecks
     {
         var root = dir.CreateSubdirectory("推送与更新");
         var repo = await Repository.Init(Path.Combine(root.FullName, "local"));
-        string bare = Path.Combine(root.FullName, "server.git");
+        var bare = Path.Combine(root.FullName, "server.git");
         async Task<string> Git(params string[] args) => (await Runner.Run(repo.Root, "git", args)).Require().Trim();
         async Task<bool> Refused(Func<Task> operation)
         {
@@ -60,10 +60,10 @@ static class PushUpdateChecks
 
         await Write(repo, "one.txt", "one");
         test(await repo.PushOrRequestUpdate(opts) == null && await Server() == await Git("rev-parse", "HEAD"), "ordinary push uses explicit differently named upstream");
-        string incoming = await Incoming("remote.txt", "remote");
+        var incoming = await Incoming("remote.txt", "remote");
         await Write(repo, "one.txt", "local 1");
         await Write(repo, "two.txt", "local 2");
-        string local = await Git("rev-parse", "HEAD");
+        var local = await Git("rev-parse", "HEAD");
         var pending = await Rejected();
         test(
             pending.Options.LocalTip == local && await Server() == incoming && await Git("rev-parse", "HEAD") == local && await Git("rev-parse", "@{u}") != incoming,
@@ -82,7 +82,7 @@ static class PushUpdateChecks
         await Git("config", "remote.team.pushurl", Path.Combine(root.FullName, "alternate"));
         test(await Refused(() => repo.UpdateAndRetry(pending, PullMode.Rebase)), "changed push URL invalidates confirmation");
         await Git("config", "--unset", "remote.team.pushurl");
-        string dirty = Path.Combine(repo.Root, "common.txt");
+        var dirty = Path.Combine(repo.Root, "common.txt");
         File.WriteAllText(dirty, "my draft\n");
         test(
             await Refused(() => repo.UpdateAndRetry(pending, PullMode.Rebase)) && await Git("rev-parse", "HEAD") == local,
@@ -131,13 +131,13 @@ static class PushUpdateChecks
         incoming = await Incoming("remote.txt", "before retry");
         await Write(repo, "hook.txt", "denied");
         pending = await Rejected();
-        string hook = Path.Combine(bare, "hooks", "pre-receive");
+        var hook = Path.Combine(bare, "hooks", "pre-receive");
         await Git("--git-dir", bare, "config", "core.hooksPath", Path.GetDirectoryName(hook)!);
         Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
         File.WriteAllText(hook, "#!/bin/sh\necho 'non-fast-forward (fetch first)' >&2\nexit 1\n");
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        int attempts = 0;
+        var attempts = 0;
         repo.Record = line =>
         {
             if (line.Contains("git push "))

@@ -53,7 +53,7 @@ public sealed partial class MainPage
                 meta = Watch.MetadataVersion;
             if (scope != ReadScope.Full && meta != MetadataVersion)
                 scope = Scope();
-            int id = generation;
+            var id = generation;
             if (reading is { } active && active.Version == version && active.Metadata == meta && active.Generation == id && active.Scope == scope)
             {
                 owner.performance.Shared++;
@@ -61,9 +61,9 @@ public sealed partial class MainPage
             }
             var stop = CancellationTokenSource.CreateLinkedTokenSource(owner.lifetime.Token);
             stop.CancelAfter(TimeSpan.FromSeconds(30));
-            bool background = !owner.IsActiveTab(Source.Root);
+            var background = !owner.IsActiveTab(Source.Root);
             var previous = State;
-            long start = Stopwatch.GetTimestamp();
+            var start = Stopwatch.GetTimestamp();
             var job = Task.Run(
                 async () =>
                 {

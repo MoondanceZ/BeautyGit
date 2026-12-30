@@ -8,7 +8,7 @@ public sealed partial class Repository
     {
         if (file.Conflict || (reverse ? file.Index : file.Tree) != 'M' || lines.Count == 0)
             throw new InvalidOperationException("请选择普通文本文件中的变更行。");
-        string fresh = await Diff(file, reverse, ct, exact: true);
+        var fresh = await Diff(file, reverse, ct, exact: true);
         if (displayed != fresh)
             throw new InvalidOperationException("完整差异与预览不同，请刷新或关闭忽略换行差异后重新选择。");
         var view = PatchView.Parse(fresh);
@@ -27,12 +27,12 @@ public sealed partial class Repository
     {
         var remaining = lines.ToHashSet();
         var output = new StringBuilder(patch.Header);
-        int offset = 0;
+        var offset = 0;
         foreach (var hunk in patch.Hunks)
         {
-            if (!PatchView.TryHeader(hunk.Label, out int old, out int next, out bool oldGap, out bool newGap))
+            if (!PatchView.TryHeader(hunk.Label, out var old, out var next, out var oldGap, out var newGap))
                 throw new InvalidOperationException("差异块标题无效，请刷新后重试。");
-            int first = reverse ? next + (newGap ? 1 : 0) : old + (oldGap ? 1 : 0);
+            var first = reverse ? next + (newGap ? 1 : 0) : old + (oldGap ? 1 : 0);
             int before = 0,
                 after = 0;
             var body = new StringBuilder();
@@ -41,13 +41,13 @@ public sealed partial class Repository
             rows.MoveNext(); // skip the header, keep original CRs on content lines
             bool included = false,
                 keep = false;
-            for (int i = 0; i < hunk.Lines.Length; i++)
+            for (var i = 0; i < hunk.Lines.Length; i++)
             {
                 var line = hunk.Lines[i];
                 if (!rows.MoveNext())
                     throw new InvalidOperationException("差异块不完整，请刷新后重试。");
                 var value = raw[rows.Current];
-                char kind = line.Kind;
+                var kind = line.Kind;
                 if (kind == '\\')
                 {
                     if (keep)
@@ -75,8 +75,8 @@ public sealed partial class Repository
             }
             if (!included)
                 continue;
-            int oldStart = first + (reverse ? offset : 0) - (before == 0 ? 1 : 0);
-            int newStart = first + (reverse ? 0 : offset) - (after == 0 ? 1 : 0);
+            var oldStart = first + (reverse ? offset : 0) - (before == 0 ? 1 : 0);
+            var newStart = first + (reverse ? 0 : offset) - (after == 0 ? 1 : 0);
             output.Append($"@@ -{oldStart},{before} +{newStart},{after} @@\n").Append(body);
             offset += reverse ? before - after : after - before;
         }

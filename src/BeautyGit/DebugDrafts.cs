@@ -9,7 +9,7 @@ public sealed partial class MainPage
     {
         var a = Path.Combine(output, "Client", "App");
         var b = Path.Combine(output, "Server", "App");
-        string log = Path.Combine(output, phase + ".log");
+        var log = Path.Combine(output, phase + ".log");
         File.WriteAllText(log, "");
         void Check(bool ok, string text)
         {
@@ -35,17 +35,17 @@ public sealed partial class MainPage
         {
             async Task Measure(int index, string label)
             {
-                int start = commands.Count;
+                var start = commands.Count;
                 var sw = Stopwatch.StartNew();
                 var target = walk(Root!.RootElement).Where(e => e.Classes.Contains("repoTab")).ElementAt(index);
                 Root.Input.DispatchClick(target);
-                for (int i = 0; (!IsActiveTab(tabs[index]) || busy != "" || tabRead != null) && i < 3000; i++)
+                for (var i = 0; (!IsActiveTab(tabs[index]) || busy != "" || tabRead != null) && i < 3000; i++)
                     await Task.Delay(3);
                 var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 Root.RequestAfterLayout(() => frame.TrySetResult());
                 Invalidate();
                 await frame.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                long history = sw.ElapsedMilliseconds;
+                var history = sw.ElapsedMilliseconds;
                 while (singleRequest != null)
                     await Task.Delay(2);
                 Check(
@@ -70,12 +70,12 @@ public sealed partial class MainPage
         if (phase.StartsWith("speed"))
         {
             List<long> samples = [];
-            for (int i = 0; i < 12; i++)
+            for (var i = 0; i < 12; i++)
             {
-                int count = commands.Count;
+                var count = commands.Count;
                 var timer = Stopwatch.StartNew();
                 await ClickTab(1 - i % 2);
-                long ms = timer.ElapsedMilliseconds;
+                var ms = timer.ElapsedMilliseconds;
                 if (i >= 2)
                     samples.Add(ms);
                 Check(
@@ -92,7 +92,7 @@ public sealed partial class MainPage
             Check(true, $"Median {(samples[4] + samples[5]) / 2.0}ms");
             return;
         }
-        string titleA = "fix(client): 调整布局 " + new string('长', 100);
+        var titleA = "fix(client): 调整布局 " + new string('长', 100);
         const string titleB = "feat(server): 保存草稿";
         const string bodyB = "第一行\n\n  另一行";
         var disk = new CommitDraftStore(SettingsPath);
@@ -144,7 +144,7 @@ public sealed partial class MainPage
             var priorHistory = data.History;
             await ClickTab(1);
             Check(commit == titleB + "\n\n" + bodyB, "Separate draft after relaunch");
-            string testFile = "draft-test-" + Guid.NewGuid().ToString("N") + ".cs";
+            var testFile = "draft-test-" + Guid.NewGuid().ToString("N") + ".cs";
             File.WriteAllText(Path.Combine(a, testFile), "// fixture\n");
             await Task.Delay(200);
             await ClickTab(0);

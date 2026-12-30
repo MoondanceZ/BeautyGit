@@ -14,7 +14,7 @@ public record Technology(string Icon, string Kind, IReadOnlyDictionary<string, i
             return true;
         if (q.Equals(".NET", StringComparison.OrdinalIgnoreCase) || q.Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             return Icon is "cs" or "fs" or "vb" or "blazor" or "dotnetcore" or "sln";
-        string? alias = TechnologyCatalog.Lookup(q);
+        var alias = TechnologyCatalog.Lookup(q);
         // Short aliases need exact matching: "js" must not match every package.json.
         if (alias != null && (Languages.ContainsKey(alias) || TechnologyDetector.IconFor(alias) == Icon))
             return true;
@@ -175,7 +175,7 @@ public static class TechnologyDetector
                 return;
             var file = path[start..];
             Span<char> lower = file.Length <= 256 ? stackalloc char[file.Length] : new char[file.Length];
-            int length = file.ToLowerInvariant(lower);
+            var length = file.ToLowerInvariant(lower);
             ReadOnlySpan<char> name = length < 0 ? file.ToString().ToLowerInvariant() : lower[..length];
             var ext = Path.GetExtension(name);
             if (GeneratedByExtension.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(ext, out var suffixes))
@@ -245,7 +245,7 @@ public static class TechnologyDetector
                 // Apple project files, MATLAB companion files, then a bounded syntax sample for ambiguous .m repositories.
                 if (!apple && !matlab)
                 {
-                    foreach (string p in ambiguous)
+                    foreach (var p in ambiguous)
                     {
                         ct.ThrowIfCancellationRequested();
                         var sample = ProjectHints.ReadPrefix(root, p, 2048);
@@ -262,7 +262,7 @@ public static class TechnologyDetector
             }
             if (headers > 0)
             {
-                string headerLanguage =
+                var headerLanguage =
                     counts.ContainsKey("Objective-C++") ? "Objective-C++"
                     : counts.ContainsKey("Objective-C") ? "Objective-C"
                     : counts.ContainsKey("C++") || hints.IsProject("C++") ? "C++"

@@ -29,10 +29,10 @@ public sealed record GitIdentity(string? UserName = null, string? Email = null)
             return new();
         string? name = null,
             email = null;
-        foreach (string pair in result.Require().Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var pair in result.Require().Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
-            int separator = pair.IndexOf('\n');
-            string value = separator < 0 ? "" : pair[(separator + 1)..];
+            var separator = pair.IndexOf('\n');
+            var value = separator < 0 ? "" : pair[(separator + 1)..];
             switch (separator < 0 ? pair : pair[..separator])
             {
                 case "user.name":
@@ -60,7 +60,7 @@ public sealed record GitIdentity(string? UserName = null, string? Email = null)
         next.Validate(original);
         if (await ReadGlobal(ct) != original)
             throw new InvalidOperationException("全局 Git 用户名或邮箱已变化，请重新打开设置后再修改。");
-        bool nameChanged = original.UserName != next.UserName;
+        var nameChanged = original.UserName != next.UserName;
         if (nameChanged)
             await Write("user.name", next.UserName, ct);
         if (original.Email == next.Email)

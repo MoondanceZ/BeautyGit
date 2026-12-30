@@ -44,7 +44,7 @@ public sealed record Snapshot(
     {
         foreach (var remote in RemoteTrees)
         {
-            int end = remote.Name.Length;
+            var end = remote.Name.Length;
             if (
                 fullName.Length > end
                 && fullName[end] == '/'

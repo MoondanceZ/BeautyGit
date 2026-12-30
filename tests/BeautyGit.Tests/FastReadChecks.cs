@@ -75,9 +75,9 @@ static class FastReadChecks
         );
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();
-        int logged = 0;
+        var logged = 0;
         repo.CommandLogged += _ => logged++;
-        bool cancelled = false;
+        var cancelled = false;
         try
         {
             await repo.History(ct: cancel.Token);

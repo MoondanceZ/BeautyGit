@@ -55,8 +55,8 @@ public sealed partial class MainPage
             var local = Normalized;
             var defaults = Defaults;
             // Includes and system settings can give this repository a different inherited value.
-            string? name = defaults.UserName == OriginalGlobal?.UserName ? Inherited.UserName ?? defaults.UserName : defaults.UserName;
-            string? mail = defaults.Email == OriginalGlobal?.Email ? Inherited.Email ?? defaults.Email : defaults.Email;
+            var name = defaults.UserName == OriginalGlobal?.UserName ? Inherited.UserName ?? defaults.UserName : defaults.UserName;
+            var mail = defaults.Email == OriginalGlobal?.Email ? Inherited.Email ?? defaults.Email : defaults.Email;
             return new(local.UserName ?? name, local.Email ?? mail);
         }
 
@@ -99,8 +99,7 @@ public sealed partial class MainPage
         Node IdentityField(string label, string hint, string? value, string key, Action<string> set) =>
             Box("column field grow " + key, T(label, "medium small"), Txt(hint, value ?? "", s => Change(() => set(s)), key));
         var preview = d.Preview();
-        bool clearing =
-            d.OriginalGlobal != null && (d.OriginalGlobal.UserName != null && d.Defaults.UserName == null || d.OriginalGlobal.Email != null && d.Defaults.Email == null);
+        var clearing = d.OriginalGlobal != null && (d.OriginalGlobal.UserName != null && d.Defaults.UserName == null || d.OriginalGlobal.Email != null && d.Defaults.Email == null);
         Node Eol(string? value, string name) =>
             Strategy("gitEol" + (value ?? "Default"), name, d.Local.AutoCrlf == value, () => Change(() => d.Local = d.Local with { AutoCrlf = value }));
         Node Verify(string? value, string name) =>
@@ -111,7 +110,7 @@ public sealed partial class MainPage
                     d.Local = d.Local with { SslVerify = value };
                 })
             );
-        string hint = d.Eol switch
+        var hint = d.Eol switch
         {
             "true" => "提交时将 CRLF 转为 LF，检出时转为 CRLF。",
             "input" => "提交时将 CRLF 转为 LF，检出时不转换。",

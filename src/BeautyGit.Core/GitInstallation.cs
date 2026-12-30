@@ -8,12 +8,12 @@ public static class GitInstallation
 
     public static string Discover()
     {
-        foreach (string item in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+        foreach (var item in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
         {
-            string directory = item.Trim().Trim('"');
+            var directory = item.Trim().Trim('"');
             if (!Path.IsPathFullyQualified(directory))
                 continue;
-            string path = Path.Combine(directory, FileName);
+            var path = Path.Combine(directory, FileName);
             if (File.Exists(path))
                 return path;
         }

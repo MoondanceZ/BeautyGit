@@ -53,7 +53,7 @@ static class HistoryChecks
                 "batch preserves messages, renames, binary files and empty or merge commits"
             );
         }
-        bool cancelled = false;
+        var cancelled = false;
         try
         {
             await repo.NeighborDetails(ids, new CancellationToken(true));

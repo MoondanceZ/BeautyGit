@@ -7,10 +7,10 @@ public sealed partial class MainPage
 
     Node ChangeNavigation(DiffState state)
     {
-        int count = state.Patch!.Changes.Length;
+        var count = state.Patch!.Changes.Length;
         Node Arrow(bool next)
         {
-            string title = next ? "下一个更改" : "上一个更改";
+            var title = next ? "下一个更改" : "上一个更改";
             return Tool(
                 next ? L.ArrowDown : L.ArrowUp,
                 title,
@@ -24,15 +24,15 @@ public sealed partial class MainPage
                 "changeJump " + (next ? "nextChange" : "prevChange")
             );
         }
-        string position = state.Current < 0 ? count.ToString() : $"{state.Current + 1} / {count}";
+        var position = state.Current < 0 ? count.ToString() : $"{state.Current + 1} / {count}";
         var counter = T(position, "tiny changePosition");
         return Box("line changeNav", Hint($"共 {count} 处更改", counter), Arrow(false), Arrow(true));
     }
 
     static int AdjacentChange(DiffState state, bool next)
     {
-        int count = state.Patch!.Changes.Length;
-        int current = state.Current;
+        var count = state.Patch!.Changes.Length;
+        var current = state.Current;
         var rows = state.ChangeRows;
         // After manual scrolling, resume at the viewport instead of a previous off-screen selection.
         if (!state.JumpPending && state.ActiveScroll.Element is { } panel)
@@ -43,7 +43,7 @@ public sealed partial class MainPage
                     bottom = top + panel.BoundingRect.Height;
                 if (current < 0 || current >= rows.Count || layout.Top[rows[current] + 1] <= top || layout.Top[rows[current]] >= bottom)
                 {
-                    int at = rows.FindIndex(i => layout.Top[i + 1] > top);
+                    var at = rows.FindIndex(i => layout.Top[i + 1] > top);
                     if (at < 0)
                         at = 0;
                     return next ? at : (at + count - 1) % count;
@@ -60,7 +60,7 @@ public sealed partial class MainPage
             }
             if (current < 0 || current >= rows.Count || !Visible(rows[current]))
             {
-                int first = 0;
+                var first = 0;
                 while (first < rows.Count && rows[first] < panel.Children.Count && panel.Children[rows[first]].BoundingRect.Bottom <= view.Top)
                     first++;
                 return next ? first % count : (first + count - 1) % count;
@@ -78,7 +78,7 @@ public sealed partial class MainPage
         state.Current = index;
         if (state.Full is { } full)
         {
-            int row = FileRow(target, state.Version!.Deleted, full.Lines.Length);
+            var row = FileRow(target, state.Version!.Deleted, full.Lines.Length);
             full.Limit = Math.Max(full.Limit, row + 100);
         }
         else
@@ -86,8 +86,8 @@ public sealed partial class MainPage
             if (state.Collapsed.Remove(target.Hunk))
                 state.Layout = null;
             // An inline row count also bounds the shorter parallel layout.
-            int row = target.LineIndex;
-            for (int i = 0; i < target.Hunk; i++)
+            var row = target.LineIndex;
+            for (var i = 0; i < target.Hunk; i++)
                 if (!state.Collapsed.Contains(i))
                     row += patch.Hunks[i].Lines.Length;
             state.Limit = Math.Max(state.Limit, row + 100);
@@ -102,13 +102,13 @@ public sealed partial class MainPage
             state.JumpPending = false;
             if (!IsMounted || scroll != state.ActiveScroll || scroll.Element is not { } panel || index >= state.ChangeRows.Count || state.Layout == null)
                 return;
-            int visual = state.Layout.ElementIndex(state.ChangeRows[index]);
+            var visual = state.Layout.ElementIndex(state.ChangeRows[index]);
             if (visual < 0 || visual >= panel.Children.Count)
                 return;
             // Use the measured position: wrapped source lines and hunk headers vary in height.
             var targetRow = panel.Children[visual].BoundingRect;
             var view = panel.BoundingRect;
-            double y = scroll.OffsetY + targetRow.Top - view.Top - Math.Min(66, view.Height / 4);
+            var y = scroll.OffsetY + targetRow.Top - view.Top - Math.Min(66, view.Height / 4);
             scroll.JumpTo(0, Math.Clamp(y, 0, Math.Max(0, scroll.MaxOffset.Y)));
         });
     }

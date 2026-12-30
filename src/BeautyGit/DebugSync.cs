@@ -16,7 +16,7 @@ public sealed partial class MainPage
             await click(cls, 0);
             if (cls is not ("applyDialog" or "pushBtn"))
                 return;
-            for (int i = 0; i < 700 && (transfers.Any(t => t.Running) || dialog == null && ActiveSnapshot?.NetworkChanged == true); i++)
+            for (var i = 0; i < 700 && (transfers.Any(t => t.Running) || dialog == null && ActiveSnapshot?.NetworkChanged == true); i++)
                 await Task.Delay(40);
             Check(!transfers.Any(t => t.Running), "后台同步已结束");
             await Task.Delay(150);
@@ -28,13 +28,13 @@ public sealed partial class MainPage
         }
         async Task Idle()
         {
-            for (int i = 0; i < 600 && busy != ""; i++)
+            for (var i = 0; i < 600 && busy != ""; i++)
                 await Task.Delay(50);
             if (error != null || busy != "")
                 throw new InvalidOperationException(error ?? busy);
             await Task.Delay(200);
         }
-        string bare = Path.Combine(output, "origin.git");
+        var bare = Path.Combine(output, "origin.git");
         var client = await Repository.Init(Path.Combine(output, "Aurora.UI"));
         async Task<string> Git(params string[] args) => (await Runner.Run(client.Root, GitInstallation.Executable, args)).Require().Trim();
         await Git("config", "commit.gpgsign", "false");
@@ -51,7 +51,7 @@ public sealed partial class MainPage
         }
         async Task<string> Advance(string message)
         {
-            string id = await Git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", message);
+            var id = await Git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", message);
             await Git("push", bare, id + ":refs/heads/main");
             return id;
         }
@@ -195,7 +195,7 @@ public sealed partial class MainPage
         var first = await Advance("完善搜索条件");
         commit = "添加筛选按钮";
         nextRemoteFetch = 0;
-        for (int i = 0; i < 400 && data.Behind == 0; i++)
+        for (var i = 0; i < 400 && data.Behind == 0; i++)
             await Task.Delay(70);
         Check(data.Behind == 1 && data.Head == initial && commit == "添加筛选按钮", "定时获取后刷新领先与落后数量，保留当前分支和草稿");
         await Git("remote", "set-url", "origin", Path.Combine(output, "missing.git"));

@@ -29,7 +29,7 @@ public sealed record RemoteTree(string Name, IReadOnlyDictionary<string, RemoteR
         // Remote names can themselves contain slashes. Match the longest configured prefix.
         foreach (var (name, tip) in refs)
         {
-            for (int slash = name.LastIndexOf('/'); slash > 0; slash = name.LastIndexOf('/', slash - 1))
+            for (var slash = name.LastIndexOf('/'); slash > 0; slash = name.LastIndexOf('/', slash - 1))
             {
                 var remote = name[..slash];
                 if (!groups.TryGetValue(remote, out var branches))
@@ -47,7 +47,7 @@ public sealed partial class Repository
 {
     public async Task<string> RemoteAddress(string remote)
     {
-        string url = (await Git("remote", "get-url", "--", remote)).Trim();
+        var url = (await Git("remote", "get-url", "--", remote)).Trim();
         return DisplayAddress(url);
     }
 
@@ -57,8 +57,8 @@ public sealed partial class Repository
     {
         if (prune)
         {
-            string[] remotes = remote == null ? Lines(await Git("remote")) : [remote];
-            foreach (string name in remotes)
+            var remotes = remote == null ? Lines(await Git("remote")) : [remote];
+            foreach (var name in remotes)
                 await CheckPruneScope(name, ct);
         }
         string[] target = remote == null ? ["--all"] : ["--", remote];
@@ -82,7 +82,7 @@ public sealed partial class Repository
 
     public async Task FetchInBackground(bool prune, CancellationToken ct)
     {
-        foreach (string remote in Lines((await Run(["remote"], ct: ct)).Require()))
+        foreach (var remote in Lines((await Run(["remote"], ct: ct)).Require()))
         {
             ct.ThrowIfCancellationRequested();
             if (await Optional("config", "--bool", "--get", $"remote.{remote}.skipFetchAll") == "true")
@@ -153,7 +153,7 @@ public sealed partial class Repository
         var mappings = Lines(await Git("config", "--get-all", $"remote.{branch.Remote}.fetch"));
         if (!mappings.Any(m => m.TrimStart('+') == "refs/heads/*:refs/remotes/" + branch.Remote + "/*" || m.TrimStart('+') == branch.Source + ":" + branch.Reference))
             throw new InvalidOperationException("远程分支映射不明确，已取消删除。");
-        string lease = "--force-with-lease=" + branch.Source + ":" + branch.Tip;
+        var lease = "--force-with-lease=" + branch.Source + ":" + branch.Tip;
         (await Run(["push", "--no-follow-tags", lease, "--", branch.Remote, ":" + branch.Source], ct: ct)).Require();
     }
 }

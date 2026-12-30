@@ -52,7 +52,7 @@ static class CommitMenuChecks
             await Git("cat-file", "-t", "v-test") == "tag" && await Git("cat-file", "-t", "轻量") == "commit" && await Git("rev-parse", "v-test^{}") == next,
             "annotated and lightweight tag point to the selected commit"
         );
-        string remote = dir.CreateSubdirectory("标签远程").FullName;
+        var remote = dir.CreateSubdirectory("标签远程").FullName;
         await Git("init", "--bare", "-b", "main", remote);
         await repo.SaveRemote(null, "origin", remote);
         await Git("push", "origin", first + ":refs/heads/demo");
@@ -93,15 +93,15 @@ static class CommitMenuChecks
         test(await Refused(() => repo.ResetAt(target, ResetMode.Hard)), "stale reset blocked");
         await repo.CreateAt(await At(first), "scratch", false, true);
         test(await Git("rev-parse", "HEAD") == first && await Git("branch", "--show-current") == "scratch", "new branch and checkout from detached HEAD");
-        string patch = Path.Combine(dir.FullName, "第二条.patch");
+        var patch = Path.Combine(dir.FullName, "第二条.patch");
         await repo.SaveCommit(target.Commit, patch, false);
         await Git("apply", "--check", patch);
         test(File.ReadAllText(patch).Contains("Subject: [PATCH]") && await Refused(() => repo.SaveCommit(target.Commit, patch, false)), "mail patch applies and refuses overwrite");
-        string zip = Path.Combine(dir.FullName, "旧版本.zip");
+        var zip = Path.Combine(dir.FullName, "旧版本.zip");
         await repo.SaveCommit(target.Commit, zip, true);
         using (var archive = ZipFile.OpenRead(zip))
             test(archive.GetEntry("main.txt") != null && archive.GetEntry("last.txt") == null, "archive selected tree");
-        string rootPatch = Path.Combine(dir.FullName, "root.patch");
+        var rootPatch = Path.Combine(dir.FullName, "root.patch");
         await repo.SaveCommit((await At(first)).Commit, rootPatch, false);
         test(File.ReadAllText(rootPatch).Contains("base.txt"), "root patch includes first files");
         await repo.ApplyCommit(await At(next), CommitAction.CherryPick);

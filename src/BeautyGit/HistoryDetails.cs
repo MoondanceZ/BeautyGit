@@ -31,7 +31,7 @@ public sealed partial class MainPage
 
         public static long Estimate(CommitDetail detail, long limit = long.MaxValue)
         {
-            long size = 256L + 2L * detail.Body.Length;
+            var size = 256L + 2L * detail.Body.Length;
             foreach (var file in detail.Files)
             {
                 size += 112L + 2L * (file.Path.Length + (file.Previous?.Length ?? 0));
@@ -45,7 +45,7 @@ public sealed partial class MainPage
         {
             if (entries.ContainsKey(id))
                 return;
-            long size = Estimate(detail, MaxSize);
+            var size = Estimate(detail, MaxSize);
             if (size > MaxSize)
                 return;
             while (entries.Count >= MaxCount || total + size > MaxSize)
@@ -73,7 +73,7 @@ public sealed partial class MainPage
             return hit;
         }
         performance.DetailMisses++;
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
         var detail = await Task.Run(() => source.Detail(id, ct), ct);
         ct.ThrowIfCancellationRequested();
         performance.Record("读取提交详情", start);
@@ -118,7 +118,7 @@ public sealed partial class MainPage
             var rows = HistoryRows;
             string? Missing(int offset)
             {
-                int i = selected + offset;
+                var i = selected + offset;
                 if (i < 0 || i >= rows.Length || cache.Has(rows[i].Id))
                     return null;
                 return rows[i].Id;

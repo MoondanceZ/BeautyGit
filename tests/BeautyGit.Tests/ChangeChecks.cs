@@ -12,12 +12,12 @@ static class ChangeChecks
         await repo.SetIdentity("测试作者", "stage@example.invalid");
         const string file = "中文 搜索.cs";
         var path = Path.Combine(repo.Root, file);
-        string original = string.Join("\n", Enumerable.Range(1, 32).Select(i => $"item {i}"));
+        var original = string.Join("\n", Enumerable.Range(1, 32).Select(i => $"item {i}"));
         File.WriteAllText(path, original);
         await repo.Stage(null);
         await repo.Commit("初始提交\n\n详情");
         await Git("branch", "feature/search");
-        string updated = original.Replace("item 2\n", "two\nthree\n").Replace("item 32", "end");
+        var updated = original.Replace("item 2\n", "two\nthree\n").Replace("item 32", "end");
         File.WriteAllText(path, updated);
         var change = (await repo.Load()).Changes.Single();
         var source = await repo.Diff(change, false);
@@ -60,7 +60,7 @@ static class ChangeChecks
                 && raw.Hunks[1].Lines[^1].Text == "",
             "hunk offsets preserve mixed endings and empty added lines"
         );
-        string large = "@@ -0,0 +1,12000 @@\n" + string.Concat(Enumerable.Repeat("+一行\r\n", 12000));
+        var large = "@@ -0,0 +1,12000 @@\n" + string.Concat(Enumerable.Repeat("+一行\r\n", 12000));
         var whole = PatchView.Parse(large);
         test(
             whole.Header == "" && whole.Hunks.Single().Raw == large && whole.Hunks[0].Lines[^1].After == 12000 && whole.Changes is [{ Added: 12000, Deleted: 0 }],
@@ -69,7 +69,7 @@ static class ChangeChecks
         await repo.StageHunk(change, false, source, 1);
         var staged = await repo.StagedPatch();
         test(staged.Contains("+end") && !staged.Contains("+two") && File.ReadAllText(path) == updated, "stage only second hunk without modifying file");
-        bool rejected = false;
+        var rejected = false;
         try
         {
             await repo.StageHunk(change, false, source, 0);

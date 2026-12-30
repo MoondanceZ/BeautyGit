@@ -86,14 +86,14 @@ public sealed partial class MainPage
 
     void ToggleTabPin(string path)
     {
-        int index = tabs.FindIndex(p => Projects.Paths.Equals(path, p));
+        var index = tabs.FindIndex(p => Projects.Paths.Equals(path, p));
         if (index < 0 || busy != "")
             return;
         // The shared boundary is the end of the pinned group or the
         // beginning of the regular group. No repository switch is needed.
         path = tabs[index];
         tabs.RemoveAt(index);
-        bool unpin = pinnedTabs.Remove(path);
+        var unpin = pinnedTabs.Remove(path);
         tabs.Insert(pinnedTabs.Count, path);
         if (!unpin)
             pinnedTabs.Add(path);
@@ -105,14 +105,14 @@ public sealed partial class MainPage
     Node RepositoryTab(string path, int index)
     {
         var tech = summaries.GetValueOrDefault(path)?.Technology ?? Technology.Empty;
-        string name = projects.DisplayName(path);
-        bool active = IsActiveTab(path);
-        bool pinned = pinnedTabs.Contains(path);
+        var name = projects.DisplayName(path);
+        var active = IsActiveTab(path);
+        var pinned = pinnedTabs.Contains(path);
         var action = pinned ? Hit("clear tabPin", () => ToggleTabPin(path), Icon(L.Pin, 13)) : Hit("clear tabClose", () => CloseTab(path), Icon(L.X, 13));
         action.AriaLabel = (pinned ? "取消固定 " : "关闭 ") + name;
         var state = active ? data : snapshots.Find(t => Projects.Paths.Equals(t.Source.Root, path))?.State;
-        bool conflict = state?.Changes.Any(c => c.Conflict) ?? summaries.GetValueOrDefault(path)?.Conflict == true;
-        int changes = state?.Changes.Length ?? summaries.GetValueOrDefault(path)?.Changes ?? 0;
+        var conflict = state?.Changes.Any(c => c.Conflict) ?? summaries.GetValueOrDefault(path)?.Conflict == true;
+        var changes = state?.Changes.Length ?? summaries.GetValueOrDefault(path)?.Changes ?? 0;
         var tab = Hit(
             "tab repoTab" + (pinned ? " pinnedTab" : "") + (active ? " current" : "") + (Projects.Paths.Equals(tabMenuPath, path) ? " menuAnchor" : ""),
             () => SelectTab(path),
@@ -137,12 +137,12 @@ public sealed partial class MainPage
     void TabActions(MenuItems menu, string path)
     {
         tabMenuPath = path;
-        int index = tabs.FindIndex(p => Projects.Paths.Equals(p, path));
+        var index = tabs.FindIndex(p => Projects.Paths.Equals(p, path));
         menu.Add("openRepoFolder", L.FolderOpen, "在文件资源管理器中打开", () => OpenRepoFolder(path), "Ctrl+E");
         menu.Add("refreshTab", L.RefreshCw, "刷新", () => RefreshTab(path), "F5");
         menu.Add("copyRepoPath", L.Copy, "复制仓库路径", () => Run("复制仓库路径", () => CopyToClipboard(path)));
         menu.Divider();
-        bool pinned = pinnedTabs.Contains(path);
+        var pinned = pinnedTabs.Contains(path);
         menu.Add("pinTab", L.Pin, pinned ? "取消固定标签页" : "固定标签页", () => ToggleTabPin(path));
         menu.Add("editTab", L.Pencil, "编辑", () => RepoEditor(path, true));
         menu.Divider();
@@ -161,7 +161,7 @@ public sealed partial class MainPage
     {
         if (e.IsComposing)
             return false;
-        bool ctrl = e.HasPrimaryModifier && (e.Modifiers & (KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.AltGraph)) == 0;
+        var ctrl = e.HasPrimaryModifier && (e.Modifiers & (KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.AltGraph)) == 0;
         Action? action = e.Key.ToUpperInvariant() switch
         {
             "E" when ctrl => () => OpenRepoFolder(path),
@@ -213,7 +213,7 @@ public sealed partial class MainPage
 
     void CloseTab(string path, CloseScope scope = CloseScope.Single)
     {
-        int index = tabs.FindIndex(p => Projects.Paths.Equals(path, p));
+        var index = tabs.FindIndex(p => Projects.Paths.Equals(path, p));
         if (index < 0 || scope == CloseScope.Single && pinnedTabs.Contains(path))
             return;
         var remaining = scope switch
@@ -228,7 +228,7 @@ public sealed partial class MainPage
             CancelTabNavigation();
 
         var closing = tabs.Except(remaining, Projects.Paths).ToHashSet(Projects.Paths);
-        bool leave = !home && repo != null && closing.Contains(repo.Root);
+        var leave = !home && repo != null && closing.Contains(repo.Root);
         void KeepRemaining()
         {
             // Other tabs may have been pinned, reordered or closed during the read.

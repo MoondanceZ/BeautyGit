@@ -47,7 +47,7 @@ public sealed partial class MainPage
 
     async Task RunTransfer(Transfer job, Func<Transfer, CancellationToken, Task<string>> execute, bool batch, bool fetchOnly)
     {
-        string path = job.Path;
+        var path = job.Path;
         var ct = job.Stop.Token;
         try
         {
@@ -130,11 +130,11 @@ public sealed partial class MainPage
             return remoteFetch is { IsCancellationRequested: false } ? ProgressCaption("正在获取") : null;
         }
 
-        int count = transfers.Count(t => t.Running);
-        string text = job.Status;
+        var count = transfers.Count(t => t.Running);
+        var text = job.Status;
         if (count > 1)
         {
-            bool same = transfers.All(t => !t.Running || t.Label == job.Label);
+            var same = transfers.All(t => !t.Running || t.Label == job.Label);
             text = $"正在{(same ? job.Label : "同步")} · {count} 个仓库";
         }
         else if (!IsActiveTab(job.Path))
@@ -225,7 +225,7 @@ public sealed partial class MainPage
 
     void FetchJob(string path, string? remote = null, bool batch = false)
     {
-        bool prune = prefs.Sync.Prune;
+        var prune = prefs.Sync.Prune;
         var current = IsActiveTab(path) ? repo : null;
         StartTransfer(
             path,
@@ -248,7 +248,7 @@ public sealed partial class MainPage
     void FetchProject(ProjectGroup group)
     {
         var members = group.Members.Distinct(Projects.Paths).Where(p => !Transferring(p)).ToArray();
-        foreach (string path in members)
+        foreach (var path in members)
             FetchJob(path, batch: true);
         if (members.Length > 0)
             _ = ReportBatch(group.Name, transfers.Take(members.Length).ToArray());
@@ -261,7 +261,7 @@ public sealed partial class MainPage
             return;
         int failed = batch.Count(t => t.Failed && !t.Cancelled),
             cancelled = batch.Count(t => t.Cancelled);
-        string result = $"{name} · 获取成功 {batch.Length - failed - cancelled} 个";
+        var result = $"{name} · 获取成功 {batch.Length - failed - cancelled} 个";
         if (failed > 0)
             result += $"，失败 {failed} 个";
         if (cancelled > 0)

@@ -110,9 +110,9 @@ public sealed class AvatarCache(string directory, Func<byte[], byte[]> decode, H
     {
         if (!Directory.Exists(directory))
             return;
-        foreach (string path in Directory.EnumerateFiles(directory, "*.avatar"))
+        foreach (var path in Directory.EnumerateFiles(directory, "*.avatar"))
         {
-            string id = Path.GetFileNameWithoutExtension(path);
+            var id = Path.GetFileNameWithoutExtension(path);
             if (id.Length == 64 && id.All(Uri.IsHexDigit) && (expiredBefore == null || File.GetLastWriteTimeUtc(path) <= expiredBefore))
                 File.Delete(path);
         }

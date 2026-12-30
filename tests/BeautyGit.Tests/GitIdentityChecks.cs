@@ -4,9 +4,9 @@ static class GitIdentityChecks
 {
     public static async Task Run(DirectoryInfo dir, Action<bool, string> test)
     {
-        string? previous = Environment.GetEnvironmentVariable("GIT_CONFIG_GLOBAL");
-        string? system = Environment.GetEnvironmentVariable("GIT_CONFIG_NOSYSTEM");
-        string profile = Path.Combine(dir.FullName, "test-global.gitconfig");
+        var previous = Environment.GetEnvironmentVariable("GIT_CONFIG_GLOBAL");
+        var system = Environment.GetEnvironmentVariable("GIT_CONFIG_NOSYSTEM");
+        var profile = Path.Combine(dir.FullName, "test-global.gitconfig");
         try
         {
             Environment.SetEnvironmentVariable("GIT_CONFIG_GLOBAL", profile);
@@ -63,7 +63,7 @@ static class GitIdentityChecks
             );
             await Git("config", "--global", "--add", "user.email", "one@example.invalid");
             await Git("config", "--global", "--add", "user.email", "two@example.invalid");
-            bool failed = false;
+            var failed = false;
             try
             {
                 await GitIdentity.SaveGlobal(await GitIdentity.ReadGlobal(), defaults);

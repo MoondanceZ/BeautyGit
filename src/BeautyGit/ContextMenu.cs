@@ -130,7 +130,7 @@ public sealed partial class MainPage
             return;
         hoverVersion++;
         hoveredItem = null;
-        bool child = openChild != null;
+        var child = openChild != null;
         if (child && e.Key is "Escape" or "ArrowLeft" or "Left")
         {
             openChild = null;
@@ -144,7 +144,7 @@ public sealed partial class MainPage
             return;
         }
         var actions = child ? secondaryMenu : primaryMenu;
-        ref int index = ref (child ? ref childIndex : ref menuIndex);
+        ref var index = ref (child ? ref childIndex : ref menuIndex);
         if (actions.Count == 0)
             return;
         if (e.Key is "ArrowDown" or "Down")
@@ -167,7 +167,7 @@ public sealed partial class MainPage
         if (hoveredItem == item.Key)
             return;
         hoveredItem = item.Key;
-        int id = ++hoverVersion;
+        var id = ++hoverVersion;
         var next = item.Child == null ? null : item.Key;
         if (next == openChild)
             return;
@@ -190,9 +190,9 @@ public sealed partial class MainPage
         var size = HostWindow!.ClientSize;
         int vw = (int)size.Width,
             vh = (int)size.Height;
-        int rowHeight = vh < 740 ? 26 : 29;
-        string? childKey = openChild;
-        int parentTop = 0;
+        var rowHeight = vh < 740 ? 26 : 29;
+        var childKey = openChild;
+        var parentTop = 0;
         int Needed(Entry item) =>
             TextWidth(item.Label)
             + 76
@@ -202,8 +202,8 @@ public sealed partial class MainPage
                 : TextWidth(item.Shortcut) + 12
             );
         int Width(MenuItems m, int min, int max) => Math.Clamp(m.All.OfType<Entry>().Select(Needed).DefaultIfEmpty().Max(), min, max);
-        int maximum = Math.Min(820, commitMenu != null || workMenu != null ? vw / 2 - 12 : vw - 24);
-        int pw = Width(
+        var maximum = Math.Min(820, commitMenu != null || workMenu != null ? vw / 2 - 12 : vw - 24);
+        var pw = Width(
             items,
             workMenu != null ? 238
                 : actionMenu != null ? 212
@@ -212,29 +212,29 @@ public sealed partial class MainPage
                 : 326,
             maximum
         );
-        int left = Math.Clamp((int)menuPoint.X, 8, vw - pw - 8);
+        var left = Math.Clamp((int)menuPoint.X, 8, vw - pw - 8);
         int rightSpace = vw - left - pw - 11,
             leftSpace = left - 11;
         MenuItems? children = null;
-        int childWidth = 0;
+        var childWidth = 0;
         if (childKey != null && items.All.FirstOrDefault(x => x?.Key == childKey)?.Child is { } fill)
         {
             children = new();
             fill(children.Add, children.Divider);
             childWidth = Width(children, 208, Math.Min(maximum, Math.Max(leftSpace, rightSpace)));
         }
-        bool flip = childWidth > rightSpace;
+        var flip = childWidth > rightSpace;
         Div Panel(MenuItems menu, bool nested, int width, int px, int py)
         {
             var actions = nested ? secondaryMenu : primaryMenu;
             actions.Clear();
-            string kind =
+            var kind =
                 nested ? "flyout"
                 : commitMenu != null ? "commitPopup"
                 : "refPopup";
             var panel = Box("branchPopup column scroll " + kind);
             panel.Key = nested ? "child-" + childKey : kind;
-            int height = 12;
+            var height = 12;
             foreach (var item in menu.All)
             {
                 if (item == null)
@@ -243,10 +243,10 @@ public sealed partial class MainPage
                     height += 7;
                     continue;
                 }
-                bool sub = item.Child != null;
+                var sub = item.Child != null;
                 int i = actions.Count,
                     y = height - 6;
-                bool chosen = item.Enabled && (i == (nested ? childIndex : menuIndex) || !nested && item.Key == childKey);
+                var chosen = item.Enabled && (i == (nested ? childIndex : menuIndex) || !nested && item.Key == childKey);
                 void Go()
                 {
                     if (!item.Enabled)
@@ -294,7 +294,7 @@ public sealed partial class MainPage
                     row.AriaDisabled = true;
                     row.TabIndex = -1;
                 }
-                int need = Needed(item);
+                var need = Needed(item);
                 if (need > width)
                     height += (need / width) * 22;
                 row.OnPointerMove = e =>
@@ -339,12 +339,12 @@ public sealed partial class MainPage
             panel.Style = $"left:{x}px;top:{top}px;width:{width}px;max-height:{vh - top - 8}px;";
             return panel;
         }
-        int menuY = (int)menuPoint.Y;
+        var menuY = (int)menuPoint.Y;
         var primary = Panel(items, false, pw, left, tabMenuPath == null ? menuY : Math.Max(48, menuY));
         var layer = Box("branchMenuLayer", primary);
         if (children != null)
         {
-            int cx = flip ? left - childWidth - 3 : left + pw + 3;
+            var cx = flip ? left - childWidth - 3 : left + pw + 3;
             layer.Children.Add(Panel(children, true, childWidth, cx, flyoutTop));
         }
         layer.OnPointerDown = e =>

@@ -11,7 +11,7 @@ internal static class TechnologyChecks
         test(catalog.SelectMany(t => t.Suffixes).Count() == TechnologyCatalog.BySuffix.Count, "no overlapping static suffix rules");
         foreach (var type in catalog.Where(t => t.Extensions != ""))
         {
-            foreach (string ext in type.Suffixes)
+            foreach (var ext in type.Suffixes)
             {
                 var result = TechnologyDetector.Analyze(["source." + ext]);
                 if (result.Icon != type.Icon || result.Languages.GetValueOrDefault(type.Name) != 1 || !result.Matches("." + ext) || !result.Matches(type.Name))

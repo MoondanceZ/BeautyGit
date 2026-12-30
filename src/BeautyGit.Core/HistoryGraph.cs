@@ -25,17 +25,17 @@ public static class HistoryGraph
     {
         if (old.Length == 0 || rows.Length != old.Length || fresh.Length == 0)
             return null;
-        int prefix = 0;
+        var prefix = 0;
         while (fresh[prefix].Id != old[0].Id)
         {
             if (prefix + 1 >= fresh.Length || fresh[prefix].Parents is not [var parent] || parent != fresh[prefix + 1].Id)
                 return null;
             prefix++;
         }
-        int overlap = fresh.Length - prefix;
+        var overlap = fresh.Length - prefix;
         if (overlap > old.Length)
             return null;
-        for (int i = 0; i < overlap; i++)
+        for (var i = 0; i < overlap; i++)
         {
             var next = fresh[i + prefix];
             if (old[i].Id != next.Id || !old[i].Parents.SequenceEqual(next.Parents))
@@ -47,7 +47,7 @@ public static class HistoryGraph
         Array.Copy(rows, 0, result, prefix, overlap);
         if (prefix > 0)
         {
-            for (int i = 0; i < prefix; i++)
+            for (var i = 0; i < prefix; i++)
                 result[i] = new(0, 0, i > 0, [new(0, 0, 0)]);
             result[prefix] = rows[0] with { Incoming = true };
         }
@@ -61,29 +61,29 @@ public static class HistoryGraph
         List<(string Id, int Color, int From, int PriorColor)> lanes = [];
         int Find(string id)
         {
-            for (int i = 0; i < lanes.Count; i++)
+            for (var i = 0; i < lanes.Count; i++)
                 if (lanes[i].Id == id)
                     return i;
             return -1;
         }
         var trace = new GraphRow[revisions.Length];
-        int nextColor = 0;
-        for (int row = 0; row < revisions.Length; row++)
+        var nextColor = 0;
+        for (var row = 0; row < revisions.Length; row++)
         {
             var commit = revisions[row];
-            int lane = Find(commit.Id);
-            bool incoming = lane >= 0;
-            int color = incoming ? lanes[lane].Color : nextColor++;
+            var lane = Find(commit.Id);
+            var incoming = lane >= 0;
+            var color = incoming ? lanes[lane].Color : nextColor++;
             if (incoming)
                 lanes.RemoveAt(lane);
             else
                 lane = lanes.Count;
-            int pass = lanes.Count;
-            int insert = lane;
-            for (int p = 0; p < commit.Parents.Length; p++)
+            var pass = lanes.Count;
+            var insert = lane;
+            for (var p = 0; p < commit.Parents.Length; p++)
             {
-                string parent = commit.Parents[p];
-                int existing = Find(parent);
+                var parent = commit.Parents[p];
+                var existing = Find(parent);
                 if (existing >= 0)
                 {
                     // When two paths meet, keep the leftmost first-parent line straight.
@@ -98,16 +98,16 @@ public static class HistoryGraph
                 lanes.Insert(insert++, (parent, p == 0 ? color : nextColor++, -1, 0));
             }
             var edges = new GraphEdge[pass + commit.Parents.Length];
-            for (int dst = 0; dst < lanes.Count; dst++)
+            for (var dst = 0; dst < lanes.Count; dst++)
             {
                 var line = lanes[dst];
                 if (line.From >= 0)
                     edges[line.From > lane ? line.From - 1 : line.From] = new(line.From, dst, line.PriorColor);
                 lanes[dst] = (line.Id, line.Color, dst, line.Color);
             }
-            for (int j = 0; j < commit.Parents.Length; j++)
+            for (var j = 0; j < commit.Parents.Length; j++)
             {
-                int dst = Find(commit.Parents[j]);
+                var dst = Find(commit.Parents[j]);
                 edges[pass + j] = new(lane, dst, j == 0 ? color : lanes[dst].Color);
             }
             trace[row] = new(lane, color, incoming, edges);

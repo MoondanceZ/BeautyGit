@@ -85,13 +85,13 @@ public sealed partial class MainPage
         var code = Stack(Family(fonts.CodeFamily, true), "Consolas,\"Microsoft YaHei UI\"");
         int size = fonts.UiSize,
             mono = fonts.CodeSize;
-        double spacing = fonts.Spacing switch
+        var spacing = fonts.Spacing switch
         {
             CodeSpacing.Compact => 1.45,
             CodeSpacing.Relaxed => 2,
             _ => 1.7,
         };
-        int row = (int)Math.Round(mono * spacing);
+        var row = (int)Math.Round(mono * spacing);
         return $"--ui-face:{ui};--ui-size:{size}px;--ui-small:{size - 1}px;--ui-tiny:{Math.Max(11, size - 2)}px;"
             + $"--ui-heading:{size + 3}px;--ui-title:{size + 7}px;"
             + $"--code-face:{code};--code-size:{mono}px;--code-row:{row}px;"
@@ -118,7 +118,7 @@ public sealed partial class MainPage
         var kind = code ? Dropdown.CodeFont : Dropdown.UiFont;
         string key = code ? "codeFont" : "uiFont",
             label = code ? "代码" : "界面";
-        string current = Family(code ? fonts.CodeFamily : fonts.UiFamily, code);
+        var current = Family(code ? fonts.CodeFamily : fonts.UiFamily, code);
         var control = DropdownButton(kind, key, FamilyLabel(current, code));
         control.AriaLabel = label + "字体";
         Node Selector() =>
@@ -143,18 +143,18 @@ public sealed partial class MainPage
                 "grow"
             );
 
-        int size = code ? fonts.CodeSize : fonts.UiSize;
-        int min = code ? FontPreferences.MinCodeSize : FontPreferences.MinUiSize;
-        int max = code ? FontPreferences.MaxCodeSize : FontPreferences.MaxUiSize;
+        var size = code ? fonts.CodeSize : fonts.UiSize;
+        var min = code ? FontPreferences.MinCodeSize : FontPreferences.MinUiSize;
+        var max = code ? FontPreferences.MaxCodeSize : FontPreferences.MaxUiSize;
         void Adjust(int delta)
         {
-            int next = Math.Clamp(size + delta, min, max);
+            var next = Math.Clamp(size + delta, min, max);
             if (next != size)
                 set(code ? fonts with { CodeSize = next } : fonts with { UiSize = next });
         }
         Node Step(bool up)
         {
-            bool limit = up ? size == max : size == min;
+            var limit = up ? size == max : size == min;
             var icon = up ? L.Plus : L.Minus;
             var action = (up ? "增大" : "减小") + label + "字号";
             return limit ? Box("tool sizeLimit", Icon(icon, 15)) : Tool(icon, action, () => Adjust(up ? 1 : -1), key + (up ? "Up" : "Down"));
@@ -175,11 +175,11 @@ public sealed partial class MainPage
     {
         var fonts = form.Fonts;
         string[] presets = [Preferences.DefaultAccent, .. Colors.Skip(1)];
-        bool custom = !presets.Contains(form.Accent, StringComparer.OrdinalIgnoreCase);
-        string liveAccent = System.Text.RegularExpressions.Regex.IsMatch(form.Accent, @"^#[0-9a-fA-F]{6}$") ? form.Accent : AccentColor;
+        var custom = !presets.Contains(form.Accent, StringComparer.OrdinalIgnoreCase);
+        var liveAccent = System.Text.RegularExpressions.Regex.IsMatch(form.Accent, @"^#[0-9a-fA-F]{6}$") ? form.Accent : AccentColor;
         Node Swatch(string color, int index)
         {
-            bool active = string.Equals(form.Accent, color, StringComparison.OrdinalIgnoreCase);
+            var active = string.Equals(form.Accent, color, StringComparison.OrdinalIgnoreCase);
             var tile = Hit(
                 "mark hue" + index,
                 () =>
@@ -228,7 +228,7 @@ public sealed partial class MainPage
         );
         sample.Style = $"--accent:{liveAccent};--tint:color-mix(in srgb,{liveAccent} 10%,white);--green:color-mix(in srgb,{liveAccent} 73%,black);" + FontStyle(fonts);
 
-        string timeHint =
+        var timeHint =
             form.CommitTimeFormat == CommitTimeFormat.Relative
                 ? "24 小时内显示「几分钟/几小时前」，更早显示日期，悬停可看完整时间"
                 : "统一显示完整日期与时间（精确到秒），例如 2026/12/29 10:50:12";

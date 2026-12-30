@@ -6,9 +6,9 @@ static class GitReadChecks
     {
         var source = await Repository.Init(root.CreateSubdirectory("pooled reads").FullName);
         string first = new('a', 8191);
-        string longLine = new string('测', 100_000) + "𠮷";
-        string payload = first + "\r\n\n" + longLine + "\n末行";
-        string hash = (await Runner.Run(source.Root, "git", ["hash-object", "-w", "--stdin"], payload)).Require().Trim();
+        var longLine = new string('测', 100_000) + "𠮷";
+        var payload = first + "\r\n\n" + longLine + "\n末行";
+        var hash = (await Runner.Run(source.Root, "git", ["hash-object", "-w", "--stdin"], payload)).Require().Trim();
         Task<CommandResult> Read(int limit, Action<string>? callback = null) =>
             Runner.Run(source.Root, "git", ["cat-file", "blob", hash], maxChars: limit, stdoutLine: callback, timeoutSeconds: 20);
         var lines = new List<string>();
@@ -34,7 +34,7 @@ static class GitReadChecks
             await Refused(Read(payload.Length - 1), "输出超过") && await Refused(Read(longLine.Length - 1, _ => { }), "单条记录超过"),
             "pooled capacity never changes output or record limits"
         );
-        int calls = 0;
+        var calls = 0;
         test(await Refused(Read(payload.Length, _ =>
                 {
                     calls++;
@@ -74,7 +74,7 @@ static class GitReadChecks
             "NUL-delimited status preserves renamed and copied paths without trimming"
         );
         const string file = " 目录\t新\n文件";
-        string raw =
+        var raw =
             $"说明\r\n\0\0\n:100644 100644 123abcd 987abcd R099\0旧名\0{file}\0"
             + ":100644 100644 1a00000 1b00000 M\0Case\0:100644 100644 1c00000 1d00000 M\0case\0"
             + $"1\t2\t\0旧名\0{file}\0-\t-\tcase\0"

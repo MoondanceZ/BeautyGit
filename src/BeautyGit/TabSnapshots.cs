@@ -131,7 +131,7 @@ public sealed partial class MainPage
             tabViews.Remove(root);
         else if (tabViews.TryGetValue(root, out var saved))
             saved.Content = null;
-        int i = snapshots.FindIndex(t => Projects.Paths.Equals(t.Source.Root, root));
+        var i = snapshots.FindIndex(t => Projects.Paths.Equals(t.Source.Root, root));
         if (i < 0)
             return;
         snapshots[i].Close();
@@ -162,7 +162,7 @@ public sealed partial class MainPage
             await pending.Ready.WaitAsync(token);
         token.ThrowIfCancellationRequested();
         var hit = snapshots.Find(t => Projects.Paths.Equals(t.Source.Root, path));
-        bool history = !tabViews.TryGetValue(path, out var view) || view.Target.Page == "history";
+        var history = !tabViews.TryGetValue(path, out var view) || view.Target.Page == "history";
         if (hit != null && await hit.TryReuse(this, history, token))
         {
             performance.Hits++;
@@ -175,7 +175,7 @@ public sealed partial class MainPage
 
     async Task<TabSnapshot> ReadSnapshot(string path, bool exactRoot, bool preload, CancellationToken token)
     {
-        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var probe = TakeProbe(path);
         var loaded = await Task.Run(
             async () =>
@@ -243,8 +243,8 @@ public sealed partial class MainPage
         }
         foreach (var node in roots)
             Visit(node);
-        foreach (string path in pinned.Prepend(current))
-            for (int slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
+        foreach (var path in pinned.Prepend(current))
+            for (var slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
                 folded.Remove(path[..slash]);
         return folded;
     }

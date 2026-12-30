@@ -20,7 +20,7 @@ public sealed class ChangeListing
     {
         if (Files.Count == 0)
             return null;
-        if (path == null || !positions.TryGetValue(path, out int index))
+        if (path == null || !positions.TryGetValue(path, out var index))
             return direction < 0 ? Files[^1] : Files[0];
         return Files[(index + direction + Files.Count) % Files.Count];
     }
@@ -45,8 +45,8 @@ public sealed class ChangeListing
 
     public ChangeListing(FileDelta[] source, string query, char? status, bool tree, bool largest, IReadOnlySet<string> collapsed)
     {
-        string term = query.Trim().Replace('\\', '/');
-        bool all = term.Length == 0 && status == null;
+        var term = query.Trim().Replace('\\', '/');
+        var all = term.Length == 0 && status == null;
         if (all)
         {
             positions.EnsureCapacity(source.Length);
@@ -92,7 +92,7 @@ public sealed class ChangeListing
         {
             var parent = root;
             var path = file.Path;
-            for (int i = path.IndexOf('/'); i >= 0; i = path.IndexOf('/', i + 1))
+            for (var i = path.IndexOf('/'); i >= 0; i = path.IndexOf('/', i + 1))
             {
                 // Git usually returns adjacent paths in the same directory.
                 var folder = parent.LastChild;
@@ -102,7 +102,7 @@ public sealed class ChangeListing
                     var names = parent.Children.GetAlternateLookup<ReadOnlySpan<char>>();
                     if (!names.TryGetValue(prefix, out folder))
                     {
-                        string name = prefix.ToString();
+                        var name = prefix.ToString();
                         Folders.Add(name);
                         parent.Children[name] = folder = new(name);
                     }

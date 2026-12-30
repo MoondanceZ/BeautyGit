@@ -26,7 +26,7 @@ public sealed partial class MainPage
     Node StashGroup(Change[] group, bool index)
     {
         var selectedFiles = selectionIndex == index && workSelection.Count > 1 ? group.Where(c => workSelection.Contains(c.Path)).ToArray() : [];
-        string label =
+        var label =
             selectedFiles.Length > 1 ? $"储藏所选 {selectedFiles.Length} 个文件"
             : index ? "仅储藏已暂存的更改"
             : "储藏未暂存组的文件";
@@ -46,7 +46,7 @@ public sealed partial class MainPage
         var s = data!;
         if (s.Head == null || s.Changes.Length == 0 || s.Rebase != null || s.Merging || s.Pending != null || s.Changes.Any(c => c.Conflict))
         {
-            string reason =
+            var reason =
                 s.Head == null ? "请先创建首次提交。"
                 : s.Changes.Length == 0 ? "工作区干净，没有可储藏的修改。"
                 : "请先完成当前 Git 操作或解决冲突。";
@@ -64,12 +64,12 @@ public sealed partial class MainPage
         }
         if (files == null && !staged && InWork && workSelection.Count > 1)
             files = s.Changes.Where(c => workSelection.Contains(c.Path)).ToArray();
-        bool custom = files != null;
+        var custom = files != null;
         var mode = staged ? StashMode.Staged : StashMode.All;
-        string message = "";
-        bool untracked = true;
+        var message = "";
+        var untracked = true;
         var chosen = (files ?? s.Changes).Select(c => c.Path).ToHashSet();
-        int limit = 100;
+        var limit = 100;
         bool HasUntracked() => s.Changes.Any(c => c.Index == '?');
         bool Included(Change c) =>
             custom ? chosen.Contains(c.Path)
@@ -122,7 +122,7 @@ public sealed partial class MainPage
                 s.Changes.Any(c => c.Staged) ? Strategy("storeKeep", "保留暂存", !custom && mode == StashMode.KeepIndex, () => Set(StashMode.KeepIndex)) : null,
                 Strategy("storeCustom", "选择文件", custom, () => Update(() => custom = true))
             );
-            string note =
+            var note =
                 custom ? "储藏所选文件的全部改动，包括已暂存和未暂存的部分。"
                 : mode == StashMode.Staged ? "只移走已暂存的修改，其他修改留在工作区。"
                 : mode == StashMode.KeepIndex ? "储藏中包含已暂存的内容，同时在本地保留暂存状态。"

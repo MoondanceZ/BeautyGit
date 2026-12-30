@@ -7,8 +7,8 @@ public sealed partial class MainPage
 {
     async Task CheckHistorySpeed(string output, Func<Element, IEnumerable<Element>> walk)
     {
-        string phase = Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_HISTORY_SPEED")!;
-        string report = Path.Combine(output, phase + ".log");
+        var phase = Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_HISTORY_SPEED")!;
+        var report = Path.Combine(output, phase + ".log");
         File.WriteAllText(report, "");
         void Report(string s) => File.AppendAllText(report, s + "\n");
         Element FindRow(int index) => walk(Root!.RootElement).First(el => el.Classes.Contains("commitRow") && el.AriaLabel == data!.History[index].Id);
@@ -23,7 +23,7 @@ public sealed partial class MainPage
         {
             if (singleRequest == null && busy == "")
                 return;
-            for (int i = 0; i < 3000 && (singleRequest != null || busy != ""); i++)
+            for (var i = 0; i < 3000 && (singleRequest != null || busy != ""); i++)
                 await Task.Delay(2);
             await Frame();
         }
@@ -43,8 +43,8 @@ public sealed partial class MainPage
         async Task Series(string name, int[] rows)
         {
             List<long> samples = [];
-            int collapsed = 0;
-            foreach (int n in rows)
+            var collapsed = 0;
+            foreach (var n in rows)
             {
                 var hit = FindRow(n);
                 var time = Stopwatch.StartNew();
@@ -65,7 +65,7 @@ public sealed partial class MainPage
         await Series("Revisit", [4, 1, 8, 3, 6, 2, 7, 5]);
         await Series("Large", [10, 5, 10, 6]);
         var timer = Stopwatch.StartNew();
-        foreach (int n in new[] { 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 })
+        foreach (var n in new[] { 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 })
         {
             Root!.Input.DispatchClick(FindRow(n));
             await Task.Delay(12);
@@ -86,7 +86,7 @@ public sealed partial class MainPage
         timer.Restart();
         Root!.Input.DispatchClick(FindRow(42));
         await Frame();
-        long feedback = timer.ElapsedMilliseconds;
+        var feedback = timer.ElapsedMilliseconds;
         Element Find(string style) => walk(Root.RootElement).First(e => e.Classes.Contains(style));
         if (selected != 42 || !FindRow(42).Classes.Contains("activeRev") || Find("commitSubject").BoundingRect.Height <= 0 || Find("inspector").BoundingRect.Height <= 0)
             throw new Exception("No immediate selection feedback");
@@ -95,7 +95,7 @@ public sealed partial class MainPage
         Report($"Uncached selection {feedback}ms, details {timer.ElapsedMilliseconds}ms");
 
         PickCommit(rows[43].Id, KeyModifiers.Control);
-        for (int i = 0; i < 300 && revisionBrowser?.Files == null; i++)
+        for (var i = 0; i < 300 && revisionBrowser?.Files == null; i++)
             await Task.Delay(20);
         if (revisionBrowser?.Files?.Pair is not { } pair || pair.Left.Id != rows[43].Id || pair.Right.Id != rows[42].Id)
             throw new Exception("Expected a two-commit comparison");
@@ -122,9 +122,9 @@ public sealed partial class MainPage
         var scroll = files.ScrollController ?? files.GetScrollContainer();
         if (scroll == null || scroll.MaxOffset.Y <= 0)
             throw new Exception("Missing file scroller");
-        int initial = changeLimit;
+        var initial = changeLimit;
         scroll.JumpTo(0, scroll.MaxOffset.Y);
-        for (int i = 0; i < 60 && changeLimit == initial; i++)
+        for (var i = 0; i < 60 && changeLimit == initial; i++)
             await Task.Delay(20);
         if (changeLimit <= initial)
             throw new Exception("Large change did not load more files");
@@ -145,7 +145,7 @@ public sealed partial class MainPage
         Root.Input.DispatchClick(FindRow(4));
         await Frame();
         await Ready();
-        for (int i = 0; i < 120 && branchLookup != null; i++)
+        for (var i = 0; i < 120 && branchLookup != null; i++)
             await Task.Delay(20);
         if (branchLookup != null)
             throw new Exception("Stale branch lookup");

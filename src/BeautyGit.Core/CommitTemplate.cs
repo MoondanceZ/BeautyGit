@@ -18,12 +18,12 @@ public sealed record CommitTemplate(string Name, string Prompt)
         if (list.Count == 0)
             return "";
         var sb = new StringBuilder();
-        int shown = 0;
+        var shown = 0;
         const int suffixReserve = 32;
-        for (int i = 0; i < list.Count; i++)
+        for (var i = 0; i < list.Count; i++)
         {
-            string item = list[i];
-            int add = item.Length + (shown > 0 ? 2 : 0);
+            var item = list[i];
+            var add = item.Length + (shown > 0 ? 2 : 0);
             if (shown > 0 && sb.Length + add + (i < list.Count - 1 ? suffixReserve : 0) > maxChars)
                 break;
             if (shown > 0)
@@ -38,7 +38,7 @@ public sealed record CommitTemplate(string Name, string Prompt)
 
     public int DiffBudget(string branch, IEnumerable<string> files, string language)
     {
-        string formattedFiles = FormatFiles(files);
+        var formattedFiles = FormatFiles(files);
         var values = new Dictionary<string, string>
         {
             { "branch", branch },
@@ -46,8 +46,8 @@ public sealed record CommitTemplate(string Name, string Prompt)
             { "diff", "" },
             { "language", language },
         };
-        int diffSlots = 0;
-        string emptyPrompt = Regex.Replace(Prompt, @"\{\{(branch|files|diff|language)\}\}", m =>
+        var diffSlots = 0;
+        var emptyPrompt = Regex.Replace(Prompt, @"\{\{(branch|files|diff|language)\}\}", m =>
         {
             if (m.Groups[1].Value == "diff")
                 diffSlots++;
@@ -58,8 +58,8 @@ public sealed record CommitTemplate(string Name, string Prompt)
             emptyPrompt += "\n\n暂存差异\n";
             diffSlots = 1;
         }
-        int remaining = MaxPromptLength - emptyPrompt.Length - 256;
-        int perSlot = remaining / Math.Max(1, diffSlots);
+        var remaining = MaxPromptLength - emptyPrompt.Length - 256;
+        var perSlot = remaining / Math.Max(1, diffSlots);
         return Math.Clamp(perSlot, CommitPatchPlanner.MinDiffBudget, MaxPromptLength - 1_000);
     }
 
@@ -74,7 +74,7 @@ public sealed record CommitTemplate(string Name, string Prompt)
             { "diff", diff },
             { "language", language },
         };
-        string prompt = Regex.Replace(Prompt, @"\{\{(branch|files|diff|language)\}\}", m => values[m.Groups[1].Value]);
+        var prompt = Regex.Replace(Prompt, @"\{\{(branch|files|diff|language)\}\}", m => values[m.Groups[1].Value]);
         if (!Prompt.Contains("{{diff}}"))
             prompt += "\n\n暂存差异\n" + diff;
         if (prompt.Length > MaxPromptLength)

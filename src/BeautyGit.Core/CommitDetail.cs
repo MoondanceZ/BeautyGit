@@ -11,7 +11,7 @@ public sealed record CommitDetail(string Body, FileDelta[] Files)
 
     internal static CommitDetail Parse(ReadOnlySpan<char> output)
     {
-        int end = output.IndexOf('\0');
+        var end = output.IndexOf('\0');
         if (end < 0)
             return new(output.TrimEnd("\n\r").ToString(), []);
         return ParseChanges(output[(end + 1)..], output[..end].TrimEnd("\n\r").ToString());
@@ -25,7 +25,7 @@ public sealed record CommitDetail(string Body, FileDelta[] Files)
         {
             if (rest.IsEmpty)
                 throw new InvalidDataException("提交文件信息不完整。");
-            int end = rest.IndexOf('\0');
+            var end = rest.IndexOf('\0');
             if (end < 0)
                 end = rest.Length;
             var value = rest[..end];
@@ -43,7 +43,7 @@ public sealed record CommitDetail(string Body, FileDelta[] Files)
                 continue;
             if (record[0] == ':')
             {
-                int start = record.LastIndexOf(' ') + 1;
+                var start = record.LastIndexOf(' ') + 1;
                 if (start == 0 || start == record.Length)
                     throw new InvalidDataException("提交文件信息不完整。");
                 var kind = record[start];
@@ -63,7 +63,7 @@ public sealed record CommitDetail(string Body, FileDelta[] Files)
                 throw new InvalidDataException("提交文件信息不完整。");
             var added = record[fields[0]];
             var deleted = record[fields[1]];
-            bool binary = added.SequenceEqual("-") || deleted.SequenceEqual("-");
+            var binary = added.SequenceEqual("-") || deleted.SequenceEqual("-");
             changes.Add(new(path, meta.From, meta.Type, binary ? 0 : int.Parse(added), binary ? 0 : int.Parse(deleted), binary));
         }
         return new(body, changes.ToArray());

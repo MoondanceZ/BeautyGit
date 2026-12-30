@@ -76,13 +76,13 @@ public sealed class MergeSession
         var s = new string('=', 24) + "\n";
         var r = new string('>', 24) + " " + label + "R\n";
         List<MergeRange> result = [];
-        int pos = 0;
+        var pos = 0;
         string Before(string marker)
         {
-            int end = text.IndexOf(marker, pos, StringComparison.Ordinal);
+            var end = text.IndexOf(marker, pos, StringComparison.Ordinal);
             if (end < 0)
                 throw new InvalidDataException("冲突标记不完整。");
-            string part = text[pos..end];
+            var part = text[pos..end];
             pos = end + marker.Length;
             return part;
         }
@@ -155,7 +155,7 @@ public sealed class MergeSession
         var text = Result.Replace("\r\n", "\n");
         if (Utf8.GetString(_before).Contains("\r\n"))
             text = text.Replace("\n", "\r\n");
-        bool bom = _before.AsSpan().StartsWith(Encoding.UTF8.GetPreamble());
+        var bom = _before.AsSpan().StartsWith(Encoding.UTF8.GetPreamble());
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

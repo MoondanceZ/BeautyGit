@@ -28,12 +28,12 @@ public sealed partial class MainPage
             byte accR = C(accent.R),
                 accG = C(accent.G),
                 accB = C(accent.B);
-            for (int y = 0; y < Math.Min(48, h); y++)
+            for (var y = 0; y < Math.Min(48, h); y++)
             {
                 var row = bmp.GetRow(y);
-                for (int x = 0; x < w; x++)
+                for (var x = 0; x < w; x++)
                 {
-                    int o = x * 4;
+                    var o = x * 4;
                     row[o] = barR;
                     row[o + 1] = barG;
                     row[o + 2] = barB;
@@ -44,12 +44,12 @@ public sealed partial class MainPage
                 bx2 = w * 7 / 8,
                 by1 = h / 4,
                 by2 = h * 3 / 4;
-            for (int y = by1; y < by2; y++)
+            for (var y = by1; y < by2; y++)
             {
                 var row = bmp.GetRow(y);
-                for (int x = bx1; x < bx2; x++)
+                for (var x = bx1; x < bx2; x++)
                 {
-                    int o = x * 4;
+                    var o = x * 4;
                     row[o] = accR;
                     row[o + 1] = accG;
                     row[o + 2] = accB;
@@ -61,7 +61,7 @@ public sealed partial class MainPage
 
         void WriteBytes(string rel, byte[] bytes)
         {
-            string full = source.WorkPath(rel);
+            var full = source.WorkPath(rel);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllBytes(full, bytes);
         }
@@ -84,12 +84,12 @@ public sealed partial class MainPage
         await Open(repoDir, "work");
         StopWorkspaceWatch();
 
-        long time = Environment.TickCount64;
+        var time = Environment.TickCount64;
         async Task Settle()
         {
-            for (int pass = 0; pass < 4; pass++)
+            for (var pass = 0; pass < 4; pass++)
             {
-                for (int i = 0; i < 200 && (busy != "" || tabRead != null || previewRead != null || imageStates.Values.Any(s => s.Loading)); i++)
+                for (var i = 0; i < 200 && (busy != "" || tabRead != null || previewRead != null || imageStates.Values.Any(s => s.Loading)); i++)
                     await Task.Delay(25);
                 if (error != null)
                     throw new Exception("Image preview UI error: " + error);
@@ -98,7 +98,7 @@ public sealed partial class MainPage
                 Invalidate();
                 await Task.WhenAny(frame.Task, Task.Delay(250));
             }
-            for (int i = 0; i < 200 && (busy != "" || tabRead != null || previewRead != null || imageStates.Values.Any(s => s.Loading)); i++)
+            for (var i = 0; i < 200 && (busy != "" || tabRead != null || previewRead != null || imageStates.Values.Any(s => s.Loading)); i++)
                 await Task.Delay(25);
             await Task.Delay(80);
         }
@@ -140,9 +140,9 @@ public sealed partial class MainPage
             PngCodec.Save(img, Path.Combine(output, name + ".png"));
         }
 
-        foreach (bool compact in new[] { false, true })
+        foreach (var compact in new[] { false, true })
         {
-            string sz = compact ? "compact" : "normal";
+            var sz = compact ? "compact" : "normal";
             HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
             await Settle();
 

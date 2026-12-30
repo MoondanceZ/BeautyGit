@@ -23,7 +23,7 @@ public sealed partial class MainPage
         await Git("add", "file.txt");
         await Git("branch", "feat/conflict", await Git("commit-tree", await Git("write-tree"), "-p", "HEAD", "-m", "其他修改"));
         File.WriteAllText(file, "Initial\n");
-        for (int i = 1; i <= 6; i++)
+        for (var i = 1; i <= 6; i++)
         {
             File.AppendAllText(file, $"Line {i}\n");
             if (i == 6)
@@ -45,8 +45,8 @@ public sealed partial class MainPage
         var remote = data.RemoteByName("origin/topic")!;
         var comparison = await source.CompareBranches(topic, topic, "main", "main");
         var stash = new StashEntry(0, data.Head!, [commit.Id], DateTimeOffset.Now, "On main: 测试储藏");
-        string size = "normal";
-        long time = Environment.TickCount64;
+        var size = "normal";
+        var time = Environment.TickCount64;
         Element Find(string name)
         {
             var overlay = walk(Root!.RootElement).First(e => e.HasClass("veil"));
@@ -54,13 +54,13 @@ public sealed partial class MainPage
         }
         async Task Idle()
         {
-            for (int i = 0; i < 400 && busy != ""; i++)
+            for (var i = 0; i < 400 && busy != ""; i++)
                 await Task.Delay(30);
             if (busy != "" || error != null)
                 throw new Exception(title + " " + busy + " " + error);
             var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Root!.RequestAfterLayout(() => frame.TrySetResult());
-            for (int i = 0; i < 20 && !frame.Task.IsCompleted; i++)
+            for (var i = 0; i < 20 && !frame.Task.IsCompleted; i++)
             {
                 Invalidate();
                 await Task.WhenAny(frame.Task, Task.Delay(250));
@@ -115,7 +115,7 @@ public sealed partial class MainPage
             var body = Find("modalBody");
             var scroll = body.ScrollController ?? body.GetScrollContainer();
             var offset = scroll?.MaxOffset ?? default;
-            string label = $"{size}/{key} {title}";
+            var label = $"{size}/{key} {title}";
             using var image = Root!.CaptureElementSnapshot(panel, 1.25f)!;
             AwAUI.Imaging.PngCodec.Save(image, Path.Combine(output, size + "-" + key + ".png"));
             var child = body.Children.First().BoundingRect;
@@ -140,7 +140,7 @@ public sealed partial class MainPage
                 var area = item.ScrollController ?? item.GetScrollContainer();
                 if (area == null)
                     continue;
-                bool longList =
+                var longList =
                     longArea != null && item.HasClass(longArea)
                     || item.HasClass("logList") && key == "commands"
                     || item.HasClass("replayList") && key == "interactive-replayReword" && size == "compact";
@@ -210,7 +210,7 @@ public sealed partial class MainPage
             await Idle();
             ScrollController Scroll(string css) => Find(css).ScrollController ?? throw new Exception("Missing scroller " + css);
             var pasted = Scroll("multi");
-            for (int i = 0; i < 25 && pasted.OffsetY < 1; i++)
+            for (var i = 0; i < 25 && pasted.OffsetY < 1; i++)
                 await Task.Delay(40);
             if (pasted.MaxOffset.Y < 100 || pasted.OffsetY < pasted.MaxOffset.Y - 24)
                 throw new Exception($"Pasted text did not reveal the caret: {pasted.OffsetY}/{pasted.MaxOffset.Y}");
@@ -253,7 +253,7 @@ public sealed partial class MainPage
                 await Task.Delay(300);
             }
             await Wheel(list);
-            double offset = paths.OffsetY;
+            var offset = paths.OffsetY;
             if (offset < 1 || text.OffsetY != 0)
                 throw new Exception("Scrolling conflict paths moved the editor");
             await Wheel(editor);
@@ -269,7 +269,7 @@ public sealed partial class MainPage
         {
             ShowComparison(path == null ? comparison with { Changes = new("", []) } : comparison, "比较分支", path);
             await Idle();
-            for (int i = 0; path != null && i < 100 && !walk(Find("compareSheet")).Any(e => e.HasClass("codeScroll")); i++)
+            for (var i = 0; path != null && i < 100 && !walk(Find("compareSheet")).Any(e => e.HasClass("codeScroll")); i++)
                 await Task.Delay(40);
             if (zoom)
             {
@@ -317,7 +317,7 @@ public sealed partial class MainPage
             async Task HoverHint()
             {
                 Hover(trigger);
-                for (int i = 0; i < 40 && !HintOpen(); i++)
+                for (var i = 0; i < 40 && !HintOpen(); i++)
                     await Task.Delay(40);
                 if (!HintOpen())
                     throw new Exception("Hover should still show the branch tooltip after Escape");
@@ -428,7 +428,7 @@ public sealed partial class MainPage
             if (dialog != null)
                 throw new Exception("Cancel " + key);
         }
-        foreach (bool compact in new[] { false, true })
+        foreach (var compact in new[] { false, true })
         {
             size = compact ? "compact" : "normal";
             HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));

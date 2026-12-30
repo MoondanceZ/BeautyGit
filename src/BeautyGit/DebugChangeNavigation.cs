@@ -23,7 +23,7 @@ public sealed partial class MainPage
         await Press("inspect1");
         var file = detailPath;
         var changes = mainDiff.Patch!.Changes;
-        int last = changes.Length - 1;
+        var last = changes.Length - 1;
         int ElementAt(int change) => mainDiff.Layout!.ElementIndex(mainDiff.ChangeRows[change]);
         Check(
             changes[0].Hunk == changes[1].Hunk
@@ -69,15 +69,15 @@ public sealed partial class MainPage
         await Jump("nextChange", 0);
         await Jump("fullMode", 0);
         var scroll = mainDiff.ActiveScroll;
-        int visible = ElementAt(8);
+        var visible = ElementAt(8);
         var list = scroll.Element!;
-        double y = mainDiff.Layout!.Virtual ? mainDiff.Layout.Top[mainDiff.ChangeRows[8]] : list.Children[visible].BoundingRect.Top - list.BoundingRect.Top + scroll.OffsetY;
+        var y = mainDiff.Layout!.Virtual ? mainDiff.Layout.Top[mainDiff.ChangeRows[8]] : list.Children[visible].BoundingRect.Top - list.BoundingRect.Top + scroll.OffsetY;
         scroll.JumpTo(0, y - 20);
         await Task.Delay(200);
         await Jump("nextChange", 8);
         await capture("changes-full");
         var arrow = walk(Root!.RootElement).First(e => e.HasClass("nextChange"));
-        for (int i = 0; i < 5; i++)
+        for (var i = 0; i < 5; i++)
             Root.Input.DispatchClick(arrow);
         await Task.Delay(250);
         Check(mainDiff.Current == 13 && !mainDiff.JumpPending, "Lost rapid navigation");
@@ -96,7 +96,7 @@ public sealed partial class MainPage
         await Press("prevChange");
         Check(mainDiff.Current == mainDiff.Patch!.Changes.Length - 1 && mainDiff.Version?.Tree == FileVersion.Index, "Index navigation");
         await capture("changes-work");
-        foreach (bool compact in new[] { false, true })
+        foreach (var compact in new[] { false, true })
         {
             HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
             await capture(compact ? "toolbar-compact" : "toolbar-normal");

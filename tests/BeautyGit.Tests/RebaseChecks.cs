@@ -38,7 +38,7 @@ static class RebaseChecks
         var plan = await repo.PrepareRebase("main");
         test(plan.Branch == "feature/clean" && plan.Target == "main" && plan.TargetCount == 1 && plan.LocalCount == 1, "rebase direction and preview counts");
         await repo.Execute("switch", "backup");
-        bool rejected = false;
+        var rejected = false;
         try
         {
             await repo.StartRebase(plan);
@@ -111,7 +111,7 @@ static class RebaseChecks
         );
         await repo.SetBranchDescription("test/skip", "变基测试");
         test(await repo.BranchDescription("test/skip") == "变基测试", "branch description");
-        string archive = Path.Combine(root.FullName, "export.zip");
+        var archive = Path.Combine(root.FullName, "export.zip");
         await repo.ArchiveBranch("test/skip", archive, default);
         using (var zip = System.IO.Compression.ZipFile.OpenRead(archive))
             test(zip.GetEntry("third") != null && zip.GetEntry("fourth") == null, "archive selected branch only");

@@ -35,8 +35,8 @@ public sealed partial class Repository
 
     string CheckedFile(string path)
     {
-        string full = WorkPath(path);
-        for (string? p = full; p != null && !Projects.Paths.Equals(p, Root); p = Path.GetDirectoryName(p))
+        var full = WorkPath(path);
+        for (var p = full; p != null && !Projects.Paths.Equals(p, Root); p = Path.GetDirectoryName(p))
             if (new FileInfo(p).LinkTarget != null)
                 throw new InvalidOperationException("请先手动检查符号链接或目录联接。");
         if (Directory.Exists(full))
@@ -49,11 +49,11 @@ public sealed partial class Repository
     static IEnumerable<string[]> WorkBatches(IEnumerable<Change> files, bool staged)
     {
         List<string> batch = [];
-        int length = 0;
+        var length = 0;
         foreach (var file in files)
         {
             string[] names = staged && file.Index == 'R' && file.From != null ? [file.From, file.Path] : [file.Path];
-            int add = names.Sum(s => s.Length + 4);
+            var add = names.Sum(s => s.Length + 4);
             if (length + add > 20000 && batch.Count > 0)
             {
                 yield return [.. batch];
@@ -106,7 +106,7 @@ public sealed partial class Repository
         await VerifyFiles(files, ct);
         if (files.Any(f => staged ? !f.Staged : !f.Unstaged))
             throw new InvalidOperationException("只能导出同一分组的修改。");
-        string path = Path.GetFullPath(destination);
+        var path = Path.GetFullPath(destination);
         if (File.Exists(path))
             throw new InvalidOperationException("文件已存在，请选择其他文件名。");
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp",
@@ -159,7 +159,7 @@ public sealed partial class Repository
         StringBuilder entries = new();
         foreach (var paths in WorkBatches(files, false))
             entries.Append((await Run(["ls-files", "--stage", "-z", "--", .. paths], ct: ct)).Require());
-        string index = entries.ToString();
+        var index = entries.ToString();
         var stages = index.Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(row => row.Split('\t', 2)).Select(x => (Path: x[1], Stage: x[0][^1])).ToHashSet();
         foreach (var c in files)
         {
@@ -187,7 +187,7 @@ public sealed partial class Repository
             throw new WorkReviewChangedException("确认期间文件内容或暂存状态已变化，操作已停止。");
         string[] scope = ["--pathspec-from-file=-", "--pathspec-file-nul"];
         var names = review.Files.Select(x => x.Path).ToArray();
-        string kept = PathsInput(names.Except(fresh.Removed));
+        var kept = PathsInput(names.Except(fresh.Removed));
         if (review.Action == WorkAction.Discard)
         {
             if (fresh.Removed.Length > 0 && !OperatingSystem.IsWindows())

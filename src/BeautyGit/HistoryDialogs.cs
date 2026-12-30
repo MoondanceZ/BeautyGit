@@ -42,7 +42,7 @@ public sealed partial class MainPage
             RevealBranch(reveal);
         if (page != "history" || snapshot.Head == null)
             return;
-        int index = Array.FindIndex(snapshot.History, r => r.Id == snapshot.Head);
+        var index = Array.FindIndex(snapshot.History, r => r.Id == snapshot.Head);
         if (index >= 0)
         {
             if (selected != index)
@@ -59,7 +59,7 @@ public sealed partial class MainPage
             note = "";
         bool checkout = false,
             annotated = false;
-        bool canCheckout = target.Head != null && data is { Merging: false, Pending: null, Rebase: null } && !data.Changes.Any(c => c.Conflict);
+        var canCheckout = target.Head != null && data is { Merging: false, Pending: null, Rebase: null } && !data.Changes.Any(c => c.Conflict);
         Node Form() =>
             Box(
                 "form opForm",
@@ -86,7 +86,7 @@ public sealed partial class MainPage
             "创建",
             async () =>
             {
-                string local = name.Trim();
+                var local = name.Trim();
                 Task Create() => repo!.CreateAt(target, local, tag, checkout, annotated ? note : null, lifetime.Token);
                 if (checkout)
                     await ApplyCheckout(Create, prefs.Sync.AutoStashBranches);
@@ -100,7 +100,7 @@ public sealed partial class MainPage
                     await LocateBranch(local, lifetime.Token);
                 else
                 {
-                    int index = Array.FindIndex(data!.History, r => r.Id == target.Id);
+                    var index = Array.FindIndex(data!.History, r => r.Id == target.Id);
                     if (index >= 0)
                     {
                         await Inspect(index);
@@ -115,7 +115,7 @@ public sealed partial class MainPage
     void ResetDialog(HistoryTarget target)
     {
         var mode = ResetMode.Mixed;
-        string typed = "";
+        var typed = "";
         Node Choice(ResetMode value, string label) =>
             Strategy("reset" + value, label, value == mode, () =>
                 Update(() =>
@@ -175,9 +175,9 @@ public sealed partial class MainPage
         bool pick = action == CommitAction.CherryPick,
             auto = true,
             append = true;
-        string label = pick ? "挑选" : "回滚";
+        var label = pick ? "挑选" : "回滚";
         var parents = target.Commit.Parents;
-        int mainline = parents.Length > 1 ? 1 : 0;
+        var mainline = parents.Length > 1 ? 1 : 0;
         Node Parent(string id, int index)
         {
             var title = data!.History.FirstOrDefault(r => r.Id == id)?.Subject;
@@ -219,12 +219,12 @@ public sealed partial class MainPage
 
     Node PendingBanner(PendingCommit operation)
     {
-        string label = operation.Action == CommitAction.CherryPick ? "挑选" : "回滚";
-        bool conflict = data!.Changes.Any(c => c.Conflict);
+        var label = operation.Action == CommitAction.CherryPick ? "挑选" : "回滚";
+        var conflict = data!.Changes.Any(c => c.Conflict);
         Task Resume(RebaseAction action) => UpdateHistory(() => repo!.ResumeCommit(operation, action, lifetime.Token));
         void Confirm(RebaseAction action)
         {
-            string verb = action == RebaseAction.Abort ? "中止" : "跳过";
+            var verb = action == RebaseAction.Abort ? "中止" : "跳过";
             Show(verb + label, () => Box("form", T(verb + "对 " + operation.Id[..8] + " 的" + label + "，将丢弃这一步的冲突处理结果。", "small wrap")), verb, () => Resume(action));
         }
         return Box(
@@ -245,7 +245,7 @@ public sealed partial class MainPage
 
     void ExportRevision(Revision revision, bool archive) => Run(archive ? "导出存档" : "导出补丁", async () =>
         {
-            string extension = archive ? "zip" : "patch";
+            var extension = archive ? "zip" : "patch";
             var file = await Platform.Files.SaveFileAsync(
                 new FilePickerOptions
                 {

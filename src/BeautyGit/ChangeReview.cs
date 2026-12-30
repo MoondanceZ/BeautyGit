@@ -157,7 +157,7 @@ public sealed partial class MainPage
             e.PreventDefault();
             e.StopPropagation();
         };
-        bool collapsed = view.Closed.Count > 0;
+        var collapsed = view.Closed.Count > 0;
         void Fold() =>
             SetReview(
                 view,
@@ -209,8 +209,8 @@ public sealed partial class MainPage
     Node ReviewMark(Revision revision, FileDelta file)
     {
         var key = (repo!.Root, revision.Id);
-        bool marked = reviewedFiles.TryGetValue(key, out var set) && set.Contains(file.Path);
-        string label = marked ? "取消已审阅" : "标记已审阅";
+        var marked = reviewedFiles.TryGetValue(key, out var set) && set.Contains(file.Path);
+        var label = marked ? "取消已审阅" : "标记已审阅";
         var btn = Hit(
             "clear reviewMark" + (marked ? " marked" : ""),
             () =>
@@ -232,9 +232,9 @@ public sealed partial class MainPage
     Node ReviewSummary(Revision r, ChangeReview view)
     {
         var list = view.List;
-        int count = view.Detail.Files.Length;
-        string kind = view.Kind is { } k ? KindName(k) + " " : "";
-        string summary = $"{kind}{list.Files.Count} / {count}";
+        var count = view.Detail.Files.Length;
+        var kind = view.Kind is { } k ? KindName(k) + " " : "";
+        var summary = $"{kind}{list.Files.Count} / {count}";
         var left = view.Filtered
             ? Hint("清除筛选", Hit("line grow clearReview", () => SetReview(view, view.Clear), T(summary, "tiny accent"), Icon(L.X, 12, "accent")))
             : Hint(
@@ -243,7 +243,7 @@ public sealed partial class MainPage
             );
         if (!prefs.ShowReviewMarks)
             return Box("line reviewSummary", left);
-        int done = reviewedFiles.GetValueOrDefault((repo!.Root, r.Id))?.Count ?? 0;
+        var done = reviewedFiles.GetValueOrDefault((repo!.Root, r.Id))?.Count ?? 0;
         return Box(
             "line reviewSummary",
             left,
@@ -253,10 +253,10 @@ public sealed partial class MainPage
 
     Div ReviewRow(Revision r, ChangeReview view, ChangeListing.Row row, Dictionary<string, string> labels, int width)
     {
-        int indent = Math.Min(12 * row.Depth, Math.Max(0, width - 151));
+        var indent = Math.Min(12 * row.Depth, Math.Max(0, width - 151));
         if (row.File is not { } file)
         {
-            bool closed = view.Closed.Contains(row.Path);
+            var closed = view.Closed.Contains(row.Path);
             var dir = Hit(
                 "line dirEntry reviewDir",
                 () =>
@@ -280,18 +280,18 @@ public sealed partial class MainPage
             dir.Style = $"padding-left:{3 + indent}px";
             return dir;
         }
-        string path = file.Path;
+        var path = file.Path;
         // The optional review button occupies 22 px plus the 5 px row gap.
-        int contentWidth = width - indent - (prefs.ShowReviewMarks ? 27 : 0);
-        bool compact = contentWidth < 203 + 8 * ExtraFontSize;
-        int available = contentWidth - (compact ? 62 : 81);
-        int size = prefs.Fonts.UiSize - 1;
-        string label = Path.GetFileName(path);
+        var contentWidth = width - indent - (prefs.ShowReviewMarks ? 27 : 0);
+        var compact = contentWidth < 203 + 8 * ExtraFontSize;
+        var available = contentWidth - (compact ? 62 : 81);
+        var size = prefs.Fonts.UiSize - 1;
+        var label = Path.GetFileName(path);
         if (!view.Tree && labels.TryGetValue(path, out var unique))
         {
             // For duplicate basenames keep the extension and shorten the directory first.
-            int slash = unique.LastIndexOf('/');
-            int room = slash > 0 ? available - LabelWidth(unique[slash..], size, 400) : 0;
+            var slash = unique.LastIndexOf('/');
+            var room = slash > 0 ? available - LabelWidth(unique[slash..], size, 400) : 0;
             label = room >= size * 2 ? FitLabel(unique[..slash], room, size, path: true) + unique[slash..] : unique;
         }
         var name = FileHint(path, T(FitLabel(label, available, size), "small grow"));
@@ -312,7 +312,7 @@ public sealed partial class MainPage
 
     Node ReviewPane(Revision r, ChangeReview view)
     {
-        int width = FilesWidth(Panel.HistoryFiles);
+        var width = FilesWidth(Panel.HistoryFiles);
         var list = view.List;
         var labels = HistoryLabels(view.Detail.Files);
         if (revealFile && detailPath != null)

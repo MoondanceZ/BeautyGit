@@ -12,7 +12,7 @@ public sealed partial class MainPage
         if (failedSettings || lifetime.IsCancellationRequested)
             return;
         prefs.Session = CurrentSession();
-        long version = ++saveVersion;
+        var version = ++saveVersion;
         try
         {
             await Task.Delay(280, lifetime.Token);

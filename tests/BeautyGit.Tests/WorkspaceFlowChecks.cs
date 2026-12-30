@@ -28,20 +28,20 @@ static class WorkspaceFlowChecks
         }
         var repo = await Create("flow tests");
         const string name = "多行 file.cs";
-        string path = repo.WorkPath(name);
-        string original = string.Join("\r\n", Enumerable.Range(1, 48).Select(i => "line " + i));
+        var path = repo.WorkPath(name);
+        var original = string.Join("\r\n", Enumerable.Range(1, 48).Select(i => "line " + i));
         File.WriteAllText(path, original);
         await repo.Stage(null);
         await repo.Commit("早期提交: unique-key");
         var initial = await repo.Load();
         await repo.CheckCommitSnapshot(initial);
-        string updated = original.Replace("line 3\r\n", "first\r\nsecond\r\n").Replace("line 48", "last");
+        var updated = original.Replace("line 3\r\n", "first\r\nsecond\r\n").Replace("line 48", "last");
         File.WriteAllText(path, updated);
         await repo.CheckCommitSnapshot(initial);
         var file = (await repo.ReadChanges()).Single();
         var preview = await repo.Diff(file, false);
         await repo.StageLines(file, false, preview, [0, 1, 3, 4]);
-        string subset = updated.Replace("second\r\n", "");
+        var subset = updated.Replace("second\r\n", "");
         test(await Git(repo, "show", ":" + name) == subset && File.ReadAllText(path) == updated, "selected lines across hunks preserve CRLF and no final newline");
         test(await Rejected(() => repo.StageLines(file, false, preview, [2])), "stale selection rejected");
         var staged = await repo.Load();
@@ -55,7 +55,7 @@ static class WorkspaceFlowChecks
         test(await Rejected(() => repo.CheckCommitSnapshot(initial)), "moved HEAD invalidates reviewed commit");
         var head = (await Git(repo, "rev-parse", "HEAD")).Trim();
         var history = new System.Text.StringBuilder();
-        for (int i = 1; i <= 85; i++)
+        for (var i = 1; i <= 85; i++)
             history.Append(
                 $"commit refs/heads/more\ncommitter History Test <other@example.invalid> {1900000000 + i} +0000\ndata 5\nextra\n" + (i == 1 ? "from " + head + "\n" : "") + "\n"
             );
@@ -80,7 +80,7 @@ static class WorkspaceFlowChecks
                 test(true, "cancelled search");
             }
         }
-        string folder = Path.Combine(root.FullName, "新建 worktree");
+        var folder = Path.Combine(root.FullName, "新建 worktree");
         await repo.CreateWorktree("feature/demo", folder, true);
         var tree = (await repo.Worktrees()).Single(w => !w.Main);
         test(tree.Branch == "feature/demo" && !tree.Current && (await repo.Worktrees()).Single(t => t.Main).Current, "worktree porcelain parses Unicode directory and identities");

@@ -34,7 +34,7 @@ public sealed partial class Repository
 
         internal async Task Capture(CancellationToken ct)
         {
-            for (int i = 0; i < Files.Count; i++)
+            for (var i = 0; i < Files.Count; i++)
             {
                 if (review.Fingerprints[i] != "-")
                 {
@@ -62,7 +62,7 @@ public sealed partial class Repository
         {
             var changed = (await source.ReadChanges(ct)).Where(c => c.Unstaged || c.Conflict).Select(c => c.Path).ToHashSet(Projects.Paths);
             var hashes = new string[Files.Count];
-            for (int i = 0; i < Files.Count; i++)
+            for (var i = 0; i < Files.Count; i++)
             {
                 if (changed.Contains(Files[i].Path))
                     throw new InvalidOperationException("丢弃后文件已再次变化，请检查工作区。");
@@ -81,11 +81,11 @@ public sealed partial class Repository
                 index.Append((await source.Run(["ls-files", "--stage", "-z", "--", .. paths], ct: ct)).Require());
             if (index.ToString() != review.Index)
                 throw stale;
-            for (int i = 0; i < Files.Count; i++)
+            for (var i = 0; i < Files.Count; i++)
                 if (await Fingerprint(i, ct) != restored[i])
                     throw stale;
             var buffer = new byte[65536];
-            for (int i = 0; i < Files.Count; i++)
+            for (var i = 0; i < Files.Count; i++)
             {
                 var path = source.CheckedFile(Files[i].Path);
                 if (review.Fingerprints[i] == "-")
@@ -102,10 +102,10 @@ public sealed partial class Repository
                     await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true))
                     {
                         storage.Position = offsets[i];
-                        long left = offsets[i + 1] - offsets[i];
+                        var left = offsets[i + 1] - offsets[i];
                         while (left > 0)
                         {
-                            int count = (int)Math.Min(buffer.Length, left);
+                            var count = (int)Math.Min(buffer.Length, left);
                             await storage.ReadExactlyAsync(buffer.AsMemory(0, count), ct);
                             await output.WriteAsync(buffer.AsMemory(0, count), ct);
                             left -= count;

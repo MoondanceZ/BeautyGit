@@ -47,7 +47,7 @@ static class ReviewChecks
 
         var random = new Random(6);
         string Sample() => new(Enumerable.Range(0, random.Next(60)).Select(_ => "abc <>中文"[random.Next(8)]).ToArray());
-        for (int sample = 0; sample < 500; sample++)
+        for (var sample = 0; sample < 500; sample++)
         {
             string old = Sample(),
                 next = Sample();

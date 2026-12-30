@@ -12,17 +12,17 @@ public sealed record FileVersion(string Path, string? Tree, bool Deleted = false
 
     public static FileVersion At(Revision revision, FileDelta file)
     {
-        bool deleted = file.Status == 'D';
-        bool added = file.Status == 'A' || revision.Parents.Length == 0;
-        string tree = deleted ? revision.Parents[0] : revision.Id;
+        var deleted = file.Status == 'D';
+        var added = file.Status == 'A' || revision.Parents.Length == 0;
+        var tree = deleted ? revision.Parents[0] : revision.Id;
         FileRef? before = !added && !deleted && revision.Parents.Length > 0 ? new(file.Previous ?? file.Path, revision.Parents[0]) : null;
         return new(file.Path, tree, deleted, file.Binary, before, added);
     }
 
     public static FileVersion At(BranchComparison pair, FileDelta file)
     {
-        bool deleted = file.Status == 'D';
-        bool added = file.Status == 'A';
+        var deleted = file.Status == 'D';
+        var added = file.Status == 'A';
         var side = deleted ? pair.Left : pair.Right;
         FileRef? before = !added && !deleted ? new(file.Previous ?? file.Path, pair.Left.WorkingTree ? null : pair.Left.Id) : null;
         return new(file.Path, side.WorkingTree ? null : side.Id, deleted, file.Binary, before, added);
@@ -30,10 +30,10 @@ public sealed record FileVersion(string Path, string? Tree, bool Deleted = false
 
     public static FileVersion At(StashPreview stash, FileDelta file)
     {
-        bool deleted = file.Status == 'D';
-        bool added = file.Status == 'A';
+        var deleted = file.Status == 'D';
+        var added = file.Status == 'A';
         var entry = stash.Entry;
-        string tree =
+        var tree =
             deleted ? entry.Parents[0]
             : stash.Index ? entry.Parents[1]
             : added && stash.Untracked.Contains(file.Path) ? entry.Parents[2]
@@ -44,13 +44,13 @@ public sealed record FileVersion(string Path, string? Tree, bool Deleted = false
 
     public static FileVersion At(Change file, bool staged, string? head)
     {
-        char status =
+        var status =
             staged ? file.Index
             : file.Index == '?' ? '?'
             : file.Tree;
-        bool deleted = status == 'D';
-        bool added = status is 'A' or '?' or 'C';
-        string? tree = staged ? (deleted ? head ?? "HEAD" : Index) : (deleted ? Index : null);
+        var deleted = status == 'D';
+        var added = status is 'A' or '?' or 'C';
+        var tree = staged ? (deleted ? head ?? "HEAD" : Index) : (deleted ? Index : null);
         FileRef? before = !added && !deleted && (!staged || head != null) ? new(staged ? file.From ?? file.Path : file.Path, staged ? head : Index) : null;
         return new(file.Path, tree, deleted, false, before, added);
     }
@@ -71,12 +71,12 @@ public sealed partial class Repository
         string text;
         if (version.Tree != null)
         {
-            string spec = version.Tree + ":" + version.Path;
+            var spec = version.Tree + ":" + version.Path;
             if (spec.Contains('\0'))
                 throw new ArgumentException("文件路径不能包含空字符。");
             // Size filtering and content now refer to the very same object,
             // even when another application updates the index during a read.
-            string git = GitInstallation.Executable;
+            var git = GitInstallation.Executable;
             if (legacyCatFile != git)
             {
                 var batch = await Run(["cat-file", "--batch=%(objecttype)", "-Z", "--filter=blob:limit=" + (limit + 1)], spec + "\0", ct);
@@ -100,7 +100,7 @@ public sealed partial class Repository
                 }
             }
             var size = (await Run(["cat-file", "-s", spec], ct: ct)).Require();
-            if (!long.TryParse(size, out long bytes) || bytes > limit)
+            if (!long.TryParse(size, out var bytes) || bytes > limit)
                 return new("", tooLarge);
             text = (await Run(["cat-file", "blob", spec], ct: ct)).Require();
         }
@@ -114,7 +114,7 @@ public sealed partial class Repository
                 4096,
                 FileOptions.Asynchronous
             );
-            long size = file.Length;
+            var size = file.Length;
             if (size > limit)
                 return new("", tooLarge);
             var buffer = ArrayPool<byte>.Shared.Rent((int)size);

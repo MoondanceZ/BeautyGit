@@ -68,7 +68,7 @@ public sealed partial class MainPage
             )
         );
 
-        void Adjust(int by) => setDays(Math.Clamp((int.TryParse(days, out int n) ? Math.Clamp(n, 1, 365) : 13) + by, 1, 365).ToString());
+        void Adjust(int by) => setDays(Math.Clamp((int.TryParse(days, out var n) ? Math.Clamp(n, 1, 365) : 13) + by, 1, 365).ToString());
         var input = Box(
             "line cacheDays",
             Tool(L.Minus, "减少一天", () => Adjust(-1), "cacheMinus"),

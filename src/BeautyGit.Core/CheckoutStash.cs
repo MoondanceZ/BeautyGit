@@ -10,13 +10,13 @@ public sealed partial class Repository
             await checkout();
             return;
         }
-        string name = "BeautyGit 切换分支 " + Guid.NewGuid().ToString("N");
+        var name = "BeautyGit 切换分支 " + Guid.NewGuid().ToString("N");
         await PushStash(state, name, includeUntracked: false, ct: ct);
         var entry = (await ReadStashes(ct)).FirstOrDefault(e => e.Subject.EndsWith(name, StringComparison.Ordinal) && e.Parents.FirstOrDefault() == state.Head);
         if (entry == null)
             throw new InvalidOperationException("无法确认刚刚创建的储藏，已停止切换。请检查储藏列表。");
 
-        bool switched = false;
+        var switched = false;
         try
         {
             await ValidateHead(state.Branch, state.Head!, ct);

@@ -48,7 +48,7 @@ public sealed record AvatarProvider(AvatarSource Source, AvatarStyle Style = Ava
                 _ => throw new ArgumentException("不支持的头像变量 " + match.Value),
             };
         var result = new List<Uri>();
-        foreach (string template in urls)
+        foreach (var template in urls)
         {
             // The server is selected by the user. A commit may only supply data in the path or query.
             if (
@@ -57,7 +57,7 @@ public sealed record AvatarProvider(AvatarSource Source, AvatarStyle Style = Ava
                 || template.Split(['/', '?'], StringSplitOptions.None)[2].Contains('{')
             )
                 throw new ArgumentException("请使用 HTTPS 地址，变量只能放在路径或查询参数中。");
-            string expanded = Placeholders.Replace(template, Expand);
+            var expanded = Placeholders.Replace(template, Expand);
             if (
                 expanded.Contains('{')
                 || expanded.Contains('}')
@@ -77,8 +77,8 @@ public sealed record AvatarProvider(AvatarSource Source, AvatarStyle Style = Ava
     {
         if (Source == AvatarSource.None)
             return [];
-        string address = mail.Trim().ToLowerInvariant();
-        int at = address.IndexOf('@');
+        var address = mail.Trim().ToLowerInvariant();
+        var at = address.IndexOf('@');
         if (at <= 0 || at == address.Length - 1 || at != address.LastIndexOf('@') || address.Any(char.IsWhiteSpace))
             return [];
         if (Source == AvatarSource.Custom)
@@ -86,13 +86,13 @@ public sealed record AvatarProvider(AvatarSource Source, AvatarStyle Style = Ava
         if (address.EndsWith(GitHubMail, StringComparison.Ordinal))
         {
             var login = address[..at];
-            int plus = login.IndexOf('+');
+            var plus = login.IndexOf('+');
             if (plus > 0 && login[..plus].All(char.IsAsciiDigit))
                 return [new Uri($"https://avatars.githubusercontent.com/u/{login[..plus]}?s=96")];
             if (login.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
                 return [new Uri($"https://avatars.githubusercontent.com/{login}?s=96")];
         }
-        string fallback = Style == AvatarStyle.Initials ? "404" : Style.ToString().ToLowerInvariant();
+        var fallback = Style == AvatarStyle.Initials ? "404" : Style.ToString().ToLowerInvariant();
         return [new Uri($"https://gravatar.com/avatar/{Hash(address)}?s=96&d={fallback}&r=g")];
     }
 }

@@ -23,8 +23,8 @@ public sealed class TemplateDraft(Preferences prefs)
         var name = duplicate ? Current.Name + " 副本" : "自定义模板";
         if (name.Length > 30)
             name = name[..26].TrimEnd() + " 副本";
-        string unique = name;
-        for (int i = 2; items.Any(t => t.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); i++)
+        var unique = name;
+        for (var i = 2; items.Any(t => t.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); i++)
             unique = name[..Math.Min(name.Length, 24)] + " " + i;
         items.Add(new(unique, duplicate ? Current.Prompt : "根据暂存差异，用{{language}}生成简明的提交说明。\n\n{{diff}}"));
         Selected = items.Count - 1;
@@ -48,7 +48,7 @@ public sealed class TemplateDraft(Preferences prefs)
     public void SaveTo(Preferences config)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < items.Count; i++)
+        for (var i = 0; i < items.Count; i++)
         {
             var t = items[i];
             var problem =

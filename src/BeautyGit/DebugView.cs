@@ -31,7 +31,7 @@ public sealed partial class MainPage
                 return;
             }
             await Task.Delay(1400);
-            for (int i = 0; i < 120 && (busy != "" || tabRead != null || summaries.Count < prefs.Recent.Count); i++)
+            for (var i = 0; i < 120 && (busy != "" || tabRead != null || summaries.Count < prefs.Recent.Count); i++)
                 await Task.Delay(75);
             async Task Capture(string name)
             {
@@ -52,7 +52,7 @@ public sealed partial class MainPage
                 // An async operation can finish before its replacement dialog has rendered.
                 Element? FindTarget() => Walk(Root!.RootElement).Where(e => e.Classes.Contains(cls)).ElementAtOrDefault(index);
                 var target = FindTarget();
-                for (int i = 0; target == null && i < 40; i++)
+                for (var i = 0; target == null && i < 40; i++)
                 {
                     await Task.Delay(50);
                     target = FindTarget();
@@ -83,7 +83,7 @@ public sealed partial class MainPage
                         throw new Exception($"Unexpected project rail, expected {label} / {rows}");
                     File.AppendAllText(Path.Combine(output, "rail.log"), $"{label ?? "无分组"} / {rows} 个仓库\n");
                 }
-                long time = Environment.TickCount64;
+                var time = Environment.TickCount64;
                 async Task Activate(string label)
                 {
                     var center = All().Single(x => x.AriaLabel == label).BoundingRect.Center;
@@ -218,13 +218,13 @@ public sealed partial class MainPage
                 await Click("foldChunk", 1);
                 mainDiff.Scroll.JumpTo(0, 160);
                 await Task.Delay(200);
-                double y = mainDiff.Scroll.OffsetY;
+                var y = mainDiff.Scroll.OffsetY;
                 Check(y > 0, "Expected a scrollable diff");
                 await Click("fullMode");
                 await Capture("full-file");
                 Check(mainDiff.Full?.Lines is [.., "// end of committed file"] && Find("fullMode").Classes.Contains("modeOn"), "Full view did not read the selected revision");
                 // The full-file view mounts only the lines around the viewport.
-                for (int i = 0; i < 3 && mainDiff.Layout?.End != 805; i++)
+                for (var i = 0; i < 3 && mainDiff.Layout?.End != 805; i++)
                 {
                     var el = Find("fullFileBody");
                     var scroll = el.ScrollController ?? el.GetScrollContainer()!;
@@ -374,21 +374,21 @@ public sealed partial class MainPage
                 await CheckTabSession(output, step, Walk, Capture);
                 return;
             }
-            bool testRebase = Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_REBASE") == "1";
-            bool testOperations = Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_OPERATIONS") == "1";
-            bool testHistoryMenus = Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_COMMITMENU") == "1";
-            bool testCommitFlow =
+            var testRebase = Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_REBASE") == "1";
+            var testOperations = Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_OPERATIONS") == "1";
+            var testHistoryMenus = Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_COMMITMENU") == "1";
+            var testCommitFlow =
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_COMMITFLOW") == "1" && Projects.Paths.Equals(Path.GetFullPath(output), Path.GetFullPath(".work/commit-ui-01"));
-            bool testStash =
+            var testStash =
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_STASH") == "1" && Projects.Paths.Equals(Path.GetFullPath(output), Path.GetFullPath(".work/stash-ui-01"));
-            bool testFiles =
+            var testFiles =
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_WORKMENU") == "1"
                 && new[] { ".work/workmenu-01", ".work/workmenu-02", ".work/workmenu-03" }.Any(d => Projects.Paths.Equals(Path.GetFullPath(output), Path.GetFullPath(d)));
-            bool testWatch =
+            var testWatch =
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_WATCH") == "1" && Projects.Paths.Equals(Path.GetFullPath(output), Path.GetFullPath(".work/watch-ui-01"));
-            bool testTabs =
+            var testTabs =
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_TABS") == "1" && Projects.Paths.Equals(Path.GetFullPath(output), Path.GetFullPath(".work/tabs-ui-01"));
-            bool testRemote =
+            var testRemote =
                 testTabs
                 || testWatch
                 || testFiles
@@ -413,7 +413,7 @@ public sealed partial class MainPage
             )
             {
                 Element Find(string cls, int n = 0) => Walk(Root!.RootElement).Where(e => e.Classes.Contains(cls)).ElementAt(n);
-                int ms = 1000;
+                var ms = 1000;
                 void Tap(string cls, int n = 0, PointerButtons button = PointerButtons.Left, bool twice = false, KeyModifiers mods = KeyModifiers.None)
                 {
                     var point = Find(cls, n).BoundingRect.Center;
@@ -447,7 +447,7 @@ public sealed partial class MainPage
                 async Task Idle()
                 {
                     await Task.Delay(200);
-                    for (int i = 0; i < 600 && (busy != "" || tabRead != null || branchLookup != null || readingHistory || singleRequest != null); i++)
+                    for (var i = 0; i < 600 && (busy != "" || tabRead != null || branchLookup != null || readingHistory || singleRequest != null); i++)
                         await Task.Delay(40);
                     await Task.Delay(120);
                     if (error != null)
@@ -476,7 +476,7 @@ public sealed partial class MainPage
                     }
                     async Task HitRef(string cls, string name, bool right = false, bool twice = false)
                     {
-                        int index = Array.IndexOf(Names(cls), name);
+                        var index = Array.IndexOf(Names(cls), name);
                         Check(index >= 0, "Missing " + cls + " " + name);
                         var el = Find(cls, index);
                         var panel = Find("refTree");
@@ -503,7 +503,7 @@ public sealed partial class MainPage
                     {
                         async Task Menu(int index, string cls = "repoTab")
                         {
-                            string expected = tabs[index];
+                            var expected = tabs[index];
                             var rect = Find(cls, index).BoundingRect;
                             Tap(cls, index, PointerButtons.Right);
                             await Idle();
@@ -531,7 +531,7 @@ public sealed partial class MainPage
                         await Menu(1);
                         Check(IsActiveTab(first) && data == current, "Opening context does not activate another repository");
                         await Capture("tab-menu");
-                        int version = versions[second];
+                        var version = versions[second];
                         Key(PhysicalKey.F5);
                         await Idle();
                         Check(!MenuVisible && versions[second] > version && data == current && commit == draft, "F5 refreshes the targeted background tab");
@@ -589,7 +589,7 @@ public sealed partial class MainPage
                         await Idle();
                         Check(tabs.SequenceEqual(new[] { first }) && IsActiveTab(first) && commit == draft, "Close others activates target and restores its draft");
                         HostWindow!.Resize(new Size(1080, 660));
-                        for (int i = 0; i < 50 && HostWindow.ClientSize.Width != 1080; i++)
+                        for (var i = 0; i < 50 && HostWindow.ClientSize.Width != 1080; i++)
                             await Task.Delay(50);
                         Invalidate();
                         await Idle();
@@ -679,7 +679,7 @@ public sealed partial class MainPage
                         var timings = new List<string>();
                         async Task WaitFor(Func<bool> ready, string what)
                         {
-                            long start = Environment.TickCount64;
+                            var start = Environment.TickCount64;
                             while (!ready() && Environment.TickCount64 - start < 6500)
                                 await Task.Delay(40);
                             timings.Add(what + " " + (Environment.TickCount64 - start) + " ms");
@@ -745,7 +745,7 @@ public sealed partial class MainPage
                             await Task.Delay(450);
                             await Task.Run(() =>
                             {
-                                for (int i = 0; i < 80; i++)
+                                for (var i = 0; i < 80; i++)
                                     File.WriteAllText(homeFile, "public class Home {\n    public int Limit => " + i + ";\n}\n");
                             });
                             await WaitFor(() => patch.Contains("=> 79;"), "Last save of burst");
@@ -802,7 +802,7 @@ public sealed partial class MainPage
                             if (MenuVisible)
                                 CloseBranchMenu();
                             await Idle();
-                            int i = FileIndex(name);
+                            var i = FileIndex(name);
                             Check(i >= 0, "Missing file " + name);
                             Tap("changeItem", i, PointerButtons.Right);
                             await Idle();
@@ -957,13 +957,13 @@ public sealed partial class MainPage
                     {
                         async Task Ready(PreviewBrowser? browser)
                         {
-                            for (int i = 0; i < 120 && browser?.Patch == null && browser?.Failure == null; i++)
+                            for (var i = 0; i < 120 && browser?.Patch == null && browser?.Failure == null; i++)
                                 await Task.Delay(70);
                             Check(browser?.Patch != null, browser?.Failure ?? "No preview");
                             await Idle();
                         }
                         var initial = data.Changes;
-                        int original = data.Stashes.Length;
+                        var original = data.Stashes.Length;
                         Check(original == 2 && initial.Length == 3 && data.History.Length >= 7, "Unexpected stash fixture");
                         Tap("commitRow", 5, mods: KeyModifiers.Control);
                         await Idle();
@@ -1117,7 +1117,7 @@ public sealed partial class MainPage
                     {
                         var original = data.Head;
                         var chosenPath = Path.Combine(repo!.Root, "Search.cs");
-                        string old = File.ReadAllText(chosenPath);
+                        var old = File.ReadAllText(chosenPath);
                         var topic = data.LocalRefs["topic/search"].Tip;
                         Tap("commitRow", Array.IndexOf(Names("commitRow"), topic), PointerButtons.Right);
                         await Idle();
@@ -1160,7 +1160,7 @@ public sealed partial class MainPage
                             if (MenuVisible)
                                 CloseBranchMenu();
                             await Idle();
-                            int index = Array.IndexOf(Names("commitRow"), r.Id);
+                            var index = Array.IndexOf(Names("commitRow"), r.Id);
                             var el = Find("commitRow", index);
                             var list = Find("historyRows");
                             if (el.BoundingRect.Bottom > list.BoundingRect.Bottom || el.BoundingRect.Top < list.BoundingRect.Top)
@@ -1386,7 +1386,7 @@ public sealed partial class MainPage
                         Root!.Input.DispatchTextInput("Ho");
                         Root.Input.DispatchTextInput("me.cs");
                         await Idle();
-                        for (int retry = 0; retry < 50 && Names("codeScroll").Length == 0; retry++)
+                        for (var retry = 0; retry < 50 && Names("codeScroll").Length == 0; retry++)
                             await Task.Delay(60);
                         Check(Names("comparedFile").SequenceEqual(["Home.cs"]) && Names("codeScroll").Length > 0, "Searching comparison must select a matching file and load it");
                         Root.Input.DispatchTextInput("zzz");
@@ -1437,7 +1437,7 @@ public sealed partial class MainPage
                     await Idle();
                     await HitRef("remoteRoot", "origin");
                     await HitRef("remoteBranch", name);
-                    string deployTip = data.RemoteTrees.Single(t => t.Name == "origin").Branches["deploy"].Tip;
+                    var deployTip = data.RemoteTrees.Single(t => t.Name == "origin").Branches["deploy"].Tip;
                     Check(locatedRemote && locatedBranch == name && data.Branch == "admin" && data.History[selected].Id == deployTip, "Locate remote commit without checkout");
                     await Capture("tree");
                     await HitRef("remoteBranch", name, true);
@@ -1623,7 +1623,7 @@ public sealed partial class MainPage
                 await Capture("located");
                 var id = data.History[selected].Id;
                 var file = detailPath;
-                int offset = historyOffset;
+                var offset = historyOffset;
                 historyScroll.JumpTo(0, 20);
                 await Idle();
                 await Capture("newer");
@@ -1635,12 +1635,12 @@ public sealed partial class MainPage
                         && Math.Abs(historyScroll.OffsetY - 20 - (offset - historyOffset) * RowHeight) < 2,
                     "Prepend lost scroll anchor or selection"
                 );
-                int length = data.History.Length;
+                var length = data.History.Length;
                 historyScroll.JumpTo(0, historyScroll.MaxOffset.Y);
                 await Idle();
                 await Capture("older");
                 Check(data.History.Length > length && data.History[selected].Id == id && detailPath == file, "Append lost selection");
-                for (int n = 0; n < 6 && hasOlder; n++)
+                for (var n = 0; n < 6 && hasOlder; n++)
                 {
                     historyScroll.JumpTo(0, historyScroll.MaxOffset.Y);
                     await Idle();
@@ -1903,7 +1903,7 @@ public sealed partial class MainPage
                     if (selectedGroup?.Members.Count < 2 || selectedGroup == null)
                         throw new Exception("Project drop failed");
                     var group = selectedGroup;
-                    for (int i = 0; i < 120 && summaries.Count < group.Members.Count; i++)
+                    for (var i = 0; i < 120 && summaries.Count < group.Members.Count; i++)
                         await Task.Delay(75);
                     await Capture("dropped");
                     await Drop(drag);
@@ -1917,7 +1917,7 @@ public sealed partial class MainPage
                         throw new Exception("Multiple repository drop failed");
                     async Task VerifyPreload()
                     {
-                        for (int i = 0; i < 300 && snapshots.Count != tabs.Count; i++)
+                        for (var i = 0; i < 300 && snapshots.Count != tabs.Count; i++)
                             await Task.Delay(40);
                         if (tabs.Count < 2 || tabs.Any(path => !snapshots.Any(t => Projects.Paths.Equals(t.Source.Root, path))))
                             throw new Exception("Not all opened tabs preloaded");
@@ -1952,7 +1952,7 @@ public sealed partial class MainPage
                 await Capture("ungrouped");
                 foreach (var scale in new[] { 1f, 1.25f, 1.5f, 3f })
                 {
-                    foreach (string cls in new[] { "title", "headline" })
+                    foreach (var cls in new[] { "title", "headline" })
                     {
                         var el = Walk(Root!.RootElement).Last(e => e.Classes.Contains(cls));
                         using var image = Root!.CaptureElementSnapshot(el, scale)!;
@@ -1965,7 +1965,7 @@ public sealed partial class MainPage
                 if (error != null || selectedGroup?.Folder == null || !selectedGroup.Members.Any())
                     throw new Exception(error ?? "Folder import failed");
                 var imported = selectedGroup;
-                for (int i = 0; i < 120 && imported.Members.Any(p => !summaries.ContainsKey(p)); i++)
+                for (var i = 0; i < 120 && imported.Members.Any(p => !summaries.ContainsKey(p)); i++)
                     await Task.Delay(75);
                 if (imported.Members.Any(p => !summaries.TryGetValue(p, out var s) || s.Error != null))
                     throw new Exception("Could not analyze imported repositories");
@@ -1992,7 +1992,7 @@ public sealed partial class MainPage
                     throw new Exception("Last repository is clipped");
                 Root.Input.DispatchClick(last);
                 await Task.Delay(120);
-                int selectedCount = Walk(editor).Count(e => e.HasClass("choice") && e.HasClass("chosen"));
+                var selectedCount = Walk(editor).Count(e => e.HasClass("choice") && e.HasClass("chosen"));
                 InEditor("searchInput").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
                 Root.Input.DispatchTextInput(Guid.NewGuid().ToString("N"));
                 await Task.Delay(120);
@@ -2003,7 +2003,7 @@ public sealed partial class MainPage
                 if (Walk(editor).Count(e => e.HasClass("choice") && e.HasClass("chosen")) != selectedCount)
                     throw new Exception("Project selection lost while filtering");
                 Dismiss();
-                string original = imported.Name;
+                var original = imported.Name;
                 imported.Name = "测试较长的中文项目名称和 English Project 组合显示";
                 await Capture("folder-narrow");
                 imported.Name = original;

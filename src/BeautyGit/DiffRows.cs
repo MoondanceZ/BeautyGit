@@ -72,8 +72,8 @@ public sealed partial class MainPage
 
         static int VisualColumns(string text)
         {
-            int columns = 0;
-            foreach (char ch in text)
+            var columns = 0;
+            foreach (var ch in text)
                 columns +=
                     ch == '\t' ? 4
                     : ch >= 0x1100 ? 2
@@ -85,14 +85,14 @@ public sealed partial class MainPage
         {
             if (string.IsNullOrEmpty(text))
                 return;
-            int columns = VisualColumns(text);
+            var columns = VisualColumns(text);
             if (list.Count < 4)
             {
                 list.Add((columns, text));
                 return;
             }
-            int minIndex = 0;
-            for (int i = 1; i < list.Count; i++)
+            var minIndex = 0;
+            for (var i = 1; i < list.Count; i++)
                 if (list[i].Columns < list[minIndex].Columns)
                     minIndex = i;
             if (columns > list[minIndex].Columns)
@@ -105,7 +105,7 @@ public sealed partial class MainPage
                 return;
             int MaxOf(List<(int Columns, string Text)> items)
             {
-                int max = 0;
+                var max = 0;
                 foreach (var (_, text) in items)
                     max = Math.Max(max, measure(text.Replace("\t", "    ")));
                 return max;
@@ -118,7 +118,7 @@ public sealed partial class MainPage
 
         public int RowAt(double y)
         {
-            int index = Array.BinarySearch(Top, y);
+            var index = Array.BinarySearch(Top, y);
             return Math.Clamp(index < 0 ? ~index - 1 : index, 0, Rows.Count - 1);
         }
 
@@ -133,7 +133,7 @@ public sealed partial class MainPage
             Split = parallel && File == null;
             if (File != null)
             {
-                foreach (string text in File.Lines)
+                foreach (var text in File.Lines)
                 {
                     Rows.Add(new(-1, File: text));
                     TrackCandidate(leftCandidates, text);
@@ -143,10 +143,10 @@ public sealed partial class MainPage
                         Changes.Add(FileRow(change, version.Deleted, Rows.Count));
             }
             else
-                for (int i = 0; i < patch.Hunks.Length; i++)
+                for (var i = 0; i < patch.Hunks.Length; i++)
                 {
                     var hunk = patch.Hunks[i];
-                    int header = Rows.Count;
+                    var header = Rows.Count;
                     Rows.Add(new(i));
                     if (collapsed?.Contains(i) == true)
                     {
@@ -180,8 +180,8 @@ public sealed partial class MainPage
                         }
                 }
             Top = new double[Rows.Count + 1];
-            int last = File?.Lines.Length ?? patch.Hunks.SelectMany(h => h.Lines.TakeLast(3)).Select(l => Math.Max(l.After ?? 0, l.Before ?? 0)).DefaultIfEmpty(0).Max();
-            int digits = Digits = last.ToString().Length;
+            var last = File?.Lines.Length ?? patch.Hunks.SelectMany(h => h.Lines.TakeLast(3)).Select(l => Math.Max(l.After ?? 0, l.Before ?? 0)).DefaultIfEmpty(0).Max();
+            var digits = Digits = last.ToString().Length;
             NumberWidth = Math.Max(fonts.CodeSize * 5 / 2 + 9, (int)Math.Ceiling(fonts.CodeSize * .66 * digits) + 13);
             var height = Math.Round(
                 fonts.CodeSize
@@ -195,14 +195,14 @@ public sealed partial class MainPage
                     )
             );
             // Keep virtual scroll offsets in sync with .chunkHead in Changes.css.
-            for (int i = 0; i < Rows.Count; i++)
+            for (var i = 0; i < Rows.Count; i++)
                 Top[i + 1] = Top[i] + (Rows[i].Header ? 30 : height);
         }
 
         public (SourceHighlighter, SourceHighlighter) SyntaxAt(int first)
         {
             // Retain lexical state, never the generated controls or token lists.
-            int i = first / 128 * 128;
+            var i = first / 128 * 128;
             while (i > 0 && !Syntax.ContainsKey(i))
                 i -= 128;
             var old = Syntax.TryGetValue(i, out var saved) ? saved.Old.Copy() : new SourceHighlighter(Path);
@@ -261,28 +261,28 @@ public sealed partial class MainPage
         var diff = state.Patch!;
         var body = Box("column grow scroll codeScroll" + (full != null ? " fullFileBody" : ""));
         body.Key = full == null ? layout.Path + "|" + stagedSide : "fullFile";
-        bool compact = sideBySide && full == null && state.Width is > 0 and < 650;
+        var compact = sideBySide && full == null && state.Width is > 0 and < 650;
         if (compact)
             body.Class += " tightCode";
-        int gutter = compact ? Math.Max(28, layout.NumberWidth - 13) : layout.NumberWidth;
+        var gutter = compact ? Math.Max(28, layout.NumberWidth - 13) : layout.NumberWidth;
         if (file != null && full == null)
         {
-            int numberSize = compact ? Math.Max(11, prefs.Fonts.UiSize - 2) : prefs.Fonts.CodeSize;
+            var numberSize = compact ? Math.Max(11, prefs.Fonts.UiSize - 2) : prefs.Fonts.CodeSize;
             gutter = Math.Max(gutter, (int)Math.Ceiling(numberSize * .63 * layout.Digits) + (compact ? 17 : 24));
         }
-        int fileGutter = Math.Max(layout.NumberWidth, prefs.Fonts.CodeSize * 4 + 6);
-        int totalWidth = layout.ViewportWidth > 0 ? layout.ViewportWidth : Math.Max(1, state.Width > 0 ? state.Width : 600);
-        int leftWidth = layout.Split ? DiffSplitWidth(totalWidth) : totalWidth;
-        int rightWidth = layout.Split ? Math.Max(1, totalWidth - leftWidth) : 0;
-        int signWidth = compact ? 14 : (NarrowWindow ? 17 : 23);
-        int padRight = compact ? 2 : 6;
+        var fileGutter = Math.Max(layout.NumberWidth, prefs.Fonts.CodeSize * 4 + 6);
+        var totalWidth = layout.ViewportWidth > 0 ? layout.ViewportWidth : Math.Max(1, state.Width > 0 ? state.Width : 600);
+        var leftWidth = layout.Split ? DiffSplitWidth(totalWidth) : totalWidth;
+        var rightWidth = layout.Split ? Math.Max(1, totalWidth - leftWidth) : 0;
+        var signWidth = compact ? 14 : (NarrowWindow ? 17 : 23);
+        var padRight = compact ? 2 : 6;
         const int TextTailPadding = 20;
-        int leftClip = layout.Split
+        var leftClip = layout.Split
             ? Math.Max(1, leftWidth - 1 - gutter - signWidth - padRight)
             : Math.Max(1, totalWidth - (full != null ? fileGutter + 10 + padRight : gutter * 2 + signWidth + padRight));
-        int rightClip = layout.Split ? Math.Max(1, rightWidth - gutter - signWidth - padRight) : 0;
-        int leftOverflow = Math.Max(0, (layout.LeftTextWidth ?? 0) + TextTailPadding - leftClip);
-        int rightOverflow = layout.Split ? Math.Max(0, (layout.RightTextWidth ?? 0) + TextTailPadding - rightClip) : 0;
+        var rightClip = layout.Split ? Math.Max(1, rightWidth - gutter - signWidth - padRight) : 0;
+        var leftOverflow = Math.Max(0, (layout.LeftTextWidth ?? 0) + TextTailPadding - leftClip);
+        var rightOverflow = layout.Split ? Math.Max(0, (layout.RightTextWidth ?? 0) + TextTailPadding - rightClip) : 0;
         layout.LeftOffsetX = Math.Clamp(layout.LeftOffsetX, 0, leftOverflow);
         layout.RightOffsetX = Math.Clamp(layout.RightOffsetX, 0, rightOverflow);
         body.Style = FormattableString.Invariant(
@@ -293,11 +293,11 @@ public sealed partial class MainPage
         {
             if (e.DefaultPrevented || panelDrag != null)
                 return;
-            bool horizontal = Math.Abs(e.DeltaX) > 0.01 || (e.Modifiers.HasFlag(KeyModifiers.Shift) && Math.Abs(e.DeltaY) > 0.01);
+            var horizontal = Math.Abs(e.DeltaX) > 0.01 || (e.Modifiers.HasFlag(KeyModifiers.Shift) && Math.Abs(e.DeltaY) > 0.01);
             if (!horizontal)
                 return;
-            bool rightSide = layout.Split && scroll.Element is { } view && e.Position.X >= view.BoundingRect.Left + leftWidth;
-            int max = rightSide ? rightOverflow : leftOverflow;
+            var rightSide = layout.Split && scroll.Element is { } view && e.Position.X >= view.BoundingRect.Left + leftWidth;
+            var max = rightSide ? rightOverflow : leftOverflow;
             if (max <= 0)
                 return;
             double raw = Math.Abs(e.DeltaX) > Math.Abs(e.DeltaY) ? e.DeltaX : e.DeltaY;
@@ -309,8 +309,8 @@ public sealed partial class MainPage
                 WheelDeltaMode.Page => rightSide ? rightClip : leftClip,
                 _ => 1,
             };
-            double currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
-            double nextX = Math.Clamp(Math.Round(currentX + raw * scale), 0, max);
+            var currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
+            var nextX = Math.Clamp(Math.Round(currentX + raw * scale), 0, max);
             e.PreventDefault();
             e.StopPropagation();
             if (Math.Abs(nextX - currentX) < 0.5)
@@ -321,7 +321,7 @@ public sealed partial class MainPage
                 layout.LeftOffsetX = nextX;
             Invalidate();
         };
-        int jump = state.FindJump ?? (state.JumpPending && state.Current >= 0 && state.Current < layout.Changes.Count ? layout.Changes[state.Current] : -1);
+        var jump = state.FindJump ?? (state.JumpPending && state.Current >= 0 && state.Current < layout.Changes.Count ? layout.Changes[state.Current] : -1);
         int start = 0,
             end = rows.Count;
         void Space(double height, string key)
@@ -331,11 +331,11 @@ public sealed partial class MainPage
         }
         if (layout.Virtual)
         {
-            double y = jump >= 0 && jump < rows.Count ? layout.Top[jump] : scroll.OffsetY;
-            int first = layout.RowAt(y);
+            var y = jump >= 0 && jump < rows.Count ? layout.Top[jump] : scroll.OffsetY;
+            var first = layout.RowAt(y);
             // Materialise a small overscan on the first paint. A larger
             // buffer is useful only once scrolling has actually started.
-            int overscan = first == 0 ? 12 : 36;
+            var overscan = first == 0 ? 12 : 36;
             start = Math.Max(0, first - overscan);
             double viewport = scroll.ViewportSize.Height > 0 ? scroll.ViewportSize.Height : HostWindow!.ClientSize.Height;
             end = Math.Min(rows.Count, layout.RowAt(y + viewport) + overscan);
@@ -353,21 +353,21 @@ public sealed partial class MainPage
         layout.End = end;
         state.ChangeRows.Clear();
         state.ChangeRows.AddRange(layout.Changes);
-        int current = state.Current < 0 || state.Current >= layout.Changes.Count ? -1 : layout.Changes[state.Current];
+        var current = state.Current < 0 || state.Current >= layout.Changes.Count ? -1 : layout.Changes[state.Current];
         var target = state.Current < 0 ? default : diff.Changes[state.Current];
-        bool deleted = state.Version!.Deleted;
-        int length = deleted ? target.Deleted : target.Added;
+        var deleted = state.Version!.Deleted;
+        var length = deleted ? target.Deleted : target.Added;
         var (before, after) = layout.SyntaxAt(start);
-        bool canStage = file != null && full == null && (stagedSide ? file.Index : file.Tree) == 'M' && (layout.SupportsPartial ??= state.Original?.SupportsPartial == true);
-        bool partial = canStage && !state.IgnoreSpace;
-        for (int i = start; i < end; i++)
+        var canStage = file != null && full == null && (stagedSide ? file.Index : file.Tree) == 'M' && (layout.SupportsPartial ??= state.Original?.SupportsPartial == true);
+        var partial = canStage && !state.IgnoreSpace;
+        for (var i = start; i < end; i++)
         {
             var row = rows[i];
             Div view;
             if (row.File is { } text)
             {
-                bool active = current >= 0 && i >= current && i < current + Math.Max(1, length);
-                string style =
+                var active = current >= 0 && i >= current && i < current + Math.Max(1, length);
+                var style =
                     !active ? ""
                     : length == 0 ? (target.After > rows.Count ? " deletedBelow" : " deletedAbove")
                     : deleted ? " minusCell"
@@ -379,8 +379,8 @@ public sealed partial class MainPage
             }
             else if (row.Header)
             {
-                int h = row.Hunk;
-                bool folded = state.Collapsed.Contains(h);
+                var h = row.Hunk;
+                var folded = state.Collapsed.Contains(h);
                 view = Box(
                     "chunkHead",
                     Hit(
@@ -437,10 +437,10 @@ public sealed partial class MainPage
                     || panel.Children.Count <= layout.ElementIndex(end - 1)
                 )
                     return;
-                int anchor = layout.RowAt(scroll.OffsetY);
+                var anchor = layout.RowAt(scroll.OffsetY);
                 double shift = 0,
                     above = 0;
-                for (int i = start; i < end; i++)
+                for (var i = start; i < end; i++)
                 {
                     double height = panel.Children[layout.ElementIndex(i)].BoundingRect.Height;
                     if (height <= 0)
@@ -452,7 +452,7 @@ public sealed partial class MainPage
                 }
                 if (Math.Abs(shift) > .5)
                 {
-                    for (int i = end + 1; i < layout.Top.Length; i++)
+                    for (var i = end + 1; i < layout.Top.Length; i++)
                         layout.Top[i] += shift;
                     Invalidate();
                 }
@@ -464,10 +464,10 @@ public sealed partial class MainPage
         {
             if (!IsMounted || state.Layout != layout || scroll.Element is not { } panel)
                 return;
-            int viewport = (int)Math.Round(scroll.ViewportSize.Width);
+            var viewport = (int)Math.Round(scroll.ViewportSize.Width);
             if (viewport <= 0)
                 viewport = (int)Math.Round(panel.BoundingRect.Width);
-            int verticalBar = Math.Max(0, (int)Math.Round(panel.BoundingRect.Width - scroll.ViewportSize.Width));
+            var verticalBar = Math.Max(0, (int)Math.Round(panel.BoundingRect.Width - scroll.ViewportSize.Width));
             if (viewport > 0 && (Math.Abs(viewport - layout.ViewportWidth) >= 1 || verticalBar != layout.VerticalBarWidth))
             {
                 layout.ViewportWidth = viewport;
@@ -490,17 +490,17 @@ public sealed partial class MainPage
                 var hit = state.Hits[state.MatchAt];
                 if (hit.Row == result && hit.Row >= 0 && hit.Row < rows.Count)
                 {
-                    bool rightSide = layout.Split && hit.Side == 1;
+                    var rightSide = layout.Split && hit.Side == 1;
                     var rowText = rows[hit.Row].File ?? (rightSide ? rows[hit.Row].Right?.Text : rows[hit.Row].Left?.Text);
                     if (rowText != null)
                     {
-                        string expanded = rowText.Replace("\t", "    ");
-                        int prefixLen = Math.Clamp(hit.Offset, 0, expanded.Length);
-                        int hitStart = CodeTextWidth(expanded[..prefixLen]);
-                        int hitEnd = CodeTextWidth(expanded[..Math.Min(expanded.Length, prefixLen + state.Query.Length)]);
-                        int clip = rightSide ? rightClip : leftClip;
-                        int max = rightSide ? rightOverflow : leftOverflow;
-                        double currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
+                        var expanded = rowText.Replace("\t", "    ");
+                        var prefixLen = Math.Clamp(hit.Offset, 0, expanded.Length);
+                        var hitStart = CodeTextWidth(expanded[..prefixLen]);
+                        var hitEnd = CodeTextWidth(expanded[..Math.Min(expanded.Length, prefixLen + state.Query.Length)]);
+                        var clip = rightSide ? rightClip : leftClip;
+                        var max = rightSide ? rightOverflow : leftOverflow;
+                        var currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
                         if (max > 0 && (hitStart < currentX || hitEnd > currentX + clip))
                         {
                             double nextX = Math.Clamp(Math.Max(0, hitStart - Math.Min(80, clip / 4)), 0, max);
@@ -519,12 +519,12 @@ public sealed partial class MainPage
         Div HorizontalBar(string css, int barWidth, int clipWidth, int overflow, bool rightSide)
         {
             const double Pad = 4;
-            double inner = Math.Max(0, barWidth - Pad * 2);
-            double offset = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
+            var inner = Math.Max(0, barWidth - Pad * 2);
+            var offset = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
             void SetOffset(double next)
             {
-                double clamped = Math.Clamp(Math.Round(next), 0, overflow);
-                double currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
+                var clamped = Math.Clamp(Math.Round(next), 0, overflow);
+                var currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
                 if (Math.Abs(clamped - currentX) < 0.5)
                     return;
                 if (rightSide)
@@ -541,8 +541,8 @@ public sealed partial class MainPage
                 double totalContent = clipWidth + overflow;
                 thumbWidth = Math.Clamp(Math.Round(inner * clipWidth / totalContent), Math.Min(28, inner), inner);
                 travel = Math.Max(0, inner - thumbWidth);
-                double thumbLeft = Pad + (travel > 0 ? travel * (offset / overflow) : 0);
-                bool dragging = layout.HDrag is { } d && d.Right == rightSide;
+                var thumbLeft = Pad + (travel > 0 ? travel * (offset / overflow) : 0);
+                var dragging = layout.HDrag is { } d && d.Right == rightSide;
                 thumb = new Div
                 {
                     Class = "diffHThumb " + (rightSide ? "rightHThumb" : "leftHThumb") + (dragging ? " dragging" : ""),
@@ -562,7 +562,7 @@ public sealed partial class MainPage
                 {
                     if (layout.HDrag is not { } drag || drag.Pointer != e.PointerId || drag.Right != rightSide)
                         return;
-                    double delta = (e.Position.X - drag.StartX) * drag.MaxOffset / drag.Travel;
+                    var delta = (e.Position.X - drag.StartX) * drag.MaxOffset / drag.Travel;
                     SetOffset(drag.InitialOffset + delta);
                     if (finish)
                     {
@@ -592,7 +592,7 @@ public sealed partial class MainPage
             {
                 if (e.Button != PointerButtons.Left || overflow <= 0 || travel <= 0 || e.CurrentTarget is not { } el)
                     return;
-                double localX = e.Position.X - el.BoundingRect.Left - Pad - thumbWidth / 2;
+                var localX = e.Position.X - el.BoundingRect.Left - Pad - thumbWidth / 2;
                 SetOffset(localX * overflow / travel);
                 e.StopPropagation();
             };
@@ -646,10 +646,10 @@ public sealed partial class MainPage
         {
             if (!IsMounted || state.Layout != layout || scroll.Element is not { } panel || row < layout.Start || row >= layout.End)
                 return;
-            int index = layout.ElementIndex(row);
+            var index = layout.ElementIndex(row);
             if (index >= panel.Children.Count)
                 return;
-            double top = scroll.OffsetY + panel.Children[index].BoundingRect.Top - panel.BoundingRect.Top;
+            var top = scroll.OffsetY + panel.Children[index].BoundingRect.Top - panel.BoundingRect.Top;
             scroll.JumpTo(0, Math.Clamp(top - (offset ?? Math.Min(66, panel.BoundingRect.Height / 4)), 0, Math.Max(0, scroll.MaxOffset.Y)));
         });
     }
