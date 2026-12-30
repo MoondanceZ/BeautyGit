@@ -38,6 +38,14 @@ static class CommitGeneratorChecks
         var draft=await generator.Generate(prefs,prompt,key,default);
         test(api.Model=="private/model:rc1"&&draft=="done","Manual API model need not be in the fetched list");
         test(api.Role=="user"&&api.Prompt==prompt,"chat request preserves role and multiline prompt without reflection");
+        api.Reply=new string('长',200)+"\n\n详细说明";
+        foreach(var template in prefs.Templates)
+        {
+            var expanded=template.Expand("main",["App.cs"],"+example","简体中文");
+            var result=await generator.Generate(prefs,expanded,key,default);
+            test(api.Prompt==expanded&&!expanded.Contains("不超过")&&!expanded.Contains("以内")&&result==api.Reply,
+                $"preset {template.Name} sends no character limit and preserves a long reply");
+        }
         test(CommitGenerator.ReadModels(1,"""{"models":[{"slug":"hidden","visibility":"hide"},{"slug":"real","visibility":"list","display_name":"Label"},{"slug":"other"}]}""")
             .SequenceEqual(["real","other"]),"Codex catalog uses visible slugs");
         test(CommitGenerator.ReadModels(2,"Fetching available models...\r\none\tFirst model\r\ntwo\tSecond\r\none\tFirst model\r\n")
@@ -67,6 +75,7 @@ static class CommitGeneratorChecks
         public int Requests;
         public string? Model;
         public string? Role,Prompt;
+        public string Reply="done";
         public string Response="""{"data":[{"id":"service/beta"},{"id":"  "},{"id":"alpha"},{"id":"alpha"},{"id":null},{}]}""";
         public HttpStatusCode Status=HttpStatusCode.OK;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token)
@@ -81,7 +90,7 @@ static class CommitGeneratorChecks
             var message=doc.RootElement.GetProperty("messages").EnumerateArray().Single();
             Role=message.GetProperty("role").GetString();
             Prompt=message.GetProperty("content").GetString();
-            return new(Status){Content=new StringContent("""{"choices":[{"message":{"content":"done"}}]}""")};
+            return new(Status){Content=new StringContent($$$"""{"choices":[{"message":{"content":"{{{JsonEncodedText.Encode(Reply)}}}"}}]}""")};
         }
     }
 }

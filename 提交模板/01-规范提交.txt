@@ -1,6 +1,6 @@
 根据暂存差异，用{{language}}写一条 Conventional Commits 提交说明。
 首行采用 type(scope): 摘要。类型从 feat、fix、refactor、perf、docs、test、build、ci、chore 中选择。范围不明确时省略括号。
-标题不超过 72 个字符。必要时空一行，补充一到三条具体变化。
+必要时空一行，补充具体变化。
 只输出提交说明，不加引号或代码围栏。不要编造动机、测试结果或议题编号。
 
 分支 {{branch}}

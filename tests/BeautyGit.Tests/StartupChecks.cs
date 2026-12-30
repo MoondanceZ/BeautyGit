@@ -15,6 +15,20 @@ static class StartupChecks
             !restored.DetailAvatars&&new Preferences().Templates.Count==3,
             "startup profile round-trip preserves previous defaults, tab order and private template lists");
 
+        var presets=CommitTemplate.Defaults();
+        var old=CommitTemplate.Defaults();
+        old[0]=old[0] with{Prompt=old[0].Prompt.Replace("必要时空一行，补充具体变化。","标题不超过 72 个字符。必要时空一行，补充一到三条具体变化。").ReplaceLineEndings("\n")};
+        old[1]=old[1] with{Prompt=old[1].Prompt.Replace("具体动词开头。","具体动词开头，控制在 36 个汉字以内。").ReplaceLineEndings("\r\n")};
+        old[2]=old[2] with{Prompt=old[2].Prompt.Replace("目的。空一行后分条说明","目的，不超过 72 个字符。空一行后用短列表说明")};
+        old.Add(new("团队模板",old[1].Prompt));
+        new Preferences{Templates=old,Template=2}.Save(profile);
+        var upgraded=Preferences.Load(profile);
+        check(upgraded.Template==2&&upgraded.Templates.SequenceEqual([..presets,old[3]]),
+            "saved presets lose length caps without changing the default or custom copies");
+        old[0]=old[0] with{Prompt=old[0].Prompt+"\n团队要求"};
+        new Preferences{Templates=old}.Save(profile);
+        check(Preferences.Load(profile).Templates[0]==old[0],"edited preset text stays intact");
+
         var repo=await Repository.Init(root.CreateSubdirectory("startup checks").FullName);
         async Task Git(params string[] args)=>(await Runner.Run(repo.Root,"git",args)).Require();
         await Git("config","commit.gpgsign","false");

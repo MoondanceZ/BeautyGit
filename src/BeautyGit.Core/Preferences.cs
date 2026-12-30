@@ -112,6 +112,7 @@ public sealed class Preferences
                 if(!string.IsNullOrWhiteSpace(root))p.SetRepositoryPull(root,mode);
         p.RepositoryNames=new(p.RepositoryNames,BeautyGit.Core.Projects.Paths);
         if(p.Templates.Count==0)p.Templates=CommitTemplate.Defaults();
+        else CommitTemplate.UpgradeSavedPresets(p.Templates);
         p.Provider=Math.Clamp(p.Provider,0,2);p.Template=Math.Clamp(p.Template,0,p.Templates.Count-1);
         return p;
     }
