@@ -6,8 +6,6 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    const string RepositoryUrl = "https://github.com/MoondanceZ/BeautyGit";
-
     static readonly string AppVersion = ResolveAppVersion();
     static readonly string DeviconLicenseText = ReadEmbeddedResource("DeviconNotice");
 
@@ -39,7 +37,109 @@ public sealed partial class MainPage
 
     static string RuntimeSummary() => $"{RuntimeInformation.FrameworkDescription} · {RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
 
-    Node AboutView(bool showDeviconNotice, Action toggleDeviconNotice)
+    sealed class UpdateCheck
+    {
+        public CancellationTokenSource? Request;
+        public ReleaseUpdate? Release;
+        public string? Error;
+        public bool Finished;
+
+        public void Cancel()
+        {
+            var pending = Request;
+            Request = null;
+            pending?.Cancel();
+        }
+    }
+
+    async Task CheckForUpdates(UpdateCheck state)
+    {
+        if (state.Request != null)
+            return;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        state.Request = request;
+        state.Finished = false;
+        Invalidate();
+        ReleaseUpdate? release = null;
+        string? failure = null;
+        try
+        {
+            release = await new ReleaseChecker().Check(AppVersion, request.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            failure = "检查更新超时，请稍后重试。";
+        }
+        catch (HttpRequestException ex)
+        {
+            failure = ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests
+                ? "GitHub 暂时限制了访问，请稍后重试。"
+                : "无法连接 GitHub，请检查网络后重试。";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            failure = "无法读取版本信息，请稍后重试或查看发布页。";
+        }
+        if (!IsMounted || state.Request != request || request.IsCancellationRequested)
+            return;
+        state.Request = null;
+        state.Release = release;
+        state.Error = failure;
+        state.Finished = true;
+        Invalidate();
+    }
+
+    void OpenGitHub(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Notify(ToastKind.Error, "无法打开浏览器：" + ex.Message);
+        }
+    }
+
+    Node UpdateResult(UpdateCheck state)
+    {
+        var release = state.Release;
+        var available = release?.IsNewer == true;
+        var message = state.Error
+            ?? (
+                release == null ? "GitHub 上暂无正式版。"
+                : available ? $"发现新版本 {release.Tag}"
+                : $"当前无需更新，最新正式版为 {release.Tag}。"
+            );
+        var status = Box(
+            "line aboutUpdateStatus",
+            Icon(
+                state.Error != null ? L.CircleAlert
+                    : release == null ? L.Info
+                    : available ? L.Package
+                    : L.CircleCheck,
+                16,
+                state.Error != null ? "error"
+                    : release == null ? "muted"
+                    : "accent"
+            ),
+            T(message, "grow small wrap" + (available ? " strong" : "")),
+            Btn(release == null ? "查看发布页" : "更新说明", () => OpenGitHub(release?.ReleaseUrl ?? ReleaseChecker.ReleasesUrl), L.ExternalLink, "flat aboutReleaseLink")
+        );
+        var result = Box("column aboutUpdate", status);
+        if (release is { IsNewer: true })
+        {
+            var downloads = Box("line aboutDownloads");
+            if (release.InstallerUrl is { } msi)
+                downloads.Children.Add(Btn("下载 MSI 安装包", () => OpenGitHub(msi), L.Download, "primary downloadInstaller"));
+            if (release.PortableUrl is { } zip)
+                downloads.Children.Add(Btn("下载 ZIP 便携版", () => OpenGitHub(zip), L.Download, "outline downloadPortable"));
+            result.Children.Add(downloads.Children.Count > 0 ? downloads : T("安装包暂未就绪，请稍后再试。", "small muted wrap"));
+        }
+        return result;
+    }
+
+    Node AboutView(UpdateCheck updates, bool showDeviconNotice, Action toggleDeviconNotice)
     {
         (string Name, string License, string Description, bool HasNotice)[] stacks =
         [
@@ -50,25 +150,6 @@ public sealed partial class MainPage
             ("Git", "GPLv2", "底层版本控制引擎，直接调用本机安装的 Git", false),
             ("WiX Toolset 5", "Ms-RL", "Windows MSI 安装包打包与升级目录记忆支持", false),
         ];
-
-        void CopyVersionInfo() => Run("复制版本信息", async () =>
-            {
-                var summary = $"BeautyGit {AppVersion}\n运行环境：{RuntimeSummary()}\n操作系统：{RuntimeInformation.OSDescription}";
-                await Platform.Clipboard.SetTextAsync(summary);
-                Notify(ToastKind.Success, "已复制版本信息");
-            });
-
-        void OpenGitHub()
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo(RepositoryUrl) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                Notify(ToastKind.Error, "无法打开浏览器：" + ex.Message);
-            }
-        }
 
         Node StackRow((string Name, string License, string Description, bool HasNotice) item)
         {
@@ -92,18 +173,30 @@ public sealed partial class MainPage
                 list.Children.Add(Box("column aboutNoticeBox", T(DeviconLicenseText, "tiny mono wrap selectable")));
         }
 
+        var checking = updates.Request != null;
+        var check = Hit(
+            "btn outline checkUpdates" + (checking ? " checkingUpdates" : ""),
+            () => _ = CheckForUpdates(updates),
+            checking ? Icon(L.LoaderCircle, 16, "actionRing") : Icon(L.RefreshCw, 16),
+            T(checking ? "检查中…" : "检查更新")
+        );
+        check.AriaDisabled = checking;
         return Box(
             "column scroll grow appearance aboutPage",
             Box(
-                "line aboutHero",
-                Logo("brand", 42),
+                "column aboutHero",
                 Box(
-                    "column grow aboutIdentity",
-                    Box("line aboutTitleRow", T("BeautyGit", "strong aboutAppName"), T(AppVersion, "tiny mono aboutVersion")),
-                    T("基于 .NET 10 与 AwAUI 构建的 Windows 轻量级原生 Git 客户端", "small muted wrap"),
-                    T(RuntimeSummary(), "tiny muted")
+                    "line aboutHeroMain",
+                    Logo("brand", 42),
+                    Box(
+                        "column grow aboutIdentity",
+                        Box("line aboutTitleRow", T("BeautyGit", "strong aboutAppName"), T(AppVersion, "tiny mono aboutVersion")),
+                        T("基于 .NET 10 与 AwAUI 构建的 Windows 轻量级原生 Git 客户端", "small muted wrap"),
+                        T(RuntimeSummary(), "tiny muted")
+                    ),
+                    Box("line aboutHeroActions", check, Btn("GitHub", () => OpenGitHub(ReleaseChecker.RepositoryUrl), L.ExternalLink, "outline openGitHub"))
                 ),
-                Box("line aboutHeroActions", Btn("复制版本", CopyVersionInfo, L.Copy, "outline copyVersionInfo"), Btn("GitHub", OpenGitHub, L.ExternalLink, "outline openGitHub"))
+                updates.Finished ? UpdateResult(updates) : null
             ),
             Box("column appearanceSection", T("开源技术与组件", "strong"), T("BeautyGit 基于以下开源项目与工具构建，感谢所有开源社区贡献者。", "small muted wrap"), list)
         );

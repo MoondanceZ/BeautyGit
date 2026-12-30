@@ -137,13 +137,20 @@
 .variable:hover {border-color:var(--accent);background-color:var(--tint)}
 .promptCardHint {flex-shrink:0}
 .aboutPage {gap:16px}
-.aboutHero {padding:16px 18px;border:1px solid var(--line);border-radius:10px;background-color:#fafbfc;gap:14px;align-items:center}
+.aboutHero {padding:16px 18px;border:1px solid var(--line);border-radius:10px;background-color:#fafbfc;gap:14px}
+.aboutHeroMain {gap:14px;align-items:center}
 .aboutIdentity {gap:3px}
 .aboutTitleRow {gap:8px}
 .frame .aboutAppName {font-size:18px;line-height:24px}
 .aboutVersion {padding:2px 8px;border-radius:99px;background-color:var(--tint);color:var(--green);font-weight:600}
 .aboutHeroActions {gap:8px;flex-shrink:0}
 .aboutHeroActions .btn {height:31px;padding:0 11px;font-size:var(--ui-small)}
+.aboutHeroActions .checkUpdates {min-width:98px}
+.aboutHeroActions .checkingUpdates {color:var(--mute);cursor:default}
+.aboutUpdate {gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.aboutUpdateStatus,.aboutDownloads {gap:8px}
+.aboutUpdate .btn {height:30px;padding:0 10px;font-size:var(--ui-small);flex-shrink:0}
+.aboutUpdate .aboutReleaseLink {height:26px;color:var(--green)}
 .aboutStackRow {align-items:center;gap:12px}
 .aboutStackInfo {gap:2px}
 .aboutStackHead {gap:8px}

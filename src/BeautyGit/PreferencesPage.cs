@@ -49,6 +49,7 @@ public sealed partial class MainPage
         SvgDocument[] icons = [L.Palette, Graphic("branch"), L.Sparkles, L.SquarePen, L.RefreshCw, L.User, ShortcutIcon, L.Info];
         var aiCommitScroll = new Ref<Element>();
         var showDeviconNotice = false;
+        var updates = new UpdateCheck();
         var form = prefs.SettingsDraft();
         var git = new GitDraft(form, home ? null : data, home ? null : repo);
         var syncRoot = git.Source?.Root;
@@ -519,6 +520,8 @@ public sealed partial class MainPage
                         "nav prefTab prefsTab" + id + (section == id ? " navHere" : ""),
                         () =>
                         {
+                            if (id != 7)
+                                updates.Cancel();
                             Edit(() => section = id);
                             if (id == 1 && (git.OriginalGlobal == null || git.Version == null && form.GitPath == prefs.GitPath))
                                 DetectGit(git);
@@ -534,7 +537,7 @@ public sealed partial class MainPage
             {
                 0 => Appearance(form, Change, cacheDays, v => Change(() => cacheDays = v), ClearAvatars),
                 6 => ShortcutSettings(form, Change),
-                7 => AboutView(showDeviconNotice, () => Update(() => showDeviconNotice = !showDeviconNotice)),
+                7 => AboutView(updates, showDeviconNotice, () => Update(() => showDeviconNotice = !showDeviconNotice)),
                 1 => GitConfiguration(git),
                 2 => AiCommit(),
                 4 => SyncSettings(
@@ -585,6 +588,7 @@ public sealed partial class MainPage
                 },
                 OnUnmountAutoFocus = e =>
                 {
+                    updates.Cancel();
                     // A sidebar or tab click can already have moved focus outside settings.
                     if (Root?.FocusManager.FocusedElement != null)
                         e.PreventDefault();

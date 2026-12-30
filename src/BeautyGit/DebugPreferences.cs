@@ -376,7 +376,10 @@ public sealed partial class MainPage
             await Mouse("resetFonts");
             Check(SizeOf("sampleTitle") == 14 && SizeOf("sourceLine") == 13 && SizeOf("uiFont") == 14, "恢复默认仅重置预览");
             await Tap("prefsTab7");
-            Check(Find("copyVersionInfo").BoundingRect.Right <= Find("prefsContent").BoundingRect.Right, "最小窗口关于页按钮不越界");
+            Check(
+                Find("checkUpdates").BoundingRect.Right <= Find("openGitHub").BoundingRect.Left && Find("openGitHub").BoundingRect.Right <= Find("prefsContent").BoundingRect.Right,
+                "最小窗口关于页按钮不越界"
+            );
             await capture("about-compact");
             await Mouse("cancelPrefs");
             await Mouse("discardPrefs");
