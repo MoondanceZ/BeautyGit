@@ -32,9 +32,13 @@ public sealed partial class MainPage
     int historyOffset;
     bool hasOlder;
     string? locatedBranch,
+        locatedTag,
         centerCommit;
     bool locatedRemote;
-    string? locatedReference => locatedBranch == null ? null : Repository.BranchReference(locatedBranch, locatedRemote);
+    string? locatedReference =>
+        locatedTag != null ? "refs/tags/" + locatedTag
+        : locatedBranch == null ? null
+        : Repository.BranchReference(locatedBranch, locatedRemote);
 
     void ResetHistory()
     {
@@ -47,6 +51,7 @@ public sealed partial class MainPage
         hasOlder = data?.History.Length == Repository.HistoryPageSize;
         centerCommit = data?.History.FirstOrDefault()?.Id;
         locatedBranch = null;
+        locatedTag = null;
         ClearInspector();
     }
 
@@ -59,6 +64,16 @@ public sealed partial class MainPage
         RevealCommit(target, ct, branch, remote);
     }
 
+    async Task LocateTag(string tag, CancellationToken ct)
+    {
+        var current = repo!;
+        var rows = data!.History;
+        var offset = historyOffset;
+        var meta = await Task.Run(() => current.ReadTag(tag, ct), ct);
+        var target = await Task.Run(() => current.LocateCommit(meta.CommitId, rows, offset, ct), ct);
+        RevealCommit(target, ct, tag: tag);
+    }
+
     async Task GoToCommit(string id)
     {
         var current = repo!;
@@ -68,11 +83,17 @@ public sealed partial class MainPage
             Dismiss();
     }
 
-    void RevealCommit((Revision[] Items, int Offset, int Index) target, CancellationToken ct, string? branch = null, bool remote = false, bool record = true)
+    void RevealCommit((Revision[] Items, int Offset, int Index) target, CancellationToken ct, string? branch = null, bool remote = false, bool record = true, string? tag = null)
     {
         ct.ThrowIfCancellationRequested();
         var tip = target.Items[target.Index];
-        if (ProtectPreferences(branch != null ? () => NavigateBranch(branch, remote) : () => NavigateCommit(tip.Id)))
+        if (
+            ProtectPreferences(
+                tag != null ? () => NavigateTag(tag)
+                : branch != null ? () => NavigateBranch(branch, remote)
+                : () => NavigateCommit(tip.Id)
+            )
+        )
             return;
         if (record)
             RecordCommit(tip.Id);
@@ -89,6 +110,7 @@ public sealed partial class MainPage
         ClearInspector();
         locatedBranch = branch;
         locatedRemote = remote;
+        locatedTag = tag;
         selected = target.Index;
         centerCommit = tip.Id;
         ReadSingle(tip.Id);
@@ -108,6 +130,7 @@ public sealed partial class MainPage
         selected = i;
         details = d;
         locatedBranch = null;
+        locatedTag = null;
         _ = WarmNeighbors(id);
     }
 

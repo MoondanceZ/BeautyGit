@@ -113,6 +113,7 @@ public sealed partial class MainPage
                 ClearInspector();
                 selected = index;
                 locatedBranch = null;
+                locatedTag = null;
                 ReadSingle(revision.Id);
             }
         }

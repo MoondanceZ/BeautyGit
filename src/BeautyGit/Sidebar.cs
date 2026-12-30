@@ -220,13 +220,8 @@ public sealed partial class MainPage
         var tags = filtering ? s.Tags.Where(t => Match(t, refQuery)).ToArray() : s.Tags;
         Node Tag(string tag)
         {
-            var row = Hit("branchRow tagRow", () => Run("读取标签", async () =>
-                    {
-                        var info = await repo!.TagInfo(tag);
-                        Show("标签详情", () =>
-                            Box("form", Box("line", Icon(L.Tag, 16, "gold"), T(tag, "strong grow"), CopyButton(tag, "复制标签名")), Document(info.TrimEnd(), false))
-                        );
-                    }), Icon(L.Tag, 13, "gold"), T(tag, "grow small"));
+            var focus = locatedTag == tag && page == "history";
+            var row = Hit("branchRow tagRow" + (focus ? " branchFocus" : ""), () => NavigateTag(tag), Icon(L.Tag, 13, "gold"), T(tag, "grow small" + (focus ? " strong" : "")));
             row.Key = tag;
             AttachActions(row, menu => TagMenu(tag, menu));
             var onKey = row.OnKeyDown;

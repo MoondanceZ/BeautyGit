@@ -117,7 +117,10 @@ public sealed partial class MainPage
         add("archiveTag", L.Archive, "存档 (archive)…", () => ExportTag(tag));
         divider();
         if (inSidebar)
-            add("locateTag", LocateIcon, "定位到提交", () => LocateTagCommit(tag));
+        {
+            add("tagInfo", L.Info, "查看标签详情", () => ShowTagInfo(tag));
+            add("locateTag", LocateIcon, "定位到提交", () => NavigateTag(tag));
+        }
         else
             add("copyTag", L.Copy, "复制标签名", () => CopyBranch(tag));
     }
@@ -289,10 +292,38 @@ public sealed partial class MainPage
             Notify(ToastKind.Success, "已导出 " + Path.GetFileName(path));
         });
 
-    void LocateTagCommit(string tag) => Run("定位标签提交", async () =>
+    async void NavigateTag(string tag)
+    {
+        if (busy != "")
+            return;
+        branchLookup?.Cancel();
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        branchLookup = source;
+        error = null;
+        notice = "";
+        try
         {
-            var meta = await repo!.ReadTag(tag, lifetime.Token);
-            await GoToCommit(meta.CommitId);
+            await LocateTag(tag, source.Token);
+        }
+        catch (OperationCanceledException) when (source.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (!source.IsCancellationRequested)
+                error = ex.Message;
+        }
+        finally
+        {
+            if (branchLookup == source)
+                branchLookup = null;
+            if (IsMounted)
+                Invalidate();
+        }
+    }
+
+    void ShowTagInfo(string tag) => Run("读取标签", async () =>
+        {
+            var info = await repo!.TagInfo(tag);
+            Show("标签详情", () => Box("form", Box("line", Icon(L.Tag, 16, "gold"), T(tag, "strong grow"), CopyButton(tag, "复制标签名")), Document(info.TrimEnd(), false)));
         });
 
     void CopyTagPart(string tag, string part) => Run("复制标签信息", async () =>

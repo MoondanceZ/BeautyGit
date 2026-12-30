@@ -74,6 +74,7 @@ public sealed partial class MainPage
             var rapid = singleRequest != null;
             ClearInspector();
             locatedBranch = null;
+            locatedTag = null;
             error = null;
             selected = index;
             revealCommit = id;
@@ -95,6 +96,7 @@ public sealed partial class MainPage
             return;
         ClearInspector();
         locatedBranch = null;
+        locatedTag = null;
         error = null;
         if (chosen.Count == 0)
         {

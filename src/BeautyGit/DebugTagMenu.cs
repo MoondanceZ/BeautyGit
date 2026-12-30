@@ -75,6 +75,16 @@ public sealed partial class MainPage
         await SendKey(PhysicalKey.Escape);
         Check(dialog == null, "Esc closes create tag dialog");
 
+        // 1b. Clicking a sidebar tag locates its commit in history (just like clicking a branch)
+        var tagMeta = await repo!.ReadTag("v1.0.0", lifetime.Token);
+        await click("tagRow", 0);
+        await Idle();
+        Check(dialog == null, "Clicking tag does not open modal");
+        Check(page == "history" && locatedTag == "v1.0.0", "Clicking tag highlights tag in sidebar");
+        Check(selected >= 0 && data!.History[selected].Id == tagMeta.CommitId, "Clicking tag selects tagged commit in history");
+        Check(ByClass("tagRow").First().HasClass("branchFocus"), "Clicked tag row has branchFocus style");
+        await capture("tag-located");
+
         // 2. Sidebar tag right-click menu (SourceGit style)
         var tagRow = ByClass("tagRow").First();
         await RightClick(tagRow);
