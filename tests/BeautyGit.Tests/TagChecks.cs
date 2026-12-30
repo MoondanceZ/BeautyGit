@@ -45,6 +45,15 @@ static class TagChecks
         var meta3 = await repo.ReadTag("v1.0.1-light");
         test(!meta3.Annotated && meta3.CommitId == first && meta3.ObjectId == first, "create lightweight tag");
 
+        await Git("tag", "v0.20.10");
+        await Git("tag", "v0.20.9");
+        await Git("tag", "v0.9.12");
+        var initial = await repo.Load();
+        test(initial.Tags is ["v1.1.0", "v1.0.1-light", "v1.0.0", "v0.20.10", "v0.20.9", "v0.9.12"], "tag versions sort by descending numeric components");
+        await repo.CreateTag("HEAD", "v0.20.11", annotated: true, message: "更新版本");
+        var refreshed = await repo.ReloadReferences(initial);
+        test(refreshed.Tags is ["v1.1.0", "v1.0.1-light", "v1.0.0", "v0.20.11", "v0.20.10", "v0.20.9", "v0.9.12"], "new tags retain version order after refresh");
+
         // 4. Push tag to all remotes
         var pushed = await repo.PushTagToRemotes("v1.0.0", ["origin", "mirror"]);
         var originRef = (await Runner.Run(originDir, "git", ["rev-parse", "--verify", "refs/tags/v1.0.0"])).Code == 0;

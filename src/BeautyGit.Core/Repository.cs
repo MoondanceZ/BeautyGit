@@ -205,7 +205,14 @@ public sealed partial class Repository
                     )
                 );
         }
-        tags.Reverse();
+        // Compare digit runs numerically (v1.10 before v1.9), without reordering branches.
+        tags.Sort(
+            static (left, right) =>
+            {
+                var order = CultureInfo.InvariantCulture.CompareInfo.Compare(right, left, CompareOptions.NumericOrdering);
+                return order != 0 ? order : string.CompareOrdinal(right, left);
+            }
+        );
         var state = await status;
         var rebase = ReadRebase();
         var current = state.Branch ?? rebase?.Branch ?? "HEAD";
