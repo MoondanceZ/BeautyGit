@@ -123,6 +123,10 @@ public sealed partial class MainPage
                 throw new Exception("Short document reserved unused space");
             if (key == "conflict-testMerge" && (Find("conflictPaths").BoundingRect.Height < 21 || Find("multi").BoundingRect.Height < 61))
                 throw new Exception("Conflict file or merge message was clipped");
+            if (key == "delete" && (walk(panel).Any(e => e.HasClass("applyDialog")) || walk(body).OfType<InputElement>().Any()))
+                throw new Exception("Unmerged local delete should start disabled without an extra text input");
+            if (key == "delete-forceDelete" && (!walk(panel).Any(e => e.HasClass("applyDialog")) || walk(body).OfType<InputElement>().Any()))
+                throw new Exception("Force delete should enable directly without a secondary branch-name input");
             // Subtracting two fractional device coordinates can leave a float rounding residue.
             const double epsilon = .001;
             if (
@@ -552,6 +556,24 @@ public sealed partial class MainPage
         HostWindow!.Resize(new Size(1080, 660));
         await Task.Delay(200);
         await CheckMergeScroll(longBranch);
+
+        ConfirmDeleteLocal(topic);
+        await Idle();
+        Find("forceDelete").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
+        await Key(PhysicalKey.Enter);
+        if (accept != "强制删除" || !walk(Find("modal")).Any(e => e.HasClass("applyDialog")))
+            throw new Exception("Keyboard toggle should enable force delete directly");
+        await Key(PhysicalKey.Escape);
+        if (dialog != null || !data!.LocalRefs.ContainsKey(topic))
+            throw new Exception("Escape should cancel delete without removing branch");
+        ConfirmDeleteLocal(topic);
+        await Idle();
+        Tap("forceDelete");
+        await Idle();
+        Tap("applyDialog");
+        await Idle();
+        if (dialog != null || data!.LocalRefs.ContainsKey(topic))
+            throw new Exception("Force delete should remove branch directly without secondary confirmation");
     }
 }
 #endif

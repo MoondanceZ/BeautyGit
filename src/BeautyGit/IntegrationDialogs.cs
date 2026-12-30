@@ -110,12 +110,10 @@ public sealed partial class MainPage
             var upstream = data!.LocalRefs[name].TracksRemote ? data.RemoteByName(data.LocalRefs[name].TrackingName) : null;
             bool force = false,
                 removeRemote = false;
-            var typed = "";
             void Change(Action apply) =>
                 Update(() =>
                 {
                     apply();
-                    typed = "";
                     accept =
                         removeRemote ? "删除本地和远程分支"
                         : force ? "强制删除"
@@ -138,14 +136,11 @@ public sealed partial class MainPage
                                 ? null
                                 : Option("alsoRemote", "同时从服务器删除 " + upstream.FullName, removeRemote, () => Change(() => removeRemote = !removeRemote), true)
                         ),
-                        removeRemote ? T("删除远程分支会影响其他成员。如果远程分支有新提交，远程删除会被拒绝。", "small error wrap") : null,
-                        force || removeRemote ? Field("输入上方的本地分支全名以确认删除", Txt("", typed, v => Update(() => typed = v), "deleteName")) : null
+                        removeRemote ? T("删除远程分支会影响其他成员。如果远程分支有新提交，远程删除会被拒绝。", "small error wrap") : null
                     ),
                 "删除本地分支",
                 async () =>
                 {
-                    if ((force || removeRemote) && typed != name)
-                        throw new InvalidOperationException("输入的分支名不匹配。");
                     await repo.DeleteLocal(plan, force, lifetime.Token);
                     if (Pinned(name))
                     {
@@ -168,7 +163,7 @@ public sealed partial class MainPage
                         }
                     });
                 },
-                () => (plan.Unique == 0 || force) && (!(force || removeRemote) || typed == name)
+                () => plan.Unique == 0 || force
             );
         });
 }

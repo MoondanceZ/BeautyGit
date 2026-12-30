@@ -48,7 +48,7 @@
 .opPicker .find {width:100%}
 .opPicker .picker {max-height:150px}
 .targetInfo {padding:0 1px;color:var(--green)}
-.opChecks {padding-top:8px;border-top:1px solid var(--line);gap:2px}
+.opChecks {gap:2px}
 .modalBody .conflictForecast {min-height:62px;background-color:#fff4f4;padding:8px 0 8px 12px;border-radius:7px}
 .conflictForecast > text {flex-shrink:0}
 .conflictPaths {padding-right:12px}

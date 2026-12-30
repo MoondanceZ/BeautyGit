@@ -1364,21 +1364,31 @@ public sealed partial class MainPage
                         await Idle();
                         await Capture("interactive-options");
                         await Command("localBranch", topic, "delete", "删除本地分支");
-                        Check(Names("applyDialog").Length == 0, "Protect unmerged branch");
+                        Check(
+                            Names("applyDialog").Length == 0 && !Walk(Root!.RootElement).Any(e => e.HasClass("modal") && Walk(e).OfType<InputElement>().Any()),
+                            "Protect unmerged branch without extra text prompt"
+                        );
                         Tap("forceDelete");
                         await Idle();
                         await Capture("force-delete");
-                        Check(accept == "强制删除" && Names("applyDialog").Length == 0, "Missing force delete confirmation");
-                        Tap("edit", Names("edit").Length - 1);
-                        Root!.Input.DispatchTextInput("qyk/");
-                        await Idle();
-                        Check(Names("applyDialog").Length == 0, "Partial name should not enable deletion");
-                        Root.Input.DispatchTextInput("重构招聘");
-                        await Idle();
-                        Check(Names("applyDialog").Length == 1, "Matching name should enable confirmation");
+                        Check(
+                            accept == "强制删除"
+                                && Names("applyDialog").Length == 1
+                                && !Walk(Root!.RootElement).Any(e => e.HasClass("modal") && Walk(e).OfType<InputElement>().Any()),
+                            "Force delete enables directly without secondary branch-name input"
+                        );
                         Tap("alsoRemote");
                         await Idle();
-                        Check(Names("applyDialog").Length == 0, "Changing deletion scope resets the confirmation");
+                        await Capture("delete-local-remote");
+                        Check(
+                            accept == "删除本地和远程分支"
+                                && Names("applyDialog").Length == 1
+                                && !Walk(Root!.RootElement).Any(e => e.HasClass("modal") && Walk(e).OfType<InputElement>().Any()),
+                            "Deleting local and remote branch stays directly clickable without secondary confirmation"
+                        );
+                        Tap("forceDelete");
+                        await Idle();
+                        Check(Names("applyDialog").Length == 0, "Unchecking force delete keeps unmerged branch protected");
                         await Command("remoteRoot", "origin", "editRemote", "编辑远程仓库");
                         Tap("separatePush");
                         await Idle();
@@ -1429,6 +1439,30 @@ public sealed partial class MainPage
                         await Command("localBranch", topic, "interactive", "交互式变基");
                         await Capture("compact-replay");
                         Check(data.Branch == "admin" && data.Rebase == null, "Opening a dialog changed the branch");
+                        await Command("localBranch", topic, "delete", "删除本地分支");
+                        var forceBox = Walk(Root!.RootElement).First(e => e.HasClass("forceDelete"));
+                        forceBox.Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
+                        foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
+                            Root.Input.DispatchKey(
+                                new RawKeyEvent(type, PhysicalKey.Enter, KeyModifiers.None, false, 0, TimeSpan.FromMilliseconds(Environment.TickCount64)),
+                                "Enter"
+                            );
+                        await Idle();
+                        await Capture("compact-force-delete");
+                        Check(accept == "强制删除" && Names("applyDialog").Length == 1, "Compact window keyboard toggle enables force delete directly");
+                        foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
+                            Root.Input.DispatchKey(
+                                new RawKeyEvent(type, PhysicalKey.Escape, KeyModifiers.None, false, 0, TimeSpan.FromMilliseconds(Environment.TickCount64)),
+                                "Escape"
+                            );
+                        await Idle();
+                        Check(dialog == null && data.LocalRefs.ContainsKey(topic), "Escape cancels delete without removing branch");
+                        await Command("localBranch", topic, "delete", "删除本地分支");
+                        Tap("forceDelete");
+                        await Idle();
+                        Tap("applyDialog");
+                        await Idle();
+                        Check(dialog == null && !data.LocalRefs.ContainsKey(topic), "Force delete completes directly without secondary confirmation");
                         return;
                     }
                     await Capture("initial");
