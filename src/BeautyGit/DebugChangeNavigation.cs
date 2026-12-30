@@ -84,6 +84,17 @@ public sealed partial class MainPage
         await Press("prevChange");
         Check(mainDiff.Current==mainDiff.Patch!.Changes.Length-1&&mainDiff.Version?.Tree==FileVersion.Index,"Index navigation");
         await capture("changes-work");
+        foreach(bool compact in new[]{false,true})
+        {
+            HostWindow!.Resize(compact?new Size(1080,660):new Size(1440,900));
+            await capture(compact?"toolbar-compact":"toolbar-normal");
+            var bar=walk(Root!.RootElement).Single(e=>e.HasClass("compareHead"));
+            var actions=walk(bar).Where(e=>e.HasClass("modeBtn")).ToArray();
+            Check(actions.Length==4&&actions.All(e=>!string.IsNullOrEmpty(e.AriaLabel)&&string.IsNullOrEmpty(e.TextContent)),
+                "Icon-only diff controls keep accessible labels at both widths");
+            Check(actions.All(e=>e.BoundingRect.Width>=26&&e.BoundingRect.Right<=bar.BoundingRect.Right+1),
+                "Diff controls fit the pane");
+        }
     }
 }
 #endif

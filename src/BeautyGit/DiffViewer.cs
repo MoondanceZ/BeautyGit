@@ -48,7 +48,11 @@ public sealed partial class MainPage
         }
     }
     DiffState mainDiff=new();
-    static readonly SvgDocument InlineIcon=SvgDocument.Parse("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 12H21" stroke="currentColor" stroke-width="1.7"/></svg>""");
+    static readonly SvgDocument SpaceIcon=BranchIcon("M4.5 5.5h15A2.5 2.5 0 0 1 22 8v8a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16V8a2.5 2.5 0 0 1 2.5-2.5ZM7 11v3h10v-3");
+    static readonly SvgDocument IgnoreSpaceIcon=BranchIcon("M9 5.5h10.5A2.5 2.5 0 0 1 22 8v8a2.5 2.5 0 0 1-2 2.5M15 18.5H4.5A2.5 2.5 0 0 1 2 16V8a2.5 2.5 0 0 1 2.5-2.5M7 11v3h10v-3M3 2l18 20");
+    const string DiffFrame="M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z";
+    static readonly SvgDocument InlineIcon=BranchIcon(DiffFrame+"M5 8h4M5 16h4M7 14v4M13 8h6M13 16h6");
+    static readonly SvgDocument ParallelIcon=BranchIcon(DiffFrame+"M12 3v18M5 12h4M15 12h4M17 10v4");
     static readonly SvgDocument SplitIcon=SvgDocument.Parse("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3V21" stroke="currentColor" stroke-width="1.7"/></svg>""");
 
     static readonly Dictionary<SourceKind,Color> TokenColors=new()
@@ -150,31 +154,41 @@ public sealed partial class MainPage
                 if(state.Current>=0&&result.Message==null)RevealChange(state,state.Current);
             });
         }
-        Node Toggle(bool side)=>Hit("modeBtn"+(full==null&&sideBySide==side?" modeOn":"")+(side?" parallelMode":" inlineMode"),
-            ()=>ShowDiff(side),Icon(side?SplitIcon:InlineIcon,14),T(side?"并排":"行内"));
         string location=version.Tree switch{null=>"工作区",FileVersion.Index=>"暂存区",var id=>id[..Math.Min(8,id.Length)]};
         string origin=version.Deleted?"删除前 · "+location:location;
-        var read=Hit("modeBtn fullMode"+(full!=null?" modeOn":""),ShowFile,Icon(L.FileText,14),T("完整文件"));
-        read.AriaLabel=full==null?"查看完整文件 · "+origin:"返回差异";
         bool counts=full==null&&diff.Hunks.Length>0;
-        var navigation=diff.Changes.Length>0&&full?.Message==null?ChangeNavigation(state):null;
-        var spaces=full==null&&state.Original is {Hunks.Length:>0}?Hint(state.IgnoreSpace?"显示空白变化":"忽略空白变化（仅预览）",
-            Hit("modeBtn whitespaceMode"+(state.IgnoreSpace?" spaceOn":""),()=>ToggleSpace(state),state.IgnoreSpace?Icon(L.Check,13,"accent"):null,T("忽略空白","tiny"))):null;
-        var modes=Box("modes",Hint(read.AriaLabel,read),Toggle(false),Toggle(true));
+        bool canJump=diff.Changes.Length>0&&full?.Message==null;
+        var original=state.Original??diff;
+        bool hasDiff=original.Hunks.Length>0;
         var zoom=file!=null?Tool(focusDiff?RestoreCodeIcon:FocusCodeIcon,focusDiff?"退出专注模式":"放大差异",
             ()=>Update(()=>focusDiff=!focusDiff),"zoomDiff"):history?HistoryZoom():null;
         var copy=file==null?CopyButton(path,"复制文件路径"):null;
-        // The actual viewport also covers sidebars, dialogs, zoom and custom list widths.
+        // Reserve the same row for all views, even when the counter or filter changes.
         int width=state.Width>0?state.Width:600;
-        int meta=counts?44+8*(diff.Added.ToString().Length+diff.Deleted.ToString().Length):
-            full!=null?75+(version.Deleted?54:0):0;
+        int meta=hasDiff?44+8*(original.Added.ToString().Length+original.Deleted.ToString().Length):0;
         int icons=(zoom!=null?36:0)+(copy!=null?36:0);
-        int available=width-icons-meta-(spaces!=null?(state.IgnoreSpace?86:68):0);
-        int navWidth=navigation==null?0:100+15*(diff.Changes.Length.ToString().Length-1);
-        bool tight=available<244+navWidth+172;
-        int tools=(tight?160:244)+navWidth;
+        int available=width-icons-Math.Max(meta,version.Deleted?129:75);
+        int tiny=Math.Max(11,prefs.Fonts.UiSize-2);
+        int count=original.Changes.Length;
+        int navWidth=count>0?72+LabelWidth($"{count} / {count}",tiny,400):0;
+        int tools=navWidth+94+(hasDiff?43:0);
         bool stacked=available<tools+148;
         if(stacked&&workToolbar!=null)workToolbar.Class+=" stackedHead";
+        static Node Mode(string css,SvgDocument icon,string hint,bool active,Action click)
+        {
+            var button=Hit("modeBtn "+css+(active?" modeOn":""),click,Icon(icon,18));
+            button.AriaLabel=hint;
+            return Hint(hint,button);
+        }
+        var navigation=canJump?ChangeNavigation(state):null;
+        var spaces=full==null&&hasDiff?Mode("whitespaceMode",state.IgnoreSpace?IgnoreSpaceIcon:SpaceIcon,
+            state.IgnoreSpace?"已忽略空白变化，点击恢复显示":"忽略空白变化（仅预览）",state.IgnoreSpace,()=>ToggleSpace(state)):null;
+        var modes=Box("modes",
+            Mode("fullMode",L.FileText,full==null?"查看完整文件 · "+origin:"返回差异",full!=null,ShowFile),
+            Mode("inlineMode",InlineIcon,"行内对比",full==null&&!sideBySide,()=>ShowDiff(false)),
+            Mode("parallelMode",ParallelIcon,"并排对比",full==null&&sideBySide,()=>ShowDiff(true)));
+        var controls=Box("line diffControls",navigation,stacked?Gap():canJump?Box("controlDivider"):null,
+            spaces,spaces!=null?Box("controlDivider"):null,modes);
         int nameWidth=available-(stacked?44:tools+54);
         var labels=history&&details!=null?HistoryLabels(details.Files):
             file!=null&&data!=null?WorkLabels(data.Changes):null;
@@ -186,9 +200,9 @@ public sealed partial class MainPage
             full!=null&&version.Deleted?T("删除前","tiny muted deletedOrigin"):null,
             full!=null?T(location,"tiny muted mono"):null,
             counts?T("+"+diff.Added,"addedText mono"):null,counts?T("−"+diff.Deleted,"deletedText mono"):null);
-        var head=stacked?Box("compareHead stackedHead compactTools",
-            Box("line titleRow",heading,copy,zoom),Box("line modeRow",navigation,Gap(),spaces,modes)):
-            Box("compareHead"+(tight?" compactTools":""),heading,navigation,spaces,modes,copy,zoom);
+        var head=stacked?Box("compareHead stackedHead",
+            Box("line titleRow",heading,copy,zoom),controls):
+            Box("compareHead",heading,controls,copy,zoom);
         var headRef=new Ref<Element>();
         head.Ref=headRef;
         Root!.RequestAfterLayout(()=>{

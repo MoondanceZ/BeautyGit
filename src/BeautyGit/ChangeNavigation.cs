@@ -17,8 +17,9 @@ public sealed partial class MainPage
                 RevealChange(state,AdjacentChange(state,next));
             }),"changeJump "+(next?"nextChange":"prevChange"));
         }
-        string position=state.Current<0?$"{count} 处":$"{state.Current+1} / {count}";
-        return Box("line changeNav",T(position,"tiny muted changePosition"),Arrow(false),Arrow(true));
+        string position=state.Current<0?count.ToString():$"{state.Current+1} / {count}";
+        var counter=T(position,"tiny changePosition");
+        return Box("line changeNav",Hint($"共 {count} 处更改",counter),Arrow(false),Arrow(true));
     }
 
     static int AdjacentChange(DiffState state,bool next)

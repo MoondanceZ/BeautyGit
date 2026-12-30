@@ -14,8 +14,7 @@
 .toast .toastUndo {height:24px;gap:4px;padding:0 5px;font-size:var(--ui-small)}
 .frame .commitScope:focus,.frame .commitPaths:focus,.frame .toastUndo:focus {outline:1px solid var(--accent);outline-offset:-1px}
 .undoDiscard,.openTransfers:hover {color:var(--green)}
-.whitespaceMode {padding:0 5px}
-.spaceOn,.priorItem.on {color:var(--green);background-color:var(--tint)}
+.priorItem.on {color:var(--green);background-color:var(--tint)}
 .refLogRows {height:309px;gap:3px}
 .refLogRow,.transferRow {padding:8px;gap:10px;border-bottom:1px solid var(--line)}
 .refLogRow .column,.transferRow .column {gap:3px;min-width:0}
@@ -31,12 +30,9 @@
 @media (max-width:1250px) {
     .workToolbar {padding:0 8px}
     .draftTool {padding:0 5px}
-    .compareHead .whitespaceMode {padding:0 3px}
     .refLogRows {height:255px}
     .priorList {height:165px}
 }
-.frame .compareHead .spaceOn svg {display:flex}
-.frame .compareHead .spaceOn {gap:2px;color:var(--green)}
 .restoreSpace {height:26px;font-size:12px;padding:0 6px}
 
 .reviewToolbar {gap:3px;height:30px}

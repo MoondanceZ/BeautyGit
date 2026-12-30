@@ -73,14 +73,17 @@
 .diffName {min-width:0;flex-shrink:1}
 .diffHeading .mono,.diffHeading svg {flex-shrink:0}
 .deletedOrigin {flex-shrink:0}
+.diffControls {gap:6px;height:30px}
+.controlDivider {width:1px;height:16px;background-color:#dbe0e6}
 .changeNav {gap:1px}
-.changePosition {margin-right:5px}
-.changeNav .changeJump {width:28px;height:28px}
-.changeNav .changeJump:hover {color:var(--green);background-color:var(--tint)}
-.modes {gap:1px;border:1px solid var(--line);background-color:var(--hover);height:33px;border-radius:7px;padding:3px}
-.modeBtn {padding:0 10px;border-radius:5px;height:26px;gap:5px;font-size:12px;color:var(--mute)}
-.modeBtn:hover {color:var(--ink)}
-.modeOn {background-color:white;color:var(--ink);font-weight:600;box-shadow:0 1px 4px #1721321c}
+.changePosition {margin-right:5px;color:#586576}
+.changeNav .changeJump {width:26px;height:28px}
+.modes {gap:2px}
+.modeBtn {width:30px;height:28px;justify-content:center;border-radius:5px;color:#586576}
+.changeNav .changeJump:hover,.modeBtn:hover {color:var(--ink);background-color:var(--hover)}
+.modeBtn.modeOn {background-color:var(--tint);color:var(--green)}
+.frame .diffControls .modeBtn:focus-visible,.frame .changeNav .changeJump:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
+.opMethod.modeOn {background-color:white;color:var(--ink);font-weight:600;box-shadow:0 1px 4px #1721321c}
 .chunkHead {height:30px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:0 10px 0 16px;color:#657489;background-color:#fafbfc}
 .stageChunk {height:28px;font-size:12px}
 .codeScroll {user-select:text}
@@ -113,17 +116,11 @@
 .noteCell {color:var(--mute)}
 .browserPane .changeItem {gap:4px}
 .inspector .compareHead {height:41px;padding:0 8px;gap:6px}
-.compareHead.compactTools {gap:4px;padding:0 7px}
-.compactTools .modeBtn {padding:0 6px}
-.compactTools .modeBtn svg {display:none}
-.compactTools .changeJump {width:24px;height:26px}
 .frame .stackedHead {height:62px}
 .frame .compareHead.stackedHead {flex-direction:column;align-items:stretch;gap:0;padding:0 8px}
 .titleRow {height:30px;gap:3px}
 .titleRow .tool {width:27px;height:26px}
-.modeRow {gap:3px;height:31px}
-.modeRow .modes {height:29px;padding:2px}
-.modeRow .modeBtn {height:23px}
+.stackedHead .diffControls {height:31px}
 .frame .tightCode .lineNo {padding-right:3px;font-size:var(--ui-tiny)}
 .frame .tightCode .sign {width:14px;font-size:12px}
 .frame .tightCode .codeCell {padding-right:2px}

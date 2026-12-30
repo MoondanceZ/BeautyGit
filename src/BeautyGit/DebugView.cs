@@ -150,13 +150,17 @@ public sealed partial class MainPage
                 await Click("fullMode");await Capture("full-file");
                 Check(mainDiff.Full?.Lines is [..,"// end of committed file"]&&Find("fullMode").Classes.Contains("modeOn"),
                     "Full view did not read the selected revision");
-                for(int i=0;i<3&&Find("fullFileBody").Children.Count<805;i++)
+                // The full-file view mounts only the lines around the viewport.
+                for(int i=0;i<3&&mainDiff.Layout?.End!=805;i++)
                 {
                     var el=Find("fullFileBody");
                     var scroll=el.ScrollController??el.GetScrollContainer()!;
                     scroll.JumpTo(0,scroll.MaxOffset.Y);await Task.Delay(400);
                 }
-                Check(Find("fullFileBody").Children.Count==805,"Last lines were truncated");
+                var body=Find("fullFileBody");
+                var lastLine=Walk(body).Last(e=>e.HasClass("fileLine"));
+                Check(mainDiff.Layout is {Rows.Count:805,End:805}&&lastLine.TextContent.EndsWith("// end of committed file")&&
+                    lastLine.BoundingRect.Top<body.BoundingRect.Bottom,"Last lines were truncated");
                 await SwitchMode("inlineMode");
                 Check(mainDiff.Full==null&&Math.Abs(mainDiff.Scroll.OffsetY-y)<1&&mainDiff.Collapsed.Contains(1),
                     $"Lost original diff state at {y}, now {mainDiff.Scroll.OffsetY}");
