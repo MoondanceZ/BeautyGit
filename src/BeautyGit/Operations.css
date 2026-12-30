@@ -55,7 +55,6 @@
 .branchResult {padding:0 10px;height:36px;cursor:pointer;border-radius:6px}
 .branchResult:hover {background-color:var(--hover)}
 .branchResult.branchActive {background-color:var(--tint);color:var(--green)}
-.branchCaption {gap:0}
 .branchResult svg {flex-shrink:0}
 @media (max-height:750px){
     .modalBody .branchResults {max-height:250px}

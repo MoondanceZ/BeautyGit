@@ -168,8 +168,7 @@ public sealed partial class MainPage
         {
             // Keep the same text width when the selection arrow moves between rows.
             var label = FitLabel(name, 390, prefs.Fonts.UiSize - 1, 500);
-            var slash = label.LastIndexOf('/');
-            var caption = Box("line grow branchCaption", slash < 0 ? null : T(label[..(slash + 1)], "small muted"), T(label[(slash + 1)..], "small medium grow"));
+            var caption = T(label, "small medium grow");
             return Hit(
                 "line branchResult" + (active ? " branchActive" : ""),
                 () => select(name),
