@@ -15,8 +15,8 @@ public sealed partial class MainPage
         public LineEdit[] Edits => edits ??= LineEdit.Between(old.Text.Replace("\t", "    "), next.Text.Replace("\t", "    "));
     }
 
-    // Separate logical lines from visual elements. A row can grow after wrapping.
-    // Its measured height replaces the estimate without moving the visible anchor.
+    // Separate logical lines from visual elements. Code lines stay single-line
+    // with horizontal scrolling, while hunk headers keep their own fixed height.
     sealed class DiffRows
     {
         public readonly List<CodeRow> Rows = [];
@@ -34,15 +34,84 @@ public sealed partial class MainPage
         public int Start,
             End;
         public bool Virtual => Rows.Count > 96;
+        readonly List<(int Columns, string Text)> leftCandidates = [];
+        readonly List<(int Columns, string Text)> rightCandidates = [];
+        public int? LeftTextWidth { get; private set; }
+        public int? RightTextWidth { get; private set; }
+        public double LeftOffsetX,
+            RightOffsetX;
+        public int ViewportWidth,
+            VerticalBarWidth;
+        public HorizontalDrag? HDrag;
+
+        public sealed class HorizontalDrag(bool right, Element source, long pointer, double startX, double initialOffset, double maxOffset, double travel)
+        {
+            public readonly bool Right = right;
+            public readonly Element Source = source;
+            public readonly long Pointer = pointer;
+            public readonly double StartX = startX;
+            public readonly double InitialOffset = initialOffset;
+            public readonly double MaxOffset = maxOffset;
+            public readonly double Travel = travel;
+        }
 
         // A cached layout is an unmeasured template. Share its logical rows,
-        // but keep wrapping, scroll range and syntax checkpoints local to the view.
+        // but keep scroll state, measured width and syntax checkpoints local to the view.
         public DiffRows NewView()
         {
             var copy = (DiffRows)MemberwiseClone();
             copy.Top = (double[])Top.Clone();
             copy.Syntax = [];
+            copy.LeftOffsetX = 0;
+            copy.RightOffsetX = 0;
+            copy.ViewportWidth = 0;
+            copy.VerticalBarWidth = 0;
+            copy.HDrag = null;
             return copy;
+        }
+
+        static int VisualColumns(string text)
+        {
+            int columns = 0;
+            foreach (char ch in text)
+                columns +=
+                    ch == '\t' ? 4
+                    : ch >= 0x1100 ? 2
+                    : 1;
+            return columns;
+        }
+
+        static void TrackCandidate(List<(int Columns, string Text)> list, string? text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            int columns = VisualColumns(text);
+            if (list.Count < 4)
+            {
+                list.Add((columns, text));
+                return;
+            }
+            int minIndex = 0;
+            for (int i = 1; i < list.Count; i++)
+                if (list[i].Columns < list[minIndex].Columns)
+                    minIndex = i;
+            if (columns > list[minIndex].Columns)
+                list[minIndex] = (columns, text);
+        }
+
+        public void EnsureMeasured(Func<string, int> measure)
+        {
+            if (LeftTextWidth != null)
+                return;
+            int MaxOf(List<(int Columns, string Text)> items)
+            {
+                int max = 0;
+                foreach (var (_, text) in items)
+                    max = Math.Max(max, measure(text.Replace("\t", "    ")));
+                return max;
+            }
+            LeftTextWidth = MaxOf(leftCandidates);
+            RightTextWidth = Split ? MaxOf(rightCandidates) : 0;
         }
 
         public int ElementIndex(int row) => row - Start + (Start == 0 ? 0 : 1);
@@ -65,7 +134,10 @@ public sealed partial class MainPage
             if (File != null)
             {
                 foreach (string text in File.Lines)
+                {
                     Rows.Add(new(-1, File: text));
+                    TrackCandidate(leftCandidates, text);
+                }
                 if (Rows.Count > 0)
                     foreach (var change in patch.Changes)
                         Changes.Add(FileRow(change, version.Deleted, Rows.Count));
@@ -94,11 +166,18 @@ public sealed partial class MainPage
                             if (pair is { Left.Kind: '-', Right.Kind: '+' })
                                 Replacements[pair.Left.Number] = Replacements[pair.Right.Number] = new(pair.Left, pair.Right);
                             if (Split)
+                            {
                                 Add(new(i, pair.Left, pair.Right));
+                                TrackCandidate(leftCandidates, pair.Left?.Text);
+                                TrackCandidate(rightCandidates, pair.Right?.Text);
+                            }
                         }
                     if (!Split)
                         foreach (var line in hunk.Lines)
+                        {
                             Add(new(i, line));
+                            TrackCandidate(leftCandidates, line.Text);
+                        }
                 }
             Top = new double[Rows.Count + 1];
             int last = File?.Lines.Length ?? patch.Hunks.SelectMany(h => h.Lines.TakeLast(3)).Select(l => Math.Max(l.After ?? 0, l.Before ?? 0)).DefaultIfEmpty(0).Max();
@@ -152,6 +231,22 @@ public sealed partial class MainPage
         }
     }
 
+    int CodeTextWidth(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return 0;
+        var style = new AwAUI.Text.ParagraphStyle
+        {
+            WhiteSpace = AwAUI.Text.WhiteSpace.Pre,
+            TextStyle = new AwAUI.Text.TextStyle
+            {
+                FontFamilies = Family(prefs.Fonts.CodeFamily, true) is { Length: > 0 } face ? [face, "Consolas", "Microsoft YaHei UI"] : ["Consolas", "Microsoft YaHei UI"],
+                FontSize = prefs.Fonts.CodeSize,
+            },
+        };
+        return (int)Math.Ceiling(Root!.TextEngine!.CreateLayout(text, style, float.PositiveInfinity).MaxIntrinsicWidth);
+    }
+
     Node CodeBody(DiffState state, Change? file)
     {
         var full = state.Full;
@@ -160,6 +255,7 @@ public sealed partial class MainPage
         if (state.Layout == null || state.Layout.File != full || state.Layout.Split != (sideBySide && full == null) || state.Layout.Fonts != prefs.Fonts)
             state.Layout = new(state, sideBySide, prefs.Fonts);
         var layout = state.Layout;
+        layout.EnsureMeasured(CodeTextWidth);
         var rows = layout.Rows;
         var scroll = state.ActiveScroll;
         var diff = state.Patch!;
@@ -174,8 +270,57 @@ public sealed partial class MainPage
             int numberSize = compact ? Math.Max(11, prefs.Fonts.UiSize - 2) : prefs.Fonts.CodeSize;
             gutter = Math.Max(gutter, (int)Math.Ceiling(numberSize * .63 * layout.Digits) + (compact ? 17 : 24));
         }
-        body.Style = $"--number-width:{gutter}px;--file-number-width:{Math.Max(layout.NumberWidth, prefs.Fonts.CodeSize * 4 + 6)}px";
+        int fileGutter = Math.Max(layout.NumberWidth, prefs.Fonts.CodeSize * 4 + 6);
+        int totalWidth = layout.ViewportWidth > 0 ? layout.ViewportWidth : Math.Max(1, state.Width > 0 ? state.Width : 600);
+        int leftWidth = layout.Split ? DiffSplitWidth(totalWidth) : totalWidth;
+        int rightWidth = layout.Split ? Math.Max(1, totalWidth - leftWidth) : 0;
+        int signWidth = compact ? 14 : (NarrowWindow ? 17 : 23);
+        int padRight = compact ? 2 : 6;
+        const int TextTailPadding = 20;
+        int leftClip = layout.Split
+            ? Math.Max(1, leftWidth - 1 - gutter - signWidth - padRight)
+            : Math.Max(1, totalWidth - (full != null ? fileGutter + 10 + padRight : gutter * 2 + signWidth + padRight));
+        int rightClip = layout.Split ? Math.Max(1, rightWidth - gutter - signWidth - padRight) : 0;
+        int leftOverflow = Math.Max(0, (layout.LeftTextWidth ?? 0) + TextTailPadding - leftClip);
+        int rightOverflow = layout.Split ? Math.Max(0, (layout.RightTextWidth ?? 0) + TextTailPadding - rightClip) : 0;
+        layout.LeftOffsetX = Math.Clamp(layout.LeftOffsetX, 0, leftOverflow);
+        layout.RightOffsetX = Math.Clamp(layout.RightOffsetX, 0, rightOverflow);
+        body.Style = FormattableString.Invariant(
+            $"--number-width:{gutter}px;--file-number-width:{fileGutter}px;--diff-left-width:{leftWidth}px;--diff-scroll-left:{-layout.LeftOffsetX:0.##}px;--diff-scroll-right:{-layout.RightOffsetX:0.##}px"
+        );
         body.ScrollController = scroll;
+        body.OnWheel = e =>
+        {
+            if (e.DefaultPrevented || panelDrag != null)
+                return;
+            bool horizontal = Math.Abs(e.DeltaX) > 0.01 || (e.Modifiers.HasFlag(KeyModifiers.Shift) && Math.Abs(e.DeltaY) > 0.01);
+            if (!horizontal)
+                return;
+            bool rightSide = layout.Split && scroll.Element is { } view && e.Position.X >= view.BoundingRect.Left + leftWidth;
+            int max = rightSide ? rightOverflow : leftOverflow;
+            if (max <= 0)
+                return;
+            double raw = Math.Abs(e.DeltaX) > Math.Abs(e.DeltaY) ? e.DeltaX : e.DeltaY;
+            if (raw == 0 || !double.IsFinite(raw))
+                return;
+            double scale = e.DeltaMode switch
+            {
+                WheelDeltaMode.Line => WheelDeltas.PixelsPerLine,
+                WheelDeltaMode.Page => rightSide ? rightClip : leftClip,
+                _ => 1,
+            };
+            double currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
+            double nextX = Math.Clamp(Math.Round(currentX + raw * scale), 0, max);
+            e.PreventDefault();
+            e.StopPropagation();
+            if (Math.Abs(nextX - currentX) < 0.5)
+                return;
+            if (rightSide)
+                layout.RightOffsetX = nextX;
+            else
+                layout.LeftOffsetX = nextX;
+            Invalidate();
+        };
         int jump = state.FindJump ?? (state.JumpPending && state.Current >= 0 && state.Current < layout.Changes.Count ? layout.Changes[state.Current] : -1);
         int start = 0,
             end = rows.Count;
@@ -227,7 +372,10 @@ public sealed partial class MainPage
                     : length == 0 ? (target.After > rows.Count ? " deletedBelow" : " deletedAbove")
                     : deleted ? " minusCell"
                     : " selectedFileLine";
-                view = Box("codePair" + (active ? " currentChange" : "") + style, Box("codeCell fileLine", T((i + 1).ToString(), "lineNo"), MarkedLine(state, text, after, i, 0)));
+                view = Box(
+                    "codePair" + (active ? " currentChange" : "") + style,
+                    Box("codeCell fileLine", T((i + 1).ToString(), "lineNo"), Box("codeClip", MarkedLine(state, text, after, i, 0)))
+                );
             }
             else if (row.Header)
             {
@@ -260,9 +408,7 @@ public sealed partial class MainPage
             else
             {
                 var style = row.Change >= 0 && row.Change == state.Current ? "codePair currentChange" : "codePair";
-                // In a narrow split, print identical context once across both columns.
-                // Keep the two versions side by side for every actual change.
-                if (layout.Split && !(compact && row.Left == row.Right))
+                if (layout.Split)
                     view = Box(style, Cell(row.Left, false, before), Cell(row.Right, true, after));
                 else
                 {
@@ -314,13 +460,183 @@ public sealed partial class MainPage
                     scroll.JumpTo(0, Math.Clamp(scroll.OffsetY + above, 0, Math.Max(0, scroll.MaxOffset.Y)));
             });
         }
+        Root!.RequestAfterLayout(() =>
+        {
+            if (!IsMounted || state.Layout != layout || scroll.Element is not { } panel)
+                return;
+            int viewport = (int)Math.Round(scroll.ViewportSize.Width);
+            if (viewport <= 0)
+                viewport = (int)Math.Round(panel.BoundingRect.Width);
+            int verticalBar = Math.Max(0, (int)Math.Round(panel.BoundingRect.Width - scroll.ViewportSize.Width));
+            if (viewport > 0 && (Math.Abs(viewport - layout.ViewportWidth) >= 1 || verticalBar != layout.VerticalBarWidth))
+            {
+                layout.ViewportWidth = viewport;
+                layout.VerticalBarWidth = verticalBar;
+                Invalidate();
+            }
+            if (layout.HDrag is { } drag && !drag.Source.HasPointerCapture(drag.Pointer))
+            {
+                layout.HDrag = null;
+                Invalidate();
+            }
+        });
         if (state.FindJump is { } result)
         {
             state.FindJump = null;
             ScrollToRow(state, layout, result, state.AnchorOffset);
             state.AnchorOffset = null;
+            if (state.FindOpen && state.MatchAt >= 0 && state.MatchAt < state.Hits.Count)
+            {
+                var hit = state.Hits[state.MatchAt];
+                if (hit.Row == result && hit.Row >= 0 && hit.Row < rows.Count)
+                {
+                    bool rightSide = layout.Split && hit.Side == 1;
+                    var rowText = rows[hit.Row].File ?? (rightSide ? rows[hit.Row].Right?.Text : rows[hit.Row].Left?.Text);
+                    if (rowText != null)
+                    {
+                        string expanded = rowText.Replace("\t", "    ");
+                        int prefixLen = Math.Clamp(hit.Offset, 0, expanded.Length);
+                        int hitStart = CodeTextWidth(expanded[..prefixLen]);
+                        int hitEnd = CodeTextWidth(expanded[..Math.Min(expanded.Length, prefixLen + state.Query.Length)]);
+                        int clip = rightSide ? rightClip : leftClip;
+                        int max = rightSide ? rightOverflow : leftOverflow;
+                        double currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
+                        if (max > 0 && (hitStart < currentX || hitEnd > currentX + clip))
+                        {
+                            double nextX = Math.Clamp(Math.Max(0, hitStart - Math.Min(80, clip / 4)), 0, max);
+                            if (rightSide)
+                                layout.RightOffsetX = nextX;
+                            else
+                                layout.LeftOffsetX = nextX;
+                            body.Style = FormattableString.Invariant(
+                                $"--number-width:{gutter}px;--file-number-width:{fileGutter}px;--diff-left-width:{leftWidth}px;--diff-scroll-left:{-layout.LeftOffsetX:0.##}px;--diff-scroll-right:{-layout.RightOffsetX:0.##}px"
+                            );
+                        }
+                    }
+                }
+            }
         }
-        return body;
+        Div HorizontalBar(string css, int barWidth, int clipWidth, int overflow, bool rightSide)
+        {
+            const double Pad = 4;
+            double inner = Math.Max(0, barWidth - Pad * 2);
+            double offset = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
+            void SetOffset(double next)
+            {
+                double clamped = Math.Clamp(Math.Round(next), 0, overflow);
+                double currentX = rightSide ? layout.RightOffsetX : layout.LeftOffsetX;
+                if (Math.Abs(clamped - currentX) < 0.5)
+                    return;
+                if (rightSide)
+                    layout.RightOffsetX = clamped;
+                else
+                    layout.LeftOffsetX = clamped;
+                Invalidate();
+            }
+            Div? thumb = null;
+            double thumbWidth = 0,
+                travel = 0;
+            if (overflow > 0 && inner > 16)
+            {
+                double totalContent = clipWidth + overflow;
+                thumbWidth = Math.Clamp(Math.Round(inner * clipWidth / totalContent), Math.Min(28, inner), inner);
+                travel = Math.Max(0, inner - thumbWidth);
+                double thumbLeft = Pad + (travel > 0 ? travel * (offset / overflow) : 0);
+                bool dragging = layout.HDrag is { } d && d.Right == rightSide;
+                thumb = new Div
+                {
+                    Class = "diffHThumb " + (rightSide ? "rightHThumb" : "leftHThumb") + (dragging ? " dragging" : ""),
+                    Style = FormattableString.Invariant($"left:{thumbLeft:0.##}px;width:{thumbWidth:0.##}px"),
+                };
+                thumb.OnPointerDown = e =>
+                {
+                    if (e.Button != PointerButtons.Left || busy != "" || panelDrag != null || travel <= 0)
+                        return;
+                    var source = e.CurrentTarget!;
+                    layout.HDrag = new(rightSide, source, e.PointerId, e.Position.X, rightSide ? layout.RightOffsetX : layout.LeftOffsetX, overflow, travel);
+                    source.SetPointerCapture(e.PointerId);
+                    e.StopPropagation();
+                    Invalidate();
+                };
+                void MoveThumb(PointerEvent e, bool finish)
+                {
+                    if (layout.HDrag is not { } drag || drag.Pointer != e.PointerId || drag.Right != rightSide)
+                        return;
+                    double delta = (e.Position.X - drag.StartX) * drag.MaxOffset / drag.Travel;
+                    SetOffset(drag.InitialOffset + delta);
+                    if (finish)
+                    {
+                        layout.HDrag = null;
+                        if (drag.Source.HasPointerCapture(drag.Pointer))
+                            drag.Source.ReleasePointerCapture(drag.Pointer);
+                        Invalidate();
+                    }
+                    e.StopPropagation();
+                }
+                thumb.OnPointerMove = e => MoveThumb(e, false);
+                thumb.OnPointerUp = e => MoveThumb(e, true);
+                thumb.OnPointerCancel = e =>
+                {
+                    if (layout.HDrag is { } drag && drag.Pointer == e.PointerId)
+                    {
+                        layout.HDrag = null;
+                        if (drag.Source.HasPointerCapture(drag.Pointer))
+                            drag.Source.ReleasePointerCapture(drag.Pointer);
+                        Invalidate();
+                    }
+                };
+            }
+            var track = Box("diffHTrack " + css, thumb);
+            track.Key = (full == null ? layout.Path + "|" + stagedSide + "|" + layout.Split : "fullFile") + (rightSide ? "|R" : "|L");
+            track.OnPointerDown = e =>
+            {
+                if (e.Button != PointerButtons.Left || overflow <= 0 || travel <= 0 || e.CurrentTarget is not { } el)
+                    return;
+                double localX = e.Position.X - el.BoundingRect.Left - Pad - thumbWidth / 2;
+                SetOffset(localX * overflow / travel);
+                e.StopPropagation();
+            };
+            track.OnWheel = e =>
+            {
+                if (overflow <= 0 || e.DefaultPrevented)
+                    return;
+                double raw = Math.Abs(e.DeltaX) > Math.Abs(e.DeltaY) ? e.DeltaX : e.DeltaY;
+                if (raw == 0 || !double.IsFinite(raw))
+                    return;
+                double scale = e.DeltaMode switch
+                {
+                    WheelDeltaMode.Line => WheelDeltas.PixelsPerLine,
+                    WheelDeltaMode.Page => clipWidth,
+                    _ => 1,
+                };
+                SetOffset((rightSide ? layout.RightOffsetX : layout.LeftOffsetX) + raw * scale);
+                e.PreventDefault();
+                e.StopPropagation();
+            };
+            return track;
+        }
+        Div? scrollRow = null;
+        if (leftOverflow > 0 || rightOverflow > 0)
+        {
+            Div? corner = layout.VerticalBarWidth > 0 ? new Div { Class = "diffHCorner", Style = $"width:{layout.VerticalBarWidth}px" } : null;
+            scrollRow = layout.Split
+                ? Box(
+                    "diffScrollRow",
+                    HorizontalBar("leftHScroll", Math.Max(1, leftWidth - 1), leftClip, leftOverflow, false),
+                    HorizontalBar("rightHScroll", rightWidth, rightClip, rightOverflow, true),
+                    corner
+                )
+                : Box("diffScrollRow", HorizontalBar("singleHScroll", totalWidth, leftClip, leftOverflow, false), corner);
+            scrollRow.Style = $"--diff-left-width:{leftWidth}px";
+        }
+        Div? splitter = null;
+        if (layout.Split)
+        {
+            splitter = Splitter(Panel.DiffSplit);
+            splitter.Style = $"left:{leftWidth}px";
+        }
+        var stage = Box("column grow splitStage", body, splitter);
+        return Box("column grow diffBody", stage, scrollRow);
     }
 
     void ScrollToRow(DiffState state, DiffRows layout, int row, double? offset = null)

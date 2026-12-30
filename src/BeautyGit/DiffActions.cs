@@ -270,14 +270,19 @@ public sealed partial class MainPage
             _ => "",
         };
         var cell = Box(
-            "codeCell" + style + (right == false ? " leftCell" : "") + (selected ? " pickedLine" : ""),
+            "codeCell"
+                + style
+                + (
+                    right == false ? " leftCell"
+                    : right == true ? " rightCell"
+                    : ""
+                )
+                + (selected ? " pickedLine" : ""),
             selected ? Gutter("✓", "lineCheck") : null,
             right != true ? Number(line?.Before) : null,
             right != false ? Number(line?.After) : null,
             Gutter(sign, "sign"),
-            line == null ? null
-                : line.Kind == '\\' ? T(line.Text, "sourceLine")
-                : MarkedLine(state, line.Text, syntax, row, right == true ? 1 : 0, line)
+            line == null ? null : Box("codeClip", line.Kind == '\\' ? T(line.Text, "sourceLine") : MarkedLine(state, line.Text, syntax, row, right == true ? 1 : 0, line))
         );
         return cell;
     }

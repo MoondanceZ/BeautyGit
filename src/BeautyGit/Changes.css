@@ -76,7 +76,8 @@
 .opMethod.modeOn {background-color:white;color:var(--ink);font-weight:600;box-shadow:0 1px 4px #1721321c}
 .chunkHead {height:30px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:0 10px 0 16px;color:#657489;background-color:#fafbfc}
 .stageChunk {height:28px;font-size:12px}
-.codeScroll {user-select:text}
+.diffBody,.splitStage {position:relative;overflow:hidden}
+.codeScroll {user-select:text;overflow-x:hidden;overflow-y:auto}
 .codePair,.codeCell {align-items:stretch}
 .codePair {width:100%}
 .codeCell {position:relative}
@@ -85,9 +86,23 @@
 .codePair:hover .minusCell {background-color:#ffe7ea}
 .codePair:hover .lineNo {color:#455970}
 .codePair.selectedFileLine:hover {background-color:color-mix(in srgb,var(--accent) 16%,white)}
-.frame .codeCell {flex:1;min-width:0;min-height:var(--code-row);padding-right:6px;color:#193358}
+.frame .codeCell {flex:1;min-width:0;min-height:var(--code-row);padding-right:6px;color:#193358;overflow:hidden}
+.frame .codeCell.leftCell {flex:none;width:var(--diff-left-width)}
+.frame .codeCell.rightCell {flex:1;min-width:0}
+.frame .codeClip {flex:1;min-width:0;overflow:hidden;align-items:stretch}
 .frame .sourceLine,.frame .lineNo,.frame .sign {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row)}
-.frame .sourceLine {flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
+.frame .sourceLine {flex:none;white-space:pre;overflow:visible;text-overflow:clip;margin-left:var(--diff-scroll-left)}
+.frame .rightCell .sourceLine {margin-left:var(--diff-scroll-right)}
+.diffScrollRow {height:14px;flex-direction:row;align-items:stretch;border-top:1px solid var(--line);background-color:#f8f9fb;overflow:hidden;user-select:none}
+.diffHTrack {position:relative;height:100%;overflow:hidden}
+.diffHTrack.leftHScroll {flex:none;width:var(--diff-left-width);border-right:1px solid #d9dfe5}
+.diffHTrack.rightHScroll,.diffHTrack.singleHScroll {flex:1;min-width:0}
+.diffHThumb {position:absolute;top:3px;height:7px;border-radius:4px;background-color:#c2c9d2;cursor:pointer}
+.diffHThumb:hover {background-color:#9aa5b4}
+.diffHThumb.dragging {background-color:#788596}
+.diffHCorner {height:100%;flex-shrink:0;background-color:#f8f9fb;border-left:1px solid var(--line)}
+.splitDiffSplit {position:absolute;top:0;bottom:0;width:8px;margin-left:-4px;z-index:3;cursor:ew-resize}
+.splitDiffSplit .splitLine {left:3px}
 .lineNo {width:var(--number-width);text-align:right;padding-right:9px;color:#8792a0;border-right:1px solid rgba(80,98,123,.09);user-select:none;flex-shrink:0}
 .fileLine {gap:10px}
 .fileLine .lineNo {width:var(--file-number-width)}

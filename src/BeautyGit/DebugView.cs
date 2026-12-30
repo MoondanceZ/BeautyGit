@@ -173,6 +173,15 @@ public sealed partial class MainPage
                 return;
             }
             if (
+                Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_DIFF_SCROLL") == "1"
+                && repo != null
+                && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))
+            )
+            {
+                await CheckDiffScroll(Click, Capture, Walk);
+                return;
+            }
+            if (
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_COMMAND_LOG") == "1"
                 && repo != null
                 && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))

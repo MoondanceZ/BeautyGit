@@ -11,12 +11,14 @@ public sealed partial class MainPage
         WorkFiles,
         HistoryFiles,
         Tree,
+        DiffSplit,
     }
 
     const int MinInspector = 174;
     int panelWindowWidth,
         sidebarWidth,
-        projectsWidth;
+        projectsWidth,
+        diffSplitTotal;
     PanelDrag? panelDrag;
 
     sealed class PanelDrag(Panel panel, PointerEvent down, int size, (int Min, int Max) range)
@@ -118,6 +120,36 @@ public sealed partial class MainPage
 
     void SizeMessage(Div pane) => pane.Style = $"width:{MessageWidth}px;";
 
+    static (int Min, int Max) DiffSplitRange(int total)
+    {
+        int width = Math.Max(1, total);
+        int minimum = Math.Min(width * 45 / 100, Math.Max(140, width * 18 / 100));
+        return (minimum, Math.Max(minimum, width - minimum));
+    }
+
+    int DiffSplitWidth(int total)
+    {
+        int width = Math.Max(1, total);
+        int current = panelDrag is { Panel: Panel.DiffSplit } drag ? drag.Size : (int)Math.Round(width * (prefs.DiffSplitRatio ?? 0.5));
+        var (min, max) = DiffSplitRange(width);
+        return Math.Clamp(current, min, max);
+    }
+
+    int DiffStageWidth(Element handle)
+    {
+        if (handle.Parent is { } stage)
+        {
+            var scroller = stage.Children.FirstOrDefault(e => e.HasClass("codeScroll"))?.ScrollController;
+            int viewport = scroller != null ? (int)Math.Round(scroller.ViewportSize.Width) : 0;
+            if (viewport > 0)
+                return viewport;
+            int measured = (int)Math.Round(stage.BoundingRect.Width);
+            if (measured > 0)
+                return measured;
+        }
+        return Math.Max(1, visibleDiff?.Width ?? HistoryWidth);
+    }
+
     (int Min, int Max) FilesRange(Panel panel)
     {
         bool work = panel == Panel.WorkFiles;
@@ -148,6 +180,7 @@ public sealed partial class MainPage
         {
             Panel.Branches => sidebarWidth,
             Panel.Projects => projectsWidth,
+            Panel.DiffSplit => DiffSplitWidth(diffSplitTotal = DiffStageWidth(handle)),
             Panel.Message or Panel.WorkFiles or Panel.HistoryFiles or Panel.Tree => (int)Math.Round(handle.PreviousSibling!.BoundingRect.Width),
             _ => (int)Math.Round(handle.NextSibling!.BoundingRect.Height),
         };
@@ -158,6 +191,7 @@ public sealed partial class MainPage
             Panel.Branches => (MinSidebar, SidebarLimit),
             Panel.Projects => (MinProjects, ProjectsLimit(sidebarWidth)),
             Panel.Message => MessageRange,
+            Panel.DiffSplit => DiffSplitRange(diffSplitTotal = DiffStageWidth(handle)),
             Panel.WorkFiles or Panel.HistoryFiles or Panel.Tree => FilesRange(panel),
             _ => (MinInspector, Math.Max(MinInspector, (int)(handle.Parent!.BoundingRect.Height * .73))),
         };
@@ -187,6 +221,9 @@ public sealed partial class MainPage
                 break;
             case Panel.Message:
                 prefs.CommitMessageRatio = size / (double)HistoryWidth;
+                break;
+            case Panel.DiffSplit:
+                prefs.DiffSplitRatio = size is { } split && diffSplitTotal > 0 ? Math.Clamp(split / (double)diffSplitTotal, 0.15, 0.85) : null;
                 break;
         }
         Save();
@@ -221,6 +258,7 @@ public sealed partial class MainPage
                     Panel.HistoryFiles => "调整文件变更列表宽度",
                     Panel.Tree => "调整文件树宽度",
                     Panel.Message => "调整提交说明和文件变更列表的宽度",
+                    Panel.DiffSplit => "调整并排对比左右栏宽度",
                     _ => "调整提交详情高度",
                 }
             ) + "，方向键调整，双击或按 Home 恢复默认";

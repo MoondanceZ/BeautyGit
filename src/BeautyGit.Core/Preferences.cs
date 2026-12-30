@@ -23,6 +23,7 @@ public sealed class Preferences
     public int? TreeWidth { get; set; }
     public int? InspectorHeight { get; set; }
     public double? CommitMessageRatio { get; set; }
+    public double? DiffSplitRatio { get; set; }
     List<CommitTemplate>? templates;
 
     // Read full lists from legacy profiles. New profiles only persist edits and custom templates.
@@ -164,6 +165,8 @@ public sealed class Preferences
         (p.Templates, p.Template) = settings.Restore();
         p.savedTemplates = null;
         p.Provider = Math.Clamp(p.Provider, 0, 2);
+        if (p.DiffSplitRatio is { } ratio)
+            p.DiffSplitRatio = double.IsFinite(ratio) ? Math.Clamp(ratio, 0.15, 0.85) : null;
         return p;
     }
 
