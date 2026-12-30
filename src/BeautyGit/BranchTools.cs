@@ -74,7 +74,7 @@ public sealed partial class MainPage
             {
                 var items = list.Where(i => Match(i.Name, search)).ToArray();
                 return Box(
-                    track ? "form upstreamForm" : "form",
+                    "form referenceForm",
                     T(branch, "strong wrap"),
                     Search(track ? "搜索远程分支" : "搜索分支或标签", search, s => Update(() => search = s), "pickRef"),
                     items.Length == 0

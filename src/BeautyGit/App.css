@@ -219,7 +219,7 @@
 .modalBody {margin-right:-10px;padding-right:10px}
 .modalBody .doc {flex:0 1 auto}
 .modalBody .picker {max-height:none;flex-shrink:1}
-.upstreamForm {height:360px}
+.referenceForm {height:360px}
 .field {gap:7px}
 .form {gap:15px}
 .modal.projectDialog {width:768px}

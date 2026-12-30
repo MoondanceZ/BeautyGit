@@ -177,28 +177,28 @@ public sealed partial class MainPage
             Tap("cancelDialog");
             await Idle();
         }
-        async Task CheckUpstreamSearch()
+        async Task CheckReferenceSearch(string key, bool track, string prefix, string suffix)
         {
-            ChooseReference("main", true);
-            await InspectDialog("upstream", "branchPicker");
+            ChooseReference("main", track);
+            await InspectDialog(key, "branchPicker");
             var bounds = Find("modal").BoundingRect;
             if (bounds.Height > 540)
-                throw new Exception("Upstream dialog is too tall");
+                throw new Exception(key + " dialog is too tall");
             Tap("searchInput");
-            foreach (var (query, count) in new[] { ("origin/demo-", 2), ("1", 1), ("x", 0) })
+            foreach (var (query, count) in new[] { (prefix, 2), (suffix, 1), ("x", 0) })
             {
                 Root!.Input.DispatchTextInput(query);
-                await InspectDialog("upstream-" + count);
-                if (Find("modal").BoundingRect != bounds || walk(Find("upstreamForm")).Count(e => e.HasClass("btn")) != count)
-                    throw new Exception($"Expected {count} results without moving or resizing the upstream dialog");
+                await InspectDialog(key + "-" + count);
+                if (Find("modal").BoundingRect != bounds || walk(Find("referenceForm")).Count(e => e.HasClass("btn")) != count)
+                    throw new Exception($"Expected {count} results without moving or resizing {key}");
             }
             Tap("clear");
-            await InspectDialog("upstream-cleared", "branchPicker");
+            await InspectDialog(key + "-cleared", "branchPicker");
             if (Find("modal").BoundingRect != bounds)
-                throw new Exception("Clearing upstream search moved the dialog");
+                throw new Exception("Clearing search moved " + key);
             await Key(PhysicalKey.Escape);
             if (dialog != null)
-                throw new Exception("Escape did not close the upstream dialog");
+                throw new Exception("Escape did not close " + key);
         }
         async Task CheckOuterScroll()
         {
@@ -643,11 +643,10 @@ public sealed partial class MainPage
             Tap("cancelDialog");
             await Idle();
             var current = data;
-            data = current with { Changes = files, Tags = Enumerable.Range(1, 4).Select(i => $"release-{i:00}").ToArray() };
-            await Check("eightRefs", () => ChooseReference(topic, false));
-            data = data with { Tags = Enumerable.Range(1, 36).Select(i => $"release-{i:00}").ToArray() };
-            ChooseReference(topic, false);
-            await FilterList("manyRefs", "branchPicker", "release-32");
+            data = current with { Changes = files, Tags = ["release-01", "release-02"] };
+            await Check("sixRefs", () => ChooseReference(topic, false));
+            data = data with { Tags = Enumerable.Range(1, 31).Select(i => $"release-{i:00}").ToArray() };
+            await CheckReferenceSearch("manyRefs", false, "release-3", "1");
             StashDialog(files);
             await InspectDialog("stashFiles", "stashChoices");
             Tap("storeAll");
@@ -733,11 +732,11 @@ public sealed partial class MainPage
 
         for (var i = 1; i <= 12; i++)
             await Git("update-ref", $"refs/remotes/origin/{(i <= 2 ? "demo" : "feature")}-{i}", "HEAD");
-        await CheckUpstreamSearch();
+        await CheckReferenceSearch("upstream", true, "origin/demo-", "1");
         size = "normal";
         HostWindow!.Resize(new Size(1440, 900));
         await Task.Delay(200);
-        await CheckUpstreamSearch();
+        await CheckReferenceSearch("upstream", true, "origin/demo-", "1");
     }
 }
 #endif
