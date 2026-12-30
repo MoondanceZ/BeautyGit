@@ -195,7 +195,7 @@ public sealed partial class MainPage
             "推送标签 " + tag,
             remotes,
             Select,
-            (remote, active) => PickerRow(remote, L.Cloud, active, () => Select(remote)),
+            (remote, active, click) => PickerRow(remote, L.Cloud, active, click),
             remote => remote,
             "搜索远程仓库",
             footer: () => Btn($"推送到所有远程仓库（共 {remotes.Length} 个）", () => Send(remotes), L.Upload, "flat accent pushAllRemotes")

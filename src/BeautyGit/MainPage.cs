@@ -29,6 +29,7 @@ public sealed partial class MainPage : Component
     Func<Node>? dialog;
     Func<Node>? dialogFooter;
     Action? onDismiss;
+    Action? dialogNext;
     Func<Task>? confirm;
     Func<bool>? canConfirm;
     Repository? repo;
@@ -269,12 +270,13 @@ public sealed partial class MainPage : Component
         Func<bool>? enabled = null,
         Func<Node>? footer = null,
         Action? returnTo = null,
-        Func<bool>? hasEdits = null
+        Func<bool>? hasEdits = null,
+        Action? next = null
     )
     {
         if (apply != null && AwaitingReferences())
             return;
-        if (ProtectPreferences(() => Show(heading, view, caption, apply, enabled, footer, returnTo, hasEdits)))
+        if (ProtectPreferences(() => Show(heading, view, caption, apply, enabled, footer, returnTo, hasEdits, next)))
             return;
         preferencesGuard = null;
         showUpdates = null;
@@ -290,6 +292,7 @@ public sealed partial class MainPage : Component
         hasDialogEdits = hasEdits;
         askDiscard = false;
         accept = caption;
+        dialogNext = next;
         confirm = apply;
         canConfirm = enabled;
         error = null;
@@ -324,6 +327,7 @@ public sealed partial class MainPage : Component
         onDismiss = null;
         hasDialogEdits = null;
         askDiscard = false;
+        dialogNext = null;
         confirm = null;
         canConfirm = null;
         error = null;
@@ -335,7 +339,15 @@ public sealed partial class MainPage : Component
 
     void Apply()
     {
-        if (confirm is not { } ok || canConfirm?.Invoke() == false)
+        if (busy != "" || canConfirm?.Invoke() == false)
+            return;
+        // A selection opens the next dialog, which may start its own Run operation.
+        if (dialogNext != null)
+        {
+            dialogNext();
+            return;
+        }
+        if (confirm is not { } ok)
             return;
         Run(
             PendingCaption(accept),
@@ -649,14 +661,17 @@ public sealed partial class MainPage : Component
             || accept is "退出" or "退出并关闭" or "中止" or "跳过" or "中止变基" or "跳过提交" or "中止合并" or "取消初始化"
             || accept is "安全强推" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存" or "确认删除" or "解散" or "移除";
         var blocked = busy != "" || canConfirm?.Invoke() == false;
+        var primaryKey = (object?)confirm ?? dialogNext;
         var primary =
-            confirm == null
+            primaryKey == null
                 ? null
                 : ActionButton(
                     accept,
                     Apply,
-                    blocked && !Equals(busyButton, confirm) ? "inactive blockedAction" : (destructive ? "destructive" : "primary") + (blocked ? " blockedAction" : " applyDialog"),
-                    confirm,
+                    blocked && !Equals(busyButton, primaryKey)
+                        ? "inactive blockedAction"
+                        : (destructive ? "destructive" : "primary") + (blocked ? " blockedAction" : " applyDialog"),
+                    primaryKey,
                     disabled: blocked
                 );
         var css = title switch
@@ -679,7 +694,13 @@ public sealed partial class MainPage : Component
                 Tool(L.X, "关闭", RequestDismiss, "modalClose")
             ),
             Box("modalBody", dialog!()),
-            Box("line modalFooter", dialogFooter?.Invoke(), Gap(), Btn(confirm == null ? "关闭" : "取消", RequestDismiss, null, "outline cancelDialog"), primary)
+            Box(
+                "line modalFooter",
+                dialogFooter?.Invoke(),
+                Gap(),
+                dialogNext == null ? Btn(confirm == null ? "关闭" : "取消", RequestDismiss, null, "outline cancelDialog") : null,
+                primary
+            )
         );
         panel.Ref = dialogFrame;
         panel.Role = destructive ? Role.AlertDialog : Role.Dialog;

@@ -137,12 +137,12 @@ public sealed partial class MainPage
             Dismiss();
             SelectTab(path);
         }
-        Div Row(string path, bool active)
+        Div Row(string path, bool active, Action click)
         {
             var tech = summaries.GetValueOrDefault(path)?.Technology ?? Technology.Empty;
             var row = Hit(
                 "line quickItem" + (active ? " quickActive" : ""),
-                () => OpenPath(path),
+                click,
                 Logo(tech.Icon, 16),
                 Box(
                     "column grow",
@@ -176,8 +176,8 @@ public sealed partial class MainPage
             heading,
             targets,
             select,
-            (target, active) =>
-                PickerRow(target.Name, target.Remote == null ? Graphic("branch") : L.Cloud, active, () => select(target), target.Remote == null ? null : $"远程分支 {target.Name}"),
+            (target, active, click) =>
+                PickerRow(target.Name, target.Remote == null ? Graphic("branch") : L.Cloud, active, click, target.Remote == null ? null : $"远程分支 {target.Name}"),
             target => target.Name,
             "搜索本地和远程分支"
         );
@@ -185,7 +185,7 @@ public sealed partial class MainPage
 
     Div PickerRow(string name, SvgDocument icon, bool active, Action select, string? accessibleName = null)
     {
-        // Keep the same text width when the selection arrow moves between rows.
+        // Reserve the checkmark width even on unselected rows.
         var label = FitLabel(name, 382, prefs.Fonts.UiSize - 1, 500);
         var caption = T(label, "small medium grow");
         var row = Hit(
@@ -193,7 +193,7 @@ public sealed partial class MainPage
             select,
             Icon(icon, 15, active ? "accent" : "muted"),
             label == name ? caption : Hint(name, caption),
-            active ? Icon(L.ChevronRight, 15, "accent") : null
+            active ? Icon(L.Check, 15, "accent") : null
         );
         row.AriaLabel = accessibleName ?? name;
         return row;
@@ -203,7 +203,7 @@ public sealed partial class MainPage
         string heading,
         TItem[] items,
         Action<TItem> select,
-        Func<TItem, bool, Div> render,
+        Func<TItem, bool, Action, Div> render,
         Func<TItem, string> searchText,
         string? placeholder = null,
         string? source = null,
@@ -215,6 +215,19 @@ public sealed partial class MainPage
         var results = items;
         var cursor = 0;
         var scroll = new ScrollController { ScrollAnchoring = false };
+        void Choose(TItem item)
+        {
+            if (quick)
+                select(item);
+            else
+            {
+                var index = Array.IndexOf(results, item);
+                if (index < 0)
+                    return;
+                pickerFrame.Current?.Focus(new FocusOptions { PreventScroll = true, FocusVisible = false });
+                Update(() => cursor = index);
+            }
+        }
         void Filter(string value) =>
             Update(() =>
             {
@@ -234,14 +247,19 @@ public sealed partial class MainPage
                 e.PreventDefault();
                 if (e.Key != "Enter")
                     Update(() => cursor = (cursor + results.Length + (e.Key == "ArrowDown" ? 1 : -1)) % results.Length);
-                else if (!e.IsRepeat)
+                else if (e.IsRepeat)
+                    return;
+                else if (quick)
                     select(results[cursor]);
+                else
+                    Apply();
             }
             var list = Box(quick ? "column quickList scroll" : "column branchResults scroll" + (items.Length >= 7 ? " manyBranches" : ""));
             for (var i = 0; i < results.Length; i++)
             {
-                var row = render(results[i], cursor == i);
-                row.Key = results[i];
+                var item = results[i];
+                var row = render(item, cursor == i, () => Choose(item));
+                row.Key = item;
                 row.TabIndex = -1;
                 list.Children.Add(row);
             }
@@ -274,7 +292,10 @@ public sealed partial class MainPage
             form.OnKeyDown = Navigate;
             return form;
         }
-        Show(heading, Picker);
+        if (quick)
+            Show(heading, Picker);
+        else
+            Show(heading, Picker, "确定", enabled: () => results.Length > 0, next: () => select(results[cursor]));
     }
 
     bool QuickKey(KeyEvent e)

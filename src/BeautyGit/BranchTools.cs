@@ -80,7 +80,7 @@ public sealed partial class MainPage
                 track ? "选择上游分支" : "选择比较对象",
                 list,
                 Select,
-                (item, active) => PickerRow(item.Name, item.Icon, active, () => Select(item), item.Ref),
+                (item, active, click) => PickerRow(item.Name, item.Icon, active, click, item.Ref),
                 item => item.Name,
                 track ? "搜索远程分支" : "搜索分支或标签",
                 branch

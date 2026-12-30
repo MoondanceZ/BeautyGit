@@ -136,7 +136,7 @@ public sealed partial class MainPage
                 || child.Bottom > body.BoundingRect.Bottom + 1
                 || panel.BoundingRect.Top < 0
                 || panel.BoundingRect.Height > HostWindow!.ClientSize.Height * .9 + 1
-                || Find("cancelDialog").BoundingRect.Top < body.BoundingRect.Bottom
+                || Find("modalFooter").BoundingRect.Top < body.BoundingRect.Bottom - epsilon
             )
                 throw new Exception($"{label} overflow {offset}, content {child}, viewport {body.BoundingRect}");
             foreach (var item in walk(body).Skip(1))
@@ -191,6 +191,8 @@ public sealed partial class MainPage
                 await InspectDialog(key + "-" + count);
                 if (Find("modal").BoundingRect != bounds || walk(Find("branchResults")).Count(e => e.HasClass("branchResult")) != count)
                     throw new Exception($"Expected {count} results without moving or resizing {key}");
+                if (canConfirm?.Invoke() != (count > 0))
+                    throw new Exception("Confirm should require a matching choice");
             }
             Tap("clear");
             await InspectDialog(key + "-cleared", "branchResults");
@@ -211,8 +213,12 @@ public sealed partial class MainPage
                 throw new Exception("Upstream choices should only include remote branches");
             Click(rows.Single(e => e.TextContent == remote.FullName));
             await Idle();
+            if (title != "选择上游分支" || Find("branchActive").TextContent != remote.FullName)
+                throw new Exception("Click should only select the upstream");
+            Tap("applyDialog");
+            await Idle();
             if (title != "设置上游" || !Find("modalBody").TextContent.Contains(remote.FullName))
-                throw new Exception("Click should preview the selected upstream");
+                throw new Exception("Confirm should preview the selected upstream");
             await Key(PhysicalKey.Escape);
             if (await Git("rev-parse", "--symbolic-full-name", "@{upstream}") != upstream)
                 throw new Exception("Cancelling changed the upstream");
@@ -245,8 +251,10 @@ public sealed partial class MainPage
             Tap("branchQuery");
             Root.Input.DispatchTextInput("missing");
             await Key(PhysicalKey.Enter);
+            Tap("blockedAction");
+            await Idle();
             if (title != "推送标签 v1")
-                throw new Exception("An empty search must not choose all remotes");
+                throw new Exception("An empty search must not choose any remote");
             Tap("pushAllRemotes");
             await Idle();
             if (title != "推送标签" || !Find("modalBody").TextContent.Contains("全部 2 个远程仓库"))
@@ -505,7 +513,9 @@ public sealed partial class MainPage
                 Tap(step);
                 await InspectDialog(key + "-" + step);
             }
-            if (key == "rebase")
+            if (dialogNext != null)
+                Tap("modalClose");
+            else if (key == "rebase")
                 await Key(PhysicalKey.Escape);
             else
                 Tap("cancelDialog");
@@ -572,11 +582,24 @@ public sealed partial class MainPage
             if (!choices.Any(e => e.TextContent == topic) || choices.Any(e => e.TextContent == data!.Branch))
                 throw new Exception("Merge sources must include other local branches and exclude the current one");
             Click(choices.Single(e => e.TextContent == remote.FullName));
+            await Idle();
+            if (Find("branchActive").TextContent != remote.FullName || Find("applyDialog").AriaLabel != "确定")
+                throw new Exception("Click should leave the merge picker open for confirmation");
+            Tap("applyDialog");
             await InspectDialog("mergeRemote");
             if (title != "合并分支" || !Find("planRefs").TextContent.Contains(remote.Tip[..8]))
                 throw new Exception("Expected a merge preview using the remote tip");
             await Key(PhysicalKey.Escape);
 
+            ChooseRebaseTarget();
+            await Idle();
+            Click(walk(Find("branchResults")).Single(e => e.HasClass("branchResult") && e.TextContent == topic));
+            await InspectDialog("rebaseSelected");
+            if (Find("branchActive").TextContent != topic || walk(Find("modalFooter")).Any(e => e.HasClass("cancelDialog")))
+                throw new Exception("Rebase target should stay selected until confirmed");
+            await Key(PhysicalKey.Escape);
+            if (dialog != null)
+                throw new Exception("Escape should cancel the selection");
             ChooseRebaseTarget();
             await Idle();
             Find("branchQuery").Focus();
@@ -645,8 +668,12 @@ public sealed partial class MainPage
             // The scroll offset changes after layout. Wait for the row's new hit bounds.
             await Idle();
             Tap("branchActive");
+            await Idle();
+            if (selectedBranch != null)
+                throw new Exception("Clicking an active row must not confirm it");
+            Tap("applyDialog");
             if (selectedBranch != names[^1])
-                throw new Exception("Clicking a shortened name must select the full branch");
+                throw new Exception("Confirming a shortened name must select the full branch");
             await Key(PhysicalKey.Escape);
             DescribeBranch(topic);
             await Idle();
