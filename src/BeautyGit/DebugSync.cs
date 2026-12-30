@@ -358,10 +358,11 @@ public sealed partial class MainPage
         await Tap("applyDialog");
         Check(!LastPush().Contains("--recurse-submodules=check") && prefs.Sync.CheckSubmodules, "本次推送可以临时取消子模块检查");
 
-        await StageFile("app.cs", "// remote");
+        var longLine = string.Concat(Enumerable.Repeat("任务索引里的长文本需要自动换行。", 10));
+        await StageFile("app.cs", "// remote " + longLine);
         var conflicting = await Git("commit-tree", await Git("write-tree"), "-p", "HEAD", "-m", "更新远程配置");
         await Git("push", bare, conflicting + ":refs/heads/main");
-        await StageFile("app.cs", "// local");
+        await StageFile("app.cs", "// local " + longLine);
         await client.Commit("调整本地配置");
         await Refresh();
         PushCurrent();
@@ -378,6 +379,20 @@ public sealed partial class MainPage
             "冲突时显示工作区并保留远程提交"
         );
         await capture("sync-conflict");
+        await PreviewChange(data.Changes.Single(c => c.Conflict));
+        Invalidate();
+        await Idle();
+        Element[] Controls(string cls) => walk(Root!.RootElement).Where(x => x.HasClass(cls)).ToArray();
+        var range = merge!.Ranges.Single(r => r.Conflict);
+        await Tap("takeSide");
+        var singleHeight = Controls("result").Single().BoundingRect.Height;
+        Check(Controls("pick").Length == 2 && merge.Pending == 1, "仅未处理的一侧保留采用和忽略");
+        await Tap("takeSide");
+        Check(Controls("pick").Length == 0 && merge.Pending == 0 && merge.Result == range.Left + range.Right, "双边采用保留两侧全文并收起操作");
+        Check(Controls("result").Single().BoundingRect.Height > singleHeight + prefs.Fonts.CodeSize * 2, "合并结果随长行折行增高");
+        await Tap("resetRange");
+        Check(Controls("pick").Length == 4 && merge.Pending == 1 && merge.Result == range.Base, "重置冲突块恢复两侧操作和原文");
+        merge = null;
         await client.ResumeRebase(data.Rebase!, RebaseAction.Abort);
     }
 }

@@ -10,78 +10,78 @@ public sealed partial class MainPage
         {
             if (!r.Conflict)
                 return Box("mergeLine", T(r.Base.TrimEnd('\n'), "snippet"), T(r.Base.TrimEnd('\n'), "snippet"), T(r.Base.TrimEnd('\n'), "snippet"));
-            var controls = Box(
-                "mergeLine",
-                Box(
-                    "mergeSide local",
-                    T(
-                        r.TakeLeft switch
-                        {
-                            true => "已采用",
-                            false => "已忽略",
-                            _ => rebasing ? "变基目标侧" : "当前更改",
-                        },
-                        "small"
-                    ),
-                    Gap(),
-                    Choice(true, false),
-                    Choice(true, true)
-                ),
-                Box("mergeSide middle", T(r.Resolved ? "已处理" : "合并结果", "medium"), Gap(), LabeledTool(L.RotateCcw, "重置此块", () => Update(() => m.Change(i, r.Reset())))),
-                Box(
-                    "mergeSide incoming",
-                    Choice(false, true),
-                    Choice(false, false),
-                    Gap(),
-                    T(
-                        r.TakeRight switch
-                        {
-                            true => "已采用",
-                            false => "已忽略",
-                            _ => rebasing ? "正在重放" : "传入更改",
-                        },
-                        "small"
-                    )
-                )
-            );
+
             Node Choice(bool left, bool take)
             {
-                var chosen = left ? r.TakeLeft : r.TakeRight;
+                void Choose(KeyModifiers modifiers)
+                {
+                    var current = m.Ranges[i];
+                    if ((left ? current.TakeLeft : current.TakeRight).HasValue)
+                        return;
+                    Update(() => m.Change(i, current.Choose(left, take, take && modifiers.HasFlag(KeyModifiers.Control))));
+                }
+
+                var label = take ? "采用" : "忽略";
                 return Hint(
                     take ? "采用此侧，按 Ctrl 同时忽略另一侧" : "忽略此侧",
                     new Div
                     {
-                        Class = "pick " + (chosen == take ? "on" : ""),
-                        Children = [Icon(take ? (left ? L.ChevronsRight : L.ChevronsLeft) : L.X, 16), T(take ? "采用" : "忽略")],
-                        OnClick = e =>
-                            Update(() =>
+                        Class = take ? "pick takeSide" : "pick ignoreSide",
+                        TabIndex = 0,
+                        AriaLabel = label + (left ? "左侧" : "右侧"),
+                        Children = [Icon(take ? (left ? L.ChevronsRight : L.ChevronsLeft) : L.X, 16), T(label)],
+                        OnClick = e => Choose(e.Modifiers),
+                        OnKeyDown = e =>
+                        {
+                            if (e.Key is "Enter" or " ")
                             {
-                                if (chosen != null)
-                                    return;
-                                m.Change(i, r.Choose(left, take, e.Modifiers.ToString().Contains("Control")));
-                            }),
+                                e.StopPropagation();
+                                Choose(e.Modifiers);
+                            }
+                        },
                     }
                 );
             }
+
+            Node Side(bool left)
+            {
+                var choice = left ? r.TakeLeft : r.TakeRight;
+                var label = T(left ? (rebasing ? "变基目标侧" : "当前更改") : (rebasing ? "正在重放" : "传入更改"), "small");
+                var actions = choice switch
+                {
+                    true => Box("line", Icon(L.Check, 15), T("已采用", "small medium")),
+                    false => Box("line muted", Icon(L.Minus, 15), T("已忽略", "small")),
+                    null when left => Box("line", Choice(left, take: false), Choice(left, take: true)),
+                    null => Box("line", Choice(left, take: true), Choice(left, take: false)),
+                };
+                return Box(left ? "mergeSide local" : "mergeSide incoming", left ? label : actions, Gap(), left ? actions : label);
+            }
+
+            var result = EditorContent(
+                "resultCell",
+                new TextArea
+                {
+                    Key = "resolution" + i,
+                    Class = "editorText result",
+                    AriaLabel = "合并结果",
+                    Value = r.Result,
+                    OnInput = e => Update(() => m.Change(i, m.Ranges[i] with { Result = e.Value, Manual = true })),
+                }
+            );
             return Box(
                 "column",
-                controls,
                 Box(
                     "mergeLine",
-                    T(r.Left!.TrimEnd('\n'), "snippet local"),
-                    new TextArea
-                    {
-                        Key = "resolution" + i,
-                        Class = "result",
-                        Value = r.Result,
-                        OnInput = e =>
-                        {
-                            var current = m.Ranges[i];
-                            m.Change(i, current with { Result = e.Value, Manual = true });
-                        },
-                    },
-                    T(r.Right!.TrimEnd('\n'), "snippet incoming")
-                )
+                    Side(true),
+                    Box(
+                        "mergeSide middle",
+                        T(r.Resolved ? "已处理" : "合并结果", "medium"),
+                        Gap(),
+                        LabeledTool(L.RotateCcw, "重置此块", () => Update(() => m.Change(i, r.Reset())), "resetRange")
+                    ),
+                    Side(false)
+                ),
+                Box("mergeLine", T(r.Left!.TrimEnd('\n'), "snippet local"), result, T(r.Right!.TrimEnd('\n'), "snippet incoming"))
             );
         }
         return Box(
@@ -112,7 +112,7 @@ public sealed partial class MainPage
                 T("合并结果   可编辑", "mergeLabel"),
                 T(rebasing ? data.Branch + "   正在重放的提交" : "传入更改", "mergeLabel")
             ),
-            ListBox("scroll grow", m.Ranges.Select(Section)),
+            ListBox("scroll grow editorScroll", m.Ranges.Select(Section)),
             Box(
                 "sectionTitle",
                 Btn("其余采用左侧", () => Update(() => m.ChooseRest(true)), L.ChevronsRight),

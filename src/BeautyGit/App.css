@@ -80,8 +80,8 @@
 .edit {flex:none;width:100%}
 .line .edit {flex:1;width:auto}
 /* Use the existing border for focus. Scroll containers clip outside outlines. */
-.edit:focus,.result:focus,.searchInput:focus {outline:none}
-.edit:focus,.result:focus,.frame .find:focus-within {border-color:var(--accent)}
+.edit:focus,.searchInput:focus {outline:none}
+.edit:focus,.frame .find:focus-within {border-color:var(--accent)}
 .repoEditor .aliasHint {color:#8993a1}
 .repoEditor .choice.chosen {background-color:var(--tint)}
 .editorScroll {overflow-y:auto;scrollbar-width:thin}
@@ -171,7 +171,7 @@
 .inspector {height:34%;border-top:1px solid var(--line)}
 .sectionTitle {height:44px;padding:0 15px;border-bottom:1px solid var(--line)}
 .doc {padding:12px 16px;flex:1;user-select:text}
-.frame .code,.frame .snippet,.frame .result {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row)}
+.frame .code,.frame .snippet,.resultCell .editorText {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row)}
 .plus {background-color:#e8f8ef;color:#197347}
 .minus {background-color:#ffefef;color:#ac2e37}
 .hunk {color:#527cc3;background-color:#f3f7fc}
@@ -180,14 +180,17 @@
 .composer {padding:13px;gap:10px;border-top:1px solid var(--line)}
 .blank {height:0}
 .mergeLine {align-items:stretch;gap:0}
-.mergeSide,.mergeLabel,.snippet,.result {flex:1;width:33.33%;padding:8px 11px;border-right:1px solid var(--line);white-space:pre-wrap}
+.mergeSide,.mergeLabel,.snippet,.resultCell {flex:none;width:33.3333%;box-sizing:border-box}
+.mergeSide,.mergeLabel,.snippet {padding:8px 11px;border-right:1px solid var(--line);white-space:pre-wrap}
 .mergeLabel {font-weight:600;border-bottom:1px solid var(--line)}
 .frame .snippet {white-space:pre-wrap;overflow-wrap:anywhere}
 .pick {height:26px;padding:0 7px;gap:4px;font-size:12px}
 .local {background-color:#eef5ff;color:#346add}
 .incoming {background-color:#f4effe;color:#864dc8}
-.middle,.result {background-color:#fffbf4}
-.result {min-height:86px}
+.middle,.resultCell {background-color:#fffbf4}
+.frame .resultCell {position:relative;min-height:86px}
+.frame .resultCell .editorText {padding:7px 10px;border:1px solid #dce0e5;border-radius:6px}
+.frame .resultCell .result:focus {border-color:var(--accent)}
 .veil {position:absolute;top:0;right:0;bottom:0;left:0;background-color:rgba(20,29,45,.22);z-index:10}
 .modal {background-color:#fff;border-radius:12px;padding:18px 22px 20px;box-shadow:0 8px 38px #1b294722;
     width:510px;max-width:94%;max-height:90%;gap:16px}

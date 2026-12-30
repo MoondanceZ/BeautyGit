@@ -100,7 +100,9 @@ public sealed partial class MainPage
     static Node Btn(string name, Action click, SvgDocument? icon = null, string css = "outline") => Hit("btn " + css, click, icon == null ? null : Icon(icon, 16), T(name));
 
     // A full-height text area lets the surrounding viewport own both wheel and thumb scrolling.
-    static Div ScrollEditor(string css, TextArea input)
+    static Div ScrollEditor(string css, TextArea input) => Box("column editorScroll " + css, EditorContent("editorContent", input));
+
+    static Div EditorContent(string css, TextArea input)
     {
         input.OnSelectionChange += e =>
         {
@@ -133,7 +135,7 @@ public sealed partial class MainPage
         // same width and reserve the final empty line without changing the user's text.
         var measure = T(input.Value + "\u200B", "editorText editorMeasure");
         measure.AriaHidden = true;
-        return Box("column editorScroll " + css, Box("column editorContent", measure, input));
+        return Box("column " + css, measure, input);
     }
 
     Node Txt(string placeholder, string value, Action<string> edit, string key, bool multi = false, bool secret = false, bool submit = false)
