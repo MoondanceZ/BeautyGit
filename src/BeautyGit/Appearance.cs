@@ -97,14 +97,16 @@ public sealed partial class MainPage
         return Box("column grow fontField",T(label+"字体","small medium"),Box("line",Selector(),stepper));
     }
 
-    Node Appearance(Preferences form,Action<Action> change)
+    Node Appearance(Preferences form,Action<Action> change,string cacheDays,Action<string> setCacheDays,Action clearAvatars)
     {
         var fonts=form.Fonts;
         string[] presets=[Preferences.DefaultAccent,..Colors.Skip(1)];
         bool custom=!presets.Contains(form.Accent,StringComparer.OrdinalIgnoreCase);
+        string liveAccent=System.Text.RegularExpressions.Regex.IsMatch(form.Accent,@"^#[0-9a-fA-F]{6}$")
+            ?form.Accent:AccentColor;
         Node Swatch(string color,int index)
         {
-            bool active=form.Accent.Equals(color,StringComparison.OrdinalIgnoreCase);
+            bool active=string.Equals(form.Accent,color,StringComparison.OrdinalIgnoreCase);
             var tile=Hit("mark hue"+index,()=>{if(!active)change(()=>form.Accent=color);},
                 Icon(active?L.Check:L.Circle,17));
             tile.Style="color:"+color;
@@ -114,25 +116,58 @@ public sealed partial class MainPage
         void Set(FontPreferences value)=>change(()=>form.Fonts=value);
         Node Spacing(CodeSpacing value,string text)=>Strategy("spacing"+value,text,fonts.Spacing==value,
             ()=>Set(fonts with{Spacing=value}));
+        Node TimeChoice(CommitTimeFormat value,string text)=>Strategy("time"+value,text,form.CommitTimeFormat==value,
+            ()=>change(()=>form.CommitTimeFormat=value));
+        Node ToggleRow(string label,string tag,string css,bool active,Action toggle,Node? preview=null)
+        {
+            var row=Hit("line displayRow displayToggle "+css,()=>change(toggle),
+                Icon(active?OptionChecked:L.Square,16,active?"accent":"muted"),
+                T(label,"small grow wrap"),preview,T(tag,"tiny muted"));
+            row.AriaLabel=label;
+            return row;
+        }
+        const string sampleMail="lin@example.com";
+        var sampleTime=CommitTime.Sample(form.CommitTimeFormat);
         var sample=Box("column fontSample",
-            Box("line sampleCommit",Icon(Graphic("branch"),15,"accent"),T("main","accent small medium"),
-                T("修复窗口布局 · Update layout","sampleTitle grow"),T("2 分钟前","tiny muted")),
+            Box("line sampleCommit",
+                Box("line sampleBranch",Icon(Graphic("branch"),13,"accent"),T("main","accent tiny medium")),
+                T("修复窗口布局 · Update layout","sampleTitle grow"),
+                Box("line sampleAuthor",form.Avatars?AuthorBadge("林晓",sampleMail,22,form.AvatarStyle):null,T("林晓","tiny muted")),
+                T(sampleTime,"tiny muted sampleTime")),
             Box("column sampleCode",
                 Box("line",T("1","sampleNumber"),SourceLine("const pageSize = 20;  // 每页数量")),
                 Box("line",T("2","sampleNumber"),SourceLine("return items.slice(0, pageSize);"))));
-        sample.Style=FontStyle(fonts);
+        sample.Style=$"--accent:{liveAccent};--tint:color-mix(in srgb,{liveAccent} 10%,white);--green:color-mix(in srgb,{liveAccent} 73%,black);"+FontStyle(fonts);
+
+        string timeHint=form.CommitTimeFormat==CommitTimeFormat.Relative
+            ?"24 小时内显示「几分钟/几小时前」，更早显示日期，悬停可看完整时间"
+            :"统一显示完整日期与时间（精确到秒），例如 2026/12/29 10:50:12";
+
         return Box("column scroll grow appearance",
-            Field("主题色",Box("line",ListBox("line",presets.Select(Swatch)),
-                custom?T("自定义","tiny muted"):null,
-                Txt(Preferences.DefaultAccent,form.Accent,s=>change(()=>form.Accent=s),"color"),
-                Btn("恢复默认色",()=>change(()=>form.Accent=Preferences.DefaultAccent),L.RotateCcw,"flat resetAccent"))),
-            Box("column fontSection",
-                Box("line",T("字体与行距","strong"),Gap(),Btn("恢复默认字体",()=>Set(new()),L.RotateCcw,"flat resetFonts")),
+            sample,
+            Box("column appearanceSection firstSection",
+                Box("line",T("主题与字体","strong"),Gap(),
+                    Btn("恢复默认色",()=>change(()=>form.Accent=Preferences.DefaultAccent),L.RotateCcw,"flat resetAccent"),
+                    Btn("恢复默认字体",()=>Set(new()),L.RotateCcw,"flat resetFonts")),
+                Box("line accentRow",T("主题色","small medium sectionLabel"),
+                    ListBox("line",presets.Select(Swatch)),
+                    custom?T("自定义","tiny muted"):null,
+                    Txt(Preferences.DefaultAccent,form.Accent,s=>change(()=>form.Accent=s),"color")),
                 Box("line fontFields",FontField(false,fonts,Set),FontField(true,fonts,Set)),
-                Box("line spacingRow",T("代码行距","medium small"),Box("line opMethods spacingChoices",
-                    Spacing(CodeSpacing.Compact,"紧凑"),Spacing(CodeSpacing.Standard,"标准"),Spacing(CodeSpacing.Relaxed,"宽松"))),
-                sample),
-            Option("showReviewMarks","在「文件变更」中显示已审阅标记和进度",form.ShowReviewMarks,
-                ()=>change(()=>form.ShowReviewMarks=!form.ShowReviewMarks)));
+                Box("line spacingRow",T("代码行距","small medium sectionLabel"),Box("line opMethods spacingChoices",
+                    Spacing(CodeSpacing.Compact,"紧凑"),Spacing(CodeSpacing.Standard,"标准"),Spacing(CodeSpacing.Relaxed,"宽松")))),
+            Box("column appearanceSection",
+                T("列表与显示","strong"),
+                Box("column displayCard",
+                    Box("line displayRow timeRow",
+                        Box("column grow timeLabels",T("提交时间格式","small medium"),T(timeHint,"tiny muted wrap")),
+                        Box("line opMethods timeChoices",
+                            TimeChoice(CommitTimeFormat.Relative,"相对时间"),
+                            TimeChoice(CommitTimeFormat.Absolute,"绝对时间"))),
+                    ToggleRow("在提交历史中显示作者头像","历史列表","avatarCheck",form.Avatars,()=>form.Avatars=!form.Avatars),
+                    ToggleRow("在提交详情中显示作者头像","详情卡片","detailAvatarCheck",form.DetailAvatars,()=>form.DetailAvatars=!form.DetailAvatars,
+                        form.DetailAvatars?AuthorBadge("林晓",sampleMail,22,form.AvatarStyle):null),
+                    ToggleRow("在「文件变更」中显示已审阅标记和进度","代码审阅","showReviewMarks",form.ShowReviewMarks,()=>form.ShowReviewMarks=!form.ShowReviewMarks))),
+            AvatarSection(form,change,cacheDays,setCacheDays,clearAvatars));
     }
 }

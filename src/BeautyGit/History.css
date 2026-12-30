@@ -56,6 +56,8 @@
 .rev.activeRev {border-left-color:var(--accent);background-color:color-mix(in srgb,var(--accent) 7%,white)}
 .author {width:125px;gap:7px}
 .date {width:104px;gap:5px}
+.date.fullDate {width:152px}
+.detailDate {flex-shrink:0}
 .hash,.mono {font-family:Consolas;font-size:13px}
 .listHead .hash {font-family:var(--ui-face);font-size:var(--ui-tiny)}
 .frame .avatar {width:22px;height:22px;align-items:center;justify-content:center;border-radius:22px;font-size:11px;font-weight:600}
@@ -133,6 +135,7 @@
     .bar .find {width:161px}
     .author {width:88px}
     .date {width:78px}
+    .date.fullDate {width:142px}
     .hash {width:62px}
     .rev {padding:0 8px 0 5px;gap:4px}
     .messagePane {width:49%;padding:11px 12px 7px;gap:6px}

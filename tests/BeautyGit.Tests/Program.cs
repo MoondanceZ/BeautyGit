@@ -37,6 +37,7 @@ try
     await CommitGeneratorChecks.Run(Test);
     await CommitPatchChecks.Run(dir,Test);
     await ImagePreviewChecks.Run(dir,Test);
+    CommitTimeChecks.Run(dir,Test);
     await AvatarChecks.Run(dir,Test);
     TechnologyChecks.Run(dir,Test);
     TabSessionChecks.Run(dir,Test);

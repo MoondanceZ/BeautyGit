@@ -54,7 +54,8 @@ public sealed partial class MainPage
         var row=Box("line grow subject");
         var labels=r.Labels.OrderByDescending(label=>
             active&&label.Reference==locatedReference?4:label.Current?3:label.Tag?0:label.Remote?1:2).ToArray();
-        int available=HistoryWidth-graphWidth-(NarrowWindow?282:384);
+        int extraDate=prefs.CommitTimeFormat==CommitTimeFormat.Absolute?(NarrowWindow?64:48):0;
+        int available=HistoryWidth-graphWidth-(NarrowWindow?282:384)-extraDate;
         int size=Math.Max(11,prefs.Fonts.UiSize-2);
         int remaining=available,shown=0;
         foreach(var value in labels)
@@ -248,12 +249,18 @@ public sealed partial class MainPage
         }
         var message=Box("messagePane",
             Box("line person",prefs.DetailAvatars?Avatar(r,40):null,
-                Box("column grow",T(r.Author,"strong"),T(r.Mail,"tiny muted")),T(Since(r.When.LocalDateTime),"tiny muted")),
+                Box("column grow",T(r.Author,"strong"),T(r.Mail,"tiny muted")),DetailTime(r.When.LocalDateTime)),
             body,meta);
         SizeMessage(message);
         return Box("body",message,Splitter(Panel.Message),d!=null?DeltaPane(r,d):Box("changePane grow",
             singleRequest!=null?null:Box("empty",Btn("重新读取",()=>PickCommit(r.Id,KeyModifiers.None),L.RefreshCw))));
     }
+    Node DetailTime(DateTime when)
+    {
+        var box=Box("line detailDate",T(CommitTime.Format(when,prefs.CommitTimeFormat),"tiny muted"));
+        return prefs.CommitTimeFormat==CommitTimeFormat.Absolute?box:Hint(CommitTime.Full(when),box);
+    }
+
     static Node DeltaMeter(FileDelta f,int max)
     {
         if(f.Binary)return T("二进制","tiny muted");

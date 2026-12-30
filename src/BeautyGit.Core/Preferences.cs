@@ -35,6 +35,7 @@ public sealed class Preferences
     public string Language {get;set;}="简体中文";
     public bool Compact {get;set;}
     public bool ShowReviewMarks {get;set;}
+    public CommitTimeFormat CommitTimeFormat {get;set;}=CommitTimeFormat.Relative;
     public Dictionary<string,string> Shortcuts {get;set;}=[];
     public bool Avatars {get;set;}=true;
     // Profiles predating the separate details switch used Avatars for both views.
@@ -82,6 +83,7 @@ public sealed class Preferences
         Shortcuts=new(draft.Shortcuts);
         Accent=draft.Accent;Avatars=draft.Avatars;Fonts=draft.Fonts.Normalize();
         ShowReviewMarks=draft.ShowReviewMarks;
+        CommitTimeFormat=draft.CommitTimeFormat;
         DetailAvatars=draft.DetailAvatars;
         AvatarSource=draft.AvatarSource;AvatarStyle=draft.AvatarStyle;AvatarCacheDays=draft.AvatarCacheDays;AvatarUrls=draft.AvatarUrls;
         Sync=draft.Sync;GitPath=draft.GitPath;IgnoreCrAtEol=draft.IgnoreCrAtEol;
@@ -102,6 +104,7 @@ public sealed class Preferences
         p.Shortcuts??=[];
         if(!Enum.IsDefined(p.AvatarSource))p.AvatarSource=AvatarSource.Default;
         if(!Enum.IsDefined(p.AvatarStyle))p.AvatarStyle=AvatarStyle.Initials;
+        if(!Enum.IsDefined(p.CommitTimeFormat))p.CommitTimeFormat=CommitTimeFormat.Relative;
         p.AvatarCacheDays=Math.Clamp(p.AvatarCacheDays,1,365);
         p.Fonts=p.Fonts?.Normalize()??new();
         p.Sync=p.Sync?.Normalize()??new();

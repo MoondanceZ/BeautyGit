@@ -146,6 +146,14 @@ public sealed partial class MainPage
             }
             float SizeOf(string name)=>Find(name).ComputedStyle!.FontSize;
             string? FamilyOf(string name)=>Find(name).ComputedStyle!.FontFamily.Families[0].Name;
+            async Task ScrollAppearance(bool bottom)
+            {
+                var panel=Find("appearance");
+                var scroller=panel.ScrollController??panel.GetScrollContainer();
+                if(scroller!=null)scroller.JumpTo(0,bottom?scroller.MaxOffset.Y:0);
+                await Task.Delay(150);
+            }
+            string TextOf(string cls)=>Find(cls).TextContent;
             if(prefs.Fonts!=new FontPreferences())
             {
                 Settings();await capture("appearance-reopened");
@@ -161,6 +169,23 @@ public sealed partial class MainPage
             await Key(PhysicalKey.Enter);await capture("appearance-default");
             Check(Find("prefsTab0").IsFocused&&string.IsNullOrEmpty(settings.GetAttribute("aria-describedby")),
                 "键盘打开设置后聚焦当前分类并收起按钮提示");
+            Check(walk(Find("prefsNav")).Count(e=>e.HasClass("prefTab"))==6&&
+                !walk(Find("prefsNav")).Any(e=>e.HasClass("prefsTab5")),
+                "左侧设置导航已合并作者头像为六项");
+            await ScrollAppearance(true);await capture("appearance-default-bottom");
+            await Mouse("timeAbsolute");
+            Check(System.Text.RegularExpressions.Regex.IsMatch(TextOf("sampleTime"),@"^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}$")&&
+                prefs.CommitTimeFormat==CommitTimeFormat.Relative,
+                "切换绝对时间实时更新预览且未提前写入 · "+TextOf("sampleTime"));
+            await Mouse("avatarCheck");await Mouse("detailAvatarCheck");await ScrollAppearance(true);
+            Check(walk(Find("appearance")).Any(e=>e.HasClass("avatarCollapsed")),
+                "关闭所有头像显示位置后自动收起作者头像配置");
+            await capture("appearance-avatar-collapsed");
+            await Mouse("avatarCheck");await Mouse("detailAvatarCheck");await ScrollAppearance(true);
+            Check(!walk(Find("appearance")).Any(e=>e.HasClass("avatarCollapsed"))&&
+                walk(Find("appearance")).Any(e=>e.HasClass("avatarSource")),
+                "重新开启头像显示后恢复作者头像配置");
+            await Mouse("timeRelative");await ScrollAppearance(false);
             Check(SizeOf("sampleTitle")==14&&SizeOf("sourceLine")==13&&FamilyOf("sourceLine")=="Consolas",
                 $"默认字号与字体 · {SizeOf("sampleTitle")} / {SizeOf("sourceLine")} / {FamilyOf("sourceLine")}");
             await Mouse("uiFont");await capture("appearance-menu");
@@ -197,6 +222,8 @@ public sealed partial class MainPage
             Settings();await capture("appearance-compact");
             Check(SizeOf("uiFont")==14&&Find("codeFontUp").BoundingRect.Right<=Find("prefsContent").BoundingRect.Right&&
                 Find("savePrefs").BoundingRect.Bottom<=Find("prefsPage").BoundingRect.Bottom+1,"最小窗口应用新字号且按钮可见");
+            await ScrollAppearance(true);await capture("appearance-compact-bottom");
+            await ScrollAppearance(false);
             await Mouse("resetFonts");
             Check(SizeOf("sampleTitle")==14&&SizeOf("sourceLine")==13&&SizeOf("uiFont")==14,"恢复默认仅重置预览");
             await Mouse("cancelPrefs");
@@ -205,6 +232,31 @@ public sealed partial class MainPage
             {
                 await Open(sample);await Task.Delay(320);
                 if(page!="history")await Tap("nav");
+                Settings();await Task.Delay(250);
+                await ScrollAppearance(true);await Mouse("timeAbsolute");await Mouse("savePrefs");
+                Check(SavedOn(0)&&prefs.CommitTimeFormat==CommitTimeFormat.Absolute&&
+                    Disk().CommitTimeFormat==CommitTimeFormat.Absolute,"小窗口保存绝对时间设置");
+                await Mouse("closePrefs");
+                await Tap("commitRow",0);
+                for(int i=0;details==null&&i<60;i++)await Task.Delay(50);
+                await capture("history-absolute-compact");
+                var fullTimePattern=new System.Text.RegularExpressions.Regex(@"^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}$");
+                var compactRowDate=walk(Root!.RootElement).First(e=>e.HasClass("commitRow")).Children.FirstOrDefault(e=>e.HasClass("fullDate"))??
+                    walk(walk(Root!.RootElement).First(e=>e.HasClass("commitRow"))).First(e=>e.HasClass("fullDate"));
+                var compactRowText=compactRowDate.TextContent;
+                var compactDetailText=TextOf("detailDate");
+                Check(fullTimePattern.IsMatch(compactRowText)&&fullTimePattern.IsMatch(compactDetailText),
+                    $"小窗口历史与详情显示带秒绝对时间 · {compactRowText} / {compactDetailText}");
+                HostWindow!.Resize(new Size(1440,900));await Task.Delay(400);
+                await capture("history-absolute-normal");
+                var normalRowDate=walk(walk(Root!.RootElement).First(e=>e.HasClass("commitRow"))).First(e=>e.HasClass("fullDate"));
+                var normalRowText=normalRowDate.TextContent;
+                var normalDetailText=TextOf("detailDate");
+                Check(fullTimePattern.IsMatch(normalRowText)&&fullTimePattern.IsMatch(normalDetailText),
+                    $"常规窗口历史与详情显示带秒绝对时间 · {normalRowText} / {normalDetailText}");
+                Settings();await Task.Delay(250);
+                await ScrollAppearance(true);await Mouse("timeRelative");await Mouse("savePrefs");await Mouse("closePrefs");
+                HostWindow!.Resize(new Size(1080,660));await Task.Delay(350);
                 await Tap("inspect1");await capture("appearance-diff");
                 var lines=walk(Root!.RootElement).Where(e=>e.HasClass("codeCell")).Select(e=>e.BoundingRect.Height);
                 Check(SizeOf("sourceLine")==15&&FamilyOf("sourceLine")==code&&SizeOf("lineNo")==15&&
@@ -257,27 +309,34 @@ public sealed partial class MainPage
         var source=await Repository.Init(Path.Combine(output,"Demo"));
         await source.SetIdentity("林雨","demo@example.invalid");
         await Open(source.Root);
+        await Task.Delay(400);
         var original=(await source.ReadGitSettings()).Local;
         var originalFile=File.ReadAllText(path);
         Settings();await Task.Delay(230);
-        await Tap("hue1");await Tap("prefsTab5");await Tap("avatarCheck");
+        await Tap("hue1");await Tap("avatarCheck");
         await Tap("prefsTab1");await capture("initial-git");Type("New Author",0,"repoUser");await Tap("ignoreCr");
         await Tap("prefsTab4");await Tap("repoPullMerge");await Tap("syncTimerCheck");Type("31");
         await Tap("prefsTab2");Type("https://example.invalid/v1");Type("private-session",1);
         Type("demo-model",0,"modelPicker");
         await Tap("prefsTab3");await Tap("newTemplate");await Tap("defaultCheck");
         await Task.Delay(850);
-        Check(walk(Find("prefsNav")).Count(e=>e.HasClass("prefsChanged"))==6&&
+        Check(walk(Find("prefsNav")).Count(e=>e.HasClass("prefsChanged"))==5&&
             prefs.Avatars&&apiKey==""&&File.ReadAllText(path)==originalFile&&(await source.ReadGitSettings()).Local==original,
-            "六页同时编辑，停顿、失焦和切页均不写入");
+            "五页同时编辑，停顿、失焦和切页均不写入");
         await Tap("cancelPrefs");
         Check(!InPreferences&&prefs.Templates.Count==3&&prefs.RepositoryPull(source.Root)==null&&
             File.ReadAllText(path)==originalFile&&(await source.ReadGitSettings()).Local==original,"取消丢弃所有页和仓库设置的修改");
         HostWindow!.Resize(new Size(1080,660));
         await AfterLayout();
         await CheckToastStack(true);
+        void ScrollAppearanceTo(bool bottom)
+        {
+            var panel=Find("appearance");
+            var scroller=panel.ScrollController??panel.GetScrollContainer();
+            if(scroller!=null)scroller.JumpTo(0,bottom?scroller.MaxOffset.Y:0);
+        }
         Settings();await Task.Delay(230);
-        await Tap("prefsTab5");await Tap("avatarCheck");
+        ScrollAppearanceTo(true);await Task.Delay(120);await Tap("avatarCheck");
         Settings();await Task.Delay(160);
         Check(InPreferences&&walk(Find("prefsNav")).Any(e=>e.HasClass("prefsChanged"))&&prefs.Avatars,
             "再次点击设置后保留头像草稿");
@@ -288,7 +347,7 @@ public sealed partial class MainPage
         Check(!InPreferences&&File.ReadAllText(path)==originalFile,"Esc 丢弃输入中的修改");
         Settings();await Task.Delay(220);
         double bottom=Find("savePrefs").BoundingRect.Bottom;
-        foreach(int tab in new[]{0,1,2,3,5,4})
+        foreach(int tab in new[]{0,1,2,3,4})
         {
             await Tap("prefsTab"+tab);
             var save=Find("savePrefs").BoundingRect;
@@ -301,7 +360,7 @@ public sealed partial class MainPage
         scroll.JumpTo(0,scroll.MaxOffset.Y);await Task.Delay(200);
         Check(Math.Abs(Find("savePrefs").BoundingRect.Bottom-bottom)<1,"滚动同步页时底部按钮不移动");
         await Tap("syncTimerCheck");await Tap("pullRebase");await Tap("repoPullMerge");Type("9999");
-        await Tap("prefsTab5");await Tap("avatarCheck");
+        await Tap("prefsTab0");ScrollAppearanceTo(true);await Task.Delay(120);await Tap("avatarCheck");
         await Rejected("1440",4);await capture("invalid");
         Check(CenteredBelowTabs(),"小窗口打开仓库后错误提示仍在标签栏下方居中");
         Type("31");await Tap("prefsTab1");Type("Editor",0,"repoUser");Type("unfinished@",0,"repoEmail");
@@ -336,17 +395,17 @@ public sealed partial class MainPage
         Settings();await Task.Delay(220);Type("#16805F");await Key(PhysicalKey.KeyS,KeyModifiers.Control);
         Check(SavedOn(0)&&Disk().Accent=="#16805F","输入框内 Ctrl+S 统一保存");
         await Tap("prefsTab1");
-        Type("Temporary",0,"repoUser");await Tap("prefsTab5");await Tap("avatarCheck");
+        Type("Temporary",0,"repoUser");await Tap("prefsTab0");ScrollAppearanceTo(true);await Task.Delay(120);await Tap("avatarCheck");
         try
         {
             Environment.SetEnvironmentVariable("BEAUTYGIT_SETTINGS",Path.Combine(path,"bad.json"));
-            await Rejected("无法保存设置",5);
+            await Rejected("无法保存设置",0);
             Check(!prefs.Avatars&&!Disk().Avatars&&(await source.ReadGitSettings()).Local.UserName=="Editor",
                 "设置文件写入失败时恢复仓库身份，保留原配置");
         }
         finally{Environment.SetEnvironmentVariable("BEAUTYGIT_SETTINGS",path);}
         await Tap("savePrefs");
-        Check(SavedOn(5)&&Disk().Avatars&&(await source.ReadGitSettings()).Local.UserName=="Temporary",
+        Check(SavedOn(0)&&Disk().Avatars&&(await source.ReadGitSettings()).Local.UserName=="Temporary",
             "写入失败后可以保留草稿并原地重试");
         await Task.Delay(2600);
         Check(toast==null&&InPreferences,"提示自动消失，设置页保持打开");
@@ -366,7 +425,7 @@ public sealed partial class MainPage
         await Tap("ignoreCr");await Tap("savePrefs");
         Check(SavedOn(1)&&Disk().IgnoreCrAtEol,"刷新恢复后可以继续保存");
         await Tap("cancelPrefs");
-        Settings();await Task.Delay(210);await Tap("prefsTab5");await Tap("avatarCheck");await Tap("prefsTab1");Type("Not saved",0,"repoUser");
+        Settings();await Task.Delay(210);ScrollAppearanceTo(true);await Task.Delay(120);await Tap("avatarCheck");await Tap("prefsTab1");Type("Not saved",0,"repoUser");
         // The debug harness now closes the native window with unsaved input.
     }
 }

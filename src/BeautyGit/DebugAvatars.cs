@@ -47,9 +47,17 @@ public sealed partial class MainPage
             var field=walk(Find("cacheDays")).OfType<InputElement>().Single();
             field.Focus();field.SelectAll();Root!.Input.DispatchTextInput(value);
         }
-        async Task SettingsView()
+        async Task ScrollAppearance(bool bottom)
         {
-            Settings();await Task.Delay(180);await Tap("prefsTab5");
+            var panel=Find("appearance");
+            var scroller=panel.ScrollController??panel.GetScrollContainer();
+            if(scroller!=null)scroller.JumpTo(0,bottom?scroller.MaxOffset.Y:0);
+            await Task.Delay(150);
+        }
+        async Task SettingsView(bool toAvatars=true)
+        {
+            Settings();await Task.Delay(180);
+            if(toAvatars)await ScrollAppearance(true);
         }
         using var icon=new AwAUI.Graphics.Bitmap(new PixelSize(96,96),AwAUI.Graphics.PixelFormat.Rgba8888);
         icon.Clear(Color.FromRgb(30,141,126));
@@ -76,29 +84,32 @@ public sealed partial class MainPage
         check(Rows("styleOption").Last().BoundingRect.Bottom<=Find("avatarStyles").BoundingRect.Bottom,"六种样式完整显示");
         await Key("avatarStyle",PhysicalKey.Escape);
         await Tap("avatarStyle");await Tap("styleOption",2);
+        await Tap("cachePlus");
         await Tap("avatarSource");await Tap("sourceOption",2);
-        await Tap("avatarCheck");await Tap("cachePlus");await capture("draft");
+        check(Rows("cachePlus").Length==0&&Rows("clearAvatars").Length==1,"选择仅本地时隐藏缓存时长并保留清除缓存按钮");
+        await Tap("avatarCheck");await capture("draft");
         await Tap("cancelPrefs");
         check(prefs.AvatarSource==AvatarSource.Default&&prefs.AvatarCacheDays==13&&prefs.Avatars&&images.Calls==authors,
             "取消丢弃来源、显示位置、默认样式和天数，预览不联网");
         HostWindow!.Resize(new Size(1080,660));await Task.Delay(300);
         await SettingsView();await capture("compact");
-        check(Find("clearAvatars").BoundingRect.Bottom<Find("savePrefs").BoundingRect.Top,"小窗口可直接清除缓存");
+        check(Find("clearAvatars").BoundingRect.Bottom<Find("savePrefs").BoundingRect.Top,"小窗口滚动后可直接清除缓存");
         await Tap("avatarSource");await Tap("sourceOption",1);await Tap("savePrefs");
         check(InPreferences&&error?.Contains("自定义头像地址")==true,"自定义来源必须填写地址");
+        await ScrollAppearance(true);
         var field=walk(Find("avatarUrls")).OfType<InputElement>().Single();
         field.Focus();Root!.Input.DispatchTextInput("https://example.invalid/avatar/{sha256}?s={imageSize}");
         await capture("custom");
-        await Tap("avatarSource");await Tap("sourceOption",0);await Tap("avatarStyle");
+        await Tap("avatarSource");await Tap("sourceOption",0);await ScrollAppearance(true);await Tap("avatarStyle");
         check(Rows("styleOption").Length==6,"提供六种默认头像样式");
         await capture("compact-styles");
         await Tap("styleOption",5);await capture("robot");
         check(dropdown==Dropdown.None,"小窗口可直接选中最后一项 Robohash");
-        await Tap("avatarStyle");await Tap("styleOption",1);
+        await Tap("avatarStyle");await Tap("styleOption",1);await ScrollAppearance(true);
         await Tap("cachePlus");Days("0");await Tap("savePrefs");
         check(InPreferences&&error?.Contains("365")==true&&images.Calls==authors,"非法天数阻止保存和额外请求");
         Days("20");await Tap("savePrefs");
-        check(InPreferences&&toast?.Kind==ToastKind.Success&&Rows("prefsChanged").Length==0,"保存后仍在头像页");
+        check(InPreferences&&toast?.Kind==ToastKind.Success&&Rows("prefsChanged").Length==0,"保存后仍在外观与布局页");
         await Tap("closeToast");
         check(InPreferences&&toast==null,"鼠标关闭提示不影响设置页面");
         await Tap("closePrefs");
@@ -109,13 +120,13 @@ public sealed partial class MainPage
         var pictures=walk(Root!.RootElement).OfType<ImageElement>().ToArray();
         check(pictures.Length==3&&pictures.All(e=>e.LoadState==ImageLoadState.Ready)&&
             Rows("avatar").Length==data.History.Length+1,"列表与详情同时加载图片，离线作者使用本地样式");
-        await SettingsView();await Key("avatarCheck",PhysicalKey.Enter);await Tap("savePrefs");await Tap("closePrefs");await capture("details-only");
+        await SettingsView(false);await ScrollAppearance(true);await Key("avatarCheck",PhysicalKey.Enter);await Tap("savePrefs");await Tap("closePrefs");await capture("details-only");
         check(Rows("avatar").Length==1&&Rows("largeAvatar").Length==1,"可只在详情显示");
-        await SettingsView();await Tap("avatarCheck");await Tap("detailAvatarCheck");await Tap("savePrefs");
+        await SettingsView(false);await ScrollAppearance(true);await Tap("avatarCheck");await Tap("detailAvatarCheck");await Tap("savePrefs");
         await Tap("closePrefs");
         await capture("history-only");
         check(Rows("avatar").Length==data.History.Length&&Rows("largeAvatar").Length==0,"可只在列表显示");
-        await SettingsView();await Tap("avatarSource");await Tap("sourceOption",2);await Tap("clearAvatars");
+        await SettingsView();await Tap("avatarSource");await Tap("sourceOption",2);await ScrollAppearance(true);await Tap("clearAvatars");
         check(photos.Count==0&&Directory.GetFiles(directory,"*.avatar").Length==0,"清除本机图片和内存缓存");
         int before=images.Calls;
         await Tap("savePrefs");await Tap("closePrefs");

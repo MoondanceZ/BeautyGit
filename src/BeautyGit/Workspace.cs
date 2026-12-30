@@ -148,15 +148,20 @@ public sealed partial class MainPage
         PrepareGraph(data!.History);
         bool filtered=!string.IsNullOrWhiteSpace(historyFilter);
         var visible=VisibleHistory(revisions);
+        bool fullTime=prefs.CommitTimeFormat==CommitTimeFormat.Absolute;
+        string dateClass=fullTime?"date fullDate":"date";
         Node Row(int i)
         {
             var r=revisions[i];
             bool active=commitMenu!=null?commitMenu.Id==r.Id:selectedCommits.Count>0?selectedCommits.Contains(r.Id):selected==i;
+            var when=r.When.LocalDateTime;
+            var dateBox=Box("line "+dateClass,T(CommitTime.Format(when,prefs.CommitTimeFormat),"grow"));
+            Node dateNode=fullTime?dateBox:Hint(CommitTime.Full(when),dateBox);
             var row=Hit("rev commitRow"+(active?" activeRev":""),()=>PickCommit(r.Id,KeyModifiers.None,i),
                 filtered?null:DrawGraph(i,active),
                 Subject(r,active,filtered?0:16+(graph[i].LaneCount-1)*pitch),
                 Box("line author",prefs.Avatars?Avatar(r,22):null,T(r.Author,"grow")),
-                T(Since(r.When.LocalDateTime),"date"),T(r.Short,"hash"));
+                dateNode,T(r.Short,"hash"));
             row.OnClick=e=>{
                 e.StopPropagation();
                 if(e.Button is not (PointerButtons.Right or PointerButtons.Middle))PickCommit(r.Id,e.Modifiers,i);
@@ -171,7 +176,7 @@ public sealed partial class MainPage
         bool resizable=inspector!=null&&selectedCommits.Count<=2;
         if(resizable&&inspector is Div pane)SizeInspector(pane);
         return Box("column grow",
-            Box("rev listHead",T(filtered?historySearch!=null?"正在搜索全部提交":$"搜索结果 · {visible.Count}":"提交图与说明","grow"),T("作者","author"),Box("line date",T("提交时间"),Icon(L.ArrowDown,13)),T("哈希","hash")),
+            Box("rev listHead",T(filtered?historySearch!=null?"正在搜索全部提交":$"搜索结果 · {visible.Count}":"提交图与说明","grow"),T("作者","author"),Box("line "+dateClass,T("提交时间"),Icon(L.ArrowDown,13)),T("哈希","hash")),
             visible.Count==0?Box("empty",Icon(L.Clock,25),T(filtered?historySearch!=null?"正在搜索全部提交":"没有匹配的提交":"还没有提交"),
                 filtered?Btn("清除搜索",()=>FilterHistory("")):Btn("查看工作区",OpenWorkView)):
             list,resizable?Splitter(Panel.Details):null,inspector);
