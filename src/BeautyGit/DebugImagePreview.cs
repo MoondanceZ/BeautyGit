@@ -8,7 +8,8 @@ public sealed partial class MainPage
     async Task CheckImagePreviewUi(string output, Func<Element, IEnumerable<Element>> walk)
     {
         var repoDir = Path.Combine(output, "Demo");
-        if (Directory.Exists(repoDir)) throw new IOException("请使用新的图片预览测试目录。");
+        if (Directory.Exists(repoDir))
+            throw new IOException("请使用新的图片预览测试目录。");
         var source = await Repository.Init(repoDir);
         async Task<string> Git(params string[] args) => (await Runner.Run(repoDir, GitInstallation.Executable, args)).Require().Trim();
         await Git("config", "commit.gpgsign", "false");
@@ -21,25 +22,38 @@ public sealed partial class MainPage
             static byte C(float v) => (byte)Math.Clamp((int)Math.Round(v * 255f), 0, 255);
             using var bmp = new AwAUI.Graphics.Bitmap(new PixelSize(w, h));
             bmp.Clear(bg);
-            byte barR = C(bar.R), barG = C(bar.G), barB = C(bar.B);
-            byte accR = C(accent.R), accG = C(accent.G), accB = C(accent.B);
+            byte barR = C(bar.R),
+                barG = C(bar.G),
+                barB = C(bar.B);
+            byte accR = C(accent.R),
+                accG = C(accent.G),
+                accB = C(accent.B);
             for (int y = 0; y < Math.Min(48, h); y++)
             {
                 var row = bmp.GetRow(y);
                 for (int x = 0; x < w; x++)
                 {
                     int o = x * 4;
-                    row[o] = barR; row[o + 1] = barG; row[o + 2] = barB; row[o + 3] = 255;
+                    row[o] = barR;
+                    row[o + 1] = barG;
+                    row[o + 2] = barB;
+                    row[o + 3] = 255;
                 }
             }
-            int bx1 = w / 8, bx2 = w * 7 / 8, by1 = h / 4, by2 = h * 3 / 4;
+            int bx1 = w / 8,
+                bx2 = w * 7 / 8,
+                by1 = h / 4,
+                by2 = h * 3 / 4;
             for (int y = by1; y < by2; y++)
             {
                 var row = bmp.GetRow(y);
                 for (int x = bx1; x < bx2; x++)
                 {
                     int o = x * 4;
-                    row[o] = accR; row[o + 1] = accG; row[o + 2] = accB; row[o + 3] = 255;
+                    row[o] = accR;
+                    row[o + 1] = accG;
+                    row[o + 2] = accB;
+                    row[o + 3] = 255;
                 }
             }
             return PngCodec.Encode(bmp);
@@ -75,17 +89,16 @@ public sealed partial class MainPage
         {
             for (int pass = 0; pass < 4; pass++)
             {
-                for (int i = 0; i < 200 && (busy != "" || tabRead != null || previewRead != null ||
-                    imageStates.Values.Any(s => s.Loading)); i++)
+                for (int i = 0; i < 200 && (busy != "" || tabRead != null || previewRead != null || imageStates.Values.Any(s => s.Loading)); i++)
                     await Task.Delay(25);
-                if (error != null) throw new Exception("Image preview UI error: " + error);
+                if (error != null)
+                    throw new Exception("Image preview UI error: " + error);
                 var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 Root!.RequestAfterLayout(() => frame.TrySetResult());
                 Invalidate();
                 await Task.WhenAny(frame.Task, Task.Delay(250));
             }
-            for (int i = 0; i < 200 && (busy != "" || tabRead != null || previewRead != null ||
-                imageStates.Values.Any(s => s.Loading)); i++)
+            for (int i = 0; i < 200 && (busy != "" || tabRead != null || previewRead != null || imageStates.Values.Any(s => s.Loading)); i++)
                 await Task.Delay(25);
             await Task.Delay(80);
         }
@@ -96,16 +109,28 @@ public sealed partial class MainPage
             var point = el.BoundingRect.Center;
             time += 700;
             foreach (var type in new[] { RawPointerEventType.Down, RawPointerEventType.Up })
-                Root!.Input.DispatchPointer(new RawPointerEvent(type, PointerType.Mouse, 1, point, PointerButtons.Left,
-                    type == RawPointerEventType.Down ? PointerButtons.Left : PointerButtons.None, KeyModifiers.None,
-                    TimeSpan.FromMilliseconds(time += 45), 0, 0, 0, false));
+                Root!.Input.DispatchPointer(
+                    new RawPointerEvent(
+                        type,
+                        PointerType.Mouse,
+                        1,
+                        point,
+                        PointerButtons.Left,
+                        type == RawPointerEventType.Down ? PointerButtons.Left : PointerButtons.None,
+                        KeyModifiers.None,
+                        TimeSpan.FromMilliseconds(time += 45),
+                        0,
+                        0,
+                        0,
+                        false
+                    )
+                );
             await Settle();
         }
         async Task Key(PhysicalKey key)
         {
             foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
-                Root!.Input.DispatchKey(new RawKeyEvent(type, key, KeyModifiers.None, false, 0,
-                    TimeSpan.FromMilliseconds(time += 45)), key.ToString());
+                Root!.Input.DispatchKey(new RawKeyEvent(type, key, KeyModifiers.None, false, 0, TimeSpan.FromMilliseconds(time += 45)), key.ToString());
             await Settle();
         }
         async Task Capture(string name)
@@ -125,7 +150,8 @@ public sealed partial class MainPage
             var addRow = walk(Root!.RootElement).First(e => e.HasClass("changeItem") && e.AriaLabel == "18-分支管理.png");
             await TapElement(addRow);
             var previewImgs = walk(Root!.RootElement).Where(e => e.HasClass("previewBitmap")).ToArray();
-            if (previewImgs.Length != 1) throw new Exception($"{sz} added image did not render bitmap");
+            if (previewImgs.Length != 1)
+                throw new Exception($"{sz} added image did not render bitmap");
             var fitRect = previewImgs[0].BoundingRect;
             if (fitRect.Width <= 100 || fitRect.Width >= 1280 || fitRect.Height <= 50)
                 throw new Exception($"{sz} added image unexpected fit size: {fitRect}");
@@ -139,14 +165,16 @@ public sealed partial class MainPage
             Find("imgZoomBtn").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
             await Key(PhysicalKey.Enter);
             var restoredRect = Find("previewBitmap").BoundingRect;
-            if (restoredRect.Width >= 1280) throw new Exception($"{sz} keyboard Enter did not return to Fit mode");
+            if (restoredRect.Width >= 1280)
+                throw new Exception($"{sz} keyboard Enter did not return to Fit mode");
             File.AppendAllText(Path.Combine(output, "image-ui.log"), $"{sz}-added-and-zoom OK ({fitRect.Width:F0}x{fitRect.Height:F0} -> 1280x720)\n");
 
             // 2. Modified image (Before + After comparison)
             var modRow = walk(Root!.RootElement).First(e => e.HasClass("changeItem") && e.AriaLabel == "design/modified-card.png");
             await TapElement(modRow);
             var pairImgs = walk(Root!.RootElement).Where(e => e.HasClass("previewBitmap")).ToArray();
-            if (pairImgs.Length != 2) throw new Exception($"{sz} modified image should show 2 bitmaps side-by-side, got {pairImgs.Length}");
+            if (pairImgs.Length != 2)
+                throw new Exception($"{sz} modified image should show 2 bitmaps side-by-side, got {pairImgs.Length}");
             var stageScroll = Find("imageStage").ScrollController ?? Find("imageStage").GetScrollContainer();
             if (stageScroll != null && stageScroll.MaxOffset.X > 1)
                 throw new Exception($"{sz} side-by-side fit mode had horizontal overflow: {stageScroll.MaxOffset}");
@@ -170,7 +198,8 @@ public sealed partial class MainPage
             await TapElement(delRow);
             if (walk(Root!.RootElement).Count(e => e.HasClass("previewBitmap")) != 1 || TryFind("imgDeleted") == null)
                 throw new Exception($"{sz} deleted image preview failed");
-            if (!compact) await Capture("normal-deleted-png");
+            if (!compact)
+                await Capture("normal-deleted-png");
 
             // 4. Tiny 32x32 icon stays exact 32x32 (never upscaled)
             var tinyRow = walk(Root!.RootElement).First(e => e.HasClass("changeItem") && e.AriaLabel == "icons/tiny-32.png");

@@ -3,200 +3,312 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     DiffState? visibleDiff;
-    readonly record struct CodeMatch(int Row,int Side,int Offset);
+
+    readonly record struct CodeMatch(int Row, int Side, int Offset);
 
     bool DiffKey(KeyEvent e)
     {
-        if(visibleDiff is not {} state||dialog!=null&&title!="比较分支"||state.Layout==null)return false;
-        if(e.Modifiers==KeyModifiers.Control&&e.Key.ToUpperInvariant()=="F")
+        if (visibleDiff is not { } state || dialog != null && title != "比较分支" || state.Layout == null)
+            return false;
+        if (e.Modifiers == KeyModifiers.Control && e.Key.ToUpperInvariant() == "F")
         {
-            Update(()=>{
-                if(!state.FindOpen)
-                    state.BeforeFind=Root!.FocusManager.FocusedElement is {} source?new(source):null;
-                state.FindOpen=true;
-                if(state.Full==null&&state.Collapsed.Count>0)
+            Update(() =>
+            {
+                if (!state.FindOpen)
+                    state.BeforeFind = Root!.FocusManager.FocusedElement is { } source ? new(source) : null;
+                state.FindOpen = true;
+                if (state.Full == null && state.Collapsed.Count > 0)
                 {
-                    state.Collapsed.Clear();state.Layout=new(state,sideBySide,prefs.Fonts);
+                    state.Collapsed.Clear();
+                    state.Layout = new(state, sideBySide, prefs.Fonts);
                 }
-                FindCode(state,state.Query);
+                FindCode(state, state.Query);
             });
-            Root!.RequestAfterLayout(()=>state.Input.Current?.Focus());
+            Root!.RequestAfterLayout(() => state.Input.Current?.Focus());
         }
-        else if(e.Key=="Escape"&&state.FindOpen)CloseFind(state);
-        else if(e.Key=="Escape"&&state.Selected.Count>0)Update(()=>{state.Selected.Clear();state.Anchor=-1;});
-        else if(state.FindOpen&&e.Key=="F3")StepFind(state,e.Modifiers.HasFlag(KeyModifiers.Shift)?-1:1);
-        else return false;
-        e.StopPropagation();e.PreventDefault();return true;
+        else if (e.Key == "Escape" && state.FindOpen)
+            CloseFind(state);
+        else if (e.Key == "Escape" && state.Selected.Count > 0)
+            Update(() =>
+            {
+                state.Selected.Clear();
+                state.Anchor = -1;
+            });
+        else if (state.FindOpen && e.Key == "F3")
+            StepFind(state, e.Modifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+        else
+            return false;
+        e.StopPropagation();
+        e.PreventDefault();
+        return true;
     }
-    void CloseFind(DiffState state)=>Update(()=>{
-        if(state.Input.Current?.Parent is {} bar&&Root!.FocusManager.FocusedElement is {} focused&&
-            bar.IsInclusiveAncestorOf(focused)&&state.BeforeFind?.TryGetTarget(out var source)==true&&source.Root==Root)
-            source.Focus(new FocusOptions{PreventScroll=true});
-        state.BeforeFind=null;
-        state.FindOpen=false;state.Hits.Clear();state.FindJump=null;
-    });
 
-    void FindCode(DiffState state,string query)
+    void CloseFind(DiffState state) =>
+        Update(() =>
+        {
+            if (
+                state.Input.Current?.Parent is { } bar
+                && Root!.FocusManager.FocusedElement is { } focused
+                && bar.IsInclusiveAncestorOf(focused)
+                && state.BeforeFind?.TryGetTarget(out var source) == true
+                && source.Root == Root
+            )
+                source.Focus(new FocusOptions { PreventScroll = true });
+            state.BeforeFind = null;
+            state.FindOpen = false;
+            state.Hits.Clear();
+            state.FindJump = null;
+        });
+
+    void FindCode(DiffState state, string query)
     {
-        state.Query=query;
-        state.Hits.Clear();state.MatchAt=0;state.FindJump=null;
-        if(string.IsNullOrEmpty(query)||state.Layout==null)return;
-        var rows=state.Layout.Rows;
-        void Scan(ReadOnlySpan<char> source,int row,int side)
+        state.Query = query;
+        state.Hits.Clear();
+        state.MatchAt = 0;
+        state.FindJump = null;
+        if (string.IsNullOrEmpty(query) || state.Layout == null)
+            return;
+        var rows = state.Layout.Rows;
+        void Scan(ReadOnlySpan<char> source, int row, int side)
         {
             // Columns are displayed with four spaces per tab. For ordinary
             // searches only count tabs preceding a hit, without expanding lines.
-            bool tabs=source.Contains('\t');
-            if(tabs&&(query.Contains(' ')||query.Contains('\t')))
+            bool tabs = source.Contains('\t');
+            if (tabs && (query.Contains(' ') || query.Contains('\t')))
             {
-                source=source.ToString().Replace("\t","    ");
-                tabs=false;
+                source = source.ToString().Replace("\t", "    ");
+                tabs = false;
             }
-            int column=0;
-            while(source.Length>=query.Length)
+            int column = 0;
+            while (source.Length >= query.Length)
             {
-                int found=source.IndexOf(query,StringComparison.OrdinalIgnoreCase);
-                if(found<0)break;
-                column+=found+(tabs?3*source[..found].Count('\t'):0);
-                state.Hits.Add(new(row,side,column));
-                column+=query.Length;
-                source=source[(found+query.Length)..];
+                int found = source.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+                if (found < 0)
+                    break;
+                column += found + (tabs ? 3 * source[..found].Count('\t') : 0);
+                state.Hits.Add(new(row, side, column));
+                column += query.Length;
+                source = source[(found + query.Length)..];
             }
         }
-        for(int i=0;i<rows.Count;i++)
+        for (int i = 0; i < rows.Count; i++)
         {
-            var row=rows[i];
-            if(row.File!=null)Scan(row.File,i,0);
-            else if(row.Left!=null)Scan(row.Left.Characters,i,0);
-            if(row.Right!=null&&row.Right!=row.Left)Scan(row.Right.Characters,i,1);
+            var row = rows[i];
+            if (row.File != null)
+                Scan(row.File, i, 0);
+            else if (row.Left != null)
+                Scan(row.Left.Characters, i, 0);
+            if (row.Right != null && row.Right != row.Left)
+                Scan(row.Right.Characters, i, 1);
         }
-        if(state.Hits.Count>0)state.FindJump=state.Hits[0].Row;
+        if (state.Hits.Count > 0)
+            state.FindJump = state.Hits[0].Row;
     }
 
-    void StepFind(DiffState state,int delta)=>Update(()=>{
-        int count=state.Hits.Count;
-        if(count==0)return;
-        state.MatchAt=(state.MatchAt+delta+count)%count;
-        state.FindJump=state.Hits[state.MatchAt].Row;
-    });
+    void StepFind(DiffState state, int delta) =>
+        Update(() =>
+        {
+            int count = state.Hits.Count;
+            if (count == 0)
+                return;
+            state.MatchAt = (state.MatchAt + delta + count) % count;
+            state.FindJump = state.Hits[state.MatchAt].Row;
+        });
 
     Node FindBar(DiffState state)
     {
-        var input=new Input{Key="diffFind",Ref=state.Input,Class="searchInput grow codeFindInput",
-            Placeholder="在代码中查找",Value=state.Query,OnInput=e=>Update(()=>FindCode(state,e.Value))};
-        input.OnKeyDown=e=>{
-            if(e.IsComposing||e.Key!="Enter")return;
-            e.PreventDefault();e.StopPropagation();
-            StepFind(state,e.Modifiers.HasFlag(KeyModifiers.Shift)?-1:1);
+        var input = new Input
+        {
+            Key = "diffFind",
+            Ref = state.Input,
+            Class = "searchInput grow codeFindInput",
+            Placeholder = "在代码中查找",
+            Value = state.Query,
+            OnInput = e => Update(() => FindCode(state, e.Value)),
         };
-        int count=state.Hits.Count;
-        return Box("line diffTools",Icon(L.Search,14,"muted"),input,
-            T(count>0?$"{state.MatchAt+1} / {count}":state.Query.Length>0?"无结果":"","tiny muted"),
-            Tool(L.ArrowUp,"上一个匹配",()=>StepFind(state,-1),"prevMatch"),
-            Tool(L.ArrowDown,"下一个匹配",()=>StepFind(state,1),"nextMatch"),
-            Tool(L.X,"关闭查找",()=>CloseFind(state),"closeFind"));
+        input.OnKeyDown = e =>
+        {
+            if (e.IsComposing || e.Key != "Enter")
+                return;
+            e.PreventDefault();
+            e.StopPropagation();
+            StepFind(state, e.Modifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+        };
+        int count = state.Hits.Count;
+        return Box(
+            "line diffTools",
+            Icon(L.Search, 14, "muted"),
+            input,
+            T(
+                count > 0 ? $"{state.MatchAt + 1} / {count}"
+                    : state.Query.Length > 0 ? "无结果"
+                    : "",
+                "tiny muted"
+            ),
+            Tool(L.ArrowUp, "上一个匹配", () => StepFind(state, -1), "prevMatch"),
+            Tool(L.ArrowDown, "下一个匹配", () => StepFind(state, 1), "nextMatch"),
+            Tool(L.X, "关闭查找", () => CloseFind(state), "closeFind")
+        );
     }
 
-    static readonly Color AddedEdit=Color.Parse("#a7ead0"),RemovedEdit=Color.Parse("#ffc2cc");
-    static readonly Color FindHit=Color.Parse("#ffe79b"),FindCurrent=Color.Parse("#ffb761"),FindInk=Color.Parse("#342412");
+    static readonly Color AddedEdit = Color.Parse("#a7ead0"),
+        RemovedEdit = Color.Parse("#ffc2cc");
+    static readonly Color FindHit = Color.Parse("#ffe79b"),
+        FindCurrent = Color.Parse("#ffb761"),
+        FindInk = Color.Parse("#342412");
 
-    static Text MarkedLine(DiffState state,string source,SourceHighlighter syntax,int row,int side,DiffLine? line=null)
+    static Text MarkedLine(DiffState state, string source, SourceHighlighter syntax, int row, int side, DiffLine? line = null)
     {
-        var edits=line is {Number:>=0}?state.Layout!.Replacements.GetValueOrDefault(line.Number)?.Edits:null;
-        bool find=state.FindOpen&&state.Hits.Count>0&&state.Query.Length>0;
-        if(!find&&edits is not {Length:>0})return SourceLine(source,syntax);
+        var edits = line is { Number: >= 0 } ? state.Layout!.Replacements.GetValueOrDefault(line.Number)?.Edits : null;
+        bool find = state.FindOpen && state.Hits.Count > 0 && state.Query.Length > 0;
+        if (!find && edits is not { Length: > 0 })
+            return SourceLine(source, syntax);
 
-        string value=source.Replace("\t","    ");
-        var text=T(value.Length==0?" ":value,"sourceLine");
-        var tokens=syntax.Highlight(value);
-        var marks=new List<TextHighlightSpan>();
-        bool deletion=line?.Kind=='-';
-        int token=0,edit=0,pos=0;
-        int Hit(int from)=>find?value.IndexOf(state.Query,from,StringComparison.OrdinalIgnoreCase):-1;
-        int hit=Hit(0);
+        string value = source.Replace("\t", "    ");
+        var text = T(value.Length == 0 ? " " : value, "sourceLine");
+        var tokens = syntax.Highlight(value);
+        var marks = new List<TextHighlightSpan>();
+        bool deletion = line?.Kind == '-';
+        int token = 0,
+            edit = 0,
+            pos = 0;
+        int Hit(int from) => find ? value.IndexOf(state.Query, from, StringComparison.OrdinalIgnoreCase) : -1;
+        int hit = Hit(0);
         // The renderer accepts non-overlapping spans. Search wins only inside a match.
-        while(pos<value.Length)
+        while (pos < value.Length)
         {
-            if(hit==pos)
+            if (hit == pos)
             {
-                int end=pos+state.Query.Length;
-                bool current=state.Hits[state.MatchAt]==new CodeMatch(row,side,pos);
-                marks.Add(new(pos,end,current?FindCurrent:FindHit,FindInk));
-                pos=end;hit=Hit(pos);continue;
+                int end = pos + state.Query.Length;
+                bool current = state.Hits[state.MatchAt] == new CodeMatch(row, side, pos);
+                marks.Add(new(pos, end, current ? FindCurrent : FindHit, FindInk));
+                pos = end;
+                hit = Hit(pos);
+                continue;
             }
-            int next=hit<0?value.Length:hit;
-            Color? ink=null,background=null;
-            while(token<tokens.Count&&tokens[token].End<=pos)token++;
-            if(token<tokens.Count)
+            int next = hit < 0 ? value.Length : hit;
+            Color? ink = null,
+                background = null;
+            while (token < tokens.Count && tokens[token].End <= pos)
+                token++;
+            if (token < tokens.Count)
             {
-                var t=tokens[token];
-                if(t.Start<=pos)ink=TokenColors[t.Kind];
-                next=Math.Min(next,t.Start>pos?t.Start:t.End);
+                var t = tokens[token];
+                if (t.Start <= pos)
+                    ink = TokenColors[t.Kind];
+                next = Math.Min(next, t.Start > pos ? t.Start : t.End);
             }
-            while(edits!=null&&edit<edits.Length)
+            while (edits != null && edit < edits.Length)
             {
-                var e=edits[edit];
-                int a=deletion?e.OldStart:e.NewStart,b=deletion?e.OldEnd:e.NewEnd;
-                if(b<=pos||a==b){edit++;continue;}
-                if(a<=pos)background=deletion?RemovedEdit:AddedEdit;
-                next=Math.Min(next,a>pos?a:b);
+                var e = edits[edit];
+                int a = deletion ? e.OldStart : e.NewStart,
+                    b = deletion ? e.OldEnd : e.NewEnd;
+                if (b <= pos || a == b)
+                {
+                    edit++;
+                    continue;
+                }
+                if (a <= pos)
+                    background = deletion ? RemovedEdit : AddedEdit;
+                next = Math.Min(next, a > pos ? a : b);
                 break;
             }
-            if(ink!=null||background!=null)marks.Add(new(pos,next,background,ink));
-            pos=next;
+            if (ink != null || background != null)
+                marks.Add(new(pos, next, background, ink));
+            pos = next;
         }
-        if(marks.Count>0)text.HighlightSpans=marks;
+        if (marks.Count > 0)
+            text.HighlightSpans = marks;
         return text;
     }
 
-    Node CodeCell(DiffState state,DiffLine? line,bool? right,SourceHighlighter syntax,int row,bool partial)
+    Node CodeCell(DiffState state, DiffLine? line, bool? right, SourceHighlighter syntax, int row, bool partial)
     {
-        string style=line?.Kind switch{'+'=>" plusCell",'-'=>" minusCell",'\\'=>" noteCell",_=>line==null?" blankCell":""};
-        bool selectable=partial&&line is {Number:>=0};
-        int n=line?.Number??-1;
-        bool selected=selectable&&state.Selected.Contains(n);
-        void Choose(bool range)=>Update(()=>{
-            if(range&&state.Anchor>=0)
-                for(int i=Math.Min(n,state.Anchor);i<=Math.Max(n,state.Anchor);i++)state.Selected.Add(i);
-            else
-            {
-                if(!state.Selected.Add(n))state.Selected.Remove(n);
-                state.Anchor=n;
-            }
-        });
-        Node Gutter(string text,string css)
+        string style = line?.Kind switch
         {
-            var item=T(text,css+(selectable?" selectableLine":""));
-            if(selectable)
+            '+' => " plusCell",
+            '-' => " minusCell",
+            '\\' => " noteCell",
+            _ => line == null ? " blankCell" : "",
+        };
+        bool selectable = partial && line is { Number: >= 0 };
+        int n = line?.Number ?? -1;
+        bool selected = selectable && state.Selected.Contains(n);
+        void Choose(bool range) =>
+            Update(() =>
             {
-                item.AriaLabel=selected?"取消选择此行":"选择此行，Shift 连选";
-                item.OnClick=e=>{
+                if (range && state.Anchor >= 0)
+                    for (int i = Math.Min(n, state.Anchor); i <= Math.Max(n, state.Anchor); i++)
+                        state.Selected.Add(i);
+                else
+                {
+                    if (!state.Selected.Add(n))
+                        state.Selected.Remove(n);
+                    state.Anchor = n;
+                }
+            });
+        Node Gutter(string text, string css)
+        {
+            var item = T(text, css + (selectable ? " selectableLine" : ""));
+            if (selectable)
+            {
+                item.AriaLabel = selected ? "取消选择此行" : "选择此行，Shift 连选";
+                item.OnClick = e =>
+                {
                     e.StopPropagation();
-                    if(e.Button is PointerButtons.Left or PointerButtons.None)Choose(e.Modifiers.HasFlag(KeyModifiers.Shift));
+                    if (e.Button is PointerButtons.Left or PointerButtons.None)
+                        Choose(e.Modifiers.HasFlag(KeyModifiers.Shift));
                 };
             }
             return item;
         }
-        Node Number(int? value)=>Gutter(value?.ToString()??"","lineNo");
-        string sign=line?.Kind switch{'-'=>"−",'+'=>"+",_=>""};
-        var cell=Box("codeCell"+style+(right==false?" leftCell":"")+(selected?" pickedLine":""),
-            selected?Gutter("✓","lineCheck"):null,
-            right!=true?Number(line?.Before):null,right!=false?Number(line?.After):null,Gutter(sign,"sign"),
-            line==null?null:line.Kind=='\\'?T(line.Text,"sourceLine"):MarkedLine(state,line.Text,syntax,row,right==true?1:0,line));
+        Node Number(int? value) => Gutter(value?.ToString() ?? "", "lineNo");
+        string sign = line?.Kind switch
+        {
+            '-' => "−",
+            '+' => "+",
+            _ => "",
+        };
+        var cell = Box(
+            "codeCell" + style + (right == false ? " leftCell" : "") + (selected ? " pickedLine" : ""),
+            selected ? Gutter("✓", "lineCheck") : null,
+            right != true ? Number(line?.Before) : null,
+            right != false ? Number(line?.After) : null,
+            Gutter(sign, "sign"),
+            line == null ? null
+                : line.Kind == '\\' ? T(line.Text, "sourceLine")
+                : MarkedLine(state, line.Text, syntax, row, right == true ? 1 : 0, line)
+        );
         return cell;
     }
 
-    Node LineActions(DiffState state,Change file)
+    Node LineActions(DiffState state, Change file)
     {
-        bool reverse=stagedSide;
-        string label=reverse?"取消暂存选中行":"暂存选中行";
-        void ApplyLines()=>Run(label,async()=>{
-            await repo!.StageLines(file,reverse,state.Source!,state.Selected.ToArray(),lifetime.Token);
-            state.Selected.Clear();state.Anchor=-1;
-            await RefreshFiles();
-        });
-        return Box("line diffTools",T($"已选 {state.Selected.Count} 行","small accent medium"),Gap(),
-            Btn(label,ApplyLines,reverse?L.Minus:L.Plus,"flat accent stageLines"),
-            Tool(L.X,"取消选中",()=>Update(()=>{state.Selected.Clear();state.Anchor=-1;}),"clearLines"));
+        bool reverse = stagedSide;
+        string label = reverse ? "取消暂存选中行" : "暂存选中行";
+        void ApplyLines() => Run(label, async () =>
+            {
+                await repo!.StageLines(file, reverse, state.Source!, state.Selected.ToArray(), lifetime.Token);
+                state.Selected.Clear();
+                state.Anchor = -1;
+                await RefreshFiles();
+            });
+        return Box(
+            "line diffTools",
+            T($"已选 {state.Selected.Count} 行", "small accent medium"),
+            Gap(),
+            Btn(label, ApplyLines, reverse ? L.Minus : L.Plus, "flat accent stageLines"),
+            Tool(
+                L.X,
+                "取消选中",
+                () =>
+                    Update(() =>
+                    {
+                        state.Selected.Clear();
+                        state.Anchor = -1;
+                    }),
+                "clearLines"
+            )
+        );
     }
 }

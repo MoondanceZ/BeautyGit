@@ -12,9 +12,9 @@ static class CommitPatchChecks
                 dir.FullName,
                 "powershell.exe",
                 ["-NoProfile", "-Command", "[Console]::Error.Write('e' * 90000); [Console]::Out.Write('ok')"],
-                timeoutSeconds: 30);
-            test(verboseErr.Code == 0 && verboseErr.Output == "ok" && verboseErr.Error.Length == 64_000,
-                "Runner caps >64KB stderr without throwing output-limit error");
+                timeoutSeconds: 30
+            );
+            test(verboseErr.Code == 0 && verboseErr.Output == "ok" && verboseErr.Error.Length == 64_000, "Runner caps >64KB stderr without throwing output-limit error");
         }
 
         var repo = await Repository.Init(dir.CreateSubdirectory("AI 差异打包").FullName);
@@ -43,8 +43,7 @@ static class CommitPatchChecks
         Write("src/init.ts", "export const version = 1;\n");
         await repo.Stage(null);
         var unborn = await repo.PrepareCommitPatch(await Staged());
-        test(unborn.FastPath && !unborn.Compacted && unborn.CompactDiff.Contains("export const version = 1;"),
-            "unborn branch uses fast path");
+        test(unborn.FastPath && !unborn.Compacted && unborn.CompactDiff.Contains("export const version = 1;"), "unborn branch uses fast path");
         await repo.Commit("init");
 
         // 2. Normal small commit fast path + rename detection
@@ -57,9 +56,10 @@ static class CommitPatchChecks
         await Git("mv", "src/old.ts", "src/new [1].ts");
         await repo.Stage(null);
         var smallPlan = await repo.PrepareCommitPatch(await Staged());
-        test(smallPlan.FastPath && smallPlan.CompactDiff.Contains("rename from src/old.ts") &&
-            smallPlan.CompactDiff.Contains("+  return 'hello ' + name;"),
-            "small commit preserves exact unified diff and rename");
+        test(
+            smallPlan.FastPath && smallPlan.CompactDiff.Contains("rename from src/old.ts") && smallPlan.CompactDiff.Contains("+  return 'hello ' + name;"),
+            "small commit preserves exact unified diff and rename"
+        );
         test(smallPlan.ToastNote() == ("已生成提交草稿", null), "small commit uses plain toast");
         await repo.Commit("small");
 
@@ -72,18 +72,26 @@ static class CommitPatchChecks
         await repo.Stage(null);
         var noiseFiles = await Staged();
         var noisePlan = await repo.PrepareCommitPatch(noiseFiles);
-        test(!noisePlan.FastPath && noisePlan.NoiseFiles == 4 && noisePlan.CoreFiles == 1,
-            "noise files (lockfile, minified, binary, >1MB) are automatically skipped from diff body");
-        test(noisePlan.CompactDiff.Contains("变更概览") && noisePlan.CompactDiff.Contains("package-lock.json") &&
-            noisePlan.CompactDiff.Contains("data/huge.json") && noisePlan.CompactDiff.Contains("return 'welcome ' + name;") &&
-            !noisePlan.CompactDiff.Contains("pkg-100") && !noisePlan.CompactDiff.Contains("zzzzzzzz"),
-            "compact diff keeps overview for all files and full diff for core source");
+        test(
+            !noisePlan.FastPath && noisePlan.NoiseFiles == 4 && noisePlan.CoreFiles == 1,
+            "noise files (lockfile, minified, binary, >1MB) are automatically skipped from diff body"
+        );
+        test(
+            noisePlan.CompactDiff.Contains("变更概览")
+                && noisePlan.CompactDiff.Contains("package-lock.json")
+                && noisePlan.CompactDiff.Contains("data/huge.json")
+                && noisePlan.CompactDiff.Contains("return 'welcome ' + name;")
+                && !noisePlan.CompactDiff.Contains("pkg-100")
+                && !noisePlan.CompactDiff.Contains("zzzzzzzz"),
+            "compact diff keeps overview for all files and full diff for core source"
+        );
         test(noisePlan.ToastNote().Summary.Contains("跳过 4 个"), "noise-only skip toast explains omitted files");
         var onlyNoise = noiseFiles.Where(f => f.Path != "src/app.ts").ToArray();
         var onlyNoisePlan = await repo.PrepareCommitPatch(onlyNoise);
-        test(onlyNoisePlan.CoreFiles == 0 &&
-            template.Expand("main", onlyNoise.Select(f => f.Path), onlyNoisePlan.CompactDiff, "简体中文").Contains("package-lock.json"),
-            "noise-only commit generates valid overview prompt without failing");
+        test(
+            onlyNoisePlan.CoreFiles == 0 && template.Expand("main", onlyNoise.Select(f => f.Path), onlyNoisePlan.CompactDiff, "简体中文").Contains("package-lock.json"),
+            "noise-only commit generates valid overview prompt without failing"
+        );
         await repo.Commit("noise");
 
         // 4. 34-file ~600KB commit (matching real-world jsdh_admin_new scenario):
@@ -117,23 +125,25 @@ static class CommitPatchChecks
         int budget34 = template.DiffBudget("feat/customer-service", thirtyFour.Select(f => f.Path), "简体中文");
         var plan34 = await repo.PrepareCommitPatch(thirtyFour, budget34);
         string expanded34 = template.Expand("feat/customer-service", thirtyFour.Select(f => f.Path), plan34.CompactDiff, "简体中文");
-        test(thirtyFour.Length == 34 && plan34.CompactDiff.Length <= CommitPatchPlanner.DefaultDiffBudget &&
-            expanded34.Length <= CommitTemplate.MaxPromptLength + 120,
-            "34-file >500KB staged diff stays within crisp 32KB budget");
+        test(
+            thirtyFour.Length == 34 && plan34.CompactDiff.Length <= CommitPatchPlanner.DefaultDiffBudget && expanded34.Length <= CommitTemplate.MaxPromptLength + 120,
+            "34-file >500KB staged diff stays within crisp 32KB budget"
+        );
         test(thirtyFour.All(f => plan34.Overview.Contains(f.Path)), "overview includes all 34 staged file paths");
         // Verify overview places largest-churn files before minor helpers
-        test(plan34.Overview.IndexOf("MajorFeature00.vue", StringComparison.Ordinal) <
-            plan34.Overview.IndexOf("helper-00.ts", StringComparison.Ordinal),
-            "overview sorts files by change magnitude descending");
+        test(
+            plan34.Overview.IndexOf("MajorFeature00.vue", StringComparison.Ordinal) < plan34.Overview.IndexOf("helper-00.ts", StringComparison.Ordinal),
+            "overview sorts files by change magnitude descending"
+        );
         // Verify major .vue feature files are focused in diff body while minor helpers & huge CSS stay overview-only
-        test(plan34.Entries.Count(e => e.File.Path.Contains("MajorFeature") && e.Diff.Length > 0) == 12 &&
-            plan34.Entries.Single(e => e.File.Path.EndsWith("customerServiceTheme.css")).Diff.Length == 0 &&
-            plan34.Entries.Single(e => e.File.Path == "src/router/customerService.ts").Diff.Contains("CustomerServiceManage"),
-            "diff body focuses on largest-change core code files plus tiny modified entry edits");
-        test(plan34.OmittedCoreFiles > 0 && plan34.ToastNote().Summary.Contains("已聚焦"),
-            "toast summarizes focused major files cleanly");
-        test((await repo.SelectedPatch(thirtyFour)).Length <= CommitPatchPlanner.DefaultDiffBudget,
-            "SelectedPatch stays within budget on large diff");
+        test(
+            plan34.Entries.Count(e => e.File.Path.Contains("MajorFeature") && e.Diff.Length > 0) == 12
+                && plan34.Entries.Single(e => e.File.Path.EndsWith("customerServiceTheme.css")).Diff.Length == 0
+                && plan34.Entries.Single(e => e.File.Path == "src/router/customerService.ts").Diff.Contains("CustomerServiceManage"),
+            "diff body focuses on largest-change core code files plus tiny modified entry edits"
+        );
+        test(plan34.OmittedCoreFiles > 0 && plan34.ToastNote().Summary.Contains("已聚焦"), "toast summarizes focused major files cleanly");
+        test((await repo.SelectedPatch(thirtyFour)).Length <= CommitPatchPlanner.DefaultDiffBudget, "SelectedPatch stays within budget on large diff");
         await repo.Commit("large-focused");
 
         // 5. Sensitive file detection catches both sensitive filename and sensitive content
@@ -150,10 +160,13 @@ static class CommitPatchChecks
         var manyPaths = Enumerable.Range(1, 1500).Select(i => $"packages/module-{i % 20}/src/components/Component{i:D4}.vue").ToArray();
         string formattedMany = CommitTemplate.FormatFiles(manyPaths);
         int manyBudget = template.DiffBudget("main", manyPaths, "简体中文");
-        test(formattedMany.Length <= 12_000 && formattedMany.Contains("等共 1500 个文件") &&
-            template.Expand("main", manyPaths, "变更概览（共 1500 个文件）", "简体中文").Length <= CommitTemplate.MaxPromptLength + 120 &&
-            manyBudget >= CommitPatchPlanner.MinDiffBudget,
-            "CommitTemplate caps giant file lists and computes valid diff budget");
+        test(
+            formattedMany.Length <= 12_000
+                && formattedMany.Contains("等共 1500 个文件")
+                && template.Expand("main", manyPaths, "变更概览（共 1500 个文件）", "简体中文").Length <= CommitTemplate.MaxPromptLength + 120
+                && manyBudget >= CommitPatchPlanner.MinDiffBudget,
+            "CommitTemplate caps giant file lists and computes valid diff budget"
+        );
 
         var multiHunk = new StringBuilder();
         multiHunk.AppendLine("diff --git a/src/multi.ts b/src/multi.ts");
@@ -166,9 +179,10 @@ static class CommitPatchChecks
                 multiHunk.AppendLine($"+  const line_{h}_{l} = '🚀 payload {h}-{l} ' + '{new string('k', 30)}';");
         }
         string truncatedMulti = CommitPatchPlanner.TruncateFileDiff(multiHunk.ToString(), 900, 'M');
-        test(truncatedMulti.Length <= 900 && truncatedMulti.Contains("section1()") && truncatedMulti.Contains("section2()") &&
-            IsValidUtf16(truncatedMulti),
-            "multi-hunk truncation preserves multiple hunk headers and valid UTF-16 surrogates");
+        test(
+            truncatedMulti.Length <= 900 && truncatedMulti.Contains("section1()") && truncatedMulti.Contains("section2()") && IsValidUtf16(truncatedMulti),
+            "multi-hunk truncation preserves multiple hunk headers and valid UTF-16 surrogates"
+        );
     }
 
     static bool IsValidUtf16(string s)
@@ -177,10 +191,12 @@ static class CommitPatchChecks
         {
             if (char.IsHighSurrogate(s[i]))
             {
-                if (i + 1 >= s.Length || !char.IsLowSurrogate(s[i + 1])) return false;
+                if (i + 1 >= s.Length || !char.IsLowSurrogate(s[i + 1]))
+                    return false;
                 i++;
             }
-            else if (char.IsLowSurrogate(s[i])) return false;
+            else if (char.IsLowSurrogate(s[i]))
+                return false;
         }
         return true;
     }

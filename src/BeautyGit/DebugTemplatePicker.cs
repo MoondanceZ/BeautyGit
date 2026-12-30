@@ -3,68 +3,101 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    async Task CheckTemplatePicker(string output,Func<Element,IEnumerable<Element>> walk,
-        Func<string,Task> capture,bool compact=false)
+    async Task CheckTemplatePicker(string output, Func<Element, IEnumerable<Element>> walk, Func<string, Task> capture, bool compact = false)
     {
-        Element[] Controls(string cls)=>walk(Root!.RootElement).Where(e=>e.HasClass(cls)).ToArray();
-        Element Find(string cls)=>Controls(cls).First();
-        InputElement Name()=>walk(Find("templateName")).OfType<InputElement>().Single();
-        bool Closed()=>InPreferences&&Controls("templateChoices").Length==0;
-        void Check(bool ok,string label)
+        Element[] Controls(string cls) => walk(Root!.RootElement).Where(e => e.HasClass(cls)).ToArray();
+        Element Find(string cls) => Controls(cls).First();
+        InputElement Name() => walk(Find("templateName")).OfType<InputElement>().Single();
+        bool Closed() => InPreferences && Controls("templateChoices").Length == 0;
+        void Check(bool ok, string label)
         {
-            if(!ok)throw new InvalidOperationException(label+" / "+title+" / "+error);
-            File.AppendAllText(Path.Combine(output,"templates.log"),(compact?"小窗口 · ":"常规窗口 · ")+label+"\n");
+            if (!ok)
+                throw new InvalidOperationException(label + " / " + title + " / " + error);
+            File.AppendAllText(Path.Combine(output, "templates.log"), (compact ? "小窗口 · " : "常规窗口 · ") + label + "\n");
         }
-        long time=Environment.TickCount64;
+        long time = Environment.TickCount64;
         async Task Tap(Point point)
         {
-            time+=700;
-            foreach(var type in new[]{RawPointerEventType.Down,RawPointerEventType.Up})
+            time += 700;
+            foreach (var type in new[] { RawPointerEventType.Down, RawPointerEventType.Up })
             {
-                Root!.Input.DispatchPointer(new RawPointerEvent(type,PointerType.Mouse,1,point,PointerButtons.Left,
-                    type==RawPointerEventType.Down?PointerButtons.Left:PointerButtons.None,KeyModifiers.None,
-                    TimeSpan.FromMilliseconds(time+=45),0,0,0,false));
+                Root!.Input.DispatchPointer(
+                    new RawPointerEvent(
+                        type,
+                        PointerType.Mouse,
+                        1,
+                        point,
+                        PointerButtons.Left,
+                        type == RawPointerEventType.Down ? PointerButtons.Left : PointerButtons.None,
+                        KeyModifiers.None,
+                        TimeSpan.FromMilliseconds(time += 45),
+                        0,
+                        0,
+                        0,
+                        false
+                    )
+                );
             }
             await Task.Delay(150);
         }
-        var button=Find("templateSelect").BoundingRect;
-        var name=Name().BoundingRect;
-        var check=Find("defaultCheck").BoundingRect;
-        bool Aligned(Rect rect)=>Math.Abs(button.Left-rect.Left)<1&&Math.Abs(button.Right-rect.Right)<1;
-        Check(Aligned(name)&&Math.Abs(button.Height-name.Height)<1&&check.Left-name.Right is >0 and <=14&&
-            Math.Abs(check.Center.Y-name.Center.Y)<1,"选择框和名称框对齐，默认选项紧随输入框");
-        string before=Name().Value;
+        var button = Find("templateSelect").BoundingRect;
+        var name = Name().BoundingRect;
+        var check = Find("defaultCheck").BoundingRect;
+        bool Aligned(Rect rect) => Math.Abs(button.Left - rect.Left) < 1 && Math.Abs(button.Right - rect.Right) < 1;
+        Check(
+            Aligned(name) && Math.Abs(button.Height - name.Height) < 1 && check.Left - name.Right is > 0 and <= 14 && Math.Abs(check.Center.Y - name.Center.Y) < 1,
+            "选择框和名称框对齐，默认选项紧随输入框"
+        );
+        string before = Name().Value;
         await Tap(button.Center);
-        var hover=Controls("choice")[1].BoundingRect.Center;
-        Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,hover,
-            PointerButtons.None,PointerButtons.None,KeyModifiers.None,TimeSpan.FromMilliseconds(time+=50),0,0,0,false));
-        await capture(compact?"compact-select":"select");
-        var list=Find("templateChoices").BoundingRect;
-        var rows=Controls("choice").Select(e=>e.BoundingRect).ToArray();
-        Check(Aligned(list)&&list.Top-button.Bottom>=4&&rows.Length>=3&&
-            rows.Zip(rows.Skip(1),(a,b)=>b.Top-a.Bottom).All(g=>g>=3),"列表等宽，选项留有间距");
-        await Tap(new Point(rows[0].Center.X,(rows[0].Bottom+rows[1].Top)/2));
-        Check(!Closed()&&Name().Value==before,"点击选项间隙不误选、不收起");
-        var header=Find("prefsContent").BoundingRect;
-        await Tap(new Point(header.Center.X,Find("prefTitle").BoundingRect.Center.Y));
-        Check(Closed()&&Name().Value==before,"点击外部空白收起，保留当前模板");
-        await Tap(button.Center);await Tap(button.Center);
-        Check(Closed(),"重复点击选择框收起");
-        await Tap(button.Center);await Tap(Find("promptEditor").BoundingRect.Center);
-        Check(Closed()&&walk(Find("promptEditor")).OfType<InputElement>().Single().IsFocused,"点击编辑器收起并获得焦点");
+        var hover = Controls("choice")[1].BoundingRect.Center;
+        Root!.Input.DispatchPointer(
+            new RawPointerEvent(
+                RawPointerEventType.Move,
+                PointerType.Mouse,
+                1,
+                hover,
+                PointerButtons.None,
+                PointerButtons.None,
+                KeyModifiers.None,
+                TimeSpan.FromMilliseconds(time += 50),
+                0,
+                0,
+                0,
+                false
+            )
+        );
+        await capture(compact ? "compact-select" : "select");
+        var list = Find("templateChoices").BoundingRect;
+        var rows = Controls("choice").Select(e => e.BoundingRect).ToArray();
+        Check(Aligned(list) && list.Top - button.Bottom >= 4 && rows.Length >= 3 && rows.Zip(rows.Skip(1), (a, b) => b.Top - a.Bottom).All(g => g >= 3), "列表等宽，选项留有间距");
+        await Tap(new Point(rows[0].Center.X, (rows[0].Bottom + rows[1].Top) / 2));
+        Check(!Closed() && Name().Value == before, "点击选项间隙不误选、不收起");
+        var header = Find("prefsContent").BoundingRect;
+        await Tap(new Point(header.Center.X, Find("prefTitle").BoundingRect.Center.Y));
+        Check(Closed() && Name().Value == before, "点击外部空白收起，保留当前模板");
         await Tap(button.Center);
-        foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
-            Root!.Input.DispatchKey(new RawKeyEvent(type,PhysicalKey.Escape,KeyModifiers.None,false,0,
-                TimeSpan.FromMilliseconds(time+=30)),"Escape");
+        await Tap(button.Center);
+        Check(Closed(), "重复点击选择框收起");
+        await Tap(button.Center);
+        await Tap(Find("promptEditor").BoundingRect.Center);
+        Check(Closed() && walk(Find("promptEditor")).OfType<InputElement>().Single().IsFocused, "点击编辑器收起并获得焦点");
+        await Tap(button.Center);
+        foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
+            Root!.Input.DispatchKey(new RawKeyEvent(type, PhysicalKey.Escape, KeyModifiers.None, false, 0, TimeSpan.FromMilliseconds(time += 30)), "Escape");
         await Task.Delay(150);
-        Check(Closed(),"Esc 只收起下拉列表");
-        await Tap(button.Center);await Tap(rows[2].Center);
-        Check(Closed()&&Name().Value==prefs.Templates[2].Name,"点击下拉底部选项切换模板");
-        await Tap(button.Center);await Tap(rows[1].Center);
-        Check(Closed()&&Name().Value==prefs.Templates[1].Name,"点击选项切换名称并收起");
-        if(!compact)await capture("selected");
-        await Tap(button.Center);await Tap(Find("promptPreview").BoundingRect.Center);
-        Check(Closed()&&Controls("promptDisplay").Length==1,"点击列表外的预览按钮直接生效");
+        Check(Closed(), "Esc 只收起下拉列表");
+        await Tap(button.Center);
+        await Tap(rows[2].Center);
+        Check(Closed() && Name().Value == prefs.Templates[2].Name, "点击下拉底部选项切换模板");
+        await Tap(button.Center);
+        await Tap(rows[1].Center);
+        Check(Closed() && Name().Value == prefs.Templates[1].Name, "点击选项切换名称并收起");
+        if (!compact)
+            await capture("selected");
+        await Tap(button.Center);
+        await Tap(Find("promptPreview").BoundingRect.Center);
+        Check(Closed() && Controls("promptDisplay").Length == 1, "点击列表外的预览按钮直接生效");
         await Tap(Find("promptPreview").BoundingRect.Center);
     }
 }

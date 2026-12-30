@@ -3,24 +3,32 @@ using BeautyGit.Core;
 static class ImagePreviewChecks
 {
     // Valid minimal 1x1 PNG fixtures with distinct pixel payloads.
-    static readonly byte[] PngA = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
-    static readonly byte[] PngB = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
-    static readonly byte[] PngC = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+    static readonly byte[] PngA = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+    static readonly byte[] PngB = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+    static readonly byte[] PngC = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
 
     public static async Task Run(DirectoryInfo dir, Action<bool, string> test)
     {
-        test(ImageFiles.IsRasterImage("18-分支管理.png") && ImageFiles.IsRasterImage("a/B.JPG") &&
-            ImageFiles.IsRasterImage("x.webp") && ImageFiles.IsRasterImage("x.gif") &&
-            ImageFiles.IsRasterImage("x.bmp") && ImageFiles.IsRasterImage("app.ico") &&
-            !ImageFiles.IsRasterImage("code.ts") && !ImageFiles.IsRasterImage("icon.svg") && !ImageFiles.IsRasterImage(""),
-            "ImageFiles detects supported raster image extensions");
-        test(ImageFiles.FormatBytes(512) == "512 B" && ImageFiles.FormatBytes(2048) == "2.0 KB" &&
-            ImageFiles.FormatDelta(1000, 1512) == "+512 B" && ImageFiles.FormatDelta(1500, 1000) == "−500 B" &&
-            ImageFiles.FormatDelta(100, 100) == "大小不变",
-            "ImageFiles formats byte sizes and deltas");
+        test(
+            ImageFiles.IsRasterImage("18-分支管理.png")
+                && ImageFiles.IsRasterImage("a/B.JPG")
+                && ImageFiles.IsRasterImage("x.webp")
+                && ImageFiles.IsRasterImage("x.gif")
+                && ImageFiles.IsRasterImage("x.bmp")
+                && ImageFiles.IsRasterImage("app.ico")
+                && !ImageFiles.IsRasterImage("code.ts")
+                && !ImageFiles.IsRasterImage("icon.svg")
+                && !ImageFiles.IsRasterImage(""),
+            "ImageFiles detects supported raster image extensions"
+        );
+        test(
+            ImageFiles.FormatBytes(512) == "512 B"
+                && ImageFiles.FormatBytes(2048) == "2.0 KB"
+                && ImageFiles.FormatDelta(1000, 1512) == "+512 B"
+                && ImageFiles.FormatDelta(1500, 1000) == "−500 B"
+                && ImageFiles.FormatDelta(100, 100) == "大小不变",
+            "ImageFiles formats byte sizes and deltas"
+        );
 
         var repo = await Repository.Init(dir.CreateSubdirectory("图片预览").FullName);
         async Task<string> Git(params string[] args) => (await Runner.Run(repo.Root, "git", args)).Require().Trim();
@@ -42,16 +50,19 @@ static class ImagePreviewChecks
         var untracked = (await repo.ReadChanges()).Single(c => c.Path == pic);
         var untrackedVer = FileVersion.At(untracked, staged: false, head: null);
         var untrackedImg = await repo.ReadImageDiff(untrackedVer);
-        test(untrackedVer.Added && untrackedVer.Before == null && untrackedImg.Before == null &&
-            untrackedImg.After?.Bytes?.SequenceEqual(PngA) == true,
-            "untracked image reads exact binary bytes from working tree");
+        test(
+            untrackedVer.Added && untrackedVer.Before == null && untrackedImg.Before == null && untrackedImg.After?.Bytes?.SequenceEqual(PngA) == true,
+            "untracked image reads exact binary bytes from working tree"
+        );
 
         await repo.Stage(null);
         var stagedAdd = (await repo.ReadChanges()).Single(c => c.Path == pic);
         var stagedAddVer = FileVersion.At(stagedAdd, staged: true, head: null);
         var stagedAddImg = await repo.ReadImageDiff(stagedAddVer);
-        test(stagedAddVer.Added && stagedAddImg.Before == null && stagedAddImg.After?.Bytes?.SequenceEqual(PngA) == true,
-            "staged new image reads exact binary bytes from Git index");
+        test(
+            stagedAddVer.Added && stagedAddImg.Before == null && stagedAddImg.After?.Bytes?.SequenceEqual(PngA) == true,
+            "staged new image reads exact binary bytes from Git index"
+        );
 
         await repo.Commit("add image");
         var firstCommit = (await repo.Load()).Head!;
@@ -63,10 +74,14 @@ static class ImagePreviewChecks
         var modified = (await repo.ReadChanges()).Single(c => c.Path == pic);
         var stagedMod = await repo.ReadImageDiff(FileVersion.At(modified, staged: true, head: firstCommit));
         var unstagedMod = await repo.ReadImageDiff(FileVersion.At(modified, staged: false, head: firstCommit));
-        test(stagedMod.Before?.Bytes?.SequenceEqual(PngA) == true && stagedMod.After?.Bytes?.SequenceEqual(PngB) == true,
-            "staged modified image reads HEAD as before and index as after");
-        test(unstagedMod.Before?.Bytes?.SequenceEqual(PngB) == true && unstagedMod.After?.Bytes?.SequenceEqual(PngC) == true,
-            "unstaged modified image reads index as before and worktree as after");
+        test(
+            stagedMod.Before?.Bytes?.SequenceEqual(PngA) == true && stagedMod.After?.Bytes?.SequenceEqual(PngB) == true,
+            "staged modified image reads HEAD as before and index as after"
+        );
+        test(
+            unstagedMod.Before?.Bytes?.SequenceEqual(PngB) == true && unstagedMod.After?.Bytes?.SequenceEqual(PngC) == true,
+            "unstaged modified image reads index as before and worktree as after"
+        );
 
         // 3. Commit modified image and verify History FileVersion.At(revision, delta)
         await repo.Stage(null);
@@ -76,14 +91,12 @@ static class ImagePreviewChecks
         var detail2 = await repo.Detail(secondCommit.Id);
         var delta2 = detail2.Files.Single(f => f.Path == pic);
         var histImg = await repo.ReadImageDiff(FileVersion.At(secondCommit, delta2));
-        test(histImg.Before?.Bytes?.SequenceEqual(PngA) == true && histImg.After?.Bytes?.SequenceEqual(PngC) == true,
-            "history commit image diff reads parent and commit blobs");
+        test(histImg.Before?.Bytes?.SequenceEqual(PngA) == true && histImg.After?.Bytes?.SequenceEqual(PngC) == true, "history commit image diff reads parent and commit blobs");
 
         // 4. Branch comparison image diff
         var pair = await repo.CompareBranches(firstCommit, "first", secondCommit.Id, "second");
         var pairImg = await repo.ReadImageDiff(FileVersion.At(pair, pair.Changes.Files.Single(f => f.Path == pic)));
-        test(pairImg.Before?.Bytes?.SequenceEqual(PngA) == true && pairImg.After?.Bytes?.SequenceEqual(PngC) == true,
-            "branch comparison reads left and right image blobs");
+        test(pairImg.Before?.Bytes?.SequenceEqual(PngA) == true && pairImg.After?.Bytes?.SequenceEqual(PngC) == true, "branch comparison reads left and right image blobs");
 
         // 5. Deleted image (staged)
         File.Delete(repo.WorkPath(pic));
@@ -91,13 +104,11 @@ static class ImagePreviewChecks
         var deleted = (await repo.ReadChanges()).Single(c => c.Path == pic);
         var delVer = FileVersion.At(deleted, staged: true, head: secondCommit.Id);
         var delImg = await repo.ReadImageDiff(delVer);
-        test(delVer.Deleted && delImg.Before?.Bytes?.SequenceEqual(PngC) == true && delImg.After == null,
-            "deleted image reads previous blob for preview");
+        test(delVer.Deleted && delImg.Before?.Bytes?.SequenceEqual(PngC) == true && delImg.After == null, "deleted image reads previous blob for preview");
 
         // 6. Safety checks: size cap, empty file, missing blob
         var tooBig = await repo.ReadBinary(pic, secondCommit.Id, maxBytes: 16);
-        test(tooBig.Bytes == null && tooBig.Message != null && tooBig.Message.Contains("超过"),
-            "oversized image is skipped safely with message");
+        test(tooBig.Bytes == null && tooBig.Message != null && tooBig.Message.Contains("超过"), "oversized image is skipped safely with message");
         WriteBytes("empty.png", []);
         var emptyBin = await repo.ReadBinary("empty.png", null);
         test(emptyBin.Bytes == null && emptyBin.Message == "空文件", "empty image file reports empty message");

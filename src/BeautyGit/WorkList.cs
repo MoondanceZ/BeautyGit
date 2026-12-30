@@ -2,134 +2,185 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    string fileQuery="";
+    string fileQuery = "";
     bool fileTree;
-    readonly HashSet<string> foldedPaths=[];
+    readonly HashSet<string> foldedPaths = [];
     WorkList? workList;
-    static readonly SvgDocument FileListIcon=BranchIcon("M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11");
+    static readonly SvgDocument FileListIcon = BranchIcon("M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11");
 
-    sealed record WorkListRow(string Path,int Depth,Change? Item);
+    sealed record WorkListRow(string Path, int Depth, Change? Item);
+
     sealed class WorkGroup
     {
-        public readonly Change[] Files,Visible;
-        public readonly List<WorkListRow> Rows=[];
+        public readonly Change[] Files,
+            Visible;
+        public readonly List<WorkListRow> Rows = [];
         public readonly string Prefix;
         public readonly int Total;
-        public WorkGroup(MainPage owner,IEnumerable<Change> source,string prefix)
+
+        public WorkGroup(MainPage owner, IEnumerable<Change> source, string prefix)
         {
-            Prefix=prefix;
-            string filter=owner.fileQuery.Trim().Replace('\\','/');
-            var all=source.ToArray();
-            Total=all.Length;
-            Files=filter.Length==0?all:all.Where(c=>Match(c.Path,filter)||Match(c.From,filter)).ToArray();
-            if(!owner.fileTree)
+            Prefix = prefix;
+            string filter = owner.fileQuery.Trim().Replace('\\', '/');
+            var all = source.ToArray();
+            Total = all.Length;
+            Files = filter.Length == 0 ? all : all.Where(c => Match(c.Path, filter) || Match(c.From, filter)).ToArray();
+            if (!owner.fileTree)
             {
-                Visible=Files;
-                foreach(var change in Files)Rows.Add(new(change.Path,0,change));
+                Visible = Files;
+                foreach (var change in Files)
+                    Rows.Add(new(change.Path, 0, change));
                 return;
             }
             // Slash sorts before any legal filename character in this key, so
             // children remain together even next to 'src.cs' or 'src-test'.
-            HashSet<string> seen=[];
-            List<Change> visible=[];
-            foreach(var c in Files.OrderBy(x=>x.Path.Replace('/','\0'),StringComparer.Ordinal))
+            HashSet<string> seen = [];
+            List<Change> visible = [];
+            foreach (var c in Files.OrderBy(x => x.Path.Replace('/', '\0'), StringComparer.Ordinal))
             {
-                int depth=0;
-                bool hidden=false;
-                for(int at=c.Path.IndexOf('/');at>=0;at=c.Path.IndexOf('/',at+1))
+                int depth = 0;
+                bool hidden = false;
+                for (int at = c.Path.IndexOf('/'); at >= 0; at = c.Path.IndexOf('/', at + 1))
                 {
-                    string path=c.Path[..at];
-                    if(seen.Add(path))Rows.Add(new(path,depth,null));
-                    if(owner.foldedPaths.Contains(prefix+path)){hidden=true;break;}
+                    string path = c.Path[..at];
+                    if (seen.Add(path))
+                        Rows.Add(new(path, depth, null));
+                    if (owner.foldedPaths.Contains(prefix + path))
+                    {
+                        hidden = true;
+                        break;
+                    }
                     depth++;
                 }
-                if(!hidden){Rows.Add(new(c.Path,depth,c));visible.Add(c);}
+                if (!hidden)
+                {
+                    Rows.Add(new(c.Path, depth, c));
+                    visible.Add(c);
+                }
             }
-            Visible=[..visible];
+            Visible = [.. visible];
         }
     }
-    sealed class WorkList(MainPage owner,Change[] files)
+
+    sealed class WorkList(MainPage owner, Change[] files)
     {
-        public readonly Change[] Source=files;
-        public int StagedCount=>Index.Total;
-        public int HiddenStaged=>Index.Total-Index.Files.Length;
-        public readonly WorkGroup Conflicts=new(owner,files.Where(c=>c.Conflict),"!");
-        public readonly WorkGroup Changes=new(owner,files.Where(c=>c.Unstaged),"-");
-        public readonly WorkGroup Index=new(owner,files.Where(c=>c.Staged),"+");
-        public bool Empty=>Conflicts.Files.Length+Index.Files.Length+Changes.Files.Length==0;
+        public readonly Change[] Source = files;
+        public int StagedCount => Index.Total;
+        public int HiddenStaged => Index.Total - Index.Files.Length;
+        public readonly WorkGroup Conflicts = new(owner, files.Where(c => c.Conflict), "!");
+        public readonly WorkGroup Changes = new(owner, files.Where(c => c.Unstaged), "-");
+        public readonly WorkGroup Index = new(owner, files.Where(c => c.Staged), "+");
+        public bool Empty => Conflicts.Files.Length + Index.Files.Length + Changes.Files.Length == 0;
     }
 
-    void FilterFiles(string value,bool tree)=>Update(()=>{
-        fileQuery=value;fileTree=tree;workList=null;
-        foldedPaths.Clear();ClearFileSelection();
-        if(panelScrolls.TryGetValue("workFiles",out var panel))panel.Scroll.JumpTo(0,0);
-    });
-    Div WorkToolbar()=>Box("line workToolbar",
-        Search("查找文件或路径",fileQuery,v=>FilterFiles(v,fileTree),"fileQuery"),
-        Tool(fileTree?FileListIcon:L.Folder,fileTree?"切换到平铺列表":"按文件夹显示",()=>FilterFiles(fileQuery,!fileTree),"fileTree"),
-        discardBackups.ContainsKey(repo!.Root)?Tool(L.Undo2,"撤销上次丢弃",OfferUndo,"undoDiscard"):null);
-
-    Node FileGroups(Snapshot s,WorkList list)
-    {
-        var panel=TrackPanel("workFiles",Box("fileGroups grow scroll",
-            s.Pending is {} pending?PendingBanner(pending):null,
-            s.Merging&&s.Rebase==null?Box("line mergeBanner",T("正在合并","accent grow"),Btn("中止",()=>ConfirmGit("中止合并","放弃本次合并中的冲突编辑。","abort"))):null));
-        var scroll=panelScrolls["workFiles"].Scroll;
-        double y=scroll.OffsetY,height=Math.Max(800,scroll.ViewportSize.Height);
-        int top=0;
-        bool windowed=false;
-        void Add(string title,WorkGroup group,bool index,bool conflict=false)
+    void FilterFiles(string value, bool tree) =>
+        Update(() =>
         {
-            bool folded=closedGroups.Contains(title);
-            int count=group.Rows.Count,first=0,end=count;
-            top+=33;
-            if(!folded&&count>120)
+            fileQuery = value;
+            fileTree = tree;
+            workList = null;
+            foldedPaths.Clear();
+            ClearFileSelection();
+            if (panelScrolls.TryGetValue("workFiles", out var panel))
+                panel.Scroll.JumpTo(0, 0);
+        });
+
+    Div WorkToolbar() =>
+        Box(
+            "line workToolbar",
+            Search("查找文件或路径", fileQuery, v => FilterFiles(v, fileTree), "fileQuery"),
+            Tool(fileTree ? FileListIcon : L.Folder, fileTree ? "切换到平铺列表" : "按文件夹显示", () => FilterFiles(fileQuery, !fileTree), "fileTree"),
+            discardBackups.ContainsKey(repo!.Root) ? Tool(L.Undo2, "撤销上次丢弃", OfferUndo, "undoDiscard") : null
+        );
+
+    Node FileGroups(Snapshot s, WorkList list)
+    {
+        var panel = TrackPanel(
+            "workFiles",
+            Box(
+                "fileGroups grow scroll",
+                s.Pending is { } pending ? PendingBanner(pending) : null,
+                s.Merging && s.Rebase == null
+                    ? Box("line mergeBanner", T("正在合并", "accent grow"), Btn("中止", () => ConfirmGit("中止合并", "放弃本次合并中的冲突编辑。", "abort")))
+                    : null
+            )
+        );
+        var scroll = panelScrolls["workFiles"].Scroll;
+        double y = scroll.OffsetY,
+            height = Math.Max(800, scroll.ViewportSize.Height);
+        int top = 0;
+        bool windowed = false;
+        void Add(string title, WorkGroup group, bool index, bool conflict = false)
+        {
+            bool folded = closedGroups.Contains(title);
+            int count = group.Rows.Count,
+                first = 0,
+                end = count;
+            top += 33;
+            if (!folded && count > 120)
             {
-                windowed=true;
-                first=Math.Clamp((int)((y-top)/35)-32,0,count);
-                end=Math.Clamp((int)((y+height-top)/35)+32,first,count);
+                windowed = true;
+                first = Math.Clamp((int)((y - top) / 35) - 32, 0, count);
+                end = Math.Clamp((int)((y + height - top) / 35) + 32, first, count);
             }
-            panel.Children.Add(ChangeGroup(title,group,first,end,index,conflict));
-            if(!folded&&count>0)top+=35*count+1;
+            panel.Children.Add(ChangeGroup(title, group, first, end, index, conflict));
+            if (!folded && count > 0)
+                top += 35 * count + 1;
         }
-        if(list.Conflicts.Files.Length>0)Add(ConflictGroup(s),list.Conflicts,false,true);
-        Add("未暂存",list.Changes,false);
-        Add("已暂存",list.Index,true);
-        if(windowed)panel.OnScroll=e=>{
-            if(e.Target==e.CurrentTarget&&Math.Abs(e.Offset.Y-y)>280)Invalidate();
-        };
+        if (list.Conflicts.Files.Length > 0)
+            Add(ConflictGroup(s), list.Conflicts, false, true);
+        Add("未暂存", list.Changes, false);
+        Add("已暂存", list.Index, true);
+        if (windowed)
+            panel.OnScroll = e =>
+            {
+                if (e.Target == e.CurrentTarget && Math.Abs(e.Offset.Y - y) > 280)
+                    Invalidate();
+            };
         return panel;
     }
 
-    Node FileWindow(WorkGroup group,int first,int end,Func<Change,Div> row)
+    Node FileWindow(WorkGroup group, int first, int end, Func<Change, Div> row)
     {
-        var box=Box("column workRows");
-        void Spacer(int count,string key)
+        var box = Box("column workRows");
+        void Spacer(int count, string key)
         {
-            if(count>0)box.Children.Add(new Div{Key=key,Style=$"height:{count*35-2}px;flex-shrink:0"});
+            if (count > 0)
+                box.Children.Add(new Div { Key = key, Style = $"height:{count * 35 - 2}px;flex-shrink:0" });
         }
-        Spacer(first,"/before");
-        for(int i=first;i<end;i++)
+        Spacer(first, "/before");
+        for (int i = first; i < end; i++)
         {
-            var line=group.Rows[i];
+            var line = group.Rows[i];
             Div node;
-            if(line.Item!=null)node=row(line.Item);
+            if (line.Item != null)
+                node = row(line.Item);
             else
             {
-                string key=group.Prefix+line.Path;
-                bool closed=foldedPaths.Contains(key);
-                node=Hit("line dirEntry",()=>Update(()=>{
-                    if(!foldedPaths.Add(key))foldedPaths.Remove(key);
-                    workList=null;ClearFileSelection();
-                }),Icon(closed?L.ChevronRight:L.ChevronDown,13,"muted"),
-                    Icon(closed?L.Folder:L.FolderOpen,15,"muted"),T(Path.GetFileName(line.Path),"small grow"));
-                node.Key="/dir/"+line.Path;
-                node.AriaLabel=line.Path;
+                string key = group.Prefix + line.Path;
+                bool closed = foldedPaths.Contains(key);
+                node = Hit(
+                    "line dirEntry",
+                    () =>
+                        Update(() =>
+                        {
+                            if (!foldedPaths.Add(key))
+                                foldedPaths.Remove(key);
+                            workList = null;
+                            ClearFileSelection();
+                        }),
+                    Icon(closed ? L.ChevronRight : L.ChevronDown, 13, "muted"),
+                    Icon(closed ? L.Folder : L.FolderOpen, 15, "muted"),
+                    T(Path.GetFileName(line.Path), "small grow")
+                );
+                node.Key = "/dir/" + line.Path;
+                node.AriaLabel = line.Path;
             }
-            if(line.Depth>0)node.Style=$"padding-left:{8+Math.Min(8,line.Depth)*12}px";
+            if (line.Depth > 0)
+                node.Style = $"padding-left:{8 + Math.Min(8, line.Depth) * 12}px";
             box.Children.Add(node);
         }
-        Spacer(group.Rows.Count-end,"/after");
+        Spacer(group.Rows.Count - end, "/after");
         return box;
     }
 }

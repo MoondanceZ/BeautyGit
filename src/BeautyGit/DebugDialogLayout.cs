@@ -3,423 +3,554 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    async Task CheckDialogLayout(string output,Func<Element,IEnumerable<Element>> walk)
+    async Task CheckDialogLayout(string output, Func<Element, IEnumerable<Element>> walk)
     {
-        const string topic="feat/customer-service";
-        var path=Path.Combine(output,"Demo");
-        if(Directory.Exists(path))throw new IOException("请使用新的弹窗测试目录。");
-        var source=await Repository.Init(path);
-        async Task<string> Git(params string[] args)=>(await Runner.Run(path,GitInstallation.Executable,args)).Require().Trim();
-        await Git("config","commit.gpgsign","false");
-        await Git("config","core.hooksPath",Path.Combine(output,"nohooks"));
-        await source.SetIdentity("林雨","demo@example.invalid");
-        var file=Path.Combine(path,"file.txt");
-        File.WriteAllText(file,"Initial\n");
-        await Git("add","file.txt");
-        await Git("commit","-m","初始化项目");
-        await Git("branch",topic,await Git("commit-tree","HEAD^{tree}","-p","HEAD","-m","更新客户服务入口"));
-        File.AppendAllText(file,"Other edit\n");
-        await Git("add","file.txt");
-        await Git("branch","feat/conflict",await Git("commit-tree",await Git("write-tree"),"-p","HEAD","-m","其他修改"));
-        File.WriteAllText(file,"Initial\n");
-        for(int i=1;i<=6;i++)
+        const string topic = "feat/customer-service";
+        var path = Path.Combine(output, "Demo");
+        if (Directory.Exists(path))
+            throw new IOException("请使用新的弹窗测试目录。");
+        var source = await Repository.Init(path);
+        async Task<string> Git(params string[] args) => (await Runner.Run(path, GitInstallation.Executable, args)).Require().Trim();
+        await Git("config", "commit.gpgsign", "false");
+        await Git("config", "core.hooksPath", Path.Combine(output, "nohooks"));
+        await source.SetIdentity("林雨", "demo@example.invalid");
+        var file = Path.Combine(path, "file.txt");
+        File.WriteAllText(file, "Initial\n");
+        await Git("add", "file.txt");
+        await Git("commit", "-m", "初始化项目");
+        await Git("branch", topic, await Git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "更新客户服务入口"));
+        File.AppendAllText(file, "Other edit\n");
+        await Git("add", "file.txt");
+        await Git("branch", "feat/conflict", await Git("commit-tree", await Git("write-tree"), "-p", "HEAD", "-m", "其他修改"));
+        File.WriteAllText(file, "Initial\n");
+        for (int i = 1; i <= 6; i++)
         {
-            File.AppendAllText(file,$"Line {i}\n");
-            if(i==6)
+            File.AppendAllText(file, $"Line {i}\n");
+            if (i == 6)
             {
-                File.WriteAllLines(Path.Combine(path,"notes.txt"),Enumerable.Range(1,90).Select(i=>$"Note {i}"));
-                await Git("add","notes.txt");
+                File.WriteAllLines(Path.Combine(path, "notes.txt"), Enumerable.Range(1, 90).Select(i => $"Note {i}"));
+                await Git("add", "notes.txt");
             }
-            await Git("commit","-am",$"调整启动页内容 {i}");
+            await Git("commit", "-am", $"调整启动页内容 {i}");
         }
-        await Git("remote","add","origin",Path.Combine(output,"local.git"));
-        await Git("update-ref","refs/remotes/origin/main","HEAD");
-        await Git("update-ref","refs/remotes/origin/topic",topic);
-        await Git("branch","--set-upstream-to=origin/main","main");
-        File.AppendAllText(file,"Local draft\n");
-        prefs.Avatars=prefs.DetailAvatars=false;
-        await Open(path,"history");
+        await Git("remote", "add", "origin", Path.Combine(output, "local.git"));
+        await Git("update-ref", "refs/remotes/origin/main", "HEAD");
+        await Git("update-ref", "refs/remotes/origin/topic", topic);
+        await Git("branch", "--set-upstream-to=origin/main", "main");
+        File.AppendAllText(file, "Local draft\n");
+        prefs.Avatars = prefs.DetailAvatars = false;
+        await Open(path, "history");
         StopWorkspaceWatch();
-        var commit=new HistoryTarget(data!.History[1],data.Branch,data.Head);
-        var remote=data.RemoteByName("origin/topic")!;
-        var comparison=await source.CompareBranches(topic,topic,"main","main");
-        var stash=new StashEntry(0,data.Head!,[commit.Id],DateTimeOffset.Now,"On main: 测试储藏");
-        string size="normal";
-        long time=Environment.TickCount64;
+        var commit = new HistoryTarget(data!.History[1], data.Branch, data.Head);
+        var remote = data.RemoteByName("origin/topic")!;
+        var comparison = await source.CompareBranches(topic, topic, "main", "main");
+        var stash = new StashEntry(0, data.Head!, [commit.Id], DateTimeOffset.Now, "On main: 测试储藏");
+        string size = "normal";
+        long time = Environment.TickCount64;
         Element Find(string name)
         {
-            var overlay=walk(Root!.RootElement).First(e=>e.HasClass("veil"));
-            return walk(overlay).First(e=>e.HasClass(name));
+            var overlay = walk(Root!.RootElement).First(e => e.HasClass("veil"));
+            return walk(overlay).First(e => e.HasClass(name));
         }
         async Task Idle()
         {
-            for(int i=0;i<400&&busy!="";i++)await Task.Delay(30);
-            if(busy!=""||error!=null)throw new Exception(title+" "+busy+" "+error);
-            var frame=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Root!.RequestAfterLayout(()=>frame.TrySetResult());
-            for(int i=0;i<20&&!frame.Task.IsCompleted;i++)
+            for (int i = 0; i < 400 && busy != ""; i++)
+                await Task.Delay(30);
+            if (busy != "" || error != null)
+                throw new Exception(title + " " + busy + " " + error);
+            var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Root!.RequestAfterLayout(() => frame.TrySetResult());
+            for (int i = 0; i < 20 && !frame.Task.IsCompleted; i++)
             {
                 Invalidate();
-                await Task.WhenAny(frame.Task,Task.Delay(250));
+                await Task.WhenAny(frame.Task, Task.Delay(250));
             }
-            if(!frame.Task.IsCompleted)throw new TimeoutException("Layout "+title);
+            if (!frame.Task.IsCompleted)
+                throw new TimeoutException("Layout " + title);
         }
-        void Tap(string key)=>Click(Find(key));
-        void Hover(Element target)=>Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,
-            target.BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,TimeSpan.FromMilliseconds(time+=700),0,0,0,false));
+        void Tap(string key) => Click(Find(key));
+        void Hover(Element target) =>
+            Root!.Input.DispatchPointer(
+                new RawPointerEvent(
+                    RawPointerEventType.Move,
+                    PointerType.Mouse,
+                    1,
+                    target.BoundingRect.Center,
+                    PointerButtons.None,
+                    PointerButtons.None,
+                    KeyModifiers.None,
+                    TimeSpan.FromMilliseconds(time += 700),
+                    0,
+                    0,
+                    0,
+                    false
+                )
+            );
         void Click(Element target)
         {
-            var point=target.BoundingRect.Center;
-            time+=700;
-            foreach(var type in new[]{RawPointerEventType.Down,RawPointerEventType.Up})
-                Root!.Input.DispatchPointer(new RawPointerEvent(type,PointerType.Mouse,1,point,PointerButtons.Left,
-                    type==RawPointerEventType.Down?PointerButtons.Left:PointerButtons.None,KeyModifiers.None,
-                    TimeSpan.FromMilliseconds(time+=45),0,0,0,false));
+            var point = target.BoundingRect.Center;
+            time += 700;
+            foreach (var type in new[] { RawPointerEventType.Down, RawPointerEventType.Up })
+                Root!.Input.DispatchPointer(
+                    new RawPointerEvent(
+                        type,
+                        PointerType.Mouse,
+                        1,
+                        point,
+                        PointerButtons.Left,
+                        type == RawPointerEventType.Down ? PointerButtons.Left : PointerButtons.None,
+                        KeyModifiers.None,
+                        TimeSpan.FromMilliseconds(time += 45),
+                        0,
+                        0,
+                        0,
+                        false
+                    )
+                );
         }
-        async Task InspectDialog(string key,string? longArea=null)
+        async Task InspectDialog(string key, string? longArea = null)
         {
             await Idle();
-            var panel=Find("modal");
-            var body=Find("modalBody");
-            var scroll=body.ScrollController??body.GetScrollContainer();
-            var offset=scroll?.MaxOffset??default;
-            string label=$"{size}/{key} {title}";
-            using var image=Root!.CaptureElementSnapshot(panel,1.25f)!;
-            AwAUI.Imaging.PngCodec.Save(image,Path.Combine(output,size+"-"+key+".png"));
-            var child=body.Children.First().BoundingRect;
-            if(key=="shortText"&&child.Height>80)throw new Exception("Short document reserved unused space");
-            if(key=="conflict-testMerge"&&(Find("conflictPaths").BoundingRect.Height<21||Find("multi").BoundingRect.Height<61))
+            var panel = Find("modal");
+            var body = Find("modalBody");
+            var scroll = body.ScrollController ?? body.GetScrollContainer();
+            var offset = scroll?.MaxOffset ?? default;
+            string label = $"{size}/{key} {title}";
+            using var image = Root!.CaptureElementSnapshot(panel, 1.25f)!;
+            AwAUI.Imaging.PngCodec.Save(image, Path.Combine(output, size + "-" + key + ".png"));
+            var child = body.Children.First().BoundingRect;
+            if (key == "shortText" && child.Height > 80)
+                throw new Exception("Short document reserved unused space");
+            if (key == "conflict-testMerge" && (Find("conflictPaths").BoundingRect.Height < 21 || Find("multi").BoundingRect.Height < 61))
                 throw new Exception("Conflict file or merge message was clipped");
             // Subtracting two fractional device coordinates can leave a float rounding residue.
-            const double epsilon=.001;
-            if(offset.X>epsilon||offset.Y>epsilon||child.Right>body.BoundingRect.Right+1||child.Bottom>body.BoundingRect.Bottom+1||
-                panel.BoundingRect.Top<0||panel.BoundingRect.Height>HostWindow!.ClientSize.Height*.9+1||
-                Find("cancelDialog").BoundingRect.Top<body.BoundingRect.Bottom)
+            const double epsilon = .001;
+            if (
+                offset.X > epsilon
+                || offset.Y > epsilon
+                || child.Right > body.BoundingRect.Right + 1
+                || child.Bottom > body.BoundingRect.Bottom + 1
+                || panel.BoundingRect.Top < 0
+                || panel.BoundingRect.Height > HostWindow!.ClientSize.Height * .9 + 1
+                || Find("cancelDialog").BoundingRect.Top < body.BoundingRect.Bottom
+            )
                 throw new Exception($"{label} overflow {offset}, content {child}, viewport {body.BoundingRect}");
-            foreach(var item in walk(body).Skip(1))
+            foreach (var item in walk(body).Skip(1))
             {
-                var area=item.ScrollController??item.GetScrollContainer();
-                if(area==null)continue;
-                bool longList=longArea!=null&&item.HasClass(longArea)||item.HasClass("logList")&&key=="commands"||
-                    item.HasClass("replayList")&&key=="interactive-replayReword"&&size=="compact";
-                if(area.MaxOffset.X>epsilon||area.MaxOffset.Y>epsilon&&!longList)
-                    throw new Exception($"{label} {string.Join('.',item.Classes)} overflow {area.MaxOffset}");
+                var area = item.ScrollController ?? item.GetScrollContainer();
+                if (area == null)
+                    continue;
+                bool longList =
+                    longArea != null && item.HasClass(longArea)
+                    || item.HasClass("logList") && key == "commands"
+                    || item.HasClass("replayList") && key == "interactive-replayReword" && size == "compact";
+                if (area.MaxOffset.X > epsilon || area.MaxOffset.Y > epsilon && !longList)
+                    throw new Exception($"{label} {string.Join('.', item.Classes)} overflow {area.MaxOffset}");
             }
-            if(longArea!=null)
+            if (longArea != null)
             {
-                var list=Find(longArea);
-                var area=list.ScrollController??list.GetScrollContainer();
-                if(area==null||area.MaxOffset.Y<1||list.BoundingRect.Height<60||list.BoundingRect.Bottom>body.BoundingRect.Bottom+1)
+                var list = Find(longArea);
+                var area = list.ScrollController ?? list.GetScrollContainer();
+                if (area == null || area.MaxOffset.Y < 1 || list.BoundingRect.Height < 60 || list.BoundingRect.Bottom > body.BoundingRect.Bottom + 1)
                     throw new Exception($"{label} missing scroll area {longArea} {list.BoundingRect}");
             }
-            File.AppendAllText(Path.Combine(output,"dialogs.log"),$"{label} {offset.X:F2} {offset.Y:F2}\n");
+            File.AppendAllText(Path.Combine(output, "dialogs.log"), $"{label} {offset.X:F2} {offset.Y:F2}\n");
         }
-        async Task FilterList(string key,string list,string search)
+        async Task FilterList(string key, string list, string search)
         {
-            await InspectDialog(key,list);
-            var height=Find("modal").BoundingRect.Height;
-            var input=walk(Find("modal")).OfType<InputElement>().Single(e=>e.HasClass("searchInput"));
-            input.Focus();Root!.Input.DispatchTextInput(search);
-            await InspectDialog(key+"-filtered");
-            if(Find("modal").BoundingRect.Height>=height-10)throw new Exception(key+" did not shrink");
+            await InspectDialog(key, list);
+            var height = Find("modal").BoundingRect.Height;
+            var input = walk(Find("modal")).OfType<InputElement>().Single(e => e.HasClass("searchInput"));
+            input.Focus();
+            Root!.Input.DispatchTextInput(search);
+            await InspectDialog(key + "-filtered");
+            if (Find("modal").BoundingRect.Height >= height - 10)
+                throw new Exception(key + " did not shrink");
             Tap("clear");
-            await InspectDialog(key+"-cleared",list);
-            if(Math.Abs(Find("modal").BoundingRect.Height-height)>1)throw new Exception(key+" did not grow back");
-            Tap("cancelDialog");await Idle();
+            await InspectDialog(key + "-cleared", list);
+            if (Math.Abs(Find("modal").BoundingRect.Height - height) > 1)
+                throw new Exception(key + " did not grow back");
+            Tap("cancelDialog");
+            await Idle();
         }
         async Task CheckOuterScroll()
         {
-            var subject=string.Concat(Enumerable.Repeat("调整工作区文件列表与提交历史的显示，补充不同窗口尺寸下的布局测试。",24));
-            ResetDialog(commit with{Commit=commit.Commit with{Subject=subject}});
+            var subject = string.Concat(Enumerable.Repeat("调整工作区文件列表与提交历史的显示，补充不同窗口尺寸下的布局测试。", 24));
+            ResetDialog(commit with { Commit = commit.Commit with { Subject = subject } });
             await Idle();
-            var body=Find("modalBody");
-            var scroll=body.ScrollController??throw new Exception("Missing dialog scroller");
-            var footer=Find("modalFooter").BoundingRect;
+            var body = Find("modalBody");
+            var scroll = body.ScrollController ?? throw new Exception("Missing dialog scroller");
+            var footer = Find("modalFooter").BoundingRect;
             // Allow at least 8px of clear space beside the 8px scrollbar.
-            if(scroll.MaxOffset.Y<1||scroll.MaxOffset.X>.001||
-                body.BoundingRect.Right-Find("commitCard").BoundingRect.Right<16)
+            if (scroll.MaxOffset.Y < 1 || scroll.MaxOffset.X > .001 || body.BoundingRect.Right - Find("commitCard").BoundingRect.Right < 16)
                 throw new Exception("Long reset dialog needs space between the commit card and scrollbar");
-            using var image=Root!.CaptureElementSnapshot(Find("modal"),1.25f)!;
-            AwAUI.Imaging.PngCodec.Save(image,Path.Combine(output,size+"-longReset.png"));
-            scroll.JumpTo(0,scroll.MaxOffset.Y);await Idle();
-            if(scroll.OffsetY<1||Math.Abs(Find("modalFooter").BoundingRect.Top-footer.Top)>1||
-                Find("resetHard").BoundingRect.Bottom>body.BoundingRect.Bottom+1)
+            using var image = Root!.CaptureElementSnapshot(Find("modal"), 1.25f)!;
+            AwAUI.Imaging.PngCodec.Save(image, Path.Combine(output, size + "-longReset.png"));
+            scroll.JumpTo(0, scroll.MaxOffset.Y);
+            await Idle();
+            if (scroll.OffsetY < 1 || Math.Abs(Find("modalFooter").BoundingRect.Top - footer.Top) > 1 || Find("resetHard").BoundingRect.Bottom > body.BoundingRect.Bottom + 1)
                 throw new Exception("Reset options must scroll into view above the fixed footer");
             await Key(PhysicalKey.Escape);
-            if(dialog!=null)throw new Exception("Escape did not cancel the reset dialog");
-            File.AppendAllText(Path.Combine(output,"dialogs.log"),size+"/longReset 重置分支外层滚动与取消\n");
+            if (dialog != null)
+                throw new Exception("Escape did not cancel the reset dialog");
+            File.AppendAllText(Path.Combine(output, "dialogs.log"), size + "/longReset 重置分支外层滚动与取消\n");
         }
         async Task CheckMergeScroll(string branch)
         {
-            PreviewMerge(branch);await Idle();
-            Tap("mergeEdit");await Idle();Tap("testMerge");await Idle();
-            var input=walk(Find("multi")).OfType<InputElement>().Single();
-            input.Focus();input.SelectAll();
-            Root!.Input.DispatchTextInput(string.Concat(Enumerable.Repeat("此段用于验证自动换行后的滚动范围。",35)));
+            PreviewMerge(branch);
             await Idle();
-            ScrollController Scroll(string css)=>Find(css).ScrollController??throw new Exception("Missing scroller "+css);
-            var pasted=Scroll("multi");
-            for(int i=0;i<25&&pasted.OffsetY<1;i++)await Task.Delay(40);
-            if(pasted.MaxOffset.Y<100||pasted.OffsetY<pasted.MaxOffset.Y-24)
+            Tap("mergeEdit");
+            await Idle();
+            Tap("testMerge");
+            await Idle();
+            var input = walk(Find("multi")).OfType<InputElement>().Single();
+            input.Focus();
+            input.SelectAll();
+            Root!.Input.DispatchTextInput(string.Concat(Enumerable.Repeat("此段用于验证自动换行后的滚动范围。", 35)));
+            await Idle();
+            ScrollController Scroll(string css) => Find(css).ScrollController ?? throw new Exception("Missing scroller " + css);
+            var pasted = Scroll("multi");
+            for (int i = 0; i < 25 && pasted.OffsetY < 1; i++)
+                await Task.Delay(40);
+            if (pasted.MaxOffset.Y < 100 || pasted.OffsetY < pasted.MaxOffset.Y - 24)
                 throw new Exception($"Pasted text did not reveal the caret: {pasted.OffsetY}/{pasted.MaxOffset.Y}");
             // Reopening a prefilled editor used to make its full text scroll the dialog.
-            Tap("mergeEdit");await Idle();Tap("mergeEdit");await Idle();
-            var list=Find("conflictPaths");
-            var editor=Find("multi");
-            var paths=Scroll("conflictPaths");
-            var text=Scroll("multi");
-            var body=Find("modalBody").ScrollController;
-            if(body?.MaxOffset.Y>.001||paths.MaxOffset.Y<1||text.MaxOffset.Y<1||
-                Math.Abs(list.BoundingRect.Right-Find("conflictForecast").BoundingRect.Right)>1||
-                Math.Abs(list.BoundingRect.Right-editor.BoundingRect.Right)>1)
+            Tap("mergeEdit");
+            await Idle();
+            Tap("mergeEdit");
+            await Idle();
+            var list = Find("conflictPaths");
+            var editor = Find("multi");
+            var paths = Scroll("conflictPaths");
+            var text = Scroll("multi");
+            var body = Find("modalBody").ScrollController;
+            if (
+                body?.MaxOffset.Y > .001
+                || paths.MaxOffset.Y < 1
+                || text.MaxOffset.Y < 1
+                || Math.Abs(list.BoundingRect.Right - Find("conflictForecast").BoundingRect.Right) > 1
+                || Math.Abs(list.BoundingRect.Right - editor.BoundingRect.Right) > 1
+            )
                 throw new Exception("Merge scroll areas overflowed or moved away from their edges");
             async Task Wheel(Element area)
             {
-                Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Wheel,PointerType.Mouse,1,
-                    area.BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,
-                    TimeSpan.FromMilliseconds(time+=330),0,0,-60,false));
+                Root!.Input.DispatchPointer(
+                    new RawPointerEvent(
+                        RawPointerEventType.Wheel,
+                        PointerType.Mouse,
+                        1,
+                        area.BoundingRect.Center,
+                        PointerButtons.None,
+                        PointerButtons.None,
+                        KeyModifiers.None,
+                        TimeSpan.FromMilliseconds(time += 330),
+                        0,
+                        0,
+                        -60,
+                        false
+                    )
+                );
                 await Task.Delay(300);
             }
             await Wheel(list);
-            double offset=paths.OffsetY;
-            if(offset<1||text.OffsetY!=0)throw new Exception("Scrolling conflict paths moved the editor");
+            double offset = paths.OffsetY;
+            if (offset < 1 || text.OffsetY != 0)
+                throw new Exception("Scrolling conflict paths moved the editor");
             await Wheel(editor);
-            if(text.OffsetY<1||Math.Abs(paths.OffsetY-offset)>1||body?.OffsetY>.001)
+            if (text.OffsetY < 1 || Math.Abs(paths.OffsetY - offset) > 1 || body?.OffsetY > .001)
                 throw new Exception("Scrolling the message moved the conflict list or dialog");
-            using var image=Root!.CaptureElementSnapshot(Find("modal"),1.25f)!;
-            AwAUI.Imaging.PngCodec.Save(image,Path.Combine(output,size+"-mergeScroll.png"));
-            File.AppendAllText(Path.Combine(output,"dialogs.log"),$"{size}/mergeScroll {title} 文件 {offset:F1} 说明 {text.OffsetY:F1}\n");
-            Tap("cancelDialog");await Idle();
-        }
-        async Task Compare(string key,string? path,bool zoom=false)
-        {
-            ShowComparison(path==null?comparison with{Changes=new("",[])}:comparison,"比较分支",path);
+            using var image = Root!.CaptureElementSnapshot(Find("modal"), 1.25f)!;
+            AwAUI.Imaging.PngCodec.Save(image, Path.Combine(output, size + "-mergeScroll.png"));
+            File.AppendAllText(Path.Combine(output, "dialogs.log"), $"{size}/mergeScroll {title} 文件 {offset:F1} 说明 {text.OffsetY:F1}\n");
+            Tap("cancelDialog");
             await Idle();
-            for(int i=0;path!=null&&i<100&&!walk(Find("compareSheet")).Any(e=>e.HasClass("codeScroll"));i++)await Task.Delay(40);
-            if(zoom){Tap("zoomComparison");await Idle();}
-            var panel=Find("compareSheet");
-            if(Root!.FocusManager.FocusedElement is InputElement)throw new Exception("Comparison focused an input on open");
-            using var image=Root!.CaptureElementSnapshot(panel,1.25f)!;
-            AwAUI.Imaging.PngCodec.Save(image,Path.Combine(output,size+"-"+key+".png"));
-            if(panel.BoundingRect.Height>HostWindow!.ClientSize.Height*.9+1||panel.BoundingRect.Top<0)
-                throw new Exception(key+" outside window");
-            if(path!=null)
+        }
+        async Task Compare(string key, string? path, bool zoom = false)
+        {
+            ShowComparison(path == null ? comparison with { Changes = new("", []) } : comparison, "比较分支", path);
+            await Idle();
+            for (int i = 0; path != null && i < 100 && !walk(Find("compareSheet")).Any(e => e.HasClass("codeScroll")); i++)
+                await Task.Delay(40);
+            if (zoom)
             {
-                var code=Find("codeScroll");
-                var scroll=code.ScrollController??code.GetScrollContainer();
-                if(code.BoundingRect.Height<80||code.BoundingRect.Bottom>panel.BoundingRect.Bottom+1||
-                    scroll==null||scroll.MaxOffset.X>.001||(scroll.MaxOffset.Y>.001)!=(path=="notes.txt"))
+                Tap("zoomComparison");
+                await Idle();
+            }
+            var panel = Find("compareSheet");
+            if (Root!.FocusManager.FocusedElement is InputElement)
+                throw new Exception("Comparison focused an input on open");
+            using var image = Root!.CaptureElementSnapshot(panel, 1.25f)!;
+            AwAUI.Imaging.PngCodec.Save(image, Path.Combine(output, size + "-" + key + ".png"));
+            if (panel.BoundingRect.Height > HostWindow!.ClientSize.Height * .9 + 1 || panel.BoundingRect.Top < 0)
+                throw new Exception(key + " outside window");
+            if (path != null)
+            {
+                var code = Find("codeScroll");
+                var scroll = code.ScrollController ?? code.GetScrollContainer();
+                if (
+                    code.BoundingRect.Height < 80
+                    || code.BoundingRect.Bottom > panel.BoundingRect.Bottom + 1
+                    || scroll == null
+                    || scroll.MaxOffset.X > .001
+                    || (scroll.MaxOffset.Y > .001) != (path == "notes.txt")
+                )
                     throw new Exception($"{key} code {code.BoundingRect} in {panel.BoundingRect}, offset {scroll?.MaxOffset}");
             }
-            if(zoom&&panel.BoundingRect.Height<HostWindow.ClientSize.Height*.9-1)
+            if (zoom && panel.BoundingRect.Height < HostWindow.ClientSize.Height * .9 - 1)
                 throw new Exception("Zoom did not use the available height");
-            File.AppendAllText(Path.Combine(output,"dialogs.log"),$"{size}/{key} {title} {panel.BoundingRect.Height:F2}px\n");
-            Tap("closeComparison");await Idle();
-            if(dialog!=null)throw new Exception("Close "+key);
+            File.AppendAllText(Path.Combine(output, "dialogs.log"), $"{size}/{key} {title} {panel.BoundingRect.Height:F2}px\n");
+            Tap("closeComparison");
+            await Idle();
+            if (dialog != null)
+                throw new Exception("Close " + key);
         }
-        async Task Key(PhysicalKey key,KeyModifiers modifiers=KeyModifiers.None)
+        async Task Key(PhysicalKey key, KeyModifiers modifiers = KeyModifiers.None)
         {
-            foreach(var type in new[]{RawKeyEventType.Down,RawKeyEventType.Up})
-                Root!.Input.DispatchKey(new RawKeyEvent(type,key,modifiers,false,0,
-                    TimeSpan.FromMilliseconds(time+=45)),key.ToString().Replace("Key",""));
+            foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
+                Root!.Input.DispatchKey(new RawKeyEvent(type, key, modifiers, false, 0, TimeSpan.FromMilliseconds(time += 45)), key.ToString().Replace("Key", ""));
             await Idle();
         }
         async Task CheckBranchDialog()
         {
-            var trigger=walk(Root!.RootElement).First(e=>e.AriaLabel=="新建分支");
-            bool HintOpen()=>!string.IsNullOrEmpty(trigger.GetAttribute("aria-describedby"));
+            var trigger = walk(Root!.RootElement).First(e => e.AriaLabel == "新建分支");
+            bool HintOpen() => !string.IsNullOrEmpty(trigger.GetAttribute("aria-describedby"));
             async Task HoverHint()
             {
                 Hover(trigger);
-                for(int i=0;i<40&&!HintOpen();i++)await Task.Delay(40);
-                if(!HintOpen())throw new Exception("Hover should still show the branch tooltip after Escape");
+                for (int i = 0; i < 40 && !HintOpen(); i++)
+                    await Task.Delay(40);
+                if (!HintOpen())
+                    throw new Exception("Hover should still show the branch tooltip after Escape");
             }
             async Task CheckReturn()
             {
                 await Idle();
-                if(dialog!=null||!trigger.IsFocused||HintOpen())throw new Exception("Expected focus back on New Branch without reopening its tooltip");
+                if (dialog != null || !trigger.IsFocused || HintOpen())
+                    throw new Exception("Expected focus back on New Branch without reopening its tooltip");
             }
             // The preceding dialog may have already returned focus to this button.
             Root!.FocusManager.ClearFocus();
-            trigger.Focus(new FocusOptions{Origin=FocusOrigin.Keyboard});
+            trigger.Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
             await Idle();
-            if(!HintOpen())throw new Exception("Keyboard focus should show the branch tooltip");
+            if (!HintOpen())
+                throw new Exception("Keyboard focus should show the branch tooltip");
             await Key(PhysicalKey.Enter);
-            if(!Find("modal").IsFocused||canConfirm?.Invoke()!=false)throw new Exception("Expected focus on the branch dialog");
+            if (!Find("modal").IsFocused || canConfirm?.Invoke() != false)
+                throw new Exception("Expected focus on the branch dialog");
             await Key(PhysicalKey.Tab);
-            if(!Find("modalClose").IsFocused)throw new Exception("Tab should start inside the dialog");
+            if (!Find("modalClose").IsFocused)
+                throw new Exception("Tab should start inside the dialog");
             await Key(PhysicalKey.Tab);
-            if(!Find("edit").IsFocused)throw new Exception("Tab should reach the branch name");
+            if (!Find("edit").IsFocused)
+                throw new Exception("Tab should reach the branch name");
             await Key(PhysicalKey.Tab);
-            if(!Find("cancelDialog").IsFocused)throw new Exception("Disabled submit is in the tab order");
+            if (!Find("cancelDialog").IsFocused)
+                throw new Exception("Disabled submit is in the tab order");
             await Key(PhysicalKey.Tab);
-            if(!Find("modalClose").IsFocused)throw new Exception("Tab escaped into the background");
-            await Key(PhysicalKey.Tab,KeyModifiers.Shift);
-            await Key(PhysicalKey.Tab,KeyModifiers.Shift);
-            Root.Input.DispatchTextInput("test/preview");await Idle();
-            if(!Find("edit").IsFocused||canConfirm?.Invoke()!=true)throw new Exception("Branch name input");
+            if (!Find("modalClose").IsFocused)
+                throw new Exception("Tab escaped into the background");
+            await Key(PhysicalKey.Tab, KeyModifiers.Shift);
+            await Key(PhysicalKey.Tab, KeyModifiers.Shift);
+            Root.Input.DispatchTextInput("test/preview");
+            await Idle();
+            if (!Find("edit").IsFocused || canConfirm?.Invoke() != true)
+                throw new Exception("Branch name input");
             await Key(PhysicalKey.Escape);
             await CheckReturn();
 
             await HoverHint();
-            await Key(PhysicalKey.KeyP,KeyModifiers.Control);
+            await Key(PhysicalKey.KeyP, KeyModifiers.Control);
             await Task.Delay(250);
-            if(!Find("modal").IsFocused||HintOpen())throw new Exception("Quick open should leave the search field unfocused");
+            if (!Find("modal").IsFocused || HintOpen())
+                throw new Exception("Quick open should leave the search field unfocused");
             await Key(PhysicalKey.Escape);
             await CheckReturn();
             await HoverHint();
-            Click(trigger);await Idle();
-            var cancel=Find("cancelDialog");
-            Hover(cancel);Click(cancel);await Idle();
+            Click(trigger);
+            await Idle();
+            var cancel = Find("cancelDialog");
+            Hover(cancel);
+            Click(cancel);
+            await Idle();
             await CheckReturn();
-            File.AppendAllText(Path.Combine(output,"dialogs.log"),size+"/keyboard 分支输入、取消与悬停提示\n");
+            File.AppendAllText(Path.Combine(output, "dialogs.log"), size + "/keyboard 分支输入、取消与悬停提示\n");
         }
         async Task CheckMenus()
         {
-            Element First(string cls)=>walk(Root!.RootElement).First(e=>e.HasClass(cls));
-            var branch=First("localBranch");
-            branch.Focus(new FocusOptions{Origin=FocusOrigin.Keyboard});
-            await Key(PhysicalKey.F10,KeyModifiers.Shift);
+            Element First(string cls) => walk(Root!.RootElement).First(e => e.HasClass(cls));
+            var branch = First("localBranch");
+            branch.Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
+            await Key(PhysicalKey.F10, KeyModifiers.Shift);
             await Task.Delay(250);
-            if(!First("branchMenuLayer").IsFocused||!string.IsNullOrEmpty(branch.GetAttribute("aria-describedby")))
+            if (!First("branchMenuLayer").IsFocused || !string.IsNullOrEmpty(branch.GetAttribute("aria-describedby")))
                 throw new Exception("Keyboard menu left focus or a tooltip on the branch");
             await Key(PhysicalKey.Escape);
-            if(!branch.IsFocused||MenuVisible)throw new Exception("Menu did not return focus to the branch");
+            if (!branch.IsFocused || MenuVisible)
+                throw new Exception("Menu did not return focus to the branch");
 
             First("commitRow").Focus();
-            await Key(PhysicalKey.F10,KeyModifiers.Shift);
-            Hover(First("cmd-copy"));Hover(First("nav"));await Task.Delay(250);
-            if(openChild!=null)throw new Exception("Flyout opened after leaving its row");
-            Hover(First("cmd-copy"));await Task.Delay(250);
-            if(openChild!="copy")throw new Exception("Flyout did not reopen on hover");
+            await Key(PhysicalKey.F10, KeyModifiers.Shift);
+            Hover(First("cmd-copy"));
+            Hover(First("nav"));
+            await Task.Delay(250);
+            if (openChild != null)
+                throw new Exception("Flyout opened after leaving its row");
+            Hover(First("cmd-copy"));
+            await Task.Delay(250);
+            if (openChild != "copy")
+                throw new Exception("Flyout did not reopen on hover");
             await Key(PhysicalKey.Escape);
-            if(!MenuVisible||openChild!=null)throw new Exception("Escape should only close the flyout");
+            if (!MenuVisible || openChild != null)
+                throw new Exception("Escape should only close the flyout");
             await Key(PhysicalKey.Escape);
-            File.AppendAllText(Path.Combine(output,"dialogs.log"),size+"/menus 右键菜单焦点、悬停和逐层关闭\n");
+            File.AppendAllText(Path.Combine(output, "dialogs.log"), size + "/menus 右键菜单焦点、悬停和逐层关闭\n");
         }
-        async Task Check(string key,Action show,params string[] steps)
+        async Task Check(string key, Action show, params string[] steps)
         {
             show();
             await InspectDialog(key);
-            if(Root!.FocusManager.FocusedElement is InputElement)throw new Exception(key+" focused an input on open");
-            if((key is "clone" or "init" or "rename" or "project")&&canConfirm?.Invoke()!=false)
-                throw new Exception("Invalid initial form enabled: "+key);
-            if(key=="discard"&&(!Find("cancelDialog").IsFocused||Find("modal").Role!=Role.AlertDialog))
+            if (Root!.FocusManager.FocusedElement is InputElement)
+                throw new Exception(key + " focused an input on open");
+            if ((key is "clone" or "init" or "rename" or "project") && canConfirm?.Invoke() != false)
+                throw new Exception("Invalid initial form enabled: " + key);
+            if (key == "discard" && (!Find("cancelDialog").IsFocused || Find("modal").Role != Role.AlertDialog))
                 throw new Exception("Discard must initially focus Cancel");
-            foreach(var step in steps)
+            foreach (var step in steps)
             {
                 Tap(step);
-                await InspectDialog(key+"-"+step);
+                await InspectDialog(key + "-" + step);
             }
-            if(key=="rebase")await Key(PhysicalKey.Escape);
-            else Tap("cancelDialog");
+            if (key == "rebase")
+                await Key(PhysicalKey.Escape);
+            else
+                Tap("cancelDialog");
             await Idle();
-            if(dialog!=null)throw new Exception("Cancel "+key);
+            if (dialog != null)
+                throw new Exception("Cancel " + key);
         }
-        foreach(bool compact in new[]{false,true})
+        foreach (bool compact in new[] { false, true })
         {
-            size=compact?"compact":"normal";
-            HostWindow!.Resize(compact?new Size(1080,660):new Size(1440,900));await Task.Delay(200);
+            size = compact ? "compact" : "normal";
+            HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
+            await Task.Delay(200);
             await CheckBranchDialog();
             await CheckMenus();
-            await Check("merge",()=>PreviewMerge(topic),"mergeFastForward","mergeNoFastForward","mergeEdit","testMerge","mergeSquash","mergeNoCommit");
-            await Check("conflict",()=>PreviewMerge("feat/conflict"),"mergeEdit","testMerge");
-            await Check("mergePicker",SelectMergeBranch);
-            await Check("rebasePicker",ChooseRebaseTarget);
-            await Check("rebase",()=>PreviewRebase(topic,false),"rebaseStash");
-            await Check("interactive",()=>PreviewRebase(topic,true),"replayReword");
-            await Check("delete",()=>ConfirmDeleteLocal(topic),"forceDelete");
-            await Check("rename",()=>EditBranch(topic,"rename","重命名分支"));
-            await Check("longName",()=>EditBranch("feat/"+new string('a',140),"new","新建分支"));
-            await Check("description",()=>DescribeBranch(topic));
-            await Check("track",()=>ChooseReference(topic,true));
-            await Check("compare",()=>ChooseReference(topic,false));
-            await Check("pull",()=>PullDialog(),"pickDestination");
-            await Check("push",PushCurrent,"pushForce","pickDestination");
-            await Check("remotes",ManageRemotes);
-            await Check("editRemote",()=>RemoteEditor("origin"),"separatePush");
-            await Check("newRemote",()=>RemoteEditor(null));
-            await Check("removeRemote",()=>RemoveRemote("origin"));
-            await Check("trackRemote",()=>NewTrackingBranch(remote,null));
-            await Check("deleteRemote",()=>DeleteRemote(remote));
-            await Check("newBranch",()=>NewAt(commit,false),"switchAfter");
-            await Check("newTag",()=>NewAt(commit,true),"annotate");
-            await Check("reset",()=>ResetDialog(commit),"resetHard");
+            await Check("merge", () => PreviewMerge(topic), "mergeFastForward", "mergeNoFastForward", "mergeEdit", "testMerge", "mergeSquash", "mergeNoCommit");
+            await Check("conflict", () => PreviewMerge("feat/conflict"), "mergeEdit", "testMerge");
+            await Check("mergePicker", SelectMergeBranch);
+            await Check("rebasePicker", ChooseRebaseTarget);
+            await Check("rebase", () => PreviewRebase(topic, false), "rebaseStash");
+            await Check("interactive", () => PreviewRebase(topic, true), "replayReword");
+            await Check("delete", () => ConfirmDeleteLocal(topic), "forceDelete");
+            await Check("rename", () => EditBranch(topic, "rename", "重命名分支"));
+            await Check("longName", () => EditBranch("feat/" + new string('a', 140), "new", "新建分支"));
+            await Check("description", () => DescribeBranch(topic));
+            await Check("track", () => ChooseReference(topic, true));
+            await Check("compare", () => ChooseReference(topic, false));
+            await Check("pull", () => PullDialog(), "pickDestination");
+            await Check("push", PushCurrent, "pushForce", "pickDestination");
+            await Check("remotes", ManageRemotes);
+            await Check("editRemote", () => RemoteEditor("origin"), "separatePush");
+            await Check("newRemote", () => RemoteEditor(null));
+            await Check("removeRemote", () => RemoveRemote("origin"));
+            await Check("trackRemote", () => NewTrackingBranch(remote, null));
+            await Check("deleteRemote", () => DeleteRemote(remote));
+            await Check("newBranch", () => NewAt(commit, false), "switchAfter");
+            await Check("newTag", () => NewAt(commit, true), "annotate");
+            await Check("reset", () => ResetDialog(commit), "resetHard");
             await CheckOuterScroll();
-            await Check("detach",()=>DetachDialog(commit));
-            await Check("cherry",()=>ApplyDialog(commit,CommitAction.CherryPick));
-            await Check("revert",()=>ApplyDialog(commit,CommitAction.Revert));
-            await Check("stash",()=>StashDialog(),"storeCustom");
-            await Check("discard",()=>ReviewFiles(data.Changes,WorkAction.Discard));
-            await Check("ignore",()=>AssumeFiles(data.Changes));
-            await Check("assumed",ManageAssumed);
-            await Check("external",()=>ExternalWork(data.Changes.First(),false,"test"));
-            await Check("timeline",()=>FileHistory("file.txt"));
-            await Check("blame",()=>BlameView(data.Head!,"file.txt"));
-            await Check("commands",ShowCommandLog);
-            await Check("project",()=>GroupEditor(null));
-            await Check("repo",()=>RepoEditor(repo!.Root));
-            await Check("editRepo",()=>RepoEditor(repo!.Root,true));
-            await Check("init",()=>LocationDialog(false));
-            await Check("clone",()=>LocationDialog(true));
-            await Check("branchInput",()=>GitInput("新建并切换","branch","新分支名"));
-            await Check("applyStash",()=>ApplyStored(stash,false),"restoreIndex");
-            await Check("popStash",()=>ApplyStored(stash,true));
-            await Check("branchStash",()=>BranchStored(stash));
-            await Check("deleteStash",()=>RemoveStored(stash));
-            await Check("shortText",()=>Show("子模块",()=>Document("暂无子模块",false)));
-            Show("文件变更",()=>Document(string.Join('\n',Enumerable.Range(1,80).Select(i=>"+ 第 "+i+" 行"))));
-            await InspectDialog("longText","doc");
-            Tap("cancelDialog");await Idle();
-            var files=Enumerable.Range(1,40).Select(i=>new Change($"src/Page{i}.cs",' ','M')).ToArray();
-            await Check("eightFiles",()=>AssumeFiles(files[..8]));
-            AssumeFiles(files);await InspectDialog("manyFiles","workNames");
-            Tap("cancelDialog");await Idle();
-            var current=data;
-            data=current with{Changes=files,Tags=Enumerable.Range(1,4).Select(i=>$"release-{i:00}").ToArray()};
-            await Check("eightRefs",()=>ChooseReference(topic,false));
-            data=data with{Tags=Enumerable.Range(1,36).Select(i=>$"release-{i:00}").ToArray()};
-            ChooseReference(topic,false);await FilterList("manyRefs","branchPicker","release-32");
-            StashDialog(files);await InspectDialog("stashFiles","stashChoices");
-            Tap("storeAll");await InspectDialog("stashAll");
-            Tap("cancelDialog");await Idle();
-            data=current;
-            var summary=summaries[path];
-            summaries[path]=summary with{Technology=Technology.Empty with{Languages=TechnologyCatalog.All.Take(30).ToDictionary(t=>t.Name,t=>1)}};
-            RepoEditor(path);await InspectDialog("manyLanguages","stackSummary");
-            Tap("cancelDialog");await Idle();
-            summaries[path]=summary;
-            BlameView(data.Head!,"notes.txt");
-            await FilterList("manyLines","fileLogList","Note 85");
-            var recent=prefs.Recent;
-            prefs.Recent=[..recent,..Enumerable.Range(1,30).Select(i=>Path.Combine(output,$"Repo{i:00}"))];
-            GroupEditor(new(){Name="示例项目",Folder=output});
-            await FilterList("manyRepos","projectRepos","Repo18");
-            prefs.Recent=recent;
-            ShowCommandLog();await FilterList("manyLogs","logList","no-such-log");
-            await Compare("equal",null);
-            await Compare("shortComparison","file.txt");
-            await Compare("longComparison","notes.txt");
-            await Compare("expandedComparison","file.txt",true);
+            await Check("detach", () => DetachDialog(commit));
+            await Check("cherry", () => ApplyDialog(commit, CommitAction.CherryPick));
+            await Check("revert", () => ApplyDialog(commit, CommitAction.Revert));
+            await Check("stash", () => StashDialog(), "storeCustom");
+            await Check("discard", () => ReviewFiles(data.Changes, WorkAction.Discard));
+            await Check("ignore", () => AssumeFiles(data.Changes));
+            await Check("assumed", ManageAssumed);
+            await Check("external", () => ExternalWork(data.Changes.First(), false, "test"));
+            await Check("timeline", () => FileHistory("file.txt"));
+            await Check("blame", () => BlameView(data.Head!, "file.txt"));
+            await Check("commands", ShowCommandLog);
+            await Check("project", () => GroupEditor(null));
+            await Check("repo", () => RepoEditor(repo!.Root));
+            await Check("editRepo", () => RepoEditor(repo!.Root, true));
+            await Check("init", () => LocationDialog(false));
+            await Check("clone", () => LocationDialog(true));
+            await Check("branchInput", () => GitInput("新建并切换", "branch", "新分支名"));
+            await Check("applyStash", () => ApplyStored(stash, false), "restoreIndex");
+            await Check("popStash", () => ApplyStored(stash, true));
+            await Check("branchStash", () => BranchStored(stash));
+            await Check("deleteStash", () => RemoveStored(stash));
+            await Check("shortText", () => Show("子模块", () => Document("暂无子模块", false)));
+            Show("文件变更", () => Document(string.Join('\n', Enumerable.Range(1, 80).Select(i => "+ 第 " + i + " 行"))));
+            await InspectDialog("longText", "doc");
+            Tap("cancelDialog");
+            await Idle();
+            var files = Enumerable.Range(1, 40).Select(i => new Change($"src/Page{i}.cs", ' ', 'M')).ToArray();
+            await Check("eightFiles", () => AssumeFiles(files[..8]));
+            AssumeFiles(files);
+            await InspectDialog("manyFiles", "workNames");
+            Tap("cancelDialog");
+            await Idle();
+            var current = data;
+            data = current with { Changes = files, Tags = Enumerable.Range(1, 4).Select(i => $"release-{i:00}").ToArray() };
+            await Check("eightRefs", () => ChooseReference(topic, false));
+            data = data with { Tags = Enumerable.Range(1, 36).Select(i => $"release-{i:00}").ToArray() };
+            ChooseReference(topic, false);
+            await FilterList("manyRefs", "branchPicker", "release-32");
+            StashDialog(files);
+            await InspectDialog("stashFiles", "stashChoices");
+            Tap("storeAll");
+            await InspectDialog("stashAll");
+            Tap("cancelDialog");
+            await Idle();
+            data = current;
+            var summary = summaries[path];
+            summaries[path] = summary with { Technology = Technology.Empty with { Languages = TechnologyCatalog.All.Take(30).ToDictionary(t => t.Name, t => 1) } };
+            RepoEditor(path);
+            await InspectDialog("manyLanguages", "stackSummary");
+            Tap("cancelDialog");
+            await Idle();
+            summaries[path] = summary;
+            BlameView(data.Head!, "notes.txt");
+            await FilterList("manyLines", "fileLogList", "Note 85");
+            var recent = prefs.Recent;
+            prefs.Recent = [.. recent, .. Enumerable.Range(1, 30).Select(i => Path.Combine(output, $"Repo{i:00}"))];
+            GroupEditor(new() { Name = "示例项目", Folder = output });
+            await FilterList("manyRepos", "projectRepos", "Repo18");
+            prefs.Recent = recent;
+            ShowCommandLog();
+            await FilterList("manyLogs", "logList", "no-such-log");
+            await Compare("equal", null);
+            await Compare("shortComparison", "file.txt");
+            await Compare("longComparison", "notes.txt");
+            await Compare("expandedComparison", "file.txt", true);
         }
-        BlameView(data.Head!,"notes.txt");
-        await InspectDialog("beforeResize","fileLogList");
-        var before=Find("fileLogList").BoundingRect.Height;
-        HostWindow!.Resize(new Size(1440,900));await Task.Delay(200);
-        await InspectDialog("afterResize","fileLogList");
-        if(Find("fileLogList").BoundingRect.Height<=before+100)throw new Exception("List did not grow with its window");
-        Tap("cancelDialog");await Idle();
+        BlameView(data.Head!, "notes.txt");
+        await InspectDialog("beforeResize", "fileLogList");
+        var before = Find("fileLogList").BoundingRect.Height;
+        HostWindow!.Resize(new Size(1440, 900));
+        await Task.Delay(200);
+        await InspectDialog("afterResize", "fileLogList");
+        if (Find("fileLogList").BoundingRect.Height <= before + 100)
+            throw new Exception("List did not grow with its window");
+        Tap("cancelDialog");
+        await Idle();
 
-        const string longBranch="feature/merge-with-a-long-branch-name-and-several-conflicting-files-in-the-working-tree";
-        var paths=Enumerable.Range(1,12).Select(i=>$"page-{i:00}.txt").ToArray();
-        foreach(var name in paths)File.WriteAllText(Path.Combine(path,name),"incoming\n");
-        await Git(["add","--",..paths]);
-        await Git("branch",longBranch,await Git("commit-tree",await Git("write-tree"),"-p","HEAD","-m","传入修改"));
-        foreach(var name in paths)File.WriteAllText(Path.Combine(path,name),"local\n");
-        await Git(["commit","-m","本地修改","--",..paths]);
+        const string longBranch = "feature/merge-with-a-long-branch-name-and-several-conflicting-files-in-the-working-tree";
+        var paths = Enumerable.Range(1, 12).Select(i => $"page-{i:00}.txt").ToArray();
+        foreach (var name in paths)
+            File.WriteAllText(Path.Combine(path, name), "incoming\n");
+        await Git(["add", "--", .. paths]);
+        await Git("branch", longBranch, await Git("commit-tree", await Git("write-tree"), "-p", "HEAD", "-m", "传入修改"));
+        foreach (var name in paths)
+            File.WriteAllText(Path.Combine(path, name), "local\n");
+        await Git(["commit", "-m", "本地修改", "--", .. paths]);
         await Refresh();
-        size="normal";await CheckMergeScroll(longBranch);
-        size="compact";HostWindow!.Resize(new Size(1080,660));await Task.Delay(200);
+        size = "normal";
+        await CheckMergeScroll(longBranch);
+        size = "compact";
+        HostWindow!.Resize(new Size(1080, 660));
+        await Task.Delay(200);
         await CheckMergeScroll(longBranch);
     }
 }

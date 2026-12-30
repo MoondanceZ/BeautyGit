@@ -2,120 +2,160 @@ using System.Text;
 
 namespace BeautyGit.Core;
 
-public enum IgnoreScope { Files, Extension, ExtensionInFolder, Folder }
-public sealed record BlameLine(string Id,string Author,string Date,int Number,string Content);
-public sealed record FileTools(bool Lfs,string? Diff,string? Merge);
+public enum IgnoreScope
+{
+    Files,
+    Extension,
+    ExtensionInFolder,
+    Folder,
+}
+
+public sealed record BlameLine(string Id, string Author, string Date, int Number, string Content);
+
+public sealed record FileTools(bool Lfs, string? Diff, string? Merge);
 
 public sealed partial class Repository
 {
     static string IgnoreLiteral(string text)
     {
-        var sb=new StringBuilder();
-        foreach(char c in text)
+        var sb = new StringBuilder();
+        foreach (char c in text)
         {
-            if(c is '\n' or '\r' or '\0')throw new ArgumentException("文件名包含换行，无法写入忽略规则。");
-            if(c is '[' or ']' or '*' or '?' or '\\' or ' ')sb.Append('\\');
+            if (c is '\n' or '\r' or '\0')
+                throw new ArgumentException("文件名包含换行，无法写入忽略规则。");
+            if (c is '[' or ']' or '*' or '?' or '\\' or ' ')
+                sb.Append('\\');
             sb.Append(c);
         }
         return sb.ToString();
     }
-    public static string[] IgnoreRules(Change[] files,IgnoreScope scope)
+
+    public static string[] IgnoreRules(Change[] files, IgnoreScope scope)
     {
-        if(files.Length==0||files.Any(c=>c.Index!='?'))throw new ArgumentException("只能忽略尚未跟踪的文件。");
-        var path=files[0].Path;
-        var dir=IgnoreLiteral(path[..(path.LastIndexOf('/')+1)]);
-        var ext=IgnoreLiteral(Path.GetExtension(path));
-        return scope switch{
-            IgnoreScope.Files=>files.Select(c=>"/"+IgnoreLiteral(c.Path)).Distinct().ToArray(),
-            IgnoreScope.Folder when dir!=""&&files.Length==1=>["/"+dir],
-            IgnoreScope.Extension when ext!=""&&files.Length==1=>["*"+ext],
-            IgnoreScope.ExtensionInFolder when ext!=""&&files.Length==1=>["/"+dir+"*"+ext],
-            _=>throw new ArgumentException("无法按此范围生成忽略规则。")};
-    }
-    public async Task AddIgnored(Change[] files,IgnoreScope scope,CancellationToken ct=default)
-    {
-        await VerifyFiles(files,ct);
-        var rules=IgnoreRules(files,scope);
-        var path=CheckedFile(".gitignore");
-        var utf8=new UTF8Encoding(false,true);
-        await using var stream=new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);
-        if(stream.Length>4_194_304)throw new InvalidOperationException(".gitignore 过大，请手动编辑。");
-        var bytes=new byte[stream.Length];await stream.ReadExactlyAsync(bytes,ct);
-        string old=utf8.GetString(bytes);
-        if(old.Contains('\0'))throw new InvalidOperationException("请先将 .gitignore 保存为 UTF-8。");
-        string ending=old.Contains("\r\n")?"\r\n":"\n";
-        var last=old.TrimStart('\uFEFF').TrimEnd('\r','\n').Split('\n').Select(x=>x.TrimEnd('\r')).TakeLast(rules.Length);
-        if(last.SequenceEqual(rules))return;
-        var prefix=old.Length>0&&!old.EndsWith('\n')?ending:"";
-        await stream.WriteAsync(utf8.GetBytes(prefix+string.Join(ending,rules)+ending),ct);
+        if (files.Length == 0 || files.Any(c => c.Index != '?'))
+            throw new ArgumentException("只能忽略尚未跟踪的文件。");
+        var path = files[0].Path;
+        var dir = IgnoreLiteral(path[..(path.LastIndexOf('/') + 1)]);
+        var ext = IgnoreLiteral(Path.GetExtension(path));
+        return scope switch
+        {
+            IgnoreScope.Files => files.Select(c => "/" + IgnoreLiteral(c.Path)).Distinct().ToArray(),
+            IgnoreScope.Folder when dir != "" && files.Length == 1 => ["/" + dir],
+            IgnoreScope.Extension when ext != "" && files.Length == 1 => ["*" + ext],
+            IgnoreScope.ExtensionInFolder when ext != "" && files.Length == 1 => ["/" + dir + "*" + ext],
+            _ => throw new ArgumentException("无法按此范围生成忽略规则。"),
+        };
     }
 
-    public async Task<string[]> AssumedFiles(CancellationToken ct=default)
+    public async Task AddIgnored(Change[] files, IgnoreScope scope, CancellationToken ct = default)
     {
-        var entries=(await Run(["ls-files","-v","-z"],ct:ct)).Require().Split('\0');
-        return entries.Where(s=>s.Length>2&&char.IsAsciiLetterLower(s[0])).Select(s=>s[2..]).ToArray();
-    }
-    public async Task SetAssumed(string[] files,bool hide,CancellationToken ct=default)
-    {
-        if(files.Length==0)throw new ArgumentException("请选择文件。");
-        foreach(var name in files)WorkPath(name);
-        var actual=hide?ParseStatus((await Run(["status","--porcelain=v1","-z","--untracked-files=no"],ct:ct)).Require())
-            .Where(c=>c is {Index:' ',Tree:'M'}).Select(c=>c.Path).ToHashSet():(await AssumedFiles(ct)).ToHashSet();
-        if(files.Any(f=>!actual.Contains(f)))throw new InvalidOperationException("文件状态已变化，请刷新。");
-        (await Run(["update-index",hide?"--assume-unchanged":"--no-assume-unchanged","-z","--stdin"],PathsInput(files),ct)).Require();
+        await VerifyFiles(files, ct);
+        var rules = IgnoreRules(files, scope);
+        var path = CheckedFile(".gitignore");
+        var utf8 = new UTF8Encoding(false, true);
+        await using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+        if (stream.Length > 4_194_304)
+            throw new InvalidOperationException(".gitignore 过大，请手动编辑。");
+        var bytes = new byte[stream.Length];
+        await stream.ReadExactlyAsync(bytes, ct);
+        string old = utf8.GetString(bytes);
+        if (old.Contains('\0'))
+            throw new InvalidOperationException("请先将 .gitignore 保存为 UTF-8。");
+        string ending = old.Contains("\r\n") ? "\r\n" : "\n";
+        var last = old.TrimStart('\uFEFF').TrimEnd('\r', '\n').Split('\n').Select(x => x.TrimEnd('\r')).TakeLast(rules.Length);
+        if (last.SequenceEqual(rules))
+            return;
+        var prefix = old.Length > 0 && !old.EndsWith('\n') ? ending : "";
+        await stream.WriteAsync(utf8.GetBytes(prefix + string.Join(ending, rules) + ending), ct);
     }
 
-    public async Task<BlameLine[]> BlameAt(string head,string path,CancellationToken ct=default)
+    public async Task<string[]> AssumedFiles(CancellationToken ct = default)
+    {
+        var entries = (await Run(["ls-files", "-v", "-z"], ct: ct)).Require().Split('\0');
+        return entries.Where(s => s.Length > 2 && char.IsAsciiLetterLower(s[0])).Select(s => s[2..]).ToArray();
+    }
+
+    public async Task SetAssumed(string[] files, bool hide, CancellationToken ct = default)
+    {
+        if (files.Length == 0)
+            throw new ArgumentException("请选择文件。");
+        foreach (var name in files)
+            WorkPath(name);
+        var actual = hide
+            ? ParseStatus((await Run(["status", "--porcelain=v1", "-z", "--untracked-files=no"], ct: ct)).Require())
+                .Where(c => c is { Index: ' ', Tree: 'M' })
+                .Select(c => c.Path)
+                .ToHashSet()
+            : (await AssumedFiles(ct)).ToHashSet();
+        if (files.Any(f => !actual.Contains(f)))
+            throw new InvalidOperationException("文件状态已变化，请刷新。");
+        (await Run(["update-index", hide ? "--assume-unchanged" : "--no-assume-unchanged", "-z", "--stdin"], PathsInput(files), ct)).Require();
+    }
+
+    public async Task<BlameLine[]> BlameAt(string head, string path, CancellationToken ct = default)
     {
         WorkPath(path);
-        var raw=(await Run(["blame","--porcelain","--encoding=UTF-8",CommitId(head),"--",path],ct:ct)).Require();
-        if(raw.Contains('\0'))throw new InvalidOperationException("二进制文件不支持逐行追溯。");
-        var authors=new Dictionary<string,string>();var dates=new Dictionary<string,string>();
-        var rows=new List<BlameLine>();
-        string id="";int number=0;
-        foreach(var line in raw.Split('\n'))
+        var raw = (await Run(["blame", "--porcelain", "--encoding=UTF-8", CommitId(head), "--", path], ct: ct)).Require();
+        if (raw.Contains('\0'))
+            throw new InvalidOperationException("二进制文件不支持逐行追溯。");
+        var authors = new Dictionary<string, string>();
+        var dates = new Dictionary<string, string>();
+        var rows = new List<BlameLine>();
+        string id = "";
+        int number = 0;
+        foreach (var line in raw.Split('\n'))
         {
-            if(line.StartsWith('\t'))
-                rows.Add(new(id,authors.GetValueOrDefault(id,""),dates.GetValueOrDefault(id,""),number,line[1..].TrimEnd('\r')));
-            else if(line.StartsWith("author "))authors[id]=line[7..];
-            else if(line.StartsWith("author-time ")&&long.TryParse(line[12..],out var at))
-                dates[id]=DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("yyyy-MM-dd");
-            else if(line.Length>head.Length&&line[head.Length]==' '&&char.IsAsciiHexDigit(line[0]))
+            if (line.StartsWith('\t'))
+                rows.Add(new(id, authors.GetValueOrDefault(id, ""), dates.GetValueOrDefault(id, ""), number, line[1..].TrimEnd('\r')));
+            else if (line.StartsWith("author "))
+                authors[id] = line[7..];
+            else if (line.StartsWith("author-time ") && long.TryParse(line[12..], out var at))
+                dates[id] = DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("yyyy-MM-dd");
+            else if (line.Length > head.Length && line[head.Length] == ' ' && char.IsAsciiHexDigit(line[0]))
             {
-                var parts=line.Split(' ');
-                if(parts.Length>=3&&parts[0].Length==head.Length&&int.TryParse(parts[2],out var n))
-                {id=CommitId(parts[0]);number=n;}
+                var parts = line.Split(' ');
+                if (parts.Length >= 3 && parts[0].Length == head.Length && int.TryParse(parts[2], out var n))
+                {
+                    id = CommitId(parts[0]);
+                    number = n;
+                }
             }
         }
-        return [..rows];
+        return [.. rows];
     }
 
-    public async Task<FileTools> ReadFileTools()=>(await ReadConfiguration(default)).Tools;
-    public async Task ExternalFileTool(Change file,bool staged,string tool,CancellationToken ct=default)
+    public async Task<FileTools> ReadFileTools() => (await ReadConfiguration(default)).Tools;
+
+    public async Task ExternalFileTool(Change file, bool staged, string tool, CancellationToken ct = default)
     {
-        await VerifyFiles([file],ct);
-        var tools=await ReadFileTools();
-        if(string.IsNullOrWhiteSpace(tool)||tool!=(file.Conflict?tools.Merge:tools.Diff))
+        await VerifyFiles([file], ct);
+        var tools = await ReadFileTools();
+        if (string.IsNullOrWhiteSpace(tool) || tool != (file.Conflict ? tools.Merge : tools.Diff))
             throw new InvalidOperationException("请检查 Git 的 diff.tool 或 merge.tool 配置。");
-        string[] opts=file.Conflict?[]:staged?["--cached"]:[];
-        (await Run([file.Conflict?"mergetool":"difftool","--no-prompt","--tool="+tool,..opts,"--",
-            ..WorkBatches([file],staged).Single()],ct:ct)).Require();
+        string[] opts =
+            file.Conflict ? []
+            : staged ? ["--cached"]
+            : [];
+        (await Run([file.Conflict ? "mergetool" : "difftool", "--no-prompt", "--tool=" + tool, .. opts, "--", .. WorkBatches([file], staged).Single()], ct: ct)).Require();
     }
 
-    public async Task TrackLfs(Change file,bool extension,CancellationToken ct=default)
+    public async Task TrackLfs(Change file, bool extension, CancellationToken ct = default)
     {
-        await VerifyFiles([file],ct);
-        CheckedFile(".gitattributes");CheckedFile(file.Path);
-        var ext=Path.GetExtension(file.Path);
-        if(extension&&(ext.Length<2||ext.Any(c=>!char.IsLetterOrDigit(c)&&c is not ('.' or '_' or '-'))))
+        await VerifyFiles([file], ct);
+        CheckedFile(".gitattributes");
+        CheckedFile(file.Path);
+        var ext = Path.GetExtension(file.Path);
+        if (extension && (ext.Length < 2 || ext.Any(c => !char.IsLetterOrDigit(c) && c is not ('.' or '_' or '-'))))
             throw new ArgumentException("该扩展名不适合生成通配规则，请按文件跟踪。");
-        string[] args=extension?["--","*"+ext]:["--filename","--",file.Path];
-        (await Run(["lfs","track",..args],ct:ct)).Require();
+        string[] args = extension ? ["--", "*" + ext] : ["--filename", "--", file.Path];
+        (await Run(["lfs", "track", .. args], ct: ct)).Require();
     }
-    public async Task LockLfs(Change file,string remote,bool unlock,CancellationToken ct=default)
+
+    public async Task LockLfs(Change file, string remote, bool unlock, CancellationToken ct = default)
     {
-        await VerifyFiles([file],ct);
-        if(!Lines(await Git("remote")).Contains(remote))throw new ArgumentException("请选择有效的远程仓库。");
-        (await Run(["lfs",unlock?"unlock":"lock","--remote="+remote,"--",file.Path],ct:ct)).Require();
+        await VerifyFiles([file], ct);
+        if (!Lines(await Git("remote")).Contains(remote))
+            throw new ArgumentException("请选择有效的远程仓库。");
+        (await Run(["lfs", unlock ? "unlock" : "lock", "--remote=" + remote, "--", file.Path], ct: ct)).Require();
     }
 }

@@ -5,148 +5,190 @@ namespace BeautyGit.Core;
 
 public sealed class Preferences
 {
-    public string Theme {get;set;}="纯白";
-    public const string DefaultAccent="#00A18B";
-    public string Accent {get;set;}=DefaultAccent;
-    public List<string> Recent {get;set;}=[];
-    public TabSession? Session {get;set;}
-    public List<ProjectGroup> Projects {get;set;}=[];
-    public Dictionary<string,string> RepositoryNames {get;set;}=new(BeautyGit.Core.Projects.Paths);
-    public List<string> Favorites {get;set;}=[];
-    public Dictionary<string,List<string>> PinnedBranches {get;set;}=[];
-    public Dictionary<string,DateTime> LastOpened {get;set;}=[];
-    public bool HideProjects {get;set;}
-    public int? SidebarWidth {get;set;}
-    public int? ProjectsWidth {get;set;}
-    public int? WorkFilesWidth {get;set;}
-    public int? HistoryFilesWidth {get;set;}
-    public int? TreeWidth {get;set;}
-    public int? InspectorHeight {get;set;}
-    public double? CommitMessageRatio {get;set;}
+    public string Theme { get; set; } = "纯白";
+    public const string DefaultAccent = "#00A18B";
+    public string Accent { get; set; } = DefaultAccent;
+    public List<string> Recent { get; set; } = [];
+    public TabSession? Session { get; set; }
+    public List<ProjectGroup> Projects { get; set; } = [];
+    public Dictionary<string, string> RepositoryNames { get; set; } = new(BeautyGit.Core.Projects.Paths);
+    public List<string> Favorites { get; set; } = [];
+    public Dictionary<string, List<string>> PinnedBranches { get; set; } = [];
+    public Dictionary<string, DateTime> LastOpened { get; set; } = [];
+    public bool HideProjects { get; set; }
+    public int? SidebarWidth { get; set; }
+    public int? ProjectsWidth { get; set; }
+    public int? WorkFilesWidth { get; set; }
+    public int? HistoryFilesWidth { get; set; }
+    public int? TreeWidth { get; set; }
+    public int? InspectorHeight { get; set; }
+    public double? CommitMessageRatio { get; set; }
     List<CommitTemplate>? templates;
+
     // Read full lists from legacy profiles. New profiles only persist edits and custom templates.
-    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWriting)]
-    public List<CommitTemplate> Templates {get=>templates??=CommitTemplate.Defaults();set=>templates=value;}
-    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWriting)]
-    public int Template {get;set;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWriting)]
+    public List<CommitTemplate> Templates
+    {
+        get => templates ??= CommitTemplate.Defaults();
+        set => templates = value;
+    }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWriting)]
+    public int Template { get; set; }
     TemplateSettings? savedTemplates;
+
     [JsonInclude]
     internal TemplateSettings CommitTemplates
     {
-        get=>TemplateSettings.Capture(Templates,Template);
-        set=>savedTemplates=value;
+        get => TemplateSettings.Capture(Templates, Template);
+        set => savedTemplates = value;
     }
-    public int Provider {get;set;}
-    public string ApiBase {get;set;}="";
-    public string Model {get;set;}="";
-    public string Codex {get;set;}="codex";
-    public string Agy {get;set;}="agy";
-    public string CodexModel {get;set;}="";
-    public string AgyModel {get;set;}="";
-    public string Language {get;set;}="简体中文";
-    public bool Compact {get;set;}
-    public bool ShowReviewMarks {get;set;}
-    public CommitTimeFormat CommitTimeFormat {get;set;}=CommitTimeFormat.Relative;
-    public Dictionary<string,string> Shortcuts {get;set;}=[];
-    public bool Avatars {get;set;}=true;
+    public int Provider { get; set; }
+    public string ApiBase { get; set; } = "";
+    public string Model { get; set; } = "";
+    public string Codex { get; set; } = "codex";
+    public string Agy { get; set; } = "agy";
+    public string CodexModel { get; set; } = "";
+    public string AgyModel { get; set; } = "";
+    public string Language { get; set; } = "简体中文";
+    public bool Compact { get; set; }
+    public bool ShowReviewMarks { get; set; }
+    public CommitTimeFormat CommitTimeFormat { get; set; } = CommitTimeFormat.Relative;
+    public Dictionary<string, string> Shortcuts { get; set; } = [];
+    public bool Avatars { get; set; } = true;
+
     // Profiles predating the separate details switch used Avatars for both views.
     bool? detailAvatars;
-    public bool DetailAvatars {get=>detailAvatars??Avatars;set=>detailAvatars=value;}
-    public AvatarSource AvatarSource {get;set;}=AvatarSource.Default;
-    public AvatarStyle AvatarStyle {get;set;}
-    public string AvatarUrls {get;set;}="";
-    public int AvatarCacheDays {get;set;}=13;
-    public FontPreferences Fonts {get;set;}=new();
-    public SyncPreferences Sync {get;set;}=new();
-    public Dictionary<string,PullMode> RepositoryPullModes {get;set;}=new(BeautyGit.Core.Projects.Paths);
-    public string GitPath {get;set;}="";
-    public bool IgnoreCrAtEol {get;set;}
-
-    public PullMode? RepositoryPull(string? root)=>root!=null&&RepositoryPullModes.TryGetValue(root,out var mode)?mode:null;
-    public PullMode PullFor(string? root)=>RepositoryPull(root)??Sync.DefaultPull;
-    public void SetRepositoryPull(string root,PullMode? mode)
+    public bool DetailAvatars
     {
-        if(mode is {} value&&Enum.IsDefined(value))RepositoryPullModes[root]=value;
-        else RepositoryPullModes.Remove(root);
+        get => detailAvatars ?? Avatars;
+        set => detailAvatars = value;
+    }
+    public AvatarSource AvatarSource { get; set; } = AvatarSource.Default;
+    public AvatarStyle AvatarStyle { get; set; }
+    public string AvatarUrls { get; set; } = "";
+    public int AvatarCacheDays { get; set; } = 13;
+    public FontPreferences Fonts { get; set; } = new();
+    public SyncPreferences Sync { get; set; } = new();
+    public Dictionary<string, PullMode> RepositoryPullModes { get; set; } = new(BeautyGit.Core.Projects.Paths);
+    public string GitPath { get; set; } = "";
+    public bool IgnoreCrAtEol { get; set; }
+
+    public PullMode? RepositoryPull(string? root) => root != null && RepositoryPullModes.TryGetValue(root, out var mode) ? mode : null;
+
+    public PullMode PullFor(string? root) => RepositoryPull(root) ?? Sync.DefaultPull;
+
+    public void SetRepositoryPull(string root, PullMode? mode)
+    {
+        if (mode is { } value && Enum.IsDefined(value))
+            RepositoryPullModes[root] = value;
+        else
+            RepositoryPullModes.Remove(root);
     }
 
     // Only the preferences form's values are editable. Navigation and project state stay live.
     public Preferences SettingsDraft()
     {
-        var draft=new Preferences();
+        var draft = new Preferences();
         draft.ApplySettings(this);
         return draft;
     }
 
     // Publish the new values in memory only after the profile was replaced successfully.
-    public void SaveSettings(Preferences draft,TabSession session,string? path=null)
+    public void SaveSettings(Preferences draft, TabSession session, string? path = null)
     {
-        var next=(Preferences)MemberwiseClone();
-        next.Session=session;
+        var next = (Preferences)MemberwiseClone();
+        next.Session = session;
         next.ApplySettings(draft);
         next.Save(path);
         ApplySettings(next);
-        Session=session;
+        Session = session;
     }
 
     void ApplySettings(Preferences draft)
     {
-        Shortcuts=new(draft.Shortcuts);
-        Accent=draft.Accent;Avatars=draft.Avatars;Fonts=draft.Fonts.Normalize();
-        ShowReviewMarks=draft.ShowReviewMarks;
-        CommitTimeFormat=draft.CommitTimeFormat;
-        DetailAvatars=draft.DetailAvatars;
-        AvatarSource=draft.AvatarSource;AvatarStyle=draft.AvatarStyle;AvatarCacheDays=draft.AvatarCacheDays;AvatarUrls=draft.AvatarUrls;
-        Sync=draft.Sync;GitPath=draft.GitPath;IgnoreCrAtEol=draft.IgnoreCrAtEol;
-        RepositoryPullModes=new(draft.RepositoryPullModes,BeautyGit.Core.Projects.Paths);
-        Provider=draft.Provider;Language=draft.Language;
-        ApiBase=draft.ApiBase;Model=draft.Model;
-        Codex=draft.Codex;CodexModel=draft.CodexModel;Agy=draft.Agy;AgyModel=draft.AgyModel;
-        Templates=[..draft.Templates];Template=draft.Template;
+        Shortcuts = new(draft.Shortcuts);
+        Accent = draft.Accent;
+        Avatars = draft.Avatars;
+        Fonts = draft.Fonts.Normalize();
+        ShowReviewMarks = draft.ShowReviewMarks;
+        CommitTimeFormat = draft.CommitTimeFormat;
+        DetailAvatars = draft.DetailAvatars;
+        AvatarSource = draft.AvatarSource;
+        AvatarStyle = draft.AvatarStyle;
+        AvatarCacheDays = draft.AvatarCacheDays;
+        AvatarUrls = draft.AvatarUrls;
+        Sync = draft.Sync;
+        GitPath = draft.GitPath;
+        IgnoreCrAtEol = draft.IgnoreCrAtEol;
+        RepositoryPullModes = new(draft.RepositoryPullModes, BeautyGit.Core.Projects.Paths);
+        Provider = draft.Provider;
+        Language = draft.Language;
+        ApiBase = draft.ApiBase;
+        Model = draft.Model;
+        Codex = draft.Codex;
+        CodexModel = draft.CodexModel;
+        Agy = draft.Agy;
+        AgyModel = draft.AgyModel;
+        Templates = [.. draft.Templates];
+        Template = draft.Template;
     }
 
-    public static string DataPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeautyGit","settings.json");
-    public static Preferences Load(string? path=null)
+    public static string DataPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BeautyGit", "settings.json");
+
+    public static Preferences Load(string? path = null)
     {
-        path??=DataPath;
-        if(!File.Exists(path))return new();
-        var p=JsonSerializer.Deserialize(File.ReadAllText(path),ProfileJson.Default.Preferences)??new();
-        p.AvatarUrls??="";
-        p.Shortcuts??=[];
-        if(!Enum.IsDefined(p.AvatarSource))p.AvatarSource=AvatarSource.Default;
-        if(!Enum.IsDefined(p.AvatarStyle))p.AvatarStyle=AvatarStyle.Initials;
-        if(!Enum.IsDefined(p.CommitTimeFormat))p.CommitTimeFormat=CommitTimeFormat.Relative;
-        p.AvatarCacheDays=Math.Clamp(p.AvatarCacheDays,1,365);
-        p.Fonts=p.Fonts?.Normalize()??new();
-        p.Sync=p.Sync?.Normalize()??new();
-        var overrides=p.RepositoryPullModes;
-        p.RepositoryPullModes=new(BeautyGit.Core.Projects.Paths);
-        if(overrides!=null)
-            foreach(var (root,mode) in overrides)
-                if(!string.IsNullOrWhiteSpace(root))p.SetRepositoryPull(root,mode);
-        p.RepositoryNames=new(p.RepositoryNames,BeautyGit.Core.Projects.Paths);
-        var settings=p.savedTemplates??TemplateSettings.ImportLegacy(p.templates??[],p.Template);
-        (p.Templates,p.Template)=settings.Restore();
-        p.savedTemplates=null;
-        p.Provider=Math.Clamp(p.Provider,0,2);
+        path ??= DataPath;
+        if (!File.Exists(path))
+            return new();
+        var p = JsonSerializer.Deserialize(File.ReadAllText(path), ProfileJson.Default.Preferences) ?? new();
+        p.AvatarUrls ??= "";
+        p.Shortcuts ??= [];
+        if (!Enum.IsDefined(p.AvatarSource))
+            p.AvatarSource = AvatarSource.Default;
+        if (!Enum.IsDefined(p.AvatarStyle))
+            p.AvatarStyle = AvatarStyle.Initials;
+        if (!Enum.IsDefined(p.CommitTimeFormat))
+            p.CommitTimeFormat = CommitTimeFormat.Relative;
+        p.AvatarCacheDays = Math.Clamp(p.AvatarCacheDays, 1, 365);
+        p.Fonts = p.Fonts?.Normalize() ?? new();
+        p.Sync = p.Sync?.Normalize() ?? new();
+        var overrides = p.RepositoryPullModes;
+        p.RepositoryPullModes = new(BeautyGit.Core.Projects.Paths);
+        if (overrides != null)
+            foreach (var (root, mode) in overrides)
+                if (!string.IsNullOrWhiteSpace(root))
+                    p.SetRepositoryPull(root, mode);
+        p.RepositoryNames = new(p.RepositoryNames, BeautyGit.Core.Projects.Paths);
+        var settings = p.savedTemplates ?? TemplateSettings.ImportLegacy(p.templates ?? [], p.Template);
+        (p.Templates, p.Template) = settings.Restore();
+        p.savedTemplates = null;
+        p.Provider = Math.Clamp(p.Provider, 0, 2);
         return p;
     }
-    public string Serialize()=>JsonSerializer.Serialize(this,ProfileJson.Default.Preferences);
-    public void Save(string? path=null)=>Write(Serialize(),path);
-    public static void Write(string json,string? path=null)
+
+    public string Serialize() => JsonSerializer.Serialize(this, ProfileJson.Default.Preferences);
+
+    public void Save(string? path = null) => Write(Serialize(), path);
+
+    public static void Write(string json, string? path = null)
     {
-        path??=DataPath;
+        path ??= DataPath;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        var tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            File.WriteAllText(tmp,json);
-            File.Move(tmp,path,true);
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, path, true);
         }
-        finally{if(File.Exists(tmp))File.Delete(tmp);}
+        finally
+        {
+            if (File.Exists(tmp))
+                File.Delete(tmp);
+        }
     }
 }
 
-[System.Text.Json.Serialization.JsonSourceGenerationOptions(WriteIndented=true)]
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(WriteIndented = true)]
 [System.Text.Json.Serialization.JsonSerializable(typeof(Preferences))]
 internal partial class ProfileJson : System.Text.Json.Serialization.JsonSerializerContext;

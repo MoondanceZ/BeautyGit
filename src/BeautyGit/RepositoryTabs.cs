@@ -2,204 +2,268 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    enum CloseScope { Single, Others, Right }
-    readonly HashSet<string> pinnedTabs=new(Projects.Paths);
-    string? tabMenuPath,openingTab;
-    CancellationTokenSource? tabRead;
-    static readonly SvgDocument CloseOtherTabsIcon=BranchIcon("M4 8V5a2 2 0 0 1 2-2h11M2 12a2 2 0 0 1 2-2h5v11H4a2 2 0 0 1-2-2zM13 9l8 8m0-8-8 8");
-    static readonly SvgDocument CloseRightTabsIcon=BranchIcon("M9 4v16M14 9l6 6m0-6-6 6M5 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1");
+    enum CloseScope
+    {
+        Single,
+        Others,
+        Right,
+    }
 
-    bool IsActiveTab(string path)=>!home&&Projects.Paths.Equals(path,repo?.Root);
+    readonly HashSet<string> pinnedTabs = new(Projects.Paths);
+    string? tabMenuPath,
+        openingTab;
+    CancellationTokenSource? tabRead;
+    static readonly SvgDocument CloseOtherTabsIcon = BranchIcon("M4 8V5a2 2 0 0 1 2-2h11M2 12a2 2 0 0 1 2-2h5v11H4a2 2 0 0 1-2-2zM13 9l8 8m0-8-8 8");
+    static readonly SvgDocument CloseRightTabsIcon = BranchIcon("M9 4v16M14 9l6 6m0-6-6 6M5 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1");
+
+    bool IsActiveTab(string path) => !home && Projects.Paths.Equals(path, repo?.Root);
 
     // Only the most recent navigation may activate a repository. Cancelling a
     // foreground waiter does not cancel a shared read owned by the preload queue.
-    void CancelTabNavigation(bool replacing=false)
+    void CancelTabNavigation(bool replacing = false)
     {
-        if(tabRead is not {} request)return;
-        tabRead=null;
-        openingTab=null;
-        restoringSession=false;
+        if (tabRead is not { } request)
+            return;
+        tabRead = null;
+        openingTab = null;
+        restoringSession = false;
         // Do not save a half-restored view over its last complete bookmark when
         // the incoming read is itself interrupted by a newer tab selection.
-        if(!replacing)restoringView=false;
-        _=request.CancelAsync();
+        if (!replacing)
+            restoringView = false;
+        _ = request.CancelAsync();
         Invalidate();
     }
 
-    async void RunTabRead(Func<CancellationToken,Task> read)
+    async void RunTabRead(Func<CancellationToken, Task> read)
     {
         CancelPreview();
-        CancelTabNavigation(replacing:true);
-        using var request=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        tabRead=request;
-        if(remoteFetch!=null)_=remoteFetch.CancelAsync();
-        if(branchLookup!=null)_=branchLookup.CancelAsync();
-        notice="";error=null;
-        try{await read(request.Token);}
-        catch(Exception ex)
+        CancelTabNavigation(replacing: true);
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        tabRead = request;
+        if (remoteFetch != null)
+            _ = remoteFetch.CancelAsync();
+        if (branchLookup != null)
+            _ = branchLookup.CancelAsync();
+        notice = "";
+        error = null;
+        try
         {
-            if(!request.IsCancellationRequested&&tabRead==request)
-                NotifyError(ex.Message,openingTab);
+            await read(request.Token);
+        }
+        catch (Exception ex)
+        {
+            if (!request.IsCancellationRequested && tabRead == request)
+                NotifyError(ex.Message, openingTab);
         }
         finally
         {
-            if(tabRead==request)
+            if (tabRead == request)
             {
-                tabRead=null;
-                openingTab=null;
-                restoringView=false;
-                if(IsMounted)Invalidate();
+                tabRead = null;
+                openingTab = null;
+                restoringView = false;
+                if (IsMounted)
+                    Invalidate();
             }
         }
     }
 
     void SelectTab(string path)
     {
-        if(busy!=""||Projects.Paths.Equals(openingTab,path))return;
-        if(IsActiveTab(path))
+        if (busy != "" || Projects.Paths.Equals(openingTab, path))
+            return;
+        if (IsActiveTab(path))
         {
             CancelTabNavigation();
-            if(InPreferences)Dismiss();
+            if (InPreferences)
+                Dismiss();
             return;
         }
-        foregroundUntil=Environment.TickCount64+300;
-        RunTabRead(token=>Open(path,token:token));
+        foregroundUntil = Environment.TickCount64 + 300;
+        RunTabRead(token => Open(path, token: token));
     }
 
     void ToggleTabPin(string path)
     {
-        int index=tabs.FindIndex(p=>Projects.Paths.Equals(path,p));
-        if(index<0||busy!="")return;
+        int index = tabs.FindIndex(p => Projects.Paths.Equals(path, p));
+        if (index < 0 || busy != "")
+            return;
         // The shared boundary is the end of the pinned group or the
         // beginning of the regular group. No repository switch is needed.
-        path=tabs[index];
+        path = tabs[index];
         tabs.RemoveAt(index);
-        bool unpin=pinnedTabs.Remove(path);
-        tabs.Insert(pinnedTabs.Count,path);
-        if(!unpin)pinnedTabs.Add(path);
-        revealTab=path;
+        bool unpin = pinnedTabs.Remove(path);
+        tabs.Insert(pinnedTabs.Count, path);
+        if (!unpin)
+            pinnedTabs.Add(path);
+        revealTab = path;
         Save();
         Invalidate();
     }
 
-    Node RepositoryTab(string path,int index)
+    Node RepositoryTab(string path, int index)
     {
-        var tech=summaries.GetValueOrDefault(path)?.Technology??Technology.Empty;
-        string name=projects.DisplayName(path);
-        bool active=IsActiveTab(path);
-        bool pinned=pinnedTabs.Contains(path);
-        var action=pinned?Hit("clear tabPin",()=>ToggleTabPin(path),Icon(L.Pin,13)):
-            Hit("clear tabClose",()=>CloseTab(path),Icon(L.X,13));
-        action.AriaLabel=(pinned?"取消固定 ":"关闭 ")+name;
-        var state=active?data:snapshots.Find(t=>Projects.Paths.Equals(t.Source.Root,path))?.State;
-        bool conflict=state?.Changes.Any(c=>c.Conflict)??summaries.GetValueOrDefault(path)?.Conflict==true;
-        int changes=state?.Changes.Length??summaries.GetValueOrDefault(path)?.Changes??0;
-        var tab=Hit("tab repoTab"+(pinned?" pinnedTab":"")+(active?" current":"")+(Projects.Paths.Equals(tabMenuPath,path)?" menuAnchor":""),()=>SelectTab(path),
-            Projects.Paths.Equals(openingTab,path)?Icon(L.LoaderCircle,16,"actionRing openingTab accent"):Logo(tech.Icon,16),
-            Hint(name+"\n"+path,T(name,"medium tabCaption")),
-            changes>0?Hint(conflict?"有未解决的冲突":$"{changes} 个文件有更改",Box("tabDirty"+(conflict?" tabConflict":""))):null,action);
-        tab.Key=path;
-        tab.OnPointerEnter=e=>_=PointAtTab(path);
-        tab.OnPointerLeave=e=>{if(pointedTab==path)pointedTab=null;};
-        tab.AriaLabel=path;
-        AttachActions(tab,items=>TabActions(items,path));
-        BindTabGestures(tab,path,index);
+        var tech = summaries.GetValueOrDefault(path)?.Technology ?? Technology.Empty;
+        string name = projects.DisplayName(path);
+        bool active = IsActiveTab(path);
+        bool pinned = pinnedTabs.Contains(path);
+        var action = pinned ? Hit("clear tabPin", () => ToggleTabPin(path), Icon(L.Pin, 13)) : Hit("clear tabClose", () => CloseTab(path), Icon(L.X, 13));
+        action.AriaLabel = (pinned ? "取消固定 " : "关闭 ") + name;
+        var state = active ? data : snapshots.Find(t => Projects.Paths.Equals(t.Source.Root, path))?.State;
+        bool conflict = state?.Changes.Any(c => c.Conflict) ?? summaries.GetValueOrDefault(path)?.Conflict == true;
+        int changes = state?.Changes.Length ?? summaries.GetValueOrDefault(path)?.Changes ?? 0;
+        var tab = Hit(
+            "tab repoTab" + (pinned ? " pinnedTab" : "") + (active ? " current" : "") + (Projects.Paths.Equals(tabMenuPath, path) ? " menuAnchor" : ""),
+            () => SelectTab(path),
+            Projects.Paths.Equals(openingTab, path) ? Icon(L.LoaderCircle, 16, "actionRing openingTab accent") : Logo(tech.Icon, 16),
+            Hint(name + "\n" + path, T(name, "medium tabCaption")),
+            changes > 0 ? Hint(conflict ? "有未解决的冲突" : $"{changes} 个文件有更改", Box("tabDirty" + (conflict ? " tabConflict" : ""))) : null,
+            action
+        );
+        tab.Key = path;
+        tab.OnPointerEnter = e => _ = PointAtTab(path);
+        tab.OnPointerLeave = e =>
+        {
+            if (pointedTab == path)
+                pointedTab = null;
+        };
+        tab.AriaLabel = path;
+        AttachActions(tab, items => TabActions(items, path));
+        BindTabGestures(tab, path, index);
         return tab;
     }
 
-    void TabActions(MenuItems menu,string path)
+    void TabActions(MenuItems menu, string path)
     {
-        tabMenuPath=path;
-        int index=tabs.FindIndex(p=>Projects.Paths.Equals(p,path));
-        menu.Add("openRepoFolder",L.FolderOpen,"在文件资源管理器中打开",()=>OpenRepoFolder(path),"Ctrl+E");
-        menu.Add("refreshTab",L.RefreshCw,"刷新",()=>RefreshTab(path),"F5");
-        menu.Add("copyRepoPath",L.Copy,"复制仓库路径",()=>Run("复制仓库路径",()=>CopyToClipboard(path)));
+        tabMenuPath = path;
+        int index = tabs.FindIndex(p => Projects.Paths.Equals(p, path));
+        menu.Add("openRepoFolder", L.FolderOpen, "在文件资源管理器中打开", () => OpenRepoFolder(path), "Ctrl+E");
+        menu.Add("refreshTab", L.RefreshCw, "刷新", () => RefreshTab(path), "F5");
+        menu.Add("copyRepoPath", L.Copy, "复制仓库路径", () => Run("复制仓库路径", () => CopyToClipboard(path)));
         menu.Divider();
-        bool pinned=pinnedTabs.Contains(path);
-        menu.Add("pinTab",L.Pin,pinned?"取消固定标签页":"固定标签页",()=>ToggleTabPin(path));
-        menu.Add("editTab",L.Pencil,"编辑",()=>RepoEditor(path,true));
+        bool pinned = pinnedTabs.Contains(path);
+        menu.Add("pinTab", L.Pin, pinned ? "取消固定标签页" : "固定标签页", () => ToggleTabPin(path));
+        menu.Add("editTab", L.Pencil, "编辑", () => RepoEditor(path, true));
         menu.Divider();
-        menu.Add("closeTab",L.X,"关闭标签页",()=>CloseTab(path),"Ctrl+W",enabled:!pinned);
-        menu.Add("closeOthers",CloseOtherTabsIcon,"关闭其他标签页",()=>CloseTab(path,CloseScope.Others),
-            enabled:tabs.Count-pinnedTabs.Count>(pinned?0:1));
-        menu.Add("closeRight",CloseRightTabsIcon,"关闭右侧标签页",()=>CloseTab(path,CloseScope.Right),
-            enabled:index>=0&&Math.Max(index+1,pinnedTabs.Count)<tabs.Count);
+        menu.Add("closeTab", L.X, "关闭标签页", () => CloseTab(path), "Ctrl+W", enabled: !pinned);
+        menu.Add("closeOthers", CloseOtherTabsIcon, "关闭其他标签页", () => CloseTab(path, CloseScope.Others), enabled: tabs.Count - pinnedTabs.Count > (pinned ? 0 : 1));
+        menu.Add(
+            "closeRight",
+            CloseRightTabsIcon,
+            "关闭右侧标签页",
+            () => CloseTab(path, CloseScope.Right),
+            enabled: index >= 0 && Math.Max(index + 1, pinnedTabs.Count) < tabs.Count
+        );
     }
 
-    bool TabShortcut(KeyEvent e,string path)
+    bool TabShortcut(KeyEvent e, string path)
     {
-        if(e.IsComposing)return false;
-        bool ctrl=e.HasPrimaryModifier&&(e.Modifiers&(KeyModifiers.Shift|KeyModifiers.Alt|KeyModifiers.AltGraph))==0;
-        Action? action=e.Key.ToUpperInvariant() switch{
-            "E" when ctrl=>()=>OpenRepoFolder(path),
-            "W" when ctrl=>()=>CloseTab(path),
-            "F5" when e.Modifiers==KeyModifiers.None=>()=>RefreshTab(path),
-            _=>null};
-        if(action==null)return false;
-        e.PreventDefault();e.StopPropagation();
-        if(!e.IsRepeat)
+        if (e.IsComposing)
+            return false;
+        bool ctrl = e.HasPrimaryModifier && (e.Modifiers & (KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.AltGraph)) == 0;
+        Action? action = e.Key.ToUpperInvariant() switch
         {
-            if(MenuVisible)CloseBranchMenu();
+            "E" when ctrl => () => OpenRepoFolder(path),
+            "W" when ctrl => () => CloseTab(path),
+            "F5" when e.Modifiers == KeyModifiers.None => () => RefreshTab(path),
+            _ => null,
+        };
+        if (action == null)
+            return false;
+        e.PreventDefault();
+        e.StopPropagation();
+        if (!e.IsRepeat)
+        {
+            if (MenuVisible)
+                CloseBranchMenu();
             action();
         }
         return true;
     }
 
-    void OpenRepoFolder(string path)=>Run("打开仓库目录",()=>{
-        if(!Directory.Exists(path))throw new DirectoryNotFoundException("找不到仓库目录。"+path);
-        var explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
-        var start=new System.Diagnostics.ProcessStartInfo(explorer){UseShellExecute=false};
-        start.ArgumentList.Add(path);
-        System.Diagnostics.Process.Start(start)?.Dispose();
-        return Task.CompletedTask;
-    });
+    void OpenRepoFolder(string path) => Run("打开仓库目录", () =>
+        {
+            if (!Directory.Exists(path))
+                throw new DirectoryNotFoundException("找不到仓库目录。" + path);
+            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            var start = new System.Diagnostics.ProcessStartInfo(explorer) { UseShellExecute = false };
+            start.ArgumentList.Add(path);
+            System.Diagnostics.Process.Start(start)?.Dispose();
+            return Task.CompletedTask;
+        });
 
-    void RefreshTab(string path)=>RunTabRead(async token=>{
-        openingTab=path;
-        Invalidate();
-        if(IsActiveTab(path)){await Refresh(token);return;}
-        EvictSnapshot(path);
-        // Explicit refresh also forces a fresh snapshot when this tab is opened.
-        await Scan(path);
-        token.ThrowIfCancellationRequested();
-        if(summaries.GetValueOrDefault(path)?.Error is {} message)NotifyError(message,path);
-    });
+    void RefreshTab(string path) =>
+        RunTabRead(async token =>
+        {
+            openingTab = path;
+            Invalidate();
+            if (IsActiveTab(path))
+            {
+                await Refresh(token);
+                return;
+            }
+            EvictSnapshot(path);
+            // Explicit refresh also forces a fresh snapshot when this tab is opened.
+            await Scan(path);
+            token.ThrowIfCancellationRequested();
+            if (summaries.GetValueOrDefault(path)?.Error is { } message)
+                NotifyError(message, path);
+        });
 
-    void CloseTab(string path,CloseScope scope=CloseScope.Single)
+    void CloseTab(string path, CloseScope scope = CloseScope.Single)
     {
-        int index=tabs.FindIndex(p=>Projects.Paths.Equals(path,p));
-        if(index<0||scope==CloseScope.Single&&pinnedTabs.Contains(path))return;
-        var remaining=scope switch{
-            CloseScope.Others=>tabs.Where((p,i)=>pinnedTabs.Contains(p)||i==index).ToList(),
-            CloseScope.Right=>tabs.Take(Math.Max(index+1,pinnedTabs.Count)).ToList(),
-            _=>tabs.Where((_,i)=>i!=index).ToList()};
-        if(remaining.Count==tabs.Count)return;
-        if(openingTab!=null&&tabs.Contains(openingTab,Projects.Paths)&&!remaining.Contains(openingTab,Projects.Paths))
+        int index = tabs.FindIndex(p => Projects.Paths.Equals(path, p));
+        if (index < 0 || scope == CloseScope.Single && pinnedTabs.Contains(path))
+            return;
+        var remaining = scope switch
+        {
+            CloseScope.Others => tabs.Where((p, i) => pinnedTabs.Contains(p) || i == index).ToList(),
+            CloseScope.Right => tabs.Take(Math.Max(index + 1, pinnedTabs.Count)).ToList(),
+            _ => tabs.Where((_, i) => i != index).ToList(),
+        };
+        if (remaining.Count == tabs.Count)
+            return;
+        if (openingTab != null && tabs.Contains(openingTab, Projects.Paths) && !remaining.Contains(openingTab, Projects.Paths))
             CancelTabNavigation();
 
-        var closing=tabs.Except(remaining,Projects.Paths).ToHashSet(Projects.Paths);
-        bool leave=!home&&repo!=null&&closing.Contains(repo.Root);
+        var closing = tabs.Except(remaining, Projects.Paths).ToHashSet(Projects.Paths);
+        bool leave = !home && repo != null && closing.Contains(repo.Root);
         void KeepRemaining()
         {
             // Other tabs may have been pinned, reordered or closed during the read.
-            tabs.RemoveAll(p=>closing.Contains(p)&&!pinnedTabs.Contains(p));
+            tabs.RemoveAll(p => closing.Contains(p) && !pinnedTabs.Contains(p));
             TrimSnapshots();
             Save();
             Invalidate();
         }
-        if(!leave){KeepRemaining();return;}
+        if (!leave)
+        {
+            KeepRemaining();
+            return;
+        }
 
         async Task SwitchAndClose(CancellationToken token)
         {
             // Load the replacement first, so a missing repository leaves the tabs usable.
-            if(remaining.Count==0){merge=null;Home();}
-            else await Open(scope==CloseScope.Single?remaining[Math.Min(index,remaining.Count-1)]:path,token:token);
+            if (remaining.Count == 0)
+            {
+                merge = null;
+                Home();
+            }
+            else
+                await Open(scope == CloseScope.Single ? remaining[Math.Min(index, remaining.Count - 1)] : path, token: token);
             token.ThrowIfCancellationRequested();
             KeepRemaining();
         }
-        if(merge!=null)
-            Show("退出冲突编辑",()=>T("关闭标签页会丢弃未应用的冲突编辑，工作区文件保持不变。","wrap"),"退出并关闭",()=>SwitchAndClose(default));
-        else if(remaining.Count==0){Home();KeepRemaining();}
-        else RunTabRead(SwitchAndClose);
+        if (merge != null)
+            Show("退出冲突编辑", () => T("关闭标签页会丢弃未应用的冲突编辑，工作区文件保持不变。", "wrap"), "退出并关闭", () => SwitchAndClose(default));
+        else if (remaining.Count == 0)
+        {
+            Home();
+            KeepRemaining();
+        }
+        else
+            RunTabRead(SwitchAndClose);
     }
 }

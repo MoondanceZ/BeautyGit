@@ -10,58 +10,92 @@ public sealed partial class MainPage
     void CancelPreview()
     {
         StopHover();
-        var previous=previewRead;
-        previewRead=null;pendingFile=pendingDelta=null;
-        if(previous!=null)_=previous.CancelAsync();
+        var previous = previewRead;
+        previewRead = null;
+        pendingFile = pendingDelta = null;
+        if (previous != null)
+            _ = previous.CancelAsync();
     }
 
     // Reads never occupy the operation button lock. Only the latest request
     // belonging to the same view can publish data or report a failure.
-    async void ReadView<T>(Func<Repository,CancellationToken,Task<T>> load,Action<T> display,Action? starting=null)
+    async void ReadView<T>(Func<Repository, CancellationToken, Task<T>> load, Action<T> display, Action? starting = null)
     {
         CancelTabNavigation();
         CancelPreview();
-        var source=repo!;
-        string section=page;
-        var modal=dialog;
-        using var request=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        var ct=request.Token;
-        previewRead=request;
+        var source = repo!;
+        string section = page;
+        var modal = dialog;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        var ct = request.Token;
+        previewRead = request;
         starting?.Invoke();
         Invalidate();
-        bool Current()=>IsMounted&&!ct.IsCancellationRequested&&previewRead==request&&
-            !home&&source==repo&&page==section&&dialog==modal;
+        bool Current() => IsMounted && !ct.IsCancellationRequested && previewRead == request && !home && source == repo && page == section && dialog == modal;
         try
         {
-            var result=await Task.Run(()=>load(source,ct),ct);
-            if(Current())display(result);
+            var result = await Task.Run(() => load(source, ct), ct);
+            if (Current())
+                display(result);
         }
-        catch(Exception ex){if(Current())NotifyError(ex.Message);}
+        catch (Exception ex)
+        {
+            if (Current())
+                NotifyError(ex.Message);
+        }
         finally
         {
-            if(previewRead==request)
+            if (previewRead == request)
             {
-                previewRead=null;pendingFile=pendingDelta=null;
-                if(IsMounted)Invalidate();
+                previewRead = null;
+                pendingFile = pendingDelta = null;
+                if (IsMounted)
+                    Invalidate();
             }
         }
     }
 
-    void ViewChange(Change file,bool index,bool zoom=false)
+    void ViewChange(Change file, bool index, bool zoom = false)
     {
-        if(file.Conflict){Run("读取冲突",()=>PreviewChange(file));return;}
-        var tab=ActiveSnapshot;
-        var stamp=tab?.Watch.TrackPreview(file.Path)??-1;
-        long started=System.Diagnostics.Stopwatch.GetTimestamp();
-        ReadDiff(new(file,index,null,null,repo!.IgnoreCrAtEol),result=>{
-            if(tab!=null)tab.PreviewStamp=stamp;
-            picked=file;patch=result.Source;stagedSide=index;
-            mainDiff.Prepared=result;
-            performance.Record("工作区差异",started);
-            closedGroups.Remove(index?"已暂存":"未暂存");
-            if(zoom)focusDiff=true;
-        },()=>{pendingFile=file.Path;pendingIndex=index;});
+        if (file.Conflict)
+        {
+            Run("读取冲突", () => PreviewChange(file));
+            return;
+        }
+        var tab = ActiveSnapshot;
+        var stamp = tab?.Watch.TrackPreview(file.Path) ?? -1;
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        ReadDiff(
+            new(file, index, null, null, repo!.IgnoreCrAtEol),
+            result =>
+            {
+                if (tab != null)
+                    tab.PreviewStamp = stamp;
+                picked = file;
+                patch = result.Source;
+                stagedSide = index;
+                mainDiff.Prepared = result;
+                performance.Record("工作区差异", started);
+                closedGroups.Remove(index ? "已暂存" : "未暂存");
+                if (zoom)
+                    focusDiff = true;
+            },
+            () =>
+            {
+                pendingFile = file.Path;
+                pendingIndex = index;
+            }
+        );
     }
-    void OpenWorkView()=>Update(()=>{CancelPreview();page="work";checkWorkspace=true;SaveNavigation();});
-    Node ReadingFile(string path)=>Box("empty",Icon(L.LoaderCircle,18,"actionRing muted"),T("正在读取 "+Path.GetFileName(path),"muted small"));
+
+    void OpenWorkView() =>
+        Update(() =>
+        {
+            CancelPreview();
+            page = "work";
+            checkWorkspace = true;
+            SaveNavigation();
+        });
+
+    Node ReadingFile(string path) => Box("empty", Icon(L.LoaderCircle, 18, "actionRing muted"), T("正在读取 " + Path.GetFileName(path), "muted small"));
 }

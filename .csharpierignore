@@ -1,0 +1,10 @@
+.work/
+artifacts/
+designs/
+**/bin/
+**/obj/
+**/*.csproj
+**/*.props
+**/*.targets
+**/*.xml
+**/*.slnx

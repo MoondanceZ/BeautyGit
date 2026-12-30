@@ -11,7 +11,8 @@ public sealed partial class MainPage
     async Task CheckAiDiffFlow(string output, Func<Element, IEnumerable<Element>> walk)
     {
         var repoDir = Path.Combine(output, "Demo");
-        if (Directory.Exists(repoDir)) throw new IOException("请使用新的 AI 差异测试目录。");
+        if (Directory.Exists(repoDir))
+            throw new IOException("请使用新的 AI 差异测试目录。");
         var source = await Repository.Init(repoDir);
         async Task<string> Git(params string[] args) => (await Runner.Run(repoDir, GitInstallation.Executable, args)).Require().Trim();
         await Git("config", "commit.gpgsign", "false");
@@ -63,8 +64,14 @@ public sealed partial class MainPage
             while (!serverStop.IsCancellationRequested)
             {
                 HttpListenerContext ctx;
-                try { ctx = await server.GetContextAsync().WaitAsync(serverStop.Token); }
-                catch { break; }
+                try
+                {
+                    ctx = await server.GetContextAsync().WaitAsync(serverStop.Token);
+                }
+                catch
+                {
+                    break;
+                }
                 _ = Task.Run(async () =>
                 {
                     try
@@ -79,9 +86,11 @@ public sealed partial class MainPage
                             prompt = doc.RootElement.GetProperty("messages")[0].GetProperty("content").GetString() ?? "";
                         }
                         catch { }
-                        lock (requests) requests.Add(prompt);
+                        lock (requests)
+                            requests.Add(prompt);
                         int wait = Volatile.Read(ref delayMs);
-                        if (wait > 0) await Task.Delay(wait, serverStop.Token);
+                        if (wait > 0)
+                            await Task.Delay(wait, serverStop.Token);
                         string reply = "feat(customer-service): 新增客服工作台主要组件并补充路由权限";
                         string json = "{\"choices\":[{\"message\":{\"content\":\"" + JsonEncodedText.Encode(reply) + "\"}}]}";
                         byte[] payload = Encoding.UTF8.GetBytes(json);
@@ -91,7 +100,14 @@ public sealed partial class MainPage
                         await ctx.Response.OutputStream.WriteAsync(payload, serverStop.Token);
                         ctx.Response.Close();
                     }
-                    catch { try { ctx.Response.Abort(); } catch { } }
+                    catch
+                    {
+                        try
+                        {
+                            ctx.Response.Abort();
+                        }
+                        catch { }
+                    }
                 });
             }
         });
@@ -112,9 +128,12 @@ public sealed partial class MainPage
             long time = Environment.TickCount64;
             async Task Idle(bool allowDialog = true)
             {
-                for (int i = 0; i < 400 && (busy != "" || tabRead != null); i++) await Task.Delay(25);
-                if (busy != "" || error != null) throw new Exception($"AI flow failed: title={title} busy={busy} error={error}");
-                if (!allowDialog && dialog != null) throw new Exception($"Unexpected dialog: {title}");
+                for (int i = 0; i < 400 && (busy != "" || tabRead != null); i++)
+                    await Task.Delay(25);
+                if (busy != "" || error != null)
+                    throw new Exception($"AI flow failed: title={title} busy={busy} error={error}");
+                if (!allowDialog && dialog != null)
+                    throw new Exception($"Unexpected dialog: {title}");
                 var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 Root!.RequestAfterLayout(() => frame.TrySetResult());
                 for (int i = 0; i < 20 && !frame.Task.IsCompleted; i++)
@@ -131,7 +150,8 @@ public sealed partial class MainPage
             bool HasToolTipParent(Element el)
             {
                 for (var p = el.Parent; p != null; p = p.Parent)
-                    if (p.GetType().Name.Contains("ToolTip", StringComparison.Ordinal)) return true;
+                    if (p.GetType().Name.Contains("ToolTip", StringComparison.Ordinal))
+                        return true;
                 return false;
             }
             async Task Tap(string css, bool inModal = false)
@@ -139,16 +159,28 @@ public sealed partial class MainPage
                 var point = Find(css, inModal).BoundingRect.Center;
                 time += 700;
                 foreach (var type in new[] { RawPointerEventType.Down, RawPointerEventType.Up })
-                    Root!.Input.DispatchPointer(new RawPointerEvent(type, PointerType.Mouse, 1, point, PointerButtons.Left,
-                        type == RawPointerEventType.Down ? PointerButtons.Left : PointerButtons.None, KeyModifiers.None,
-                        TimeSpan.FromMilliseconds(time += 45), 0, 0, 0, false));
+                    Root!.Input.DispatchPointer(
+                        new RawPointerEvent(
+                            type,
+                            PointerType.Mouse,
+                            1,
+                            point,
+                            PointerButtons.Left,
+                            type == RawPointerEventType.Down ? PointerButtons.Left : PointerButtons.None,
+                            KeyModifiers.None,
+                            TimeSpan.FromMilliseconds(time += 45),
+                            0,
+                            0,
+                            0,
+                            false
+                        )
+                    );
                 await Task.Delay(80);
             }
             async Task Key(PhysicalKey key, KeyModifiers mods = KeyModifiers.None)
             {
                 foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
-                    Root!.Input.DispatchKey(new RawKeyEvent(type, key, mods, false, 0,
-                        TimeSpan.FromMilliseconds(time += 45)), key.ToString());
+                    Root!.Input.DispatchKey(new RawKeyEvent(type, key, mods, false, 0, TimeSpan.FromMilliseconds(time += 45)), key.ToString());
                 await Task.Delay(80);
             }
             async Task InspectModal(string tag)
@@ -161,9 +193,13 @@ public sealed partial class MainPage
                 using var img = Root!.CaptureElementSnapshot(panel, 1.25f)!;
                 AwAUI.Imaging.PngCodec.Save(img, Path.Combine(output, tag + ".png"));
                 const double eps = 0.001;
-                if (offset.X > eps || offset.Y > eps || panel.BoundingRect.Top < 0 ||
-                    panel.BoundingRect.Height > HostWindow!.ClientSize.Height * 0.9 + 1 ||
-                    Find("cancelDialog", inModal: true).BoundingRect.Top < body.BoundingRect.Bottom)
+                if (
+                    offset.X > eps
+                    || offset.Y > eps
+                    || panel.BoundingRect.Top < 0
+                    || panel.BoundingRect.Height > HostWindow!.ClientSize.Height * 0.9 + 1
+                    || Find("cancelDialog", inModal: true).BoundingRect.Top < body.BoundingRect.Bottom
+                )
                     throw new Exception($"{tag} modal overflow {offset}, panel={panel.BoundingRect}, body={body.BoundingRect}");
                 File.AppendAllText(Path.Combine(output, "ai-ui.log"), $"{tag} OK ({panel.BoundingRect.Width:F0}x{panel.BoundingRect.Height:F0})\n");
             }
@@ -178,8 +214,13 @@ public sealed partial class MainPage
             // Flow 2: 34 files >600KB -> direct 1-click generation with ZERO large-diff popup!
             await Tap("aiDraft");
             await Idle(allowDialog: false);
-            if (requests.Count != 1 || requests[0].Length > 36_000 || !requests[0].Contains("变更概览") ||
-                !requests[0].Contains("CustomerServiceManage") || requests[0].Contains("pkg-100"))
+            if (
+                requests.Count != 1
+                || requests[0].Length > 36_000
+                || !requests[0].Contains("变更概览")
+                || !requests[0].Contains("CustomerServiceManage")
+                || requests[0].Contains("pkg-100")
+            )
                 throw new Exception($"Flow 2 prompt mismatch: count={requests.Count}, len={requests.FirstOrDefault()?.Length}");
             if (!commit.Contains("客服工作台") || toasts.All(t => !t.Message.Contains("已聚焦")))
                 throw new Exception($"Flow 2 draft/toast mismatch: commit={commit}, toasts={string.Join('|', toasts.Select(t => t.Message))}");
@@ -196,19 +237,22 @@ public sealed partial class MainPage
                 Update(() => commit = "chore: 已有草稿");
                 await Tap("aiDraft");
                 await Idle();
-                if (title != "预览 AI 提交说明") throw new Exception($"Expected preview dialog, got {title}");
+                if (title != "预览 AI 提交说明")
+                    throw new Exception($"Expected preview dialog, got {title}");
                 await InspectModal($"{sz}-preview-draft");
                 if (!compact)
                 {
                     await Key(PhysicalKey.Escape);
                     await Idle(allowDialog: false);
-                    if (commit != "chore: 已有草稿") throw new Exception("Escape did not preserve original draft");
+                    if (commit != "chore: 已有草稿")
+                        throw new Exception("Escape did not preserve original draft");
                 }
                 else
                 {
                     await Tap("applyDialog", inModal: true);
                     await Idle(allowDialog: false);
-                    if (!commit.Contains("客服工作台")) throw new Exception("Replace draft failed");
+                    if (!commit.Contains("客服工作台"))
+                        throw new Exception("Replace draft failed");
                 }
             }
             File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow3-preview-normal-and-compact OK\n");
@@ -221,7 +265,8 @@ public sealed partial class MainPage
             int preSens = requests.Count;
             await Tap("aiDraft");
             await Idle();
-            if (title != "检查 AI 提交内容") throw new Exception($"Expected sensitive review dialog, got {title}");
+            if (title != "检查 AI 提交内容")
+                throw new Exception($"Expected sensitive review dialog, got {title}");
             await InspectModal("compact-sensitive-review");
             await Tap("applyDialog", inModal: true);
             await Idle(allowDialog: false);
@@ -239,12 +284,17 @@ public sealed partial class MainPage
             {
                 Update(() => commit = "keep-original");
                 await Tap("aiDraft");
-                for (int i = 0; i < 80 && aiRequest == null; i++) await Task.Delay(30);
-                if (aiRequest == null) throw new Exception("Expected active AI request to cancel");
+                for (int i = 0; i < 80 && aiRequest == null; i++)
+                    await Task.Delay(30);
+                if (aiRequest == null)
+                    throw new Exception("Expected active AI request to cancel");
                 var cancelBtn = Find("cancelAi");
-                if (HasToolTipParent(cancelBtn)) throw new Exception("cancelAi button should not be wrapped in a hover ToolTip");
-                if (useButton) await Tap("cancelAi");
-                else await Key(PhysicalKey.Escape);
+                if (HasToolTipParent(cancelBtn))
+                    throw new Exception("cancelAi button should not be wrapped in a hover ToolTip");
+                if (useButton)
+                    await Tap("cancelAi");
+                else
+                    await Key(PhysicalKey.Escape);
                 await Idle(allowDialog: false);
                 if (commit != "keep-original" || toasts.All(t => t.Message != "已取消"))
                     throw new Exception($"Cancel mid-flight ({(useButton ? "button" : "esc")}) failed: commit={commit}");
@@ -255,7 +305,11 @@ public sealed partial class MainPage
         {
             serverStop.Cancel();
             server.Stop();
-            try { await serverTask.WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
+            try
+            {
+                await serverTask.WaitAsync(TimeSpan.FromSeconds(2));
+            }
+            catch { }
         }
     }
 }
