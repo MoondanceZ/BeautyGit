@@ -57,7 +57,6 @@ dotnet run --project src/BeautyGit
 | 按当前版本打包 | `.\scripts\Publish-LocalRelease.ps1` |
 | 仅生成 MSI | `.\scripts\Build-BeautyGitMsi.ps1` |
 | 预览下一版本，不打包 | `.\scripts\Publish-LocalRelease.ps1 -NewVersion -DryRun` |
-| 按下一版本打包，不创建标签 | `.\scripts\Publish-LocalRelease.ps1 -NewVersion -SkipTag` |
 | 指定版本号打包 | `.\scripts\Publish-LocalRelease.ps1 -Version 0.21.0` |
 | 仅推送已有版本标签 | `.\scripts\Publish-LocalRelease.ps1 -PushTag` |
 | 打包新版本并推送标签 | `.\scripts\Publish-LocalRelease.ps1 -NewVersion -PushTag` |

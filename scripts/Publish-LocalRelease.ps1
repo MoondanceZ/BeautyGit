@@ -3,7 +3,6 @@ param(
     [string]$Version,
     [switch]$NewVersion,
     [switch]$PushTag,
-    [switch]$SkipTag,
     [switch]$NoExplorer,
     [switch]$NoPause,
     [switch]$DryRun
@@ -104,9 +103,6 @@ try {
     if (-not (Test-Path -LiteralPath '.git') -or -not (Test-Path -LiteralPath 'BeautyGit.slnx')) {
         throw '请在 BeautyGit 仓库根目录运行此脚本。'
     }
-    if ($SkipTag -and $PushTag) {
-        throw '-SkipTag 与 -PushTag 不能同时使用。'
-    }
     $pushOnly = $PushTag -and -not $NewVersion
     $tools = @('git')
     if (-not ($pushOnly -or $DryRun)) { $tools += @('dotnet', 'wix', 'pwsh') }
@@ -137,7 +133,6 @@ try {
     }
     $msiVersion = $Matches['num']
     $tagName = "v$releaseVersion"
-    $createTag = $NewVersion -and -not $SkipTag
     $tagRef = "refs/tags/$tagName"
 
     if ($pushOnly) {
@@ -154,7 +149,7 @@ try {
         return
     }
 
-    if ($createTag) {
+    if ($NewVersion) {
         $targetCommit = Invoke-Step git @('rev-parse', '--verify', 'HEAD')
         if (Invoke-Step git @('tag', '--list', $tagName)) {
             throw "本地标签 $tagName 已存在。可用 -PushTag -Version $tagName 单独推送，或去掉 -NewVersion 和 -PushTag 重新打包。"
@@ -178,13 +173,11 @@ try {
     Write-Host "本次打包版本：$releaseVersion"
     if ($PushTag) {
         Write-Host "标签计划：    创建 $tagName 并推送到 origin，触发 GitHub Release 工作流"
-    } elseif ($createTag) {
+    } elseif ($NewVersion) {
         Write-Host "标签计划：    仅在本地创建 $tagName，不推送"
     } else {
         Write-Host '标签计划：    仅打包，不创建或推送标签'
-        if (-not $NewVersion -and -not $SkipTag) {
-            Write-Host '              加 -NewVersion 创建本地版本，加 -NewVersion -PushTag 同时发布到远程。'
-        }
+        Write-Host '              加 -NewVersion 创建本地版本，加 -NewVersion -PushTag 同时发布到远程。'
     }
     Write-Host "输出目录：    $artifacts"
     Write-Host ''
@@ -194,7 +187,7 @@ try {
         Write-Host "  - MSI:    $msiPath"
         Write-Host "  - ZIP:    $zipPath"
         Write-Host "  - SHA256: $sumsPath"
-        if ($createTag) {
+        if ($NewVersion) {
             Write-Host "  - Tag:    $tagName -> $targetCommit"
         }
         return
@@ -265,7 +258,7 @@ try {
     )
     [System.IO.File]::WriteAllLines($sumsPath, $sumLines, (New-Object System.Text.UTF8Encoding($false)))
 
-    if ($createTag) {
+    if ($NewVersion) {
         Write-Host "[4/4] 创建本地 Git 标签 $tagName..." -ForegroundColor Cyan
         Invoke-Step git @('tag', $tagName, $targetCommit)
         if ($PushTag) { Publish-ReleaseTag $tagName }
@@ -280,7 +273,7 @@ try {
     Write-Host "SHA256：$sumsPath"
     Write-Host "  $msiHash  $($msiFile.Name)"
     Write-Host "  $zipHash  $($zipFile.Name)"
-    if ($createTag -and -not $PushTag) {
+    if ($NewVersion -and -not $PushTag) {
         Write-Host "标签：  $tagName 仅在本地创建。稍后可用 -PushTag -Version $tagName 单独推送。"
     }
 
