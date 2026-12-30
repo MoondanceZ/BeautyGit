@@ -20,9 +20,9 @@
 .changeItem:hover {background-color:var(--hover)}
 .changeActions {gap:1px}
 .changeActions .discardFile {width:26px;height:26px}
-.unstagedActions .tool {display:none}
-.changeItem:hover .unstagedActions .tool,.changeItem:focus-visible .unstagedActions .tool,
-.unstagedActions:focus-within:has(.tool:focus-visible) .tool {display:flex}
+.changeActions .tool {display:none}
+.changeItem:hover .changeActions .tool,.changeItem:focus-visible .changeActions .tool,
+.changeActions:focus-within:has(.tool:focus-visible) .tool {display:flex}
 .frame .changeItem.pickedFile,.frame .changeItem.chosen,.frame .deltaRow.chosen,.frame .treeEntry.chosen {background-color:var(--tint);color:var(--green)}
 .changeItem .fileMarker {position:absolute;top:7px;bottom:7px;left:0;width:3px;border-radius:2px;background-color:var(--accent);pointer-events:none}
 .frame .changeItem:focus-visible,.frame .deltaRow:focus-visible,.frame .treeEntry:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}

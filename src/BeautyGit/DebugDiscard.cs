@@ -18,8 +18,8 @@ public sealed partial class MainPage
             Trace(message);
         }
         int clock=10000;
-        void Hover(string cls)=>Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,
-            Find(cls)!.BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,TimeSpan.FromMilliseconds(clock+=600),0,0,0,false));
+        void Hover(string cls,int n=0)=>Root!.Input.DispatchPointer(new RawPointerEvent(RawPointerEventType.Move,PointerType.Mouse,1,
+            Find(cls,n)!.BoundingRect.Center,PointerButtons.None,PointerButtons.None,KeyModifiers.None,TimeSpan.FromMilliseconds(clock+=600),0,0,0,false));
         void Tap(string cls,int n=0,PointerButtons button=PointerButtons.Left)
         {
             var pt=(Find(cls,n)??throw new Exception($"Missing {cls}")).BoundingRect.Center;
@@ -137,10 +137,15 @@ public sealed partial class MainPage
         Hover("changeHead");await Idle();
         Check(Find("discardFile") is {BoundingRect.Width:0}&&Find("discardFile",1)==null,"Only the unstaged row has a hidden discard button");
         Check(Find("stageFile") is {BoundingRect.Width:0}&&Find("groupStage") is {BoundingRect.Width:>0},"Hide single-file staging but keep group staging visible");
+        Check(Find("stageFile",1) is {AriaLabel:"取消暂存",BoundingRect.Width:0}&&Find("groupStage",1) is {BoundingRect.Width:>0},
+            "Hide single-file unstaging but keep group unstaging visible");
         Hover("changeItem");await Idle();
         Check(Find("discardFile") is {BoundingRect.Width:>0}&&Find("stageFile") is {BoundingRect.Width:>0},"Hover reveals discard and stage together");
+        Hover("changeItem",1);await Idle();
+        Check(Find("stageFile",1) is {BoundingRect.Width:>0}&&Find("stageFile") is {BoundingRect.Width:0}&&Find("discardFile") is {BoundingRect.Width:0},
+            "Hover switches to unstage on the staged row of the same file");
         Hover("changeHead");await Idle();
-        Check(Find("stageFile") is {BoundingRect.Width:0},"Leaving the row hides stage again");
+        Check(Find("stageFile",1) is {BoundingRect.Width:0},"Leaving the staged row hides unstage again");
         Hover("changeItem");await Idle();
         Tap("discardFile");await Idle();
         Check(dialog!=null&&title=="丢弃未暂存的更改"&&Find("workName")!=null&&Find("workName",1)==null,"Review one file from its row");

@@ -48,8 +48,8 @@ public sealed partial class MainPage
         }
     }
     DiffState mainDiff=new();
-    static readonly SvgDocument SpaceIcon=BranchIcon("M4.5 5.5h15A2.5 2.5 0 0 1 22 8v8a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16V8a2.5 2.5 0 0 1 2.5-2.5ZM7 11v3h10v-3");
-    static readonly SvgDocument IgnoreSpaceIcon=BranchIcon("M9 5.5h10.5A2.5 2.5 0 0 1 22 8v8a2.5 2.5 0 0 1-2 2.5M15 18.5H4.5A2.5 2.5 0 0 1 2 16V8a2.5 2.5 0 0 1 2.5-2.5M7 11v3h10v-3M3 2l18 20");
+    static readonly SvgDocument SpaceIcon=BranchIcon("M3 5.5h18M11 12h9.8M3 18.5h13M2.95 12a.55 .55 0 1 0 1.1 0a.55 .55 0 1 0 -1.1 0ZM6.75 12a.55 .55 0 1 0 1.1 0a.55 .55 0 1 0 -1.1 0Z");
+    static readonly SvgDocument IgnoreSpaceIcon=BranchIcon("M3 5.5h18M3 12h9.8M3 18.5h13");
     const string DiffFrame="M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z";
     static readonly SvgDocument InlineIcon=BranchIcon(DiffFrame+"M5 8h4M5 16h4M7 14v4M13 8h6M13 16h6");
     static readonly SvgDocument ParallelIcon=BranchIcon(DiffFrame+"M12 3v18M5 12h4M15 12h4M17 10v4");

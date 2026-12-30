@@ -22,7 +22,7 @@ public sealed partial class MainPage
     {
         var selectedFiles=selectionIndex==index&&workSelection.Count>1?group.Where(c=>workSelection.Contains(c.Path)).ToArray():[];
         string label=selectedFiles.Length>1?$"储藏所选 {selectedFiles.Length} 个文件":index?"仅储藏已暂存的更改":"储藏未暂存组的文件";
-        return GroupAction(index?StashIcon:StashTray,label,"groupStash",()=>{
+        return GroupAction(StashTray,label,"groupStash",()=>{
             if(selectedFiles.Length>1)StashDialog(selectedFiles);
             else if(index)StashDialog(staged:true);
             else StashDialog(group);

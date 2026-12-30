@@ -119,7 +119,7 @@ public sealed partial class MainPage
                 Box("deltaKind kind"+kind,T(kind,"medium")),FileIcon(c.Path),
                 FileHint(c.Path,fileTree?T(c.Name,"small grow"):FileLabel(c.Path,labels,FilesWidth(Panel.WorkFiles)-(NarrowWindow?117:136)),
                     index||c.Conflict?54:78),
-                c.Conflict?Icon(L.ChevronRight):Box("line changeActions"+(index?"":" unstagedActions"),
+                c.Conflict?Icon(L.ChevronRight):Box("line changeActions",
                     index?null:Tool(DiscardIcon,c.Index=='?'?"放弃更改（移至回收站）":"放弃更改",
                         ()=>ReviewFiles([c],WorkAction.Discard),"discardFile",rightOffset:43),
                     Tool(index?L.Minus:L.Plus,index?"取消暂存":"暂存",()=>Stage(c,index),"stageFile",rightOffset:12)));
