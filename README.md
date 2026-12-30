@@ -1,6 +1,6 @@
 # BeautyGit
 
-基于 AwAUI 的 Windows Git 客户端。当前为 0.20.0 开发预览版，使用本机 Git 读写实际仓库。`BeautyGit.html` 和 `项目分组预览` 是早期交互稿，使用模拟数据。
+基于 AwAUI 的 Windows Git 客户端。当前为 0.20.0 开发预览版，使用本机 Git 读写实际仓库。
 
 ## 运行
 
@@ -160,4 +160,4 @@ dotnet publish src/BeautyGit -c Release -r win-x64 -p:PublishAot=true -p:DebugTy
 
 设置默认保存在 `%LOCALAPPDATA%\BeautyGit\settings.json`。可用 `BEAUTYGIT_SETTINGS` 环境变量指定独立配置文件。仅调试版本支持设置 `BEAUTYGIT_CAPTURE` 输出原生界面测试截图，使用测试配置以免截取真实仓库数据。
 
-本版以紧凑项目树和日常提交为主，设计稿中的全部高级页面仍在开发。提交图每次读取 75 条，搜索会在后台分批查找完整历史。超过 1000 行的差异和完整文件只绘制可见区域及附近的行。单条提交的完整补丁弹窗最多显示 600 行，分支比较按文件加载，可单独导出完整补丁。程序使用 AwAUI 0.3.32 和 AwAUI.Icons.Lucide。
+本版以紧凑项目树和日常提交为主。提交图每次读取 75 条，搜索会在后台分批查找完整历史。超过 1000 行的差异和完整文件只绘制可见区域及附近的行。单条提交的完整补丁弹窗最多显示 600 行，分支比较按文件加载，可单独导出完整补丁。程序使用 AwAUI 0.3.32 和 AwAUI.Icons.Lucide。
