@@ -26,9 +26,9 @@ foreach ($name in @('GIT_CONFIG_GLOBAL','GIT_CONFIG_NOSYSTEM','GIT_INDEX_FILE','
 try {
     if ($NativeAot) {
         # Keep the isolated UI probes in this test binary only.
-        dotnet publish $project -c Debug -r win-x64 -p:PublishAot=true -p:Optimize=true -p:DebugType=None --artifacts-path $build -p:NuGetAudit=false --nologo -o $publish
+        dotnet publish $project -c Debug -r win-x64 -p:PublishAot=true -p:Optimize=true -p:DebugType=None --artifacts-path $build --nologo -o $publish
     } else {
-        dotnet build $project -c Debug --artifacts-path $build -p:NuGetAudit=false --nologo
+        dotnet build $project -c Debug --artifacts-path $build --nologo
     }
     if ($LASTEXITCODE) { throw '性能测试构建失败。' }
 

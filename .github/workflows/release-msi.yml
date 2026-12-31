@@ -123,7 +123,6 @@ jobs:
             -r win-x64 `
             -p:PublishAot=true `
             -p:DebugType=None `
-            -p:NuGetAudit=false `
             -p:IncludeSourceRevisionInInformationalVersion=false `
             -p:Version=$env:RELEASE_VERSION `
             -p:FileVersion=$env:MSI_VERSION `

@@ -56,7 +56,6 @@ try {
                 '-r', 'win-x64',
                 '-p:PublishAot=true',
                 '-p:DebugType=None',
-                '-p:NuGetAudit=false',
                 '-p:IncludeSourceRevisionInInformationalVersion=false',
                 "-p:Version=$releaseVersion",
                 "-p:FileVersion=$msiVersion",

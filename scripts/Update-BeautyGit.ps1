@@ -78,13 +78,13 @@ try {
     Invoke-BeautyGitCommand git @('checkout-index','--all',('--prefix=' + $source.Replace('\','/') + '/'))
     $verInfo = Get-BeautyGitVersion
     $versionFlags = @("-p:Version=$($verInfo.Release)", "-p:FileVersion=$($verInfo.Numeric)", "-p:AssemblyVersion=$($verInfo.Numeric)")
-    $flags = @('-c','Release','--artifacts-path',(Join-Path $run 'build'),'-p:NuGetAudit=false','-p:IncludeSourceRevisionInInformationalVersion=false') + $versionFlags
+    $flags = @('-c','Release','--artifacts-path',(Join-Path $run 'build'),'-p:IncludeSourceRevisionInInformationalVersion=false') + $versionFlags
     Invoke-BeautyGitCommand dotnet (@('build',(Join-Path $source 'BeautyGit.slnx')) + $flags)
     $publishRoot = $source
     if ($PublishWorkspace) {
         Write-Host '发布已验证的本地工作区，提交仍限于核对过的暂存内容。'
         $publishRoot = $root
-        $flags = @('-c','Release','--artifacts-path',(Join-Path $run 'integrated'),'-p:NuGetAudit=false','-p:IncludeSourceRevisionInInformationalVersion=false') + $versionFlags
+        $flags = @('-c','Release','--artifacts-path',(Join-Path $run 'integrated'),'-p:IncludeSourceRevisionInInformationalVersion=false') + $versionFlags
     }
     Invoke-BeautyGitCommand dotnet (@('publish',(Join-Path $publishRoot 'src/BeautyGit')) + $flags + @(
         '-r','win-x64','-p:PublishAot=true','-p:DebugType=None','-o',$publish))

@@ -1,0 +1,22 @@
+<Project>
+  <!-- PublishAot also reaches project references when passed on the command line.
+       Apply the patch floor after the SDK declares its packs, preserving newer versions
+       and the shared runtime minimum used by dotnet run (CVE-2026-111497). -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0' and '$(PublishAot)' == 'true'">
+    <_MinimumAotPatch>10.0.16</_MinimumAotPatch>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_MinimumAotPatch)' != ''">
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler">
+      <ILCompilerPackVersion Condition="'%(TargetFramework)' == '$(TargetFramework)' and
+          $([MSBuild]::VersionLessThan('%(ILCompilerPackVersion)', '$(_MinimumAotPatch)'))">$(_MinimumAotPatch)</ILCompilerPackVersion>
+    </KnownILCompilerPack>
+    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks">
+      <ILLinkPackVersion Condition="'%(TargetFramework)' == '$(TargetFramework)' and
+          $([MSBuild]::VersionLessThan('%(ILLinkPackVersion)', '$(_MinimumAotPatch)'))">$(_MinimumAotPatch)</ILLinkPackVersion>
+    </KnownILLinkPack>
+    <KnownFrameworkReference Update="@(KnownFrameworkReference)">
+      <LatestRuntimeFrameworkVersion Condition="'%(TargetFramework)' == '$(TargetFramework)' and
+          $([MSBuild]::VersionLessThan('%(LatestRuntimeFrameworkVersion)', '$(_MinimumAotPatch)'))">$(_MinimumAotPatch)</LatestRuntimeFrameworkVersion>
+    </KnownFrameworkReference>
+  </ItemGroup>
+</Project>
