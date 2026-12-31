@@ -121,28 +121,61 @@ static class WorkspaceFlowChecks
         );
         var nested = await Create("worktree defaults");
         var ignoreFile = nested.WorkPath(".gitignore");
-        File.WriteAllText(ignoreFile, "/.worktree/already-ignored/\n");
+        File.WriteAllText(ignoreFile, "/.worktrees/already-ignored/\n");
         await nested.Stage(null);
         await nested.Commit("initial");
-        var suggested = nested.DefaultWorktreeFolder("feature/登录");
-        var container = Path.Combine(nested.Root, ".worktree");
-        test(suggested == Path.Combine(container, "feature-登录") && !Directory.Exists(container), "suggest a directory inside the checkout without writing on preview");
+        var profilePath = Path.Combine(root.FullName, "worktree-profile.json");
+        File.WriteAllText(profilePath, "{}");
+        var profile = Preferences.Load(profilePath);
+        var container = Repository.ResolveWorktreeDirectory(nested.Root, profile.WorktreeDirectory);
+        var suggested = Repository.DefaultWorktreeFolder(container, "feature/登录");
+        test(suggested == Path.Combine(nested.Root, ".worktrees", "feature-登录") && !Directory.Exists(container), "old profiles suggest .worktrees without writing on preview");
+        var edit = profile.SettingsDraft();
+        edit.WorktreeDirectory = "  builds/[team] trees  ";
+        test(profile.WorktreeDirectory == ".worktrees", "editing a worktree location leaves saved preferences untouched");
+        profile.SaveSettings(edit, TabSession.Empty, profilePath);
+        var customBase = Repository.ResolveWorktreeDirectory(nested.Root, Preferences.Load(profilePath).WorktreeDirectory);
+        test(customBase == Path.Combine(nested.Root, "builds", "[team] trees"), "persist a trimmed path relative to the repository");
+        edit.WorktreeDirectory = " ";
+        profile.SaveSettings(edit, TabSession.Empty, profilePath);
+        test(Preferences.Load(profilePath).WorktreeDirectory == ".worktrees", "blank worktree directory restores default");
+        var existingTrees = await nested.Worktrees();
         var excludes = (await Git(nested, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude")).Trim();
         Directory.CreateDirectory(Path.GetDirectoryName(excludes)!);
         File.WriteAllText(excludes, "/existing-rule");
         await nested.CreateWorktree("feature/登录", suggested, true);
-        test(await nested.TryExcludeDefaultWorktree("feature/登录") && !await nested.HasLocalChanges(), "default worktree stays out of the parent status");
+        test(await nested.TryExcludeWorktree(suggested, existingTrees) && !await nested.HasLocalChanges(), "default worktree stays out of the parent status");
         var saved = File.ReadAllText(excludes);
         test(
-            saved.StartsWith("/existing-rule\n") && await nested.TryExcludeDefaultWorktree("feature/登录") && File.ReadAllText(excludes) == saved,
+            saved.StartsWith("/existing-rule\n") && await nested.TryExcludeWorktree(suggested, existingTrees) && File.ReadAllText(excludes) == saved,
             "local exclude preserves existing rules and does not duplicate"
         );
         File.WriteAllText(Path.Combine(container, "keep.txt"), "visible");
-        test((await nested.ReadWorkspace()).Changes.Single().Path == ".worktree/keep.txt", "unrelated files in .worktree remain visible");
-        await nested.CreateWorktree("already-ignored", nested.DefaultWorktreeFolder("already-ignored"), true);
+        test((await nested.ReadWorkspace()).Changes.Single().Path == ".worktrees/keep.txt", "unrelated files in .worktrees remain visible");
+        var alreadyIgnored = Repository.DefaultWorktreeFolder(container, "already-ignored");
+        await nested.CreateWorktree("already-ignored", alreadyIgnored, true);
         test(
-            await nested.TryExcludeDefaultWorktree("already-ignored") && File.ReadAllText(excludes) == saved && File.ReadAllText(ignoreFile) == "/.worktree/already-ignored/\n",
+            await nested.TryExcludeWorktree(alreadyIgnored, existingTrees)
+                && File.ReadAllText(excludes) == saved
+                && File.ReadAllText(ignoreFile) == "/.worktrees/already-ignored/\n",
             "honor existing project ignore rules without edits"
+        );
+        var external = Path.Combine(root.FullName, "external trees");
+        var outside = Repository.DefaultWorktreeFolder(Repository.ResolveWorktreeDirectory(nested.Root, external), "external");
+        await nested.CreateWorktree("external", outside, true);
+        test(
+            outside == Path.Combine(external, "external") && await nested.TryExcludeWorktree(outside, existingTrees) && File.ReadAllText(excludes) == saved,
+            "external worktrees do not change excludes"
+        );
+        var fromLinked = await Repository.Open(outside);
+        var entries = await fromLinked.Worktrees();
+        var customTree = Repository.DefaultWorktreeFolder(customBase, "custom/branch");
+        await fromLinked.CreateWorktree("custom/branch", customTree, true);
+        test(await fromLinked.TryExcludeWorktree(customTree, entries), "ignore the actual checkout created from another worktree");
+        await Git(nested, "add", ".");
+        test(
+            (await Git(nested, "diff", "--cached", "--name-only")).Trim() == ".worktrees/keep.txt",
+            "git add skips nested worktrees without hiding siblings or changing .gitignore"
         );
         var child = await Create("child-library");
         File.WriteAllText(child.WorkPath("readme.md"), "module");

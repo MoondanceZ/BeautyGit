@@ -356,7 +356,7 @@ public sealed partial class MainPage
             await Git("update-ref", "refs/remotes/origin/team", "HEAD");
             await Open(source.Root);
             await Idle();
-            var defaults = Path.Combine(source.Root, ".worktree");
+            var defaults = Path.Combine(source.Root, ".worktrees");
             var custom = Path.Combine(output, "custom checkout");
             InputElement FolderInput() => walk(Find("modalBody")).OfType<InputElement>().Last();
             async Task ScrollDown()
@@ -369,6 +369,37 @@ public sealed partial class MainPage
             {
                 HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
                 await Task.Delay(300);
+                PreferencesPage(1);
+                await Idle();
+                InputElement Location() => walk(Find("worktreeConfig")).OfType<InputElement>().Single();
+                Check(
+                    Location().Value == ".worktrees" && Find("resetWorktrees").BoundingRect.Right <= Find("gitSettings").BoundingRect.Right,
+                    "worktree directory and controls fit Git settings"
+                );
+                await capture(compact ? "compact-worktree-settings" : "normal-worktree-settings");
+                async Task EditLocation(string value)
+                {
+                    await Mouse(Location());
+                    Location().SelectAll();
+                    Root!.Input.DispatchTextInput(value);
+                    await Idle();
+                }
+                await EditLocation(".git/worktrees");
+                await Mouse(Find("savePrefs"));
+                Check(error?.Contains(".git") == true && prefs.WorktreeDirectory == ".worktrees", "reject Git metadata paths without saving");
+                await Mouse(Find("resetWorktrees"));
+                Check(Location().Value == ".worktrees", "restore the default directory");
+                await EditLocation("local trees");
+                if (compact)
+                {
+                    await Key(PhysicalKey.KeyS, KeyModifiers.Control);
+                    Check(Preferences.Load(SettingsPath).WorktreeDirectory == "local trees", "save worktree location with Ctrl+S");
+                    defaults = Path.Combine(source.Root, "local trees");
+                }
+                await Mouse(Find("cancelPrefs"));
+                if (!compact)
+                    await Mouse(Find("discardPrefs"));
+                Check(!InPreferences && Path.Combine(source.Root, prefs.WorktreeDirectory) == defaults, "only a saved worktree directory takes effect");
                 await ScrollDown();
                 await Mouse(Find("toggleTrees"));
                 Check(dialog == null && showWorktrees && All("worktreeRow").Length == 0, "main worktree hidden in inline list");
@@ -376,13 +407,13 @@ public sealed partial class MainPage
                 await Mouse(Find("addTree"));
                 Check(title == "新建工作树" && All("applyDialog").Length == 0, "blank form disabled");
                 await Mouse(Find("treeLocal"));
-                Check(FolderInput().Value == Path.Combine(defaults, "feature-existing"), "local branch suggests checkout inside .worktree");
+                Check(FolderInput().Value == Path.Combine(defaults, "feature-existing"), "local branch uses configured checkout directory");
                 await Mouse(Find("treeSource"));
                 Check(All("treeSourceOption").Length == 1, "occupied branches excluded");
                 await Key(PhysicalKey.Escape);
                 Check(dialog != null && dropdown == Dropdown.None, "escape closes only the picker");
                 await Mouse(Find("treeRemote"));
-                Check(FolderInput().Value == Path.Combine(defaults, "team"), "remote branch uses the local tracking name under .worktree");
+                Check(FolderInput().Value == Path.Combine(defaults, "team"), "remote branch uses the local tracking name in configured directory");
                 await capture(compact ? "compact-new" : "normal-new");
                 FolderInput().Focus();
                 FolderInput().SelectAll();
@@ -516,6 +547,10 @@ public sealed partial class MainPage
             var initialCommit = ViewedCommit;
             await CheckFiles(linked.Folder, "LinkedOnly.cs", "MainOnly.cs", edit: true);
             Check(initialCommit == data.Head, "linked history tree starts at its own HEAD when main has newer commits");
+            CreateWorktreeDialog(local: "feature/existing");
+            await Idle();
+            Check(FolderInput().Value == Path.Combine(defaults, "feature-existing"), "relative location still uses main root from a linked tab");
+            await Key(PhysicalKey.Escape);
             await ScrollDown();
             await Mouse(Find("toggleTrees"));
             Check(Find("worktreeRow").HasClass("currentTree"), "linked tab identifies its own row");

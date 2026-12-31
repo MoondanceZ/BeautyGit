@@ -13,6 +13,17 @@ public sealed partial class MainPage
     {
         var s = data!;
         var source = repo!;
+        var mainRoot = s.Worktrees.FirstOrDefault(t => t.Main && !t.Bare)?.Folder ?? source.Root;
+        string? directory = null;
+        string? directoryError = null;
+        try
+        {
+            directory = Repository.ResolveWorktreeDirectory(mainRoot, prefs.WorktreeDirectory);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+        {
+            directoryError = ex.Message;
+        }
         var locals = s.OrderedBranches.Where(b => b != s.Branch && s.LocalRefs[b].Worktree.Length == 0).ToArray();
         var remotes = s.RemoteTrees.SelectMany(r => r.Branches.Values).ToArray();
         var mode =
@@ -33,10 +44,12 @@ public sealed partial class MainPage
                 _ => newName.Trim(),
             };
 
-        string Folder() => customFolder?.Trim() ?? source.DefaultWorktreeFolder(Branch());
+        string Folder() => customFolder?.Trim() ?? (directory == null ? "" : Repository.DefaultWorktreeFolder(directory, Branch()));
 
         string? Issue()
         {
+            if (customFolder == null && directoryError != null)
+                return directoryError;
             var branch = Branch();
             if (branch == "")
                 return null;
@@ -148,8 +161,7 @@ public sealed partial class MainPage
                         await source.CheckoutRemote(remote!, name, lifetime.Token, path);
                     else
                         await source.CreateWorktree(name, path, mode == TreeSource.New, lifetime.Token);
-                    if (Projects.Paths.Equals(path, source.DefaultWorktreeFolder(name)))
-                        excluded = await source.TryExcludeDefaultWorktree(name, lifetime.Token);
+                    excluded = await source.TryExcludeWorktree(path, s.Worktrees, lifetime.Token);
                     showWorktrees = true;
                     FilterRefs("");
                     Dismiss();

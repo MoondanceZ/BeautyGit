@@ -98,6 +98,13 @@ public sealed partial class MainPage
                 SetPath(path);
                 await d.Detect(lifetime.Token);
             });
+        void SetWorktreeDirectory(string value) => Change(() => d.Form.WorktreeDirectory = value);
+        void BrowseWorktrees() => Run("选择工作树目录", async () =>
+            {
+                var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "选择存放新工作树的目录" });
+                if (folder?.Path is { Length: > 0 } path)
+                    SetWorktreeDirectory(path);
+            });
         Node IdentityField(string label, string hint, string? value, string key, Action<string> set) =>
             Box("column field grow " + key, T(label, "medium small"), Txt(hint, value ?? "", s => Change(() => set(s)), key));
         var preview = d.Preview();
@@ -146,6 +153,17 @@ public sealed partial class MainPage
                     )
                 ),
                 Option("ignoreCr", "对比文件时忽略 CRLF 与 LF 的差异", d.Form.IgnoreCrAtEol, () => Change(() => d.Form.IgnoreCrAtEol = !d.Form.IgnoreCrAtEol))
+            ),
+            Box(
+                "column gitBlock repoConfig worktreeConfig",
+                Box("line", T("工作树默认目录", "strong"), T("所有仓库", "tiny muted")),
+                Box(
+                    "line",
+                    Txt(Repository.DefaultWorktreeDirectory, d.Form.WorktreeDirectory, SetWorktreeDirectory, "worktreeDirectory"),
+                    Btn("选择目录", BrowseWorktrees, L.FolderOpen, "outline browseWorktrees"),
+                    Btn("恢复默认", () => SetWorktreeDirectory(Repository.DefaultWorktreeDirectory), L.RotateCcw, "flat resetWorktrees")
+                ),
+                T("相对路径从主仓库根目录解析。仓库内的新工作树仅在本地忽略。", "small muted wrap")
             ),
             Box(
                 "column gitBlock repoConfig globalIdentity",

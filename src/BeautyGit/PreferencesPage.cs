@@ -111,6 +111,7 @@ public sealed partial class MainPage
                     || form.AvatarUrls != prefs.AvatarUrls
                     || cacheDays != prefs.AvatarCacheDays.ToString(),
                 1 => form.GitPath != prefs.GitPath
+                    || form.WorktreeDirectory != prefs.WorktreeDirectory
                     || form.IgnoreCrAtEol != prefs.IgnoreCrAtEol
                     || form.ExplorerMenu.Normalize() != prefs.ExplorerMenu.Normalize()
                     || git.ConfigChanged,
@@ -206,6 +207,11 @@ public sealed partial class MainPage
                     if (git.ConfirmationNeeded && !git.ConfirmInsecure)
                         throw new ArgumentException("请先确认关闭 HTTPS 证书验证的风险。");
                     pending.GitPath = form.GitPath.Trim().Trim('"');
+                    if (pending.WorktreeDirectory != prefs.WorktreeDirectory)
+                        Repository.ResolveWorktreeDirectory(
+                            data?.Worktrees.FirstOrDefault(t => t.Main && !t.Bare)?.Folder ?? git.Source?.Root ?? Environment.CurrentDirectory,
+                            pending.WorktreeDirectory
+                        );
                     if (pending.GitPath != prefs.GitPath)
                         git.Version = await GitInstallation.Version(pending.GitPath, lifetime.Token);
                     if (git.Source != null && git.Source != repo)

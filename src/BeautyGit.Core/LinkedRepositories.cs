@@ -56,26 +56,51 @@ public sealed partial class Repository
         return [.. result];
     }
 
-    public string DefaultWorktreeFolder(string branch)
+    public const string DefaultWorktreeDirectory = ".worktrees";
+
+    public static string NormalizeWorktreeDirectory(string? directory) => directory?.Trim().Trim('"').Trim() is { Length: > 0 } path ? path : DefaultWorktreeDirectory;
+
+    public static string ResolveWorktreeDirectory(string root, string directory)
+    {
+        var path = NormalizeWorktreeDirectory(directory);
+        if (Path.IsPathRooted(path) && !Path.IsPathFullyQualified(path))
+            throw new ArgumentException("请使用相对路径或包含盘符的完整路径。");
+        var full = Path.GetFullPath(path, root);
+        var parts = full[Path.GetPathRoot(full)!.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Any(p => p.Equals(".git", StringComparison.OrdinalIgnoreCase) || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || p.EndsWith('.') || p.EndsWith(' ')))
+            throw new ArgumentException("工作树目录包含无效名称或位于 .git 内，请更换目录。");
+        if (File.Exists(Path.TrimEndingDirectorySeparator(full)))
+            throw new ArgumentException("工作树目录指向了文件，请选择文件夹。");
+        return full;
+    }
+
+    public static string DefaultWorktreeFolder(string directory, string branch)
     {
         var name = branch.Trim().Replace('/', '-').Replace('\\', '-');
-        return name is "" or "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? "" : Path.Combine(Root, ".worktree", name);
+        return name is "" or "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? "" : Path.Combine(directory, name);
     }
 
     // Apply only after Git has created the checkout. Keep sibling files visible
     // and leave the project's tracked .gitignore untouched.
-    public async Task<bool> TryExcludeDefaultWorktree(string branch, CancellationToken token = default)
+    public async Task<bool> TryExcludeWorktree(string folder, IReadOnlyList<WorktreeInfo> existing, CancellationToken token = default)
     {
         try
         {
-            var folder = DefaultWorktreeFolder(branch);
-            if (folder.Length == 0 || !File.Exists(Path.Combine(folder, ".git")))
+            var full = Path.GetFullPath(folder);
+            var roots = existing.Where(t => !t.Bare && !t.Missing).Select(t => t.Folder).Prepend(Root).ToHashSet(Projects.Paths);
+            var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(full));
+            while (parent != null && !roots.Contains(parent.FullName))
+                parent = parent.Parent;
+            if (parent == null)
+                return true;
+            if (!File.Exists(Path.Combine(full, ".git")))
                 return false;
-            var relative = Path.GetRelativePath(Root, folder).Replace('\\', '/') + "/";
-            async Task<bool> Ignored() => (await Run(["check-ignore", "-q", "--", relative], ct: token, literalPaths: false, log: false)).Code == 0;
+            var owner = Projects.Paths.Equals(parent.FullName, Root) ? this : new Repository(parent.FullName);
+            var relative = Path.GetRelativePath(owner.Root, Path.TrimEndingDirectorySeparator(full)).Replace('\\', '/') + "/";
+            async Task<bool> Ignored() => (await owner.Run(["check-ignore", "-q", "--", relative], ct: token, literalPaths: false, log: false)).Code == 0;
             if (await Ignored())
                 return true;
-            var path = (await Run(["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"], ct: token, log: false)).Require().TrimEnd('\r', '\n');
+            var path = (await owner.Run(["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"], ct: token, log: false)).Require().TrimEnd('\r', '\n');
             var info = Path.GetDirectoryName(path);
             if (info == null || !Path.IsPathFullyQualified(path) || new DirectoryInfo(info).LinkTarget != null || new FileInfo(path).LinkTarget != null)
                 return false;

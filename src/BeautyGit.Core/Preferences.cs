@@ -82,6 +82,7 @@ public sealed class Preferences
     public SyncPreferences Sync { get; set; } = new();
     public Dictionary<string, PullMode> RepositoryPullModes { get; set; } = new(BeautyGit.Core.Projects.Paths);
     public string GitPath { get; set; } = "";
+    public string WorktreeDirectory { get; set; } = Repository.DefaultWorktreeDirectory;
     public bool IgnoreCrAtEol { get; set; }
     public ExplorerMenuPreferences ExplorerMenu { get; set; } = new();
 
@@ -133,6 +134,7 @@ public sealed class Preferences
         AvatarUrls = draft.AvatarUrls;
         Sync = draft.Sync;
         GitPath = draft.GitPath;
+        WorktreeDirectory = Repository.NormalizeWorktreeDirectory(draft.WorktreeDirectory);
         IgnoreCrAtEol = draft.IgnoreCrAtEol;
         ExplorerMenu = draft.ExplorerMenu.Normalize();
         RepositoryPullModes = new(draft.RepositoryPullModes, BeautyGit.Core.Projects.Paths);
@@ -170,6 +172,7 @@ public sealed class Preferences
         p.Fonts = p.Fonts?.Normalize() ?? new();
         p.Sync = p.Sync?.Normalize() ?? new();
         p.ExplorerMenu = p.ExplorerMenu?.Normalize() ?? new();
+        p.WorktreeDirectory = Repository.NormalizeWorktreeDirectory(p.WorktreeDirectory);
         var overrides = p.RepositoryPullModes;
         p.RepositoryPullModes = new(BeautyGit.Core.Projects.Paths);
         if (overrides != null)
