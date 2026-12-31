@@ -98,7 +98,7 @@ public sealed partial class MainPage
                 menu.Add("commitFileBlame", BlameIcon, "逐行追溯 (上一版本)", () => BlameView(parent, file.Previous ?? file.Path, parent[..Math.Min(8, parent.Length)]));
             }
         }
-        menu.Add("commitSavePatch", L.Save, "另存为补丁…", () => ExportCommitFile(revision, file));
+        menu.Add("commitSavePatch", L.Save, "另存为补丁", () => ExportCommitFile(revision, file));
 
         if (canRestore)
         {
@@ -301,7 +301,7 @@ public sealed partial class MainPage
                 add("openNotepad", L.SquarePen, "用记事本打开", () => OpenCommitWorkFile(path, defaultApp: false));
             });
         }
-        menu.Add("treeSaveAs", L.Save, "另存为…", () => ExportTreeFileAs(revision, path));
+        menu.Add("treeSaveAs", L.Save, "另存为", () => ExportTreeFileAs(revision, path));
         menu.Add("treeRevealFile", L.FolderOpen, "在文件资源管理器中查看", () => RevealCommitWorkFile(path));
         menu.Divider();
 

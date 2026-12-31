@@ -101,20 +101,20 @@ public sealed partial class MainPage
         var attached = s.LocalRefs.ContainsKey(s.Branch);
         if (idle)
         {
-            add("newBranchFromTag", NewBranchIcon, "新建分支…", () => NewBranchFromTag(tag));
+            add("newBranchFromTag", NewBranchIcon, "新建分支", () => NewBranchFromTag(tag));
             divider();
         }
         if (s.Remotes.Length > 0)
-            add("pushTag", L.Upload, $"推送 {tag}…", () => PushTagDialog(tag, target?.Id));
+            add("pushTag", L.Upload, $"推送 {tag}", () => PushTagDialog(tag, target?.Id));
         if (ready && attached && (target == null || target.Id != s.Head))
-            add("mergeTag", MergeIcon, $"合并 {tag} 到 {s.Branch}…", () => PreviewMerge(tag, isTag: true));
-        add("deleteTag", L.Trash2, $"删除 {tag}…", () => ConfirmDeleteTag(tag, target?.Id), inSidebar ? "Delete" : null);
+            add("mergeTag", MergeIcon, $"合并 {tag} 到 {s.Branch}", () => PreviewMerge(tag, isTag: true));
+        add("deleteTag", L.Trash2, $"删除 {tag}", () => ConfirmDeleteTag(tag, target?.Id), inSidebar ? "Delete" : null);
         divider();
         if (s.Head != null && (target == null || target.Id != s.Head))
             add("compareTag", SwitchIcon, "与当前 HEAD 比较", () => CompareTagWithHead(tag, target));
-        add("compareTagRef", SplitIcon, "与其他分支或标签比较…", () => ChooseReference(tag, false, isTag: true));
+        add("compareTagRef", SplitIcon, "与其他分支或标签比较", () => ChooseReference(tag, false, isTag: true));
         divider();
-        add("archiveTag", L.Archive, "存档 (archive)…", () => ExportTag(tag));
+        add("archiveTag", L.Archive, "存档 (archive)", () => ExportTag(tag));
         divider();
         if (inSidebar)
         {
