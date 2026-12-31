@@ -2,10 +2,10 @@
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
      xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
 
-  <Package Name="BeautyGit Arc Preview"
+  <Package Name="BeautyGit"
            Manufacturer="BeautyGit"
            Version="$(var.ProductVersion)"
-           UpgradeCode="AD2F6068-F200-4FCB-A6D9-0F9303E3755A"
+           UpgradeCode="A9F7D4E2-6B51-4C8A-9310-7C2F5D8E14B6"
            Scope="perMachine"
            Language="2052"
            Codepage="utf-8"
@@ -24,14 +24,14 @@
     <Property Id="SAVED_MACHINE_INSTALLFOLDER" Secure="yes">
       <RegistrySearch Id="FindMachineInstallFolder"
                       Root="HKLM"
-                      Key="Software\BeautyGitArcPreview"
+                      Key="Software\BeautyGit"
                       Name="InstallFolder"
                       Type="raw" />
     </Property>
     <Property Id="SAVED_USER_INSTALLFOLDER" Secure="yes">
       <RegistrySearch Id="FindUserInstallFolder"
                       Root="HKCU"
-                      Key="Software\BeautyGitArcPreview"
+                      Key="Software\BeautyGit"
                       Name="InstallFolder"
                       Type="raw" />
     </Property>
@@ -62,7 +62,7 @@
 
     <!-- Gracefully ask any running BeautyGit window to close before updating or removing files. -->
     <util:CloseApplication Id="CloseBeautyGit"
-                           Target="BeautyGit.ArcPreview.exe"
+                           Target="BeautyGit.exe"
                            CloseMessage="yes"
                            RebootPrompt="no"
                            TerminateProcess="0"
@@ -83,59 +83,59 @@
     <UIRef Id="BeautyGitUI" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="BeautyGit-ArcEditor" />
+      <Directory Id="INSTALLFOLDER" Name="BeautyGit" />
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
     <StandardDirectory Id="DesktopFolder" />
 
-    <Feature Id="MainApplication" Title="BeautyGit Arc Preview" Level="1">
+    <Feature Id="MainApplication" Title="BeautyGit" Level="1">
       <ComponentRef Id="BeautyGitApp" />
       <ComponentRef Id="RememberInstallFolder" />
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="DesktopShortcut" />
     </Feature>
 
-    <Component Id="BeautyGitApp" Directory="INSTALLFOLDER" Guid="3C9DC7CC-A64D-43E0-81BA-9A51E36E03C8">
-      <File Id="BeautyGitExe" Name="BeautyGit.ArcPreview.exe" Source="$(var.ExePath)" KeyPath="yes" />
+    <Component Id="BeautyGitApp" Directory="INSTALLFOLDER" Guid="5F4C2A19-8D0E-4B61-A532-691E7C3B0D48">
+      <File Id="BeautyGitExe" Source="$(var.ExePath)" KeyPath="yes" />
     </Component>
 
     <!-- Keep the remembered folder in HKLM so reinstalling after uninstall also defaults to it. -->
     <Component Id="RememberInstallFolder"
                Directory="INSTALLFOLDER"
-               Guid="320A5F36-4A63-42D1-9C05-F2B50F45CE3F"
+               Guid="D38B7E91-2E64-4A18-9F53-8B4E21C67A04"
                Permanent="yes">
       <RegistryValue Root="HKLM"
-                     Key="Software\BeautyGitArcPreview"
+                     Key="Software\BeautyGit"
                      Name="InstallFolder"
                      Type="string"
                      Value="[INSTALLFOLDER]"
                      KeyPath="yes" />
     </Component>
 
-    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="36FC8789-57DE-4F7B-AC30-31110D7AC6B9">
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="8E1A4B72-3C95-4F20-B86D-14A9F5E32C71">
       <Shortcut Id="ApplicationStartMenuShortcut"
-                Name="BeautyGit Arc Preview"
+                Name="BeautyGit"
                 Description="!(loc.AppDescription)"
-                Target="[INSTALLFOLDER]BeautyGit.ArcPreview.exe"
+                Target="[INSTALLFOLDER]BeautyGit.exe"
                 WorkingDirectory="INSTALLFOLDER"
                 Icon="BeautyGit.ico" />
       <RegistryValue Root="HKLM"
-                     Key="Software\BeautyGitArcPreview"
+                     Key="Software\BeautyGit"
                      Name="StartMenuShortcut"
                      Type="integer"
                      Value="1"
                      KeyPath="yes" />
     </Component>
 
-    <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="6D8F23BD-5CB1-4228-A519-C45FDF86553E">
+    <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="C27D9E40-5B13-48A6-9E04-73F1A8D65B29">
       <Shortcut Id="ApplicationDesktopShortcut"
-                Name="BeautyGit Arc Preview"
+                Name="BeautyGit"
                 Description="!(loc.AppDescription)"
-                Target="[INSTALLFOLDER]BeautyGit.ArcPreview.exe"
+                Target="[INSTALLFOLDER]BeautyGit.exe"
                 WorkingDirectory="INSTALLFOLDER"
                 Icon="BeautyGit.ico" />
       <RegistryValue Root="HKLM"
-                     Key="Software\BeautyGitArcPreview"
+                     Key="Software\BeautyGit"
                      Name="DesktopShortcut"
                      Type="integer"
                      Value="1"

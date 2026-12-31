@@ -1,6 +1,6 @@
 <WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="zh-CN">
-  <String Id="PackageDescription" Value="BeautyGit Arc Preview Windows Git 客户端安装程序" />
-  <String Id="AppDescription" Value="BeautyGit Arc Preview Git 客户端" />
-  <String Id="DowngradeError" Value="已安装更新版本的 BeautyGit Arc Preview，无法降级安装。" />
-  <String Id="LaunchAfterInstall" Value="安装完成后启动 BeautyGit Arc Preview" />
+  <String Id="PackageDescription" Value="BeautyGit Windows Git 客户端安装程序" />
+  <String Id="AppDescription" Value="BeautyGit Git 客户端" />
+  <String Id="DowngradeError" Value="已安装更新版本的 BeautyGit，无法降级安装。" />
+  <String Id="LaunchAfterInstall" Value="安装完成后启动 BeautyGit" />
 </WixLocalization>
