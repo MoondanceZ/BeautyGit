@@ -109,6 +109,7 @@ public sealed partial class MainPage : Component
 
     protected override void OnUnmount()
     {
+        editor?.Close();
         UnbindWindowChrome();
         StopSingleInstance();
         Root!.LayoutCompleted -= CheckPanelWidth;
@@ -621,7 +622,7 @@ public sealed partial class MainPage : Component
             updating,
             !home || transfers.Count > 0 ? Hit("line openCommandLog", ShowCommandLog, Icon(L.Terminal, 14), T("命令日志", "tiny")) : null,
             Icon(L.CircleCheck, 14, "accent"),
-            T("BeautyGit", "tiny")
+            T("Arc 验证版", "tiny accent")
         );
     }
 

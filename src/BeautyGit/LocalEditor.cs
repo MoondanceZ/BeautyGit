@@ -1,3 +1,6 @@
+using AwA.Arc;
+using Input = AwAUI.UI.Input;
+
 namespace BeautyGit;
 
 public sealed partial class MainPage
@@ -5,9 +8,22 @@ public sealed partial class MainPage
     sealed class LocalEditor(string path)
     {
         public readonly string Path = path;
-        public readonly Ref<Element> Input = new(),
-            Find = new();
+        public readonly Ref<Element> Find = new();
+        public CodeEditor? View;
+        public EditorDocument? Buffer;
+        public EditorDocumentSnapshot? Saved;
+
+        public void Close()
+        {
+            Delay?.Cancel();
+            View = null;
+            Saved = null;
+            Buffer?.Dispose();
+            Buffer = null;
+        }
+
         public WorkingDocument? Document;
+        public string Text => Buffer?.GetText() ?? "";
         public string Query = "";
         public int MatchAt = -1;
         public bool Finding,
@@ -15,102 +31,7 @@ public sealed partial class MainPage
             Prompt;
         public string? Error;
         public CancellationTokenSource? Delay;
-        public List<InputHighlightSpan>? Colors;
-
-        // The native input lays out and retains undo data for its entire value.
-        // Keep only the active section in that control. Join once on save or search.
-        const int FullLimit = 64 * 1024;
-        const int SectionSize = 24 * 1024;
-        string[] sections = [""];
-        string? full;
-        public int Page { get; private set; }
-        public int Pages => sections.Length;
-        public object InputKey { get; private set; } = new();
-        public string Value => sections[Page];
-        public string Text => full ??= string.Concat(sections);
-        public bool Dirty { get; private set; }
-
-        bool MatchesSavedText()
-        {
-            var remaining = Document!.Text.AsSpan();
-            foreach (var section in sections)
-            {
-                if (!remaining.StartsWith(section.AsSpan(), StringComparison.Ordinal))
-                    return false;
-                remaining = remaining[section.Length..];
-            }
-            return remaining.IsEmpty;
-        }
-
-        public void Save()
-        {
-            Document!.Save(Text);
-            Dirty = false;
-        }
-
-        public void Load(string text, int match = -1)
-        {
-            full = text;
-            if (text.Length <= FullLimit)
-                sections = [text];
-            else
-            {
-                List<string> parts = [];
-                for (var start = 0; start < text.Length; )
-                {
-                    var end = Math.Min(text.Length, start + SectionSize);
-                    if (end < text.Length)
-                    {
-                        var newline = text.LastIndexOf('\n', end - 1, SectionSize / 2);
-                        if (newline >= 0)
-                            end = newline + 1;
-                        if (char.IsHighSurrogate(text[end - 1]))
-                            end--;
-                        // Keep a search result together even when it straddles a break.
-                        if (match >= start && match < end && end < match + Query.Length)
-                            end = match > start ? match : match + Query.Length;
-                    }
-                    parts.Add(text[start..end]);
-                    start = end;
-                }
-                sections = [.. parts];
-            }
-            SelectPage(0);
-        }
-
-        public void SelectPage(int page)
-        {
-            Page = page;
-            InputKey = new();
-            Colors = null;
-        }
-
-        public int Locate(int offset, int length = 0)
-        {
-            var page = 0;
-            var local = offset;
-            while (page + 1 < Pages && local >= sections[page].Length)
-                local -= sections[page++].Length;
-            if (length > 0 && local + length > sections[page].Length && length <= SectionSize)
-            {
-                Load(Text, offset);
-                return Locate(offset);
-            }
-            if (page != Page)
-                SelectPage(page);
-            return local;
-        }
-
-        public void Replace(string value)
-        {
-            sections[Page] = value;
-            full = Pages == 1 ? value : null;
-            Dirty = !MatchesSavedText();
-            Colors = null;
-        }
-
-        public bool NeedsSplit => Value.Length > FullLimit;
-        public int Start => sections.Take(Page).Sum(s => s.Length);
+        public bool Dirty;
     }
 
     LocalEditor? editor;
@@ -127,7 +48,7 @@ public sealed partial class MainPage
             return;
         if (editor?.Path == path)
         {
-            editor.Input.Current?.Focus();
+            editor.View?.FocusEditor();
             return;
         }
         if (LeaveDocument(() => OpenDocument(path)))
@@ -137,10 +58,15 @@ public sealed partial class MainPage
         try
         {
             editor.Document = repo!.OpenDocument(path);
-            editor.Load(editor.Document.Text);
+            var file = editor;
+            file.Buffer = new(new Uri(repo.WorkPath(path)), file.Document.Text, EditorLanguage(path));
+            file.Saved = file.Buffer.CaptureTextSnapshot();
+            file.Buffer.ContentChanged += _ => EditDocument(file);
         }
         catch (Exception ex)
         {
+            editor.Close();
+            editor.Document = null;
             editor.Error = ex.Message;
         }
         Invalidate();
@@ -162,7 +88,9 @@ public sealed partial class MainPage
             return true;
         try
         {
-            file.Save();
+            file.Document.Save(file.Text);
+            file.Saved = file.Buffer!.CaptureTextSnapshot();
+            file.Dirty = false;
             file.Error = null;
             file.Conflict = false;
             checkWorkspace = true;
@@ -215,6 +143,7 @@ public sealed partial class MainPage
         SaveOnBlur(file);
         if (!file.Dirty)
         {
+            file.Close();
             editor = null;
             Invalidate();
             return false;
@@ -227,6 +156,7 @@ public sealed partial class MainPage
         {
             if (save && !SaveDocument(file))
                 return;
+            file.Close();
             editor = null;
             Dismiss();
             resume();
@@ -267,31 +197,15 @@ public sealed partial class MainPage
                 at = text.LastIndexOf(file.Query, StringComparison.OrdinalIgnoreCase);
         }
         file.MatchAt = at;
-        if (at >= 0)
-            SelectDocumentText(file, file.Locate(at, file.Query.Length), file.Query.Length);
-        else
-            Invalidate();
-    }
-
-    void SelectDocumentText(LocalEditor file, int start, int length = 0)
-    {
-        Invalidate();
-        Root!.RequestAfterLayout(() =>
+        if (at >= 0 && file.View is { } input)
         {
-            if (editor != file || file.Input.Current is not InputElement input)
-                return;
-            input.Focus(new FocusOptions { PreventScroll = true });
-            input.SetSelectionRange(start, Math.Min(start + length, input.Value.Length));
-        });
-    }
-
-    void GoToSection(LocalEditor file, int page, bool end = false)
-    {
-        if (page < 0 || page >= file.Pages)
-            return;
-        if (file.Page != page)
-            file.SelectPage(page);
-        SelectDocumentText(file, end ? file.Value.Length : 0);
+            var start = file.Buffer!.GetPositionAt(at);
+            var end = file.Buffer.GetPositionAt(at + file.Query.Length);
+            input.FocusEditor();
+            input.SetSelection(new(start, end), "find");
+            input.RevealPositionInCenterIfOutsideViewport(start);
+        }
+        Invalidate();
     }
 
     void ToggleFind(LocalEditor file, bool open)
@@ -300,11 +214,15 @@ public sealed partial class MainPage
         Invalidate();
         Root!.RequestAfterLayout(() =>
         {
-            if ((open ? file.Find : file.Input).Current is not InputElement input)
+            if (!open)
+            {
+                file.View?.FocusEditor();
+                return;
+            }
+            if (file.Find.Current is not InputElement input)
                 return;
             input.Focus(new FocusOptions { PreventScroll = true });
-            if (open)
-                input.SelectAll();
+            input.SelectAll();
         });
     }
 
@@ -316,16 +234,13 @@ public sealed partial class MainPage
             SaveDocument(file);
         else if (key.Modifiers == KeyModifiers.Control && key.Key.Equals("f", StringComparison.OrdinalIgnoreCase))
             ToggleFind(file, true);
-        else if (file.Pages > 1 && file.Input.Current?.IsFocused == true && key.Modifiers == KeyModifiers.Control && key.PhysicalKey is PhysicalKey.Home or PhysicalKey.End)
-            GoToSection(file, key.PhysicalKey == PhysicalKey.Home ? 0 : file.Pages - 1, key.PhysicalKey == PhysicalKey.End);
         else if (file.Finding && key.Key == "Escape")
             ToggleFind(file, false);
         else if (file.Finding && (key.Key == "F3" || key.Key == "Enter" && file.Find.Current?.IsFocused == true))
             FindInDocument(file, key.Modifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
-        else if (key.PhysicalKey == PhysicalKey.Tab && key.Modifiers == KeyModifiers.None && file.Input.Current is InputElement { IsFocused: true } input)
-            input.ReplaceRange(input.SelectionStart, input.SelectionEnd, "    ", true);
         else
-            return false;
+            // Let Arc handle Tab, undo/redo and other text commands before app shortcuts.
+            return file.View?.HasTextFocus == true;
         key.PreventDefault();
         key.StopPropagation();
         return true;
@@ -354,17 +269,11 @@ public sealed partial class MainPage
             Tool(L.X, "关闭查找", () => ToggleFind(file, false))
         );
 
-    void EditDocument(LocalEditor file, string text)
+    void EditDocument(LocalEditor file)
     {
-        if (file != editor)
+        if (file != editor || file.Buffer == null)
             return;
-        file.Replace(WorkingDocument.Normalize(text));
-        if (file.NeedsSplit)
-        {
-            var caret = file.Start + ((file.Input.Current as InputElement)?.SelectionFocus ?? 0);
-            file.Load(file.Text);
-            SelectDocumentText(file, file.Locate(Math.Min(caret, file.Text.Length)));
-        }
+        file.Dirty = !file.Buffer.CaptureTextSnapshot().ContentEquals(file.Saved!);
         file.MatchAt = -1;
         if (!file.Conflict)
             file.Error = null;
@@ -377,70 +286,70 @@ public sealed partial class MainPage
         Invalidate();
     }
 
-    static List<InputHighlightSpan> EditorColors(LocalEditor file)
-    {
-        // AwAUI's highlighted TextArea allocates in proportion to text length
-        // times span count. Fall back to plain text before building a large layout.
-        var text = file.Value;
-        if (file.Pages > 1 || text.Length > 16 * 1024)
-            return [];
-        var budget = Math.Min(384, 900_000 / Math.Max(1, text.Length));
-        List<InputHighlightSpan> spans = [];
-        var highlighter = new SourceHighlighter(file.Path);
-        var offset = 0;
-        foreach (var line in text.Split('\n'))
+    static string EditorLanguage(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() switch
         {
-            if (line.Length <= 4096)
-                foreach (var t in highlighter.Highlight(line))
-                {
-                    if (spans.Count == budget)
-                        return [];
-                    spans.Add(new(offset + t.Start, offset + t.End, null, TokenColors[t.Kind]));
-                }
-            offset += line.Length + 1;
-        }
-        return spans;
-    }
+            ".cs" or ".csx" => "csharp",
+            ".js" or ".mjs" or ".cjs" => "javascript",
+            ".jsx" => "javascriptreact",
+            ".ts" or ".mts" or ".cts" => "typescript",
+            ".tsx" => "typescriptreact",
+            ".vue" or ".html" or ".htm" => "html",
+            ".xml" or ".csproj" or ".svg" or ".xaml" or ".props" or ".targets" or ".slnx" => "xml",
+            ".py" => "python",
+            ".md" => "markdown",
+            ".yml" => "yaml",
+            ".rs" => "rust",
+            ".ps1" => "powershell",
+            ".h" or ".hpp" or ".cc" or ".cpp" => "cpp",
+            ".sh" or ".bash" => "shell",
+            ".rb" => "ruby",
+            ".kt" => "kotlin",
+            ".bat" or ".cmd" => "bat",
+            "" => Path.GetFileName(path) == "Dockerfile" ? "dockerfile" : "plaintext",
+            var ext => ext.Length > 1 ? ext[1..] : "plaintext",
+        };
 
     Node DocumentInput(LocalEditor file)
     {
-        var input = new TextArea
+        var font = Family(prefs.Fonts.CodeFamily, true);
+        return new CodeEditor(file.Buffer!)
         {
-            Key = file.InputKey,
-            Ref = file.Input,
-            Class = "editorText localInput",
-            Value = file.Value,
-            AriaLabel = file.Path,
-            HighlightSpans = file.Colors ??= EditorColors(file),
-            OnInput = e => EditDocument(file, e.Value),
-            OnBlur = _ => SaveOnBlur(file),
+            Key = file,
+            Borderless = true,
+            ShowMinimap = false,
+            ShowLineNumbers = true,
+            WordWrap = true,
+            InsertSpaces = true,
+            TabSize = 4,
+            FontFamily = [font.Length == 0 ? "Consolas" : font, "Microsoft YaHei UI"],
+            FontSize = prefs.Fonts.CodeSize,
+            LineHeightPx = Math.Round(
+                prefs.Fonts.CodeSize
+                    * (
+                        prefs.Fonts.Spacing switch
+                        {
+                            CodeSpacing.Compact => 1.45,
+                            CodeSpacing.Relaxed => 2,
+                            _ => 1.7,
+                        }
+                    )
+            ),
+            Class = "localInput grow",
+            InlineStyle = "flex:1;min-height:0;min-width:0;",
+            OnReady = view =>
+            {
+                if (file.View == view)
+                    return;
+                file.View = view;
+                view.TextFocusChanged += focused =>
+                {
+                    if (!focused && editor == file && file.View == view)
+                        SaveOnBlur(file);
+                };
+            },
         };
-        // Match each gutter row to its soft-wrapped line, sharing a single scroll viewport.
-        var content = EditorContent("editorContent localContent", input);
-        if (file.Pages == 1 && file.Value.AsSpan().Count('\n') < 2000)
-        {
-            var lines = file.Value.Split('\n');
-            var gutter = ListBox(
-                "column editorGutter",
-                lines.Select((line, i) => Box("line numberRow", T((i + 1).ToString(), "lineIndex"), T(line.Length == 0 ? "\u200B" : line, "grow wrap lineMeasure")))
-            );
-            gutter.AriaHidden = true;
-            content.Children = [gutter, input];
-        }
-        var scroll = Box("column editorScroll documentScroll grow", content);
-        scroll.Key = file.InputKey;
-        return scroll;
     }
-
-    Node SectionNavigation(LocalEditor file) =>
-        Box(
-            "line sectionNav",
-            Tool(L.ChevronsLeft, "首段 (Ctrl + Home)", () => GoToSection(file, 0)),
-            Tool(L.ChevronLeft, "上一段", () => GoToSection(file, file.Page - 1), "prevSection"),
-            T($"分段编辑  {file.Page + 1} / {file.Pages}", "tiny"),
-            Tool(L.ChevronRight, "下一段", () => GoToSection(file, file.Page + 1), "nextSection"),
-            Tool(L.ChevronsRight, "末段 (Ctrl + End)", () => GoToSection(file, file.Pages - 1, true), "lastSection")
-        );
 
     Node DocumentPane(LocalEditor file)
     {
@@ -505,7 +414,6 @@ public sealed partial class MainPage
                 ? null
                 : Box(
                     "line editorInfo",
-                    file.Pages > 1 ? SectionNavigation(file) : null,
                     FileHint(path, T(dir.Length == 0 ? name : dir, "tiny grow")),
                     T(file.Dirty ? "未保存" : mode, "tiny"),
                     T(doc.EncodingLabel, "tiny"),

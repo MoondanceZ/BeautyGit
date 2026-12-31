@@ -20,16 +20,6 @@
 .editorSearch {padding-left:16px;background-color:var(--hover)}
 .editorWarning {padding:7px 14px;background-color:#fff5f3}
 .documentPane {overflow:hidden}
-.documentScroll {padding:10px 14px 10px 0}
-.documentPane .editorText,.documentPane .lineIndex,.documentPane .lineMeasure {
-    font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row);
-    white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip
-}
-.documentPane .editorText {padding:0 0 0 54px;caret-color:var(--green);color:var(--ink)}
-.editorGutter {pointer-events:none;user-select:none}
-.editorGutter .numberRow {align-items:flex-start;gap:0}
-.editorGutter .lineMeasure {opacity:0;overflow:visible}
-.editorGutter .lineIndex {width:54px;flex-shrink:0;text-align:right;padding-right:14px;color:#939dab}
 .saveChoices {width:288px}
 @media (max-width:1250px) {
     .editorBar {padding:4px;gap:2px}

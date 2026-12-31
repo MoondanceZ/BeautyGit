@@ -27,6 +27,9 @@ internal static class Program
         if (args is ["--apply-update", ..])
             return UpdateInstaller.Apply(args);
         UpdateInstaller.CleanupPrevious();
+        if (Environment.GetEnvironmentVariable("BEAUTYGIT_SETTINGS") == null)
+            Environment.SetEnvironmentVariable("BEAUTYGIT_SETTINGS", Path.Combine(Path.GetDirectoryName(Preferences.DataPath)!, "arc-preview.json"));
+        AwA.Arc.ArcEditorControls.Register();
         var launch = LaunchCommand.Parse(args);
         var settingsPath = StartupProfile.SettingsPath;
         if (!SingleInstance.TryAcquireLock(settingsPath, out var instanceLock))
@@ -46,7 +49,7 @@ internal static class Program
                 .Create()
                 .Run<MainPage>([], w =>
                 {
-                    w.Title = "BeautyGit";
+                    w.Title = "BeautyGit · Arc Editor 验证版";
                     w.Icon = icon;
                     w.Size = new Size(1440, 900);
                     w.MinWidth = 1080;

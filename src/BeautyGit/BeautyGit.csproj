@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="../BeautyGit.Core/BeautyGit.Core.csproj" />
     <PackageReference Include="AwAUI.Desktop.App" Version="0.3.32" />
+    <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.11" />
     <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.32" />
     <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="BeautyGit.ico" />
     <EmbeddedResource Include="*.css" />

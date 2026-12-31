@@ -2126,7 +2126,7 @@ public sealed partial class MainPage
         finally
         {
             // Unattended capture teardown must also work after an assertion with a dirty form.
-            editor?.Delay?.Cancel();
+            editor?.Close();
             editor = null;
             preferencesGuard = null;
             preferencesPrompt = null;
