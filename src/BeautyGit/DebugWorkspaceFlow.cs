@@ -351,8 +351,40 @@ public sealed partial class MainPage
             HostWindow!.Resize(new Size(1440, 900));
             await Task.Delay(300);
             await capture("normal-trees");
+            File.WriteAllText(source.WorkPath("MainOnly.cs"), "// main");
+            await source.Stage(null);
+            await source.Commit("main only");
+            var linkedExample = Path.Combine(linked.Folder, "Example.cs");
+            File.WriteAllText(linkedExample, "// linked\n");
+            File.WriteAllText(Path.Combine(linked.Folder, "LinkedOnly.cs"), "// untracked");
+            async Task CheckFiles(string root, string own, string other, bool edit = false)
+            {
+                if (!ExplorerVisible)
+                    await Mouse(Find("nav-files"));
+                await Wait(() => explorers.GetValueOrDefault(root) is { Loading: null });
+                var files = All("explorerFile");
+                Check(files.Any(f => f.AriaLabel == own) && !files.Any(f => f.AriaLabel == other), "file tree scoped to " + own);
+                await Mouse(files.Single(f => f.AriaLabel == "Example.cs"));
+                Check(editor?.Document?.Text == File.ReadAllText(Path.Combine(root, "Example.cs")), "editor scoped to " + root);
+                if (edit)
+                {
+                    var original = File.ReadAllText(source.WorkPath("Example.cs"));
+                    editor!.View!.FocusEditor();
+                    Root!.Input.DispatchTextInput("// edited");
+                    await Key(PhysicalKey.KeyS, KeyModifiers.Control);
+                    Check(File.ReadAllText(linkedExample).Contains("// edited") && File.ReadAllText(source.WorkPath("Example.cs")) == original, "save only in linked checkout");
+                }
+                await Mouse(Find("nav-history"));
+            }
+            await Mouse(Find("nav-files"));
+            await Wait(() => All("explorerFile").Any(f => f.AriaLabel == "MainOnly.cs"));
+            await ScrollDown();
             await Mouse(Find("worktreeRow"), twice: true);
             Check(IsActiveTab(linked.Folder) && data.Branch == "feature/login", "double click opens linked checkout");
+            Check(ExplorerVisible, "file tree follows the linked checkout");
+            var initialCommit = ViewedCommit;
+            await CheckFiles(linked.Folder, "LinkedOnly.cs", "MainOnly.cs", edit: true);
+            Check(initialCommit == data.Head, "linked history tree starts at its own HEAD when main has newer commits");
             await ScrollDown();
             await Mouse(Find("toggleTrees"));
             Check(Find("worktreeRow").HasClass("currentTree"), "linked tab identifies its own row");
@@ -360,9 +392,13 @@ public sealed partial class MainPage
             await Key(PhysicalKey.F10, KeyModifiers.Shift);
             await Mouse(Find("cmd-openMainTree"));
             Check(IsActiveTab(source.Root) && showWorktrees && tabs.Count == 2, "return to main reuses its tab and restores expansion");
+            await CheckFiles(source.Root, "MainOnly.cs", "LinkedOnly.cs");
             Element Branch(string name) => All("localBranch").Single(b => b.AriaLabel == name);
+            await Mouse(Find("nav-files"));
             await Mouse(Branch(linked.Branch), twice: true);
             Check(IsActiveTab(linked.Folder) && tabs.Count == 2, "double clicking an occupied local branch reuses its worktree");
+            Check(ExplorerVisible, "branch double click follows the checkout in the file tree");
+            await CheckFiles(linked.Folder, "LinkedOnly.cs", "MainOnly.cs");
             SelectTab(source.Root);
             await Idle();
             await Mouse(Branch("feature/existing"), PointerButtons.Right);

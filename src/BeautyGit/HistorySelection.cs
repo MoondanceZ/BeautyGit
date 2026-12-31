@@ -49,6 +49,11 @@ public sealed partial class MainPage
         SaveNavigation();
         if (selected >= 0 || data == null)
             return;
+        if (data.Worktrees.Length > 1 && data.Head != null && string.IsNullOrWhiteSpace(historyFilter))
+        {
+            LocateHead();
+            return;
+        }
         var visible = VisibleHistory(HistoryRows);
         if (visible.Count > 0)
             PickCommit(HistoryRows[visible[0]].Id, KeyModifiers.None, visible[0]);

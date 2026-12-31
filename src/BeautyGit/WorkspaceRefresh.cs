@@ -304,11 +304,8 @@ public sealed partial class MainPage
                     {
                         data = full!;
                         ResetHistory();
-                        if (page == "history" && data.History.Length > 0)
-                        {
-                            selected = 0;
-                            ReadSingle(data.History[0].Id);
-                        }
+                        if (page == "history")
+                            await SelectInitialHistory(ct);
                         if (!string.IsNullOrWhiteSpace(historyFilter))
                             SearchAll();
                     }

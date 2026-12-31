@@ -268,7 +268,7 @@ public sealed partial class MainPage
                 }
                 else if (target?.Page != "stash" && state.History.Length > 0)
                 {
-                    var id = target?.Commit ?? state.History[0].Id;
+                    var id = target?.Commit ?? InitialHistoryId(state)!;
                     var detail = tab.Details.Get(id);
                     if (detail == null)
                     {

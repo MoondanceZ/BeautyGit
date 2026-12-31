@@ -49,10 +49,41 @@ public sealed partial class MainPage
         failedPage = null;
         restoreHistoryY = null;
         hasOlder = data?.History.Length == Repository.HistoryPageSize;
-        centerCommit = data?.History.FirstOrDefault()?.Id;
+        centerCommit = data != null ? InitialHistoryId(data) : null;
         locatedBranch = null;
         locatedTag = null;
         ClearInspector();
+    }
+
+    // The shared log can start with a newer commit from a different checkout.
+    static string? InitialHistoryId(Snapshot state) => state.Worktrees.Length > 1 && state.Head != null ? state.Head : state.History.FirstOrDefault()?.Id;
+
+    async Task SelectInitialHistory(CancellationToken token, bool waitForDetail = false)
+    {
+        var state = data!;
+        if (state.History.Length == 0 || InitialHistoryId(state) is not { } id)
+            return;
+        var index = Array.FindIndex(state.History, row => row.Id == id);
+        if (index < 0)
+        {
+            var source = repo!;
+            var target = await Task.Run(() => source.LocateCommit(id, state.History, 0, token), token);
+            token.ThrowIfCancellationRequested();
+            if (repo != source || !ReferenceEquals(data, state) || page != "history" || selected >= 0)
+                return;
+            data = state with { History = target.Items };
+            historyOffset = target.Offset;
+            hasOlder = target.Items.Length == Repository.HistoryPageSize;
+            index = target.Index;
+        }
+        centerCommit = id;
+        if (waitForDetail)
+            await Inspect(index, token);
+        else
+        {
+            selected = index;
+            ReadSingle(id);
+        }
     }
 
     async Task LocateBranch(string branch, CancellationToken ct, bool remote = false)

@@ -424,6 +424,7 @@ public sealed partial class MainPage : Component
         var next = tab.Source;
         next.IgnoreCrAtEol = prefs.IgnoreCrAtEol;
         var fresh = tab.State;
+        var followExplorer = ExplorerVisible && data!.Worktrees.Any(t => !t.Current && Projects.Paths.Equals(t.Folder, next.Root));
         ClearAmend();
         if (!Projects.Paths.Equals(repo?.Root, next.Root))
         {
@@ -448,6 +449,8 @@ public sealed partial class MainPage : Component
         ActivateSnapshot(tab);
         if (ExplorerVisible)
             ReloadExplorer();
+        else if (followExplorer && fresh.Rebase == null && fresh.Pending == null && !fresh.Changes.Any(c => c.Conflict))
+            ShowExplorer();
         revealTab = next.Root;
         restoringView = tabRead != null;
         await RestoreTab(tab, restorePage, token);
@@ -523,8 +526,8 @@ public sealed partial class MainPage : Component
         }
         token.ThrowIfCancellationRequested();
         UpdateSummary(source, data, true);
-        if (page == "history" && data.History.Length > 0)
-            await Inspect(0, token);
+        if (page == "history")
+            await SelectInitialHistory(token, waitForDetail: true);
     }
 
     async Task RestoreAfterRefresh(TabSnapshot tab, Snapshot fresh, CancellationToken token)

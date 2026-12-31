@@ -203,11 +203,8 @@ public sealed partial class MainPage
             await PreviewChange(token: token);
             token.ThrowIfCancellationRequested();
         }
-        if (page == "history" && selected < 0 && view == null && state.History.Length > 0)
-        {
-            selected = 0;
-            ReadSingle(state.History[0].Id);
-        }
+        if (page == "history" && selected < 0 && view == null)
+            await SelectInitialHistory(token);
         if (view != null && !interrupted)
             RestorePanelScrolls(view, tab);
         if (!interrupted && !string.IsNullOrWhiteSpace(historyFilter))
