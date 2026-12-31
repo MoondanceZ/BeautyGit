@@ -232,9 +232,9 @@ public sealed partial class MainPage
             HeadLocator(),
             Gap(),
             Search(NarrowWindow ? "搜索提交" : "搜索提交、作者或哈希", historyFilter, FilterHistory, "history"),
-            InPreferences ? null : Tool(L.Clock, "引用日志 · Reflog", ShowReflog, "openReflog"),
-            InPreferences ? null : Tool(L.User, "提交身份 · 设置全局和当前仓库的用户名、邮箱", () => PreferencesPage(1), "openIdentity"),
-            InPreferences ? null : RailToggle()
+            Tool(L.Clock, "引用日志 · Reflog", ShowReflog, "openReflog"),
+            Tool(L.User, "提交身份 · 设置全局和当前仓库的用户名、邮箱", () => PreferencesPage(1), "openIdentity"),
+            RailToggle()
         );
 
     Node RepositoryView()

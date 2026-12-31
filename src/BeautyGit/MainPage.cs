@@ -768,7 +768,7 @@ public sealed partial class MainPage : Component
         var main = Box(
             "frame",
             Header(),
-            !home && merge == null
+            !home && merge == null && !InPreferences
                 ? data!.Rebase is { } rebase
                     ? RebaseBar(rebase)
                     : Bar()

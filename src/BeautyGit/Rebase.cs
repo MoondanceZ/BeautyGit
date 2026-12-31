@@ -211,7 +211,7 @@ public sealed partial class MainPage
             Btn("中止", () => Confirm(RebaseAction.Abort), null, "flat abortRebase"),
             Btn("跳过此提交", () => Confirm(RebaseAction.Skip), null, "outline skipCommit"),
             conflicts > 0 ? Box("btn inactive", T("继续变基")) : Btn("继续变基", () => Run("正在继续变基", () => Resume(RebaseAction.Continue)), L.Play, "primary continueRebase"),
-            InPreferences ? null : RailToggle()
+            RailToggle()
         );
     }
 }

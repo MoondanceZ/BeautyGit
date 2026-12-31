@@ -551,6 +551,7 @@ public sealed partial class MainPage
         }
         Settings();
         await Task.Delay(230);
+        Check(!walk(Root!.RootElement).Any(e => e.HasClass("bar")), "设置页面隐藏仓库操作栏");
         ScrollAppearanceTo(true);
         await Task.Delay(120);
         await Tap("avatarCheck");
