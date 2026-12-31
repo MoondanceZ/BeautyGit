@@ -75,6 +75,87 @@ public sealed partial class MainPage
         prefs.HideProjects = true;
         var first = await NewRepo("Library");
         var source = await NewRepo("App");
+        if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_PREVIEW_LINE") == "1")
+        {
+            var path = source.WorkPath("Example.cs");
+            var baseLines = Enumerable.Range(1, 1000).Select(i => $"// line {i}").ToArray();
+            File.WriteAllLines(path, baseLines);
+            await source.Stage(null);
+            await source.Commit("base");
+            File.WriteAllLines(path, baseLines.Take(4).Concat(Enumerable.Repeat("// inserted", 150)).Concat(baseLines.Skip(4)));
+            await source.Stage(null);
+            await source.Commit("insert");
+            await Open(source.Root);
+            await Idle();
+            async Task EnterLine(int number)
+            {
+                await Key(PhysicalKey.KeyG, KeyModifiers.Control);
+                Check(Find("codeFindInput").IsFocused, "Ctrl+G focuses the line field");
+                Root!.Input.DispatchTextInput(number.ToString());
+                await Idle();
+            }
+            void CheckLine(int line)
+            {
+                var layout = visibleDiff!.Layout!;
+                var row = layout.Rows[layout.TargetRow];
+                var rect = Find("lineTarget").BoundingRect;
+                var pane = Find("codeScroll").BoundingRect;
+                Check(
+                    (row.File == null ? (row.Right ?? row.Left)?.After : layout.TargetRow + 1) == line
+                        && rect.Top >= pane.Top - 1
+                        && rect.Top < pane.Bottom
+                        && !visibleDiff.FindOpen,
+                    $"Visible source line {line}"
+                );
+            }
+            foreach (var compact in new[] { false, true })
+            {
+                HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
+                await Idle();
+                await Mouse(Find("inspect1"));
+                await Wait(() => All("codeClip").Length > 0);
+                await Mouse(Find("parallelMode"));
+                mainDiff.Scroll.JumpTo(0, 0);
+                await Idle();
+                await click("foldChunk", 0);
+                Check(mainDiff.Collapsed.Count == 1, "Fold before opening Ctrl+G");
+                await EnterLine(145);
+                await Key(PhysicalKey.Escape);
+                Check(mainDiff.Collapsed.Count == 1 && !mainDiff.FindOpen, "Escape preserves the folded patch");
+                await Key(PhysicalKey.KeyF, KeyModifiers.Control);
+                Root!.Input.DispatchTextInput("inserted");
+                await Idle();
+                await EnterLine(145);
+                await Key(PhysicalKey.Enter);
+                CheckLine(145);
+                Check(mainDiff.Layout!.Split, "Keep parallel layout");
+                await Mouse(Find("inlineMode"));
+                mainDiff.Scroll.JumpTo(0, 0);
+                await Idle();
+                await click("foldChunk", 0);
+                await EnterLine(154);
+                await Mouse(Find("goToLine"));
+                CheckLine(154);
+                await EnterLine(1151);
+                await Key(PhysicalKey.Enter);
+                Check(mainDiff.Full == null && mainDiff.GoTo?.Count == 1150, "Invalid line preserves the diff");
+                await EnterLine(920);
+                await Key(PhysicalKey.Enter);
+                CheckLine(920);
+                Check(mainDiff.Full!.Lines[919] == "// line 770", "Outside the patch opens the committed snapshot");
+                await Mouse(Find("inspect2"));
+                await EnterLine(1100);
+                await capture(compact ? "compact-line" : "line");
+                await Mouse(Find("goToLine"));
+                CheckLine(1100);
+                await EnterLine(0);
+                await Key(PhysicalKey.Enter);
+                Check(treeDiff!.FindOpen && All("goToLine").Length == 0, "Reject zero");
+                await Mouse(Find("closeLine"));
+                CheckLine(1100);
+            }
+            return;
+        }
         if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_CODE_SELECTION") == "1")
         {
             const string name = "20261229_RecruitLegacyDropTables_with_a_long_name.sql";

@@ -24,13 +24,22 @@ public sealed partial class MainPage
         }
         else if (codeFocused && layout.AllSelected && e.Key == "Escape")
             Update(() => layout.AllSelected = false);
-        else if (e.Modifiers == KeyModifiers.Control && e.Key.ToUpperInvariant() == "F")
+        else if (e.Modifiers == KeyModifiers.Control && (e.PhysicalKey == PhysicalKey.KeyG || e.Key.Equals("f", StringComparison.OrdinalIgnoreCase)))
         {
             Update(() =>
             {
                 if (!state.FindOpen)
                     state.BeforeFind = Root!.FocusManager.FocusedElement is { } source ? new(source) : null;
                 state.FindOpen = true;
+                if (e.PhysicalKey == PhysicalKey.KeyG)
+                {
+                    state.GoTo ??= new(state.Full?.Lines.Length);
+                    state.Hits.Clear();
+                    state.FindJump = null;
+                    return;
+                }
+                state.GoTo = null;
+                layout.TargetRow = -1;
                 if (state.Full == null && state.Collapsed.Count > 0)
                 {
                     state.Collapsed.Clear();
@@ -72,11 +81,113 @@ public sealed partial class MainPage
                 && source.Root == Root
             )
                 source.Focus(new FocusOptions { PreventScroll = true });
-            state.BeforeFind = null;
-            state.FindOpen = false;
-            state.Hits.Clear();
-            state.FindJump = null;
+            state.ResetFind();
         });
+
+    sealed class LinePrompt(int? count)
+    {
+        public string Query = "";
+        public int? Count = count;
+        public int Line => TargetLine(Query, Count);
+    }
+
+    void JumpToLine(DiffState state, LinePrompt prompt)
+    {
+        var line = prompt.Line;
+        if (line == 0 || state.GoTo != prompt || state.Layout is not { } layout)
+            return;
+        void Reveal(int row)
+        {
+            state.ResetFind();
+            state.Current = -1;
+            state.JumpPending = false;
+            state.FindJump = layout.TargetRow = row;
+            Invalidate();
+            Root!.RequestAfterLayout(() =>
+            {
+                if (visibleDiff == state && state.Layout == layout && !state.FindOpen)
+                    state.ActiveScroll.Element?.Focus(new FocusOptions { PreventScroll = true });
+            });
+        }
+        if (state.Full != null)
+        {
+            Reveal(line - 1);
+            return;
+        }
+
+        var version = state.Version!;
+        var patch = state.Patch!;
+        // Use source line numbers, not visual rows (headers and paired edits change the index).
+        int? Number(DiffLine? item) => version.Deleted ? item?.Before : item?.After;
+        var folded = state.Collapsed.FirstOrDefault(h => patch.Hunks[h].Lines.Any(item => Number(item) == line), -1);
+        if (folded >= 0)
+        {
+            state.Collapsed.Remove(folded);
+            layout = state.Layout = new(state, sideBySide, prefs.Fonts);
+        }
+        var index = layout.Rows.FindIndex(row => Number(version.Deleted ? row.Left : row.Right ?? row.Left) == line);
+        if (index >= 0)
+        {
+            Reveal(index);
+            return;
+        }
+
+        // Only read the snapshot when the requested line is outside the patch.
+        ReadView(
+            (source, ct) => source.ReadFile(version, ct),
+            result =>
+            {
+                if (visibleDiff != state || state.GoTo != prompt || prompt.Line != line || state.Layout != layout)
+                    return;
+                if (result.Message != null)
+                {
+                    NotifyError(result.Message);
+                    return;
+                }
+                var full = new FullFile(result, state.Scroll.OffsetY);
+                prompt.Count = full.Lines.Length;
+                if (line > full.Lines.Length)
+                    return;
+                state.Full = full;
+                layout = state.Layout = new(state, sideBySide, prefs.Fonts);
+                Reveal(line - 1);
+            }
+        );
+    }
+
+    Node DiffLineBar(DiffState state, LinePrompt prompt)
+    {
+        var valid = prompt.Line > 0;
+        var input = new Input
+        {
+            Key = "diffLine",
+            Ref = state.Input,
+            Class = "searchInput grow codeFindInput",
+            Placeholder = "跳转到行",
+            AriaLabel = "跳转到行",
+            Value = prompt.Query,
+            OnInput = e => Update(() => prompt.Query = e.Value),
+            OnKeyDown = e =>
+            {
+                if (e.IsComposing || e.Key != "Enter")
+                    return;
+                e.PreventDefault();
+                e.StopPropagation();
+                JumpToLine(state, prompt);
+            },
+        };
+        var hint =
+            prompt.Count is { } count ? $"1 – {count}"
+            : state.Version!.Deleted ? "删除前行号"
+            : "新文件行号";
+        return Box(
+            "line diffTools lineSearch",
+            input,
+            T(hint, !valid && prompt.Query.Length > 0 ? "tiny error" : "tiny muted"),
+            valid ? Tool(L.Check, "跳转 (Enter)", () => JumpToLine(state, prompt), "goToLine") : Box("tool disabledJump", Icon(L.Check, 16)),
+            Tool(L.X, "取消 (Esc)", () => CloseFind(state), "closeLine")
+        );
+    }
 
     void FindCode(DiffState state, string query)
     {
@@ -135,6 +246,8 @@ public sealed partial class MainPage
 
     Node FindBar(DiffState state)
     {
+        if (state.GoTo != null)
+            return DiffLineBar(state, state.GoTo);
         var input = new Input
         {
             Key = "diffFind",

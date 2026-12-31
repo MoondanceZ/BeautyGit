@@ -41,6 +41,7 @@ public sealed partial class MainPage
         "Ctrl+Y",
         "Ctrl+E",
         "Ctrl+F",
+        "Ctrl+G",
         "Ctrl+S",
         "Ctrl+Shift+C",
         "Ctrl+Shift+D",

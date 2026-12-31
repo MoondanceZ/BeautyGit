@@ -176,9 +176,7 @@ public sealed partial class MainPage
                 if (showDiff && mainDiff.Full != null)
                 {
                     mainDiff.Full = null;
-                    mainDiff.FindOpen = false;
-                    mainDiff.FindJump = null;
-                    mainDiff.Hits.Clear();
+                    mainDiff.ResetFind();
                 }
                 Review(details!).Reveal(f.Path);
                 revealFile = true;
@@ -460,7 +458,6 @@ public sealed partial class MainPage
             };
             panelScrolls["treeDocument"] = (version, treeDiff.ActiveScroll);
         }
-        visibleDiff = treeDiff;
         return Box("column grow", treeDiff.FindOpen ? FindBar(treeDiff) : null, CodeBody(treeDiff, null));
     }
 

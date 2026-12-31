@@ -208,8 +208,8 @@ public sealed partial class MainPage
         });
     }
 
-    static int TargetLine(LocalEditor file) =>
-        int.TryParse(file.LineQuery.AsSpan().Trim(), System.Globalization.NumberStyles.None, null, out var line) && line > 0 && line <= file.Buffer!.LineCount ? line : 0;
+    static int TargetLine(string? query, int? count) =>
+        int.TryParse(query.AsSpan().Trim(), System.Globalization.NumberStyles.None, null, out var line) && line > 0 && line <= (count ?? int.MaxValue) ? line : 0;
 
     void FinishLineSearch(LocalEditor file, bool jump)
     {
@@ -217,7 +217,7 @@ public sealed partial class MainPage
             return;
         if (jump)
         {
-            var line = TargetLine(file);
+            var line = TargetLine(file.LineQuery, file.Buffer!.LineCount);
             if (line == 0)
             {
                 OpenLineSearch(file);
@@ -233,7 +233,7 @@ public sealed partial class MainPage
 
     Node LineSearch(LocalEditor file)
     {
-        var valid = TargetLine(file) > 0;
+        var valid = TargetLine(file.LineQuery, file.Buffer!.LineCount) > 0;
         var invalid = !valid && !string.IsNullOrEmpty(file.LineQuery);
         var input = new Input
         {

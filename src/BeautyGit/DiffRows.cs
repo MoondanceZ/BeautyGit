@@ -33,6 +33,7 @@ public sealed partial class MainPage
         public double[] Top { get; private set; }
         public int Start,
             End;
+        public int TargetRow = -1;
         public bool ActiveRight,
             AllSelected;
         public bool Virtual => Rows.Count > 96;
@@ -289,6 +290,8 @@ public sealed partial class MainPage
         {
             if (e.Button != PointerButtons.Left)
                 return;
+            if (layout.TargetRow >= 0)
+                Update(() => layout.TargetRow = -1);
             Clear();
             for (var el = e.Target; el != null && el != e.CurrentTarget; el = el.Parent)
                 if (el.HasClass("codeCell"))
@@ -304,6 +307,7 @@ public sealed partial class MainPage
         var full = state.Full;
         if (full?.Message is { } message)
             return Box("empty", Icon(L.File, 28), T(message, "muted"));
+        visibleDiff = state;
         if (state.Layout == null || state.Layout.File != full || state.Layout.Split != (sideBySide && full == null) || state.Layout.Fonts != prefs.Fonts)
             state.Layout = new(state, sideBySide, prefs.Fonts);
         var layout = state.Layout;
@@ -449,9 +453,7 @@ public sealed partial class MainPage
                                 if (!state.Collapsed.Add(h))
                                     state.Collapsed.Remove(h);
                                 state.Layout = null;
-                                state.FindOpen = false;
-                                state.Hits.Clear();
-                                state.FindJump = null;
+                                state.ResetFind();
                             }),
                         Icon(folded ? L.ChevronRight : L.ChevronDown, 13),
                         T(diff.Hunks[h].Label, "mono grow")
@@ -478,6 +480,8 @@ public sealed partial class MainPage
             }
             if ((i + 1) % 128 == 0)
                 layout.Syntax[i + 1] = (before.Copy(), after.Copy());
+            if (layout.TargetRow == i)
+                view.Class += " currentChange lineTarget" + (full != null ? " selectedFileLine" : "");
             view.Key = i;
             body.Children.Add(view);
         }

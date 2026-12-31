@@ -20,6 +20,7 @@ public sealed partial class MainPage
         public readonly Ref<Element> Input = new();
         public WeakReference<Element>? BeforeFind;
         public bool FindOpen;
+        public LinePrompt? GoTo;
         public string Query = "";
         public int MatchAt;
         public int? FindJump;
@@ -35,6 +36,15 @@ public sealed partial class MainPage
         public readonly List<int> ChangeRows = [];
         public int Limit = 400;
         public readonly HashSet<int> Collapsed = [];
+
+        public void ResetFind()
+        {
+            BeforeFind = null;
+            FindOpen = false;
+            GoTo = null;
+            Hits.Clear();
+            FindJump = null;
+        }
     }
 
     sealed class FullFile(FilePreview preview, double diffOffset)
@@ -139,9 +149,7 @@ public sealed partial class MainPage
             state.Layout = null;
             state.Current = -1;
             state.JumpPending = false;
-            state.FindOpen = false;
-            state.Hits.Clear();
-            state.FindJump = null;
+            state.ResetFind();
             state.Selected.Clear();
             state.Anchor = -1;
             state.Collapsed.Clear();
@@ -158,7 +166,6 @@ public sealed partial class MainPage
     Node DiffView(FileVersion version, string source, Change? file = null, DiffState? state = null, bool history = false, Div? workToolbar = null)
     {
         state ??= mainDiff;
-        visibleDiff = state;
         var path = version.Path;
         var collapsedHunks = state.Collapsed;
         if (state.Repository != repo || state.Version != version || state.Source != source || state.Patch == null)
@@ -177,9 +184,7 @@ public sealed partial class MainPage
             state.Layout = !state.IgnoreSpace && prepared?.Layout?.Path == path ? prepared.Layout : null;
             state.Selected.Clear();
             state.Anchor = -1;
-            state.FindOpen = false;
-            state.Hits.Clear();
-            state.FindJump = null;
+            state.ResetFind();
             state.Query = "";
             collapsedHunks.Clear();
             state.Limit = 400;
@@ -205,11 +210,7 @@ public sealed partial class MainPage
                 CancelPreview();
                 var switched = sideBySide != side;
                 if (switched || state.Full != null)
-                {
-                    state.FindOpen = false;
-                    state.Hits.Clear();
-                    state.FindJump = null;
-                }
+                    state.ResetFind();
                 sideBySide = side;
                 var previous = state.Full;
                 state.Full = null;
@@ -235,11 +236,9 @@ public sealed partial class MainPage
                 (source, ct) => source.ReadFile(version, ct),
                 result =>
                 {
-                    state.FindOpen = false;
-                    state.Hits.Clear();
-                    state.FindJump = null;
                     if (repo != repository || !ReferenceEquals(state.Patch, diff))
                         return;
+                    state.ResetFind();
                     state.Full = new(result, offset);
                     if (state.Current >= 0 && result.Message == null)
                         RevealChange(state, state.Current);

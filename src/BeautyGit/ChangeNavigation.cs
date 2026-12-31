@@ -75,6 +75,8 @@ public sealed partial class MainPage
     {
         var patch = state.Patch!;
         var target = patch.Changes[index];
+        if (state.Layout != null)
+            state.Layout.TargetRow = -1;
         state.Current = index;
         if (state.Full is { } full)
         {
