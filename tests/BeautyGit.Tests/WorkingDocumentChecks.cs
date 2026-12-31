@@ -32,6 +32,13 @@ static class WorkingDocumentChecks
         check(doc.ReplaceAll("abcabcd", new("abc"), "") == "d", "replace-all can delete adjacent matches");
         check(doc.ReplaceAll("CAT cat catalog cat_1", new("cat", matchCase: true, wholeWord: true), "A") == "CAT A catalog cat_1", "whole-word and match-case apply together");
         var pattern = new EditorSearch(@"v(\d+)", regex: true);
+        check(doc.ReplaceAll("cat Cat CAT", new("cat"), "dog", true) == "dog Dog DOG", "preserve case for replace all");
+        check(pattern.Replacement("V18", 0, "item$1", true) == "ITEM18", "preserve case after expanding replacement groups");
+        var scope = new WorkspacePathFilter("**/*.cs, README", "obj/, *.g.cs");
+        check(
+            scope.Matches("App.cs") && scope.Matches("src/readme.md") && !scope.Matches("obj/App.cs") && !scope.Matches("src/App.g.cs") && !scope.Matches("src/App.js"),
+            "search include and exclude paths"
+        );
         check(pattern.Find("v1 v222", 0, true) == (3, 4) && pattern.Find("v1 v222", 7) == (0, 2), "regex navigation wraps using actual match lengths");
         var matches = new EditorMatchIndex(pattern, "v1 v222 v3");
         check(
@@ -71,6 +78,7 @@ static class WorkingDocumentChecks
         var search = new EditorSearch(@"^(a|b)$", wholeWord: true, regex: true);
         var results = await repo.SearchWorkspace(search, false, null, null, default);
         var only = results.Files.Single();
+        check((await repo.SearchWorkspace(search, false, null, null, default, new("", name))).Count == 0, "excluded files never enter workspace replacements");
         check(only.Path == name && only.Hits.Select(h => h.Line).SequenceEqual([1, 2]), "workspace search respects ignore rules and normalized line numbers");
         check((await repo.SearchWorkspace(search, true, null, null, default)).Count == 3, "workspace search can include ignored files");
         check((await repo.SearchWorkspace(search, false, name, "draft", default)).Count == 0, "workspace search sees unsaved edits");

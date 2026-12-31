@@ -71,11 +71,18 @@ public sealed partial class MainPage
         Check(tree.Content!.Results is { Count: 2, Files.Count: 2 }, "搜索已跟踪和未跟踪的文件");
         Check(walk(Find("workspaceHits")).Count(e => e.HasClass("workspaceMatch")) == 2, "搜索结果高亮匹配片段");
         await capture("workspace-find");
+        await click("workspaceGroup", 0);
+        Check(walk(Find("workspaceHits")).Count(e => e.HasClass("workspaceMatch")) == 1, "按文件折叠搜索结果");
+        await click("workspaceGroup", 0);
         await click("workspaceHit", 0);
+        Check(editor?.Marks?.Count == 1, "跨文件结果在打开的正文中高亮");
         Check(editor?.View?.GetSelection() is { StartLineNumber: 2, EndLineNumber: 2, StartColumn: 4, EndColumn: 14 }, "点击结果打开文件并选中匹配");
         await Key(PhysicalKey.KeyH, KeyModifiers.Control | KeyModifiers.Shift);
         await Scanned();
         Check(tree.Content.Replacing && tree.Content.Replace.Current?.IsFocused == true, "编辑器内 Ctrl+Shift+H 聚焦跨文件替换");
+        await Key(PhysicalKey.KeyP, KeyModifiers.Alt);
+        Check(tree.Content.PreserveCase, "Alt+P 启用保留大小写");
+        await Key(PhysicalKey.KeyP, KeyModifiers.Alt);
         Root.Input.DispatchTextInput("Aurora.App");
         await capture("workspace-replace");
         await click("workspaceAll", 0);
@@ -89,7 +96,7 @@ public sealed partial class MainPage
             "跨文件替换刷新已打开文档和匹配列表"
         );
         await Key(PhysicalKey.Escape);
-        Check(tree.Content == null && ExplorerVisible, "Esc 返回文件树");
+        Check(tree.Content?.Query == "" && ExplorerVisible, "Esc 返回文件树");
         await click("editorBack", 0);
         await click("nav-history", 0);
         Check(!ExplorerVisible, "返回提交历史显示分支");
@@ -121,6 +128,66 @@ public sealed partial class MainPage
         Check(editor?.Text == initial && Input().GetLineTokenSpans(8, true).Select(t => t.Foreground).Distinct().Count() > 1, "打开文件、语法高亮");
         Check(!Input().StickyScroll, "滚动时不吸顶");
         Input().FocusEditor();
+        Input().SetSelection(new(new(5, 1), new(5, 7)), "test");
+        var area = Find("editorContext").BoundingRect;
+        var point = new Point(area.Left + 80, area.Top + (float)(Input().LineHeightPx * 4.5));
+        foreach (var type in new[] { RawPointerEventType.Down, RawPointerEventType.Up })
+            Root!.Input.DispatchPointer(
+                new RawPointerEvent(
+                    type,
+                    PointerType.Mouse,
+                    1,
+                    point,
+                    PointerButtons.Right,
+                    type == RawPointerEventType.Down ? PointerButtons.Right : PointerButtons.None,
+                    KeyModifiers.None,
+                    TimeSpan.FromMilliseconds(Environment.TickCount64),
+                    0,
+                    0,
+                    0,
+                    false
+                )
+            );
+        await Task.Delay(270);
+        Check(MenuVisible && Input().GetSelection() is { StartLineNumber: 5, StartColumn: 1, EndColumn: 7 }, "右键菜单保留点击位置的选区");
+        await capture("editor-menu");
+        await click("cmd-editorFind", 0);
+        Check(editor!.Finding && editor.Query == "public", "右键查找选中文本");
+        await Key(PhysicalKey.Escape);
+        await Key(PhysicalKey.F10, KeyModifiers.Shift);
+        Check(MenuVisible, "Shift+F10 打开编辑菜单");
+        await click("cmd-editorSelectAll", 0);
+        Check(Input().GetSelection()?.EndLineNumber == editor.Buffer!.LineCount, "右键全选整份文档");
+        await Key(PhysicalKey.F10, KeyModifiers.Shift);
+        await Key(PhysicalKey.Escape);
+        Check(!MenuVisible && !editor.Dirty, "Esc 取消右键菜单不修改文件");
+        var previousClipboard = Root.Input.Clipboard;
+        var clipboard = new AwAUI.Headless.HeadlessClipboard();
+        try
+        {
+            Root.Input.Clipboard = clipboard;
+            async Task MenuCommand(string id)
+            {
+                Input().FocusEditor();
+                await Key(PhysicalKey.F10, KeyModifiers.Shift);
+                await click("cmd-editor" + id, 0);
+            }
+            Input().SetSelection(new(new(5, 1), new(5, 7)), "test");
+            await MenuCommand("Copy");
+            Check(clipboard.Text == "public", "右键复制选区");
+            await MenuCommand("Cut");
+            Check(editor.Text == initial.Replace("public class", " class"), "右键剪切");
+            await MenuCommand("Paste");
+            Check(editor.Text == initial, "右键粘贴");
+            await MenuCommand("Undo");
+            Check(editor.Text != initial, "右键撤销");
+            await MenuCommand("Redo");
+            Check(editor.Text == initial && !editor.Dirty, "右键重做");
+        }
+        finally
+        {
+            Root.Input.Clipboard = previousClipboard;
+        }
         Input().SetPosition(new(3, 1), "test");
         Input().SetPosition(new(5, 3), "test");
         for (var i = 0; i < 40 && Input().InlayHintCount == 0; i++)
@@ -256,7 +323,7 @@ public sealed partial class MainPage
         prefs.EditorSave = FileSaveMode.OnBlur;
         await click("nav-files", 0);
         await FileRow(name);
-        await click("openWorkspaceSearch", 0);
+        Check(tree.Content?.Find.Current != null, "文件树直接提供搜索框");
         await click("workspaceToggle", 0);
         await Scanned();
         Root.Input.DispatchTextInput("Aurora.App");
@@ -293,7 +360,8 @@ public sealed partial class MainPage
         await click("applyDialog", 0);
         Check(editor == null && File.ReadAllText(path) == "external modified", "保存并离开");
         await click("collapseFolders", 0);
-        var search = walk(Find("explorerFilter")).OfType<InputElement>().Single();
+        await click("workspaceDetails", 0);
+        var search = walk(Find("explorerFilter")).OfType<InputElement>().First();
         search.Focus();
         Root!.Input.DispatchTextInput("hubs/admin");
         await Ready();

@@ -1,20 +1,25 @@
 .explorerBody {min-height:0;min-width:0;padding:10px 10px 0}
 .explorerBody .refTree {margin-right:-10px;padding-right:10px}
-.workspaceSearchBar {gap:3px}
-.workspaceSearchBar .tool,.workspaceHit .tool {width:24px;height:24px}
-.workspaceSearch .workspaceField {flex:none;margin-top:6px}
-.workspaceSummary {min-height:34px;gap:3px;padding:6px 0}
-.workspaceSummary .btn {height:25px;padding:0 5px;font-size:var(--ui-tiny);color:var(--green);background-color:var(--tint)}
-.workspaceGroup {height:32px;gap:5px}
+.workspaceSearchBar {gap:2px;margin:0 0 8px 22px}
+.workspaceSearchBar .tool,.workspaceHit .tool,.workspaceReplace .tool,.workspaceSummary .tool {width:24px;height:24px}
+.workspaceFields {gap:3px;align-items:stretch}
+.workspaceInputs {gap:6px;min-width:0}
+.replaceToggle {width:19px;min-height:30px;flex-shrink:0;align-items:center;justify-content:center;cursor:pointer;border-radius:4px;color:var(--muted)}
+.replaceToggle:hover,.workspaceGroup:hover {background-color:var(--hover)}
+.workspaceInputs > .findShell {flex:none}
+.workspaceReplace {gap:4px}
+.workspaceSummary {min-height:24px;gap:3px;padding-left:22px;margin-bottom:3px}
+.workspaceSummary .workspaceDetails {height:21px}
+.workspaceGroup {height:31px;gap:5px;cursor:pointer;border-radius:4px}
+.workspaceFields .disabledReplace {opacity:0.38;cursor:default}
 .workspaceHit {height:29px;gap:7px;padding:0 3px 0 9px;cursor:pointer;border-radius:5px;overflow:hidden}
 .workspaceHit:hover {background-color:var(--hover)}
 .workspaceHit.chosen {background-color:var(--tint)}
 .workspaceSnippet {gap:0;overflow:hidden}
 .frame .workspaceSnippet text {white-space:pre;line-height:18px;flex-shrink:0}
-.frame .workspaceSnippet .workspaceMatch {color:var(--green);background-color:var(--tint);border-radius:3px;flex-shrink:1}
-.explorerFilter {gap:3px;margin-bottom:8px}
+.frame .workspaceSnippet .workspaceMatch {color:#123d35;background-color:#a2f1cd;border-radius:2px;flex-shrink:1}
+.explorerFilter {gap:4px;margin:0 0 10px 22px}
 .explorerFilter .find {margin-bottom:0;width:auto;gap:5px;padding:0 6px}
-.explorerFilter .tool {width:26px;height:28px}
 .explorerItem {height:31px;padding-right:6px;gap:6px;border-radius:5px;cursor:pointer}
 .explorerItem:hover {background-color:var(--hover)}
 .explorerItem.chosen {background-color:var(--tint)}
@@ -29,8 +34,8 @@
 .editorInfo {border-bottom:none;border-top:1px solid var(--line);gap:14px}
 .editorSurface {position:relative;overflow:hidden;min-width:0;min-height:0}
 .editorSearchPanel {position:absolute;top:0;right:12px;width:418px;max-width:96%;background-color:var(--hover);border:1px solid var(--line);border-radius:0 0 7px 7px;box-shadow:0 3px 12px #17233524;z-index:5;padding:6px;gap:5px}
-.editorSearch {gap:3px}
-.editorSearchPanel .findCounter {padding:0 4px;color:#465368}
+.editorSearch {height:30px;gap:3px}
+.editorSearchPanel .findCounter {min-width:92px;padding:0 4px;color:#465368}
 .editorSearchPanel .findCounter.error {color:#bd3947}
 .editorSearch .tool {width:24px;height:26px}
 .findShell {flex:1;min-width:0;height:30px;gap:1px;padding:0 3px 0 7px;background-color:white;border:1px solid #d8dce2;border-radius:5px}
@@ -40,15 +45,11 @@
 .findOption:hover {background-color:var(--hover)}
 .findOption.findOptionOn {background-color:var(--tint);color:var(--green);border-color:var(--accent)}
 .findAb {font-size:var(--ui-small);border-bottom:1px solid currentColor}
-.editorReplace {padding-left:27px}
-.editorReplace .btn {height:29px;padding:0 6px;font-size:12px;background-color:var(--tint);color:var(--green)}
-.editorReplace .btn:hover {background-color:white}
 .findWarning {padding-left:27px;color:#bd3947}
 .editorWarning {padding:7px 14px;background-color:#fff5f3}
 .documentPane {overflow:hidden}
 .saveChoices {width:288px}
 @media (max-width:1250px) {
     .editorBar {padding:4px;gap:2px}
-    .explorerFilter .tool {width:22px}
     .editorInfo {gap:7px}
 }

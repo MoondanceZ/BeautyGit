@@ -13,12 +13,12 @@ internal sealed class ArcSearchMarks
     const string Accessor = "AwA.Arc.Editor.Model.TextModel+ModelDecorationsChangeAccessor, AwA.Arc.Editor";
     const string Options = "AwA.Arc.Editor.Model.ModelDecorationOptions, AwA.Arc.Editor";
     const string View = "AwA.Arc.Editor.ViewModel.ViewModel, AwA.Arc.Editor";
-    const string Surface = "AwA.Arc.CodeEditorSurface, AwA.Arc.Editor.Controls";
+    internal const string Surface = "AwA.Arc.CodeEditorSurface, AwA.Arc.Editor.Controls";
     const string Palette = "AwA.Arc.CodeEditorPalette, AwA.Arc.Editor.Controls";
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Surface")]
     [return: UnsafeAccessorType(Surface)]
-    static extern object GetSurface(CodeEditor editor);
+    internal static extern object GetSurface(CodeEditor editor);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Palette")]
     [return: UnsafeAccessorType(Palette)]
@@ -99,19 +99,6 @@ internal sealed class ArcSearchMarks
     {
         if (!view.IsMounted || GetView(view) is not { } vm)
             return;
-        if (editor != view)
-        {
-            Clear();
-            // This creates Arc's lazy find contribution (including its two native
-            // decoration styles) without opening a second search panel.
-            view.CloseFind();
-            // Arc creates an independent palette for each editor surface.
-            var palette = GetPalette(GetSurface(view));
-            Highlight(palette) = AwAUI.Color.FromRgba(162, 241, 205, 255);
-            Current(palette) = AwAUI.Color.FromRgba(122, 232, 187, 255);
-            Border(palette) = AwAUI.Color.FromRgba(225, 62, 72, 255);
-            editor = view;
-        }
         var start = 0;
         var end = buffer.Length;
         if (matches.Count > 256)
@@ -128,6 +115,33 @@ internal sealed class ArcSearchMarks
         var wanted = matches.Between(start, end, 1536).ToHashSet();
         if (current.Length > 0)
             wanted.Add(current);
+        Apply(view, buffer, wanted, current);
+        from = start;
+        to = end;
+    }
+
+    public void PaintWorkspace(CodeEditor view, EditorDocument buffer, WorkspaceFile file, WorkspaceHit hit)
+    {
+        // The repository scan has already bounded and verified these offsets.
+        var wanted = file.Hits.Where(h => h.Length > 0).Select(h => new EditorHit(h.Offset, h.Length, 0)).ToHashSet();
+        Apply(view, buffer, wanted, new(hit.Offset, hit.Length, 0));
+    }
+
+    void Apply(CodeEditor view, EditorDocument buffer, HashSet<EditorHit> wanted, EditorHit current)
+    {
+        if (editor != view)
+        {
+            Clear();
+            // This creates Arc's lazy find contribution (including its two native
+            // decoration styles) without opening a second search panel.
+            view.CloseFind();
+            // Arc creates an independent palette for each editor surface.
+            var palette = GetPalette(GetSurface(view));
+            Highlight(palette) = AwAUI.Color.FromRgba(162, 241, 205, 255);
+            Current(palette) = AwAUI.Color.FromRgba(122, 232, 187, 255);
+            Border(palette) = AwAUI.Color.FromRgba(225, 62, 72, 255);
+            editor = view;
+        }
         var changes = Changes(GetModel(view), 0);
         foreach (var old in ids.Keys)
         {
@@ -143,8 +157,6 @@ internal sealed class ArcSearchMarks
             var range = new TextRange(buffer.GetPositionAt(hit.Index), buffer.GetPositionAt(hit.Index + hit.Length));
             ids[hit] = Add(changes, range, hit == current ? active : other);
         }
-        from = start;
-        to = end;
         selected = current;
     }
 }

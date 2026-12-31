@@ -107,9 +107,9 @@ public sealed class WorkingDocument
 
     // A short search term can match millions of times. Bound the result before
     // allocating it and keep replace-all a single undoable edit.
-    public string ReplaceAll(string text, EditorSearch search, string replacement)
+    public string ReplaceAll(string text, EditorSearch search, string replacement, bool preserveCase = false)
     {
-        var result = search.ReplaceAll(text, replacement);
+        var result = search.ReplaceAll(text, replacement, preserveCase);
         EncodedSize(result);
         return result;
     }

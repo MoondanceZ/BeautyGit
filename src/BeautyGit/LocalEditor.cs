@@ -87,7 +87,8 @@ public sealed partial class MainPage
         public EditorSearch? Pattern;
         public bool MatchCase,
             WholeWord,
-            UseRegex;
+            UseRegex,
+            PreserveCase;
         public string? SearchError;
         public int MatchAt => CurrentHit?.Index ?? -1;
         public bool Finding,
@@ -256,6 +257,8 @@ public sealed partial class MainPage
         if (file != editor || file.Buffer == null)
             return;
         file.OnChange(change);
+        if (!file.Finding)
+            file.Marks?.Clear();
         file.Blame?.Move(file.View?.GetPosition()?.LineNumber ?? 1);
         // Keeping Find open must not flatten and scan the whole document per keystroke.
         if (file.Finding && file.Query.Length > 0)
@@ -309,7 +312,7 @@ public sealed partial class MainPage
     Node DocumentInput(LocalEditor file)
     {
         var font = Family(prefs.Fonts.CodeFamily, true);
-        return new CodeEditor(file.Buffer!)
+        var input = new CodeEditor(file.Buffer!)
         {
             Key = file,
             Borderless = true,
@@ -348,6 +351,7 @@ public sealed partial class MainPage
                 };
             },
         };
+        return EditorContext(file, input);
     }
 
     Node DocumentPane(LocalEditor file)

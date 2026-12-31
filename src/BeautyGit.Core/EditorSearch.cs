@@ -51,13 +51,44 @@ public sealed class EditorSearch
         return previous.Index < 0 ? last : previous;
     }
 
-    public string Replacement(string text, int at, string replacement)
+    public string Replacement(string text, int at, string replacement, bool preserveCase = false)
     {
-        if (!regex || !replacement.Contains('$'))
+        var expand = regex && replacement.Contains('$');
+        if (!expand && !preserveCase)
             return replacement;
         var match = pattern.Match(text, at);
         if (!match.Success || match.Index != at)
             throw new InvalidOperationException("匹配已变化，请重新查找。");
+        var result = expand ? Expand(match, replacement) : replacement;
+        return preserveCase ? PreserveCase(match.ValueSpan, result) : result;
+    }
+
+    static string PreserveCase(ReadOnlySpan<char> source, string value)
+    {
+        if (source.IsEmpty || value.Length == 0)
+            return value;
+        var upper = false;
+        var lower = false;
+        foreach (var c in source)
+        {
+            upper |= char.IsUpper(c);
+            lower |= char.IsLower(c);
+            if (upper && lower)
+                break;
+        }
+        if (!lower)
+            return upper ? value.ToUpperInvariant() : value;
+        if (!upper)
+            return value.ToLowerInvariant();
+        var initial =
+            char.IsUpper(source[0]) ? char.ToUpperInvariant(value[0])
+            : char.IsLower(source[0]) ? char.ToLowerInvariant(value[0])
+            : value[0];
+        return initial == value[0] ? value : initial + value[1..];
+    }
+
+    string Expand(Match match, string replacement)
+    {
         // Expand numbered capture groups without allocating an unbounded Match.Result.
         var result = new StringBuilder();
         for (var i = 0; i < replacement.Length; i++)
@@ -92,7 +123,7 @@ public sealed class EditorSearch
         output.Append(part);
     }
 
-    internal string ReplaceAll(string text, string replacement)
+    internal string ReplaceAll(string text, string replacement, bool preserveCase)
     {
         var output = new StringBuilder();
         var start = 0;
@@ -103,7 +134,8 @@ public sealed class EditorSearch
             if (timer.ElapsedMilliseconds > 750)
                 throw new InvalidOperationException("替换耗时过长，请缩小匹配范围。");
             Append(output, text.AsSpan(start, hit.Index - start));
-            Append(output, expand ? Replacement(text, hit.Index, replacement) : replacement);
+            var value = expand ? Replacement(text, hit.Index, replacement) : replacement;
+            Append(output, preserveCase ? PreserveCase(text.AsSpan(hit.Index, hit.Length), value) : value);
             start = hit.Index + hit.Length;
         }
         Append(output, text.AsSpan(start));

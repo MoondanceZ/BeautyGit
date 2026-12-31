@@ -1,3 +1,4 @@
+using System.IO.Enumeration;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
@@ -14,10 +15,54 @@ public sealed record WorkspaceFile(string Path, string Revision, List<WorkspaceH
 
 public sealed record WorkspaceResults(List<WorkspaceFile> Files, int Count, int Skipped, bool Truncated);
 
+public sealed class WorkspacePathFilter(string include, string exclude)
+{
+    readonly string[] includes = Split(include);
+    readonly string[] excludes = Split(exclude);
+
+    static string[] Split(string value) => value.Replace('\\', '/').Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    public bool Empty => includes.Length == 0 && excludes.Length == 0;
+
+    public bool Matches(ReadOnlySpan<char> path) => (includes.Length == 0 || Any(path, includes)) && !Any(path, excludes);
+
+    static bool Any(ReadOnlySpan<char> path, string[] filters)
+    {
+        foreach (var filter in filters)
+        {
+            if (filter.AsSpan().IndexOfAny('*', '?') < 0)
+            {
+                if (path.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                    return true;
+                continue;
+            }
+            var pattern = filter.StartsWith("**/", StringComparison.Ordinal) ? filter.AsSpan(3) : filter.AsSpan();
+            var part = path;
+            while (true)
+            {
+                if (FileSystemName.MatchesSimpleExpression(pattern, part, ignoreCase: true))
+                    return true;
+                var slash = part.IndexOf('/');
+                if (slash < 0)
+                    break;
+                part = part[(slash + 1)..];
+            }
+        }
+        return false;
+    }
+}
+
 public sealed partial class Repository
 {
     // Keep only bounded previews and a revision per matching file. Read one document at a time.
-    public async Task<WorkspaceResults> SearchWorkspace(EditorSearch pattern, bool ignored, string? draftPath, string? draftText, CancellationToken ct)
+    public async Task<WorkspaceResults> SearchWorkspace(
+        EditorSearch pattern,
+        bool ignored,
+        string? draftPath,
+        string? draftText,
+        CancellationToken ct,
+        WorkspacePathFilter? filter = null
+    )
     {
         const int maxHits = 2000;
         List<WorkspaceFile> results = [];
@@ -26,6 +71,8 @@ public sealed partial class Repository
         foreach (var path in await WorkingFiles(ignored, ct).ConfigureAwait(false))
         {
             ct.ThrowIfCancellationRequested();
+            if (filter != null && !filter.Matches(path))
+                continue;
             string text;
             try
             {
@@ -68,7 +115,7 @@ public sealed partial class Repository
         return new(results, count, skipped, false);
     }
 
-    public bool ReplaceWorkspaceFile(WorkspaceFile file, EditorSearch pattern, string replacement, WorkspaceHit? single = null)
+    public bool ReplaceWorkspaceFile(WorkspaceFile file, EditorSearch pattern, string replacement, WorkspaceHit? single = null, bool preserveCase = false)
     {
         var doc = OpenDocument(file.Path);
         var text = doc.Text;
@@ -80,10 +127,10 @@ public sealed partial class Repository
             var at = single.Offset;
             if (pattern.Find(text, at) != (at, single.Length))
                 throw new FileChangedException();
-            value = string.Concat(text.AsSpan(0, at), pattern.Replacement(text, at, replacement), text.AsSpan(at + single.Length));
+            value = string.Concat(text.AsSpan(0, at), pattern.Replacement(text, at, replacement, preserveCase), text.AsSpan(at + single.Length));
         }
         else
-            value = doc.ReplaceAll(text, pattern, replacement);
+            value = doc.ReplaceAll(text, pattern, replacement, preserveCase);
         if (value == text)
             return false;
         doc.Save(value);

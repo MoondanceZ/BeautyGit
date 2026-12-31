@@ -14,7 +14,9 @@ public sealed partial class MainPage
         public bool Replacing,
             MatchCase,
             WholeWord,
-            UseRegex;
+            UseRegex,
+            PreserveCase;
+        public readonly HashSet<string> Collapsed = [];
         public int Limit = 100;
         public CancellationTokenSource? Read;
         public EditorSearch? Pattern;
@@ -32,8 +34,10 @@ public sealed partial class MainPage
         else if (ExplorerVisible && explorers[repo.Root] is { Content: { } search } tree)
         {
             var input = search.Find.Current?.IsFocused == true || search.Replace.Current?.IsFocused == true;
-            if (key.Key == "Escape" && (input || editor?.Finding != true))
+            if (key.Key == "Escape" && (input || editor?.Finding != true) && (input || search.Query.Length != 0 || tree.Details || search.Replacing))
                 CloseWorkspaceSearch(tree);
+            else if (input && search.Replacing && key.Modifiers == KeyModifiers.Alt && key.PhysicalKey == PhysicalKey.KeyP)
+                Update(() => search.PreserveCase = !search.PreserveCase);
             else if (input && key.Modifiers == KeyModifiers.Alt && key.PhysicalKey is PhysicalKey.KeyC or PhysicalKey.KeyW or PhysicalKey.KeyR)
                 ToggleWorkspaceOption(tree, search, key.PhysicalKey);
             else if (input && key.Key == "Enter" && search.Replacing && key.Modifiers == (KeyModifiers.Control | KeyModifiers.Alt))
@@ -60,7 +64,9 @@ public sealed partial class MainPage
             file.Finding = file.Replacing = false;
             RefreshSearch(file);
         }
-        ScanWorkspace(tree, search);
+        // Changing the replace row should not restart the search or lose the current result.
+        if (search.Read == null && search.Query.Length != 0 && search.Results == null)
+            ScanWorkspace(tree, search);
         Root!.RequestAfterLayout(() =>
         {
             var field = replace && search.Query.Length != 0 ? search.Replace : search.Find;
@@ -74,8 +80,13 @@ public sealed partial class MainPage
 
     void CloseWorkspaceSearch(ExplorerState tree)
     {
+        if (editor is { Finding: false } active)
+            active.Marks?.Clear();
         tree.Content?.Read?.Cancel();
-        tree.Content = null;
+        tree.Content = new();
+        tree.Details = false;
+        if (!tree.Scope.Empty)
+            FilterExplorer(tree, tree.Content, "", "");
         editor?.View?.FocusEditor();
         Invalidate();
     }
@@ -99,27 +110,35 @@ public sealed partial class MainPage
 
     async void ScanWorkspace(ExplorerState tree, ContentSearch search)
     {
+        if (editor is { Finding: false } active)
+            active.Marks?.Clear();
         search.Read?.Cancel();
         search.Error = null;
         search.Pattern = null;
         search.Results = null;
         search.Selected = null;
         search.Limit = 100;
+        search.Collapsed.Clear();
+        if (search.Query.Length == 0)
+        {
+            search.Read = null;
+            Invalidate();
+            return;
+        }
         var source = repo!;
         using var read = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         search.Read = read;
         Invalidate();
         try
         {
-            if (search.Query.Length == 0)
-                return;
             await Task.Delay(250, read.Token);
             var pattern = new EditorSearch(search.Query, search.MatchCase, search.WholeWord, search.UseRegex);
             var draft = editor is { Dirty: true } ? editor : null;
             var path = draft?.Path;
             var text = draft?.Text;
             var ignored = tree.IncludeIgnored;
-            var result = await Task.Run(() => source.SearchWorkspace(pattern, ignored, path, text, read.Token), read.Token);
+            var scope = tree.Scope;
+            var result = await Task.Run(() => source.SearchWorkspace(pattern, ignored, path, text, read.Token, scope), read.Token);
             if (!read.IsCancellationRequested)
             {
                 search.Results = result;
@@ -161,12 +180,20 @@ public sealed partial class MainPage
             ScanWorkspace(tree, search);
             return;
         }
+        if (active.Finding)
+        {
+            active.Finding = active.Replacing = false;
+            active.ClearSearch();
+        }
         search.Selected = hit;
+        var version = buffer.Version;
         Invalidate();
         Root!.RequestAfterLayout(() =>
         {
-            if (editor != active || active.View is not { } view)
+            if (editor != active || active.View is not { IsMounted: true } view || active.Finding || tree.Content != search || search.Selected != hit || buffer.Version != version)
                 return;
+            active.Marks ??= new();
+            active.Marks.PaintWorkspace(view, buffer, file, hit);
             var start = buffer.GetPositionAt(hit.Offset);
             view.SetSelection(new(start, buffer.GetPositionAt(hit.Offset + hit.Length)), "find");
             view.RevealPositionInCenterIfOutsideViewport(start);
@@ -180,6 +207,7 @@ public sealed partial class MainPage
             return;
         var source = repo!;
         var replacement = search.Replacement;
+        var preserveCase = search.PreserveCase;
         var files = one != null ? [one] : results.Files;
         var count = hit == null ? results.Count : 1;
         var opened = editor;
@@ -210,7 +238,7 @@ public sealed partial class MainPage
                     {
                         try
                         {
-                            if (!source.ReplaceWorkspaceFile(file, pattern, replacement, hit))
+                            if (!source.ReplaceWorkspaceFile(file, pattern, replacement, hit, preserveCase))
                                 continue;
                             changed++;
                             if (Projects.Paths.Equals(file.Path, opened?.Path))
@@ -242,30 +270,89 @@ public sealed partial class MainPage
         );
     }
 
+    void FilterExplorer(ExplorerState tree, ContentSearch search, string include, string exclude)
+    {
+        tree.Query = include;
+        tree.Exclude = exclude;
+        tree.Scope = new(include, exclude);
+        tree.Matches = null;
+        tree.Limit = 120;
+        tree.Scroll.JumpTo(0, 0);
+        ReloadExplorer();
+        if (search.Query.Length > 0)
+            ScanWorkspace(tree, search);
+        else
+            Invalidate();
+    }
+
     Node WorkspaceSearchPane(int width, ExplorerState tree, ContentSearch search)
     {
+        var searching = search.Query.Length > 0;
+        var results = search.Results;
         void Scan() => ScanWorkspace(tree, search);
+        void Collapse()
+        {
+            if (searching)
+            {
+                if (results == null)
+                    return;
+                var expand = search.Collapsed.Count == results.Files.Count;
+                search.Collapsed.Clear();
+                if (!expand)
+                    foreach (var file in results.Files)
+                        search.Collapsed.Add(file.Path);
+            }
+            else
+            {
+                tree.Expanded.Clear();
+                tree.Children.Clear();
+                ReloadExplorer();
+            }
+            Invalidate();
+        }
+        void ToggleIgnored()
+        {
+            tree.IncludeIgnored = !tree.IncludeIgnored;
+            ReloadExplorer();
+            if (searching)
+                Scan();
+            else
+                Invalidate();
+        }
         Node Option(string label, string title, PhysicalKey key, bool active) =>
             SearchOption(label, title, key, active, "workspace" + key, () => ToggleWorkspaceOption(tree, search, key));
         var header = Box(
             "line workspaceSearchBar",
+            T("搜索", "small grow"),
             Tool(
-                search.Replacing ? L.ChevronDown : L.ChevronRight,
-                search.Replacing ? "收起替换" : "展开替换 (Ctrl + Shift + H)",
-                () => OpenWorkspaceSearch(!search.Replacing),
-                "workspaceToggle"
+                L.RefreshCw,
+                searching ? "重新搜索" : "刷新文件树",
+                () =>
+                {
+                    if (searching)
+                        Scan();
+                    else
+                        ReloadExplorer();
+                },
+                "workspaceRefresh"
             ),
-            T("搜索内容", "small medium grow"),
-            Tool(L.RefreshCw, "重新搜索", Scan, "workspaceRefresh"),
-            Tool(L.X, "返回文件树 (Esc)", () => CloseWorkspaceSearch(tree), "workspaceClose")
+            Tool(ClearSearchIcon, "清空搜索 (Esc)", () => CloseWorkspaceSearch(tree), "workspaceClose"),
+            Tool(tree.IncludeIgnored ? L.Eye : L.EyeOff, tree.IncludeIgnored ? "隐藏忽略文件" : "显示忽略文件", ToggleIgnored, tree.IncludeIgnored ? "chosen" : ""),
+            Tool(
+                CollapseFoldersIcon,
+                searching && results is { Files.Count: > 0 } && search.Collapsed.Count == results.Files.Count ? "全部展开" : "全部折叠",
+                Collapse,
+                "collapseFolders"
+            )
         );
         var find = Box(
-            "line findShell workspaceField",
+            "line findShell",
             new Input
             {
                 Class = "searchInput",
                 Ref = search.Find,
                 Placeholder = "搜索",
+                AriaLabel = "搜索文件内容 (Ctrl + Shift + F)",
                 Value = search.Query,
                 OnInput = e =>
                 {
@@ -279,35 +366,55 @@ public sealed partial class MainPage
         );
         var replace = search.Replacing
             ? Box(
-                "line findShell workspaceField",
-                new Input
-                {
-                    Class = "searchInput",
-                    Ref = search.Replace,
-                    Placeholder = search.UseRegex ? "替换为 ($1, $2…)" : "替换为",
-                    Value = search.Replacement,
-                    OnInput = e => search.Replacement = e.Value,
-                }
+                "line workspaceReplace",
+                Box(
+                    "line findShell",
+                    new Input
+                    {
+                        Class = "searchInput",
+                        Ref = search.Replace,
+                        Placeholder = search.UseRegex ? "替换 ($1, $2…)" : "替换",
+                        Value = search.Replacement,
+                        OnInput = e => search.Replacement = e.Value,
+                    },
+                    PreserveCaseOption(search.PreserveCase, () => Update(() => search.PreserveCase = !search.PreserveCase))
+                ),
+                ReplaceTool(true, results is { Count: > 0, Truncated: false }, () => ReplaceWorkspace(tree, search), "workspaceAll")
             )
             : null;
-        var results = search.Results;
+        var fields = Box(
+            "line workspaceFields",
+            ReplaceToggle(search.Replacing, () => OpenWorkspaceSearch(!search.Replacing), true),
+            Box("column grow workspaceInputs", find, replace)
+        );
         var status = search.Error
             ?? (
                 search.Read != null ? "正在搜索…"
-                : results == null
-                    ? tree.IncludeIgnored ? "含忽略文件"
-                        : "不含忽略文件"
+                : results == null ? ""
                 : results.Truncated ? "仅显示前 2000 处，请缩小范围"
                 : results.Count == 0 ? "无匹配"
-                : $"{results.Files.Count} 个文件 · {results.Count} 处"
+                : $"{results.Count} 处结果，涉及 {results.Files.Count} 个文件"
             );
         var summary = Box(
             "line workspaceSummary",
             T(status, search.Error == null ? "tiny muted grow wrap" : "tiny error grow wrap"),
-            search.Replacing && results is { Truncated: false, Count: > 0 }
-                ? Hint("全部替换 (Ctrl + Alt + Enter)", Btn("全部替换", () => ReplaceWorkspace(tree, search), css: "flat workspaceAll"))
-                : null
+            Tool(L.Ellipsis, "切换搜索详细信息", () => Update(() => tree.Details = !tree.Details), "workspaceDetails" + (tree.Details || !tree.Scope.Empty ? " chosen" : ""))
         );
+        var details = tree.Details
+            ? Box(
+                "column explorerFilter",
+                T("包含的文件", "tiny muted"),
+                Search("文件名或路径，如 *.cs, *.js", tree.Query, q => FilterExplorer(tree, search, q, tree.Exclude), "explorerInclude", icon: L.File),
+                T("排除的文件", "tiny muted"),
+                Search("如 bin/, obj/", tree.Exclude, q => FilterExplorer(tree, search, tree.Query, q), "explorerExclude", icon: L.File)
+            )
+            : null;
+        return Box("column grow explorerBody workspaceSearch", header, fields, summary, details, searching ? WorkspaceRows(width, tree, search) : ExplorerRows(width, tree));
+    }
+
+    Node WorkspaceRows(int width, ExplorerState tree, ContentSearch search)
+    {
+        var results = search.Results;
         var list = Box("refTree workspaceHits");
         if (results != null)
         {
@@ -317,7 +424,27 @@ public sealed partial class MainPage
                 if (left == 0)
                     break;
                 var label = FitLabel(file.Path, Math.Max(50, width - 82), prefs.Fonts.UiSize - 1, path: true);
-                list.Children.Add(Box("line workspaceGroup", FileIcon(file.Path), FileHint(file.Path, T(label, "grow small medium")), CountBadge(file.Hits.Count)));
+                var folded = search.Collapsed.Contains(file.Path);
+                list.Children.Add(
+                    Hit(
+                        "line workspaceGroup",
+                        () =>
+                            Update(() =>
+                            {
+                                if (!search.Collapsed.Add(file.Path))
+                                    search.Collapsed.Remove(file.Path);
+                            }),
+                        Icon(folded ? L.ChevronRight : L.ChevronDown, 13, "muted"),
+                        FileIcon(file.Path),
+                        FileHint(file.Path, T(label, "grow small medium")),
+                        CountBadge(file.Hits.Count)
+                    )
+                );
+                if (folded)
+                {
+                    left--;
+                    continue;
+                }
                 foreach (var hit in file.Hits)
                 {
                     if (left == 0)
@@ -335,17 +462,17 @@ public sealed partial class MainPage
                         () => GoToHit(tree, search, file, hit),
                         T(hit.Line.ToString(), "tiny muted"),
                         FileHint(hit.Preview, preview),
-                        search.Replacing ? Tool(L.ArrowRight, "替换此处", () => ReplaceWorkspace(tree, search, file, hit), "workspaceSingle") : null
+                        search.Replacing ? Tool(ReplaceIcon, "替换此处", () => ReplaceWorkspace(tree, search, file, hit), "workspaceSingle") : null
                     );
                     row.AriaLabel = $"{file.Path} · {hit.Line}";
                     list.Children.Add(row);
                 }
             }
-            if (results.Count > search.Limit)
+            if (left == 0 && results.Files.Sum(f => search.Collapsed.Contains(f.Path) ? 1 : f.Hits.Count) > search.Limit)
                 GrowAtEnd(list, () => search.Limit += 100);
             if (results.Skipped > 0)
                 list.Children.Add(T($"已跳过 {results.Skipped} 个无法编辑的文件", "tiny muted wrap"));
         }
-        return Box("column grow explorerBody workspaceSearch", header, find, replace, summary, list);
+        return list;
     }
 }

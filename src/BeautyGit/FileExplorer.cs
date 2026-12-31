@@ -8,7 +8,10 @@ public sealed partial class MainPage
     {
         public bool Visible,
             IncludeIgnored;
-        public string Query = "";
+        public string Query = "",
+            Exclude = "";
+        public WorkspacePathFilter Scope = new("", "");
+        public bool Details;
         public int Limit = 120;
         public readonly HashSet<string> Expanded = [];
         public readonly ScrollController Scroll = new() { ScrollAnchoring = false };
@@ -29,7 +32,7 @@ public sealed partial class MainPage
 
         public IEnumerable<ExplorerEntry> Rows(string parent = "")
         {
-            if (Query.Length != 0)
+            if (!Scope.Empty)
             {
                 foreach (var match in Matches ?? [])
                     yield return match;
@@ -120,9 +123,9 @@ public sealed partial class MainPage
         var ignored = state.IncludeIgnored;
         try
         {
-            if (state.Query.Length != 0)
+            if (!state.Scope.Empty)
             {
-                var query = state.Query.Trim().Replace('\\', '/');
+                var scope = state.Scope;
                 await Task.Delay(90, read.Token);
                 List<ExplorerEntry> matches = [];
                 await source.ReadWorkingFiles(
@@ -130,7 +133,7 @@ public sealed partial class MainPage
                     ignored,
                     path =>
                     {
-                        if (!path.IsEmpty && path[^1] != '/' && path.Contains(query, StringComparison.OrdinalIgnoreCase))
+                        if (!path.IsEmpty && path[^1] != '/' && scope.Matches(path))
                             matches.Add(new(path.ToString(), false));
                     },
                     read.Token
@@ -194,8 +197,12 @@ public sealed partial class MainPage
     Node FileSidebar(int width)
     {
         var tree = explorers[repo!.Root];
-        if (tree.Content != null)
-            return WorkspaceSearchPane(width, tree, tree.Content);
+        var search = tree.Content ??= new();
+        return WorkspaceSearchPane(width, tree, search);
+    }
+
+    Node ExplorerRows(int width, ExplorerState tree)
+    {
         var status = new Dictionary<string, Change>(StringComparer.Ordinal);
         HashSet<string> changed = [];
         foreach (var change in data!.Changes)
@@ -204,49 +211,16 @@ public sealed partial class MainPage
             for (var i = change.Path.IndexOf('/'); i >= 0; i = change.Path.IndexOf('/', i + 1))
                 changed.Add(change.Path[..i]);
         }
-        void Filter(string query)
-        {
-            tree.Query = query;
-            tree.Matches = null;
-            ReloadExplorer();
-            tree.Limit = 120;
-            tree.Scroll.JumpTo(0, 0);
-            Invalidate();
-        }
-        var search = Search("筛选文件或路径", tree.Query, Filter, "explorerFilter", icon: L.File);
-        search.Class += " refSearch grow";
-        var collapse = Tool(
-            CollapseFoldersIcon,
-            "全部折叠",
-            () =>
-            {
-                tree.Expanded.Clear();
-                tree.Children.Clear();
-                Filter("");
-            },
-            "collapseFolders"
-        );
-        var ignored = Tool(
-            tree.IncludeIgnored ? L.Eye : L.EyeOff,
-            tree.IncludeIgnored ? "隐藏忽略文件" : "显示忽略文件",
-            () =>
-            {
-                tree.IncludeIgnored = !tree.IncludeIgnored;
-                ReloadExplorer();
-                Invalidate();
-            },
-            tree.IncludeIgnored ? "chosen" : ""
-        );
         var items = tree.Rows().Take(tree.Limit + 1).ToArray();
         Node Row(ExplorerEntry entry)
         {
             var path = entry.Path;
             var folder = entry.Folder;
             var expanded = folder && tree.Expanded.Contains(path);
-            var indent = tree.Query.Length == 0 ? Math.Min(path.Count(c => c == '/') * 15, width / 3) : 0;
+            var indent = tree.Scope.Empty ? Math.Min(path.Count(c => c == '/') * 15, width / 3) : 0;
             var selectedFile = !folder && editor?.Path == path;
             var file = status.GetValueOrDefault(path);
-            var label = tree.Query.Length == 0 ? Path.GetFileName(path) : FitLabel(path, Math.Max(50, width - (file == null ? 76 : 94)), prefs.Fonts.UiSize - 1, path: true);
+            var label = tree.Scope.Empty ? Path.GetFileName(path) : FitLabel(path, Math.Max(50, width - (file == null ? 76 : 94)), prefs.Fonts.UiSize - 1, path: true);
             void Select()
             {
                 if (!folder)
@@ -300,13 +274,12 @@ public sealed partial class MainPage
             list.Children.Add(
                 T(
                     tree.Loading != null ? "正在读取文件…"
-                        : tree.Query.Length > 0 ? "没有匹配的文件"
+                        : !tree.Scope.Empty ? "没有匹配的文件"
                         : "暂无文件",
                     "small muted"
                 )
             );
-        var contents = Tool(L.Search, "搜索文件内容 (Ctrl + Shift + F)", () => OpenWorkspaceSearch(false), "openWorkspaceSearch");
-        return Box("column grow explorerBody", Box("line explorerFilter", search, contents, collapse, ignored), list);
+        return list;
     }
 
     static readonly SvgDocument CollapseFoldersIcon = BranchIcon("M8 3h11a2 2 0 0 1 2 2v11M5 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm2 7h6");
