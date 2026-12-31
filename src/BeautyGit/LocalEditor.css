@@ -1,14 +1,16 @@
 .explorerBody {min-height:0;min-width:0;padding:10px 10px 0}
 .explorerBody .refTree {margin-right:-10px;padding-right:10px}
-.workspaceSearchBar {gap:2px;margin:0 0 8px 22px}
+.workspaceSearchBar {gap:2px;margin:0 0 8px 10px}
 .workspaceSearchBar .tool,.workspaceHit .tool,.workspaceReplace .tool,.workspaceSummary .tool {width:24px;height:24px}
 .workspaceFields {gap:3px;align-items:stretch}
+.workspaceSearch .workspaceFields {margin-left:-8px;gap:2px}
+.workspaceFields .workspaceToggle {width:16px}
 .workspaceInputs {gap:6px;min-width:0}
 .replaceToggle {width:19px;min-height:30px;flex-shrink:0;align-items:center;justify-content:center;cursor:pointer;border-radius:4px;color:var(--muted)}
 .replaceToggle:hover,.workspaceGroup:hover {background-color:var(--hover)}
 .workspaceInputs > .findShell {flex:none}
 .workspaceReplace {gap:4px}
-.workspaceSummary {min-height:24px;gap:3px;padding-left:22px;margin-bottom:3px}
+.workspaceSummary {min-height:24px;gap:3px;padding-left:10px;margin-bottom:3px}
 .workspaceSummary .workspaceDetails {height:21px}
 .workspaceGroup {height:31px;gap:5px;cursor:pointer;border-radius:4px}
 .workspaceFields .disabledReplace {opacity:0.38;cursor:default}
@@ -18,7 +20,7 @@
 .workspaceSnippet {gap:0;overflow:hidden}
 .frame .workspaceSnippet text {white-space:pre;line-height:18px;flex-shrink:0}
 .frame .workspaceSnippet .workspaceMatch {color:#123d35;background-color:#a2f1cd;border-radius:2px;flex-shrink:1}
-.explorerFilter {gap:4px;margin:0 0 10px 22px}
+.explorerFilter {gap:4px;margin:0 0 10px 10px}
 .explorerFilter .find {margin-bottom:0;width:auto;gap:5px;padding:0 6px}
 .explorerItem {height:31px;padding-right:6px;gap:6px;border-radius:5px;cursor:pointer}
 .explorerItem:hover {background-color:var(--hover)}
