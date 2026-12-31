@@ -49,7 +49,12 @@ static class RebaseChecks
         }
         test(rejected && await Git("rev-parse", "HEAD") == plan.Head, "stale source branch blocked even at same commit");
         await repo.Execute("switch", "feature/clean");
-        await repo.StartRebase(plan);
+        using (var trace = new ExecutionTrace())
+        {
+            await repo.StartRebase(plan);
+            test(trace.LastOperation == $"git rebase {plan.Onto[..8]}" && trace.Current.Command == "", "rebase retains the destination after completion");
+            test(trace.Lines().Any(l => l.Contains("变基第 1/1 步")), "live rebase observes replay steps");
+        }
         test(
             await Git("rev-parse", "HEAD^") == main && await Git("rev-parse", "refs/heads/main") == main && await Git("rev-parse", "backup") == plan.Head,
             "only the current branch rebased onto selected target"
@@ -58,7 +63,11 @@ static class RebaseChecks
         await repo.Execute("switch", "feature/conflict");
         await Save("shared", "功能分支");
         plan = await repo.PrepareRebase("main");
-        await repo.StartRebase(plan);
+        using (var trace = new ExecutionTrace())
+        {
+            await repo.StartRebase(plan);
+            test(trace.Lines().Any(l => l.Contains("检测到合并冲突")) && !trace.Lines().Any(l => l.Contains("shared")), "rebase reports conflicts without file names");
+        }
         var paused = await (await Repository.Open(repo.Root)).Load();
         test(paused.Rebase is { Branch: "feature/conflict", Step: 1, Total: 1 } && paused.Changes.Single().Conflict, "reopen interrupted rebase and read progress");
         rejected = false;

@@ -63,8 +63,7 @@ public sealed partial class MainPage
                         return;
                     }
                     var pushed = await repo.PushTagToRemotes(local, remotes, ct: lifetime.Token);
-                    if (pushed.Failed.Length > 0)
-                        throw new InvalidOperationException($"本地标签 {local} 已创建，但推送未完成：" + string.Join("；", pushed.Failed.Select(f => $"{f.Remote}（{f.Error}）")));
+                    CheckTagResult(pushed, $"本地标签 {local} 已创建", "推送");
                     Notify(ToastKind.Success, $"已创建并推送标签 {local}");
                 });
                 if (commit != null && data != null)
@@ -158,6 +157,17 @@ public sealed partial class MainPage
         );
     }
 
+    static void CheckTagResult(TagSyncResult result, string summary, string operation)
+    {
+        if (result.Failed.Length == 0)
+            return;
+        var failures = result.Failed.Select(f => $"{f.Remote} · {SafeDiagnostic(f.Error)}");
+        throw new InvalidOperationException($"{summary}，{result.Failed.Length} 个远程仓库{operation}失败\n" + string.Join("\n", failures));
+    }
+
+    Node TagHeading(string tag, string label) =>
+        Box("line tagHeading", Icon(L.Tag, 16, "gold"), T(tag, "strong grow wrap selectable"), T(label, "small muted"), CopyButton(tag, "复制标签名"));
+
     void PushTagDialog(string tag, string? expectedCommit = null)
     {
         var remotes = data!.Remotes;
@@ -168,19 +178,13 @@ public sealed partial class MainPage
             var label = targets.Length == 1 ? targets[0] : $"全部 {targets.Length} 个远程仓库";
             Show(
                 "推送标签",
-                () =>
-                    Box(
-                        "form opForm",
-                        Box("line", T("标签名：", "muted small"), Icon(L.Tag, 15, "gold"), T(tag, "strong grow wrap")),
-                        T($"将标签 {tag} 推送到 {label}。", "small wrap")
-                    ),
+                () => Box("form opForm", TagHeading(tag, "本地标签"), Box("line", Icon(L.Cloud, 16, "muted"), T("推送到", "small muted"), T(label, "medium small grow wrap"))),
                 "推送",
                 () =>
                     WithRefresh(async () =>
                     {
                         var result = await repo!.PushTagToRemotes(tag, targets, expectedCommit, lifetime.Token);
-                        if (result.Failed.Length > 0)
-                            throw new InvalidOperationException($"推送标签 {tag} 未全部完成：" + string.Join("；", result.Failed.Select(f => $"{f.Remote}（{f.Error}）")));
+                        CheckTagResult(result, $"标签 {tag}", "推送");
                         Notify(ToastKind.Success, $"已推送标签 {tag} 至 {label}");
                     })
             );
@@ -211,7 +215,7 @@ public sealed partial class MainPage
             () =>
                 Box(
                     "form opForm",
-                    Box("line", T("标签名：", "muted small"), Icon(L.Tag, 15, "gold"), T(tag, "strong grow wrap")),
+                    TagHeading(tag, "本地标签"),
                     remotes.Length == 0
                         ? T("将删除本地标签。", "small muted wrap")
                         : Option(
@@ -242,8 +246,7 @@ public sealed partial class MainPage
                         return;
                     }
                     var result = await repo.DeleteRemoteTag(tag, remotes, lifetime.Token);
-                    if (result.Failed.Length > 0)
-                        throw new InvalidOperationException($"本地标签 {tag} 已删除，远程删除未完成：" + string.Join("；", result.Failed.Select(f => $"{f.Remote}（{f.Error}）")));
+                    CheckTagResult(result, $"本地标签 {tag} 已删除", "删除");
                     Notify(ToastKind.Success, $"已删除本地及远程标签 {tag}");
                 });
             }
@@ -304,8 +307,29 @@ public sealed partial class MainPage
 
     void ShowTagInfo(string tag) => Run("读取标签", async () =>
         {
-            var info = await repo!.TagInfo(tag);
-            Show("标签详情", () => Box("form", Box("line", Icon(L.Tag, 16, "gold"), T(tag, "strong grow"), CopyButton(tag, "复制标签名")), Document(info.TrimEnd(), false)));
+            var info = await repo!.ReadTagOverview(tag, lifetime.Token);
+            Show("标签详情", () =>
+                Box(
+                    "form opForm",
+                    TagHeading(tag, info.Annotated ? "附注标签" : "轻量标签"),
+                    info.Tagger.Length == 0 ? null : Box("line", Icon(L.User, 15, "muted"), T(info.Tagger, "small muted grow wrap selectable"), T(info.Date, "tiny")),
+                    info.Message.Length == 0 ? null : Box("column scroll tagNotes", T(info.Message, "small wrap selectable")),
+                    info.Commit is { } commit
+                        ? Box(
+                            "column commitCard",
+                            Box(
+                                "line",
+                                Icon(PickCommitIcon, 16, "accent"),
+                                Hint(commit.Id, T(commit.Short, "small mono accent")),
+                                CopyButton(commit.Id, "复制提交哈希"),
+                                T(commit.Author, "small muted grow wrap"),
+                                T(commit.When.ToString("yyyy-MM-dd HH:mm"), "tiny")
+                            ),
+                            T(commit.Subject, "strong wrap small")
+                        )
+                        : null
+                )
+            );
         });
 
     void CopyTagPart(string tag, string part) => Run("复制标签信息", async () =>

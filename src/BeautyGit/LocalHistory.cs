@@ -114,26 +114,41 @@ public sealed partial class MainPage
             {
                 var rows = records.Where(x => Match(x.Action, filter) || Match(x.Author, filter) || Match(x.Ref, filter) || Match(x.Id, filter)).ToArray();
                 var body = Box("column scroll refLogRows");
+                body.Key = filter;
                 foreach (var row in rows)
+                {
+                    var split = row.Ref.LastIndexOf("@{", StringComparison.Ordinal);
+                    var reference = split > 0 ? row.Ref[..split] : row.Ref;
+                    var name = new RefLabel(reference, false).Name;
+                    var when = split > 0 && DateTimeOffset.TryParse(row.Ref[(split + 2)..].TrimEnd('}'), out var date) ? date.ToString("yyyy-MM-dd HH:mm:ss") : "";
+                    var action = row.Action.Length == 0 ? "更新引用" : row.Action;
                     body.Children.Add(
                         Box(
                             "line refLogRow",
                             Box(
                                 "column grow",
-                                T(row.Action, "small medium wrap"),
-                                T(row.Ref + "  ·  " + row.Author, "tiny muted wrap"),
-                                Box("line", T(row.Id[..10], "accent tiny mono"), CopyButton(row.Id, "复制提交哈希"))
+                                Hint(action, T(action, "small medium")),
+                                Box(
+                                    "line refLogMeta",
+                                    Hint(row.Id, T(row.Id[..10], "accent tiny mono")),
+                                    CopyButton(row.Id, "复制提交哈希"),
+                                    Icon(reference.StartsWith("refs/remotes/") ? L.Cloud : Graphic("branch"), 13, "muted"),
+                                    Hint(row.Ref, T(when.Length == 0 ? row.Ref : name, "tiny refLogName")),
+                                    Hint(row.Author, T(row.Author, "tiny refLogAuthor")),
+                                    when.Length == 0 ? null : T(when, "tiny")
+                                )
                             ),
                             Btn("恢复分支", () => Recover(row), Graphic("branch"), "flat accent recoverRef")
                         )
                     );
+                }
                 if (rows.Length == 0)
-                    body.Children.Add(T("当前记录中没有匹配项", "small muted"));
+                    body.Children.Add(Box("empty grow", Icon(L.Search, 22, "muted"), T(filter.Length == 0 ? "暂无引用记录" : "没有匹配的引用记录", "small muted")));
                 if (more)
                     GrowAtEnd(body, () => Run("读取较早记录", Load));
                 return Box(
                     "form",
-                    Search("搜索操作、分支、作者或哈希", filter, v => Update(() => filter = v), "reflogSearch"),
+                    Box("line", Search("搜索操作、分支、作者或哈希", filter, v => Update(() => filter = v), "reflogSearch"), T($"{rows.Length} 条记录", "tiny")),
                     body,
                     more ? DialogTask("读取较早记录", Load, L.ChevronDown, "flat") : null
                 );

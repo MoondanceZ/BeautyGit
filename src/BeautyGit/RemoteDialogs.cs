@@ -5,6 +5,8 @@ public sealed partial class MainPage
     void ManageRemotes() => Run("读取远程仓库", async () =>
         {
             var list = await Task.WhenAll(data!.Remotes.Select(n => repo!.GetRemote(n)));
+            Node Address(string label, string value) =>
+                Box("line remoteAddress", T(label, "tiny"), Hint(value, T(value, "small grow selectable")), CopyButton(value, "复制" + label + "地址"));
             Node RemoteRow(RemoteConfig remote) =>
                 Box(
                     "column remoteCard",
@@ -15,17 +17,18 @@ public sealed partial class MainPage
                         Tool(L.Pencil, "编辑远程仓库", () => RemoteEditor(remote.Name, ShowList), "editRemote"),
                         Tool(L.Trash2, "移除远程仓库", () => RemoveRemote(remote.Name, ShowList), "removeRemote")
                     ),
-                    Box("line", T("获取", "tiny muted"), T(remote.Url, "small wrap grow"), CopyButton(remote.Url, "复制获取地址")),
-                    remote.PushUrl == "" ? null : Box("line", T("推送", "tiny muted"), T(remote.PushUrl, "small wrap grow"), CopyButton(remote.PushUrl, "复制推送地址")),
+                    Address("获取", remote.Url),
+                    remote.PushUrl == "" ? null : Address("推送", remote.PushUrl),
                     remote.Multiple ? T("已配置多个地址，当前列出首个地址。", "tiny muted wrap") : null
                 );
             void ShowList() =>
-                Show("远程仓库", () =>
-                    Box(
-                        "form opForm",
-                        list.Length == 0 ? T("尚未添加远程仓库。", "muted small") : ListBox("column scroll remoteCards", list.Select(RemoteRow)),
-                        Btn("添加远程仓库", () => RemoteEditor(null, ShowList), L.Plus, "outline addRemote")
-                    )
+                Show(
+                    "远程仓库",
+                    () =>
+                        list.Length == 0
+                            ? Box("empty", Icon(L.Cloud, 24, "muted"), T("尚未添加远程仓库", "small muted"))
+                            : ListBox("column scroll remoteCards", list.Select(RemoteRow)),
+                    footer: () => Btn("添加远程仓库", () => RemoteEditor(null, ShowList), L.Plus, "flat accent addRemote")
                 );
             ShowList();
         });

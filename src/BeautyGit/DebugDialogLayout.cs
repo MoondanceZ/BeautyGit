@@ -689,6 +689,92 @@ public sealed partial class MainPage
             if (dialog != null || (await source.BranchDescription(topic, false)).Trim() != "测试说明 " + size)
                 throw new Exception("Ctrl+Enter should save the description");
         }
+        async Task CheckReferenceDialogs()
+        {
+            var bare = Path.Combine(output, "local.git");
+            await Git("init", "--bare", bare);
+            const string tag = "preview/2026.12";
+            foreach (var compact in new[] { false, true })
+            {
+                size = compact ? "compact" : "normal";
+                HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
+                await Task.Delay(200);
+                await Check("remoteOverview", ManageRemotes);
+                ShowReflog();
+                await InspectDialog("refLog", "refLogRows");
+                var height = Find("modal").BoundingRect.Height;
+                Tap("searchInput");
+                Root!.Input.DispatchTextInput("not-a-match-12345");
+                await InspectDialog("refLogEmpty");
+                if (Math.Abs(Find("modal").BoundingRect.Height - height) > 1 || !Find("refLogRows").TextContent.Contains("没有匹配"))
+                    throw new Exception("Filtering should keep the reflog in place");
+                await Key(PhysicalKey.Escape);
+                await source.CreateTag("HEAD", tag, true, "发布说明\n\n更新客户服务入口，修复分支切换问题。");
+                await Check("tagOverview", () => ShowTagInfo(tag));
+                PushTagDialog(tag);
+                await InspectDialog("tagPush");
+                Tap("applyDialog");
+                await Idle();
+                void CheckRecent(string command)
+                {
+                    var recent = walk(Root!.RootElement).Single(x => x.HasClass("recentCommand"));
+                    if (!recent.TextContent.Contains(command) || walk(recent).Any(x => x.HasClass("actionRing")))
+                        throw new Exception("Missing recent tag command " + command);
+                }
+                CheckRecent(":refs/tags/" + tag);
+                ConfirmDeleteTag(tag);
+                await InspectDialog("tagDelete");
+                Tap("deleteRemoteTag");
+                await InspectDialog("tagDeleteBoth");
+                Tap("applyDialog");
+                await Idle();
+                CheckRecent("git push origin :refs/tags/" + tag);
+                Click(walk(Root!.RootElement).Single(x => x.HasClass("recentCommand")));
+                await Idle();
+                var log = walk(Root.RootElement).Single(x => x.HasClass("liveLines")).TextContent;
+                if (!log.Contains("update-ref --no-deref -d refs/tags/" + tag) || !log.Contains("origin :refs/tags/" + tag))
+                    throw new Exception("Tag deletion should keep both commands");
+                await Key(PhysicalKey.Escape);
+                await source.CreateTag("HEAD", tag, false);
+                await Check("tagLight", () => ShowTagInfo(tag));
+                ConfirmDeleteTag(tag);
+                await Idle();
+                Tap("applyDialog");
+                await Idle();
+                CheckRecent("git update-ref -d refs/tags/" + tag);
+                if ((await Git("--git-dir=" + bare, "tag", "--list", tag)).Length > 0 || (await Git("tag", "--list", tag)).Length > 0)
+                    throw new Exception("Expected temporary tags to be removed");
+            }
+            PreviewRebase(topic, false);
+            await Idle();
+            if (!prefs.Sync.AutoStash)
+                Tap("rebaseStash");
+            await Idle();
+            Tap("applyDialog");
+            for (var i = 0; i < 400 && busy.Length > 0; i++)
+            {
+                await Task.Delay(30);
+                var live = walk(Root!.RootElement).FirstOrDefault(x => x.HasClass("liveToggle") && x.TextContent.Contains("变基第"));
+                if (live == null)
+                    continue;
+                using var snap = Root.CaptureSnapshot()!;
+                AwAUI.Imaging.PngCodec.Save(snap, Path.Combine(output, "compact-rebase-progress.png"));
+                Click(live);
+                await Task.Delay(120);
+                if (busy != "" && !walk(Root.RootElement).Any(x => x.HasClass("liveLines") && x.TextContent.Contains("git rebase")))
+                    throw new Exception("Cannot inspect rebase commands while the form is busy");
+                await Key(PhysicalKey.Escape);
+                break;
+            }
+            await Idle();
+            if (dialog != null || !walk(Root!.RootElement).Any(x => x.HasClass("recentCommand") && x.TextContent.Contains("git rebase")))
+                throw new Exception("Rebase progress should settle on the actual command");
+        }
+        if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_REF_DIALOGS") == "1")
+        {
+            await CheckReferenceDialogs();
+            return;
+        }
         foreach (var compact in new[] { false, true })
         {
             size = compact ? "compact" : "normal";

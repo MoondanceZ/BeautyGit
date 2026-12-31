@@ -62,14 +62,18 @@
 .modalBody .conflictForecast {min-height:62px;background-color:#fff4f4;padding:8px 0 8px 12px;border-radius:7px}
 .conflictForecast > text {flex-shrink:0}
 .conflictPaths {padding-right:12px}
-.remoteCards {gap:10px}
+.remoteCards {max-height:380px;border-radius:9px;border:1px solid var(--line)}
+.remoteAddress {padding-left:24px;gap:12px}
+.tagHeading {border-radius:8px;background-color:var(--hover);padding:6px 10px 6px 13px}
+.tagNotes {max-height:180px;user-select:text}
 .remoteEntry {gap:4px}
 .pushAddressGroup {gap:6px}
 .pushAddress {padding-left:25px}
 .sharedAddress {height:35px;background-color:var(--hover);padding:0 10px;border-radius:7px}
 .modal .opForm .multi.autoGrow {height:auto;min-height:76px;max-height:146px}
 .modal .multi .emptyInput {color:#818c9b}
-.remoteCard {border-radius:8px;border:1px solid var(--line);padding:9px 13px;gap:4px}
+.remoteCard {padding:10px 13px;gap:4px}
+.remoteCard+.remoteCard {border-top:1px solid var(--line)}
 .remoteCard .tool {width:25px;height:25px}
 .addressLine {padding:0 13px 12px}
 .replayEntry {border-bottom:1px solid var(--line)}
@@ -155,6 +159,8 @@
 .workName {min-height:24px}
 .workName .btn {height:28px}
 .fileLogDialog {width:875px;max-height:600px}
+.modal.fileLogDialog {gap:13px}
+.fileLogDialog .modalFooter {padding-top:0}
 @media (max-height:760px){
     .fileLogDialog {max-height:74%}
 }

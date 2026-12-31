@@ -6,6 +6,37 @@ public sealed partial class MainPage
         openingTrace,
         fetchTrace,
         expandedTrace;
+    ExecutionTrace? recentCommand;
+    string? recentCommandRoot;
+
+    // A local Git operation can finish between two samples. Keep its command
+    // readable briefly, without a spinner or delaying subsequent operations.
+    async Task RememberCommand(ExecutionTrace trace)
+    {
+        recentCommand = trace;
+        recentCommandRoot = repo?.Root;
+        await Task.Delay(3000);
+        if (recentCommand == trace)
+        {
+            recentCommand = null;
+            if (IsMounted)
+                Invalidate();
+        }
+    }
+
+    Node? RecentCommandStatus()
+    {
+        if (busy != "" || home || repo?.Root != recentCommandRoot || recentCommand is not { LastOperation: { } caption } trace)
+            return null;
+        var button = Hit(
+            "line liveToggle recentCommand",
+            () => Update(() => expandedTrace = expandedTrace == trace ? null : trace),
+            Icon(L.Terminal, 14),
+            T(caption, "tiny progressText")
+        );
+        button.AriaLabel = "最近执行 " + caption + "，查看执行日志";
+        return Hint("最近执行 · " + caption, button);
+    }
 
     ExecutionTrace TraceTask()
     {
@@ -35,7 +66,7 @@ public sealed partial class MainPage
             }
             Invalidate();
         }
-        if (expandedTrace == trace)
+        if (expandedTrace == trace && recentCommand != trace)
         {
             expandedTrace = null;
             if (IsMounted)
@@ -49,7 +80,11 @@ public sealed partial class MainPage
             return fallback;
         if (current.Progress == "")
             return current.Command;
-        return current.Command.StartsWith("git ", StringComparison.Ordinal) ? current.Progress : $"{current.Command} · {current.Progress}";
+        if (current.Command.StartsWith("git pull ", StringComparison.Ordinal) && current.Progress.StartsWith("变基第", StringComparison.Ordinal))
+            return "git pull · " + current.Progress;
+        if (current.Command.StartsWith("git ", StringComparison.Ordinal) && current.Progress.Contains("objects:", StringComparison.Ordinal))
+            return current.Progress;
+        return $"{current.Command} · {current.Progress}";
     }
 
     Node TaskStatus(ExecutionTrace? trace, string fallback)
@@ -63,15 +98,14 @@ public sealed partial class MainPage
         return Hint(trace.Details is { Length: > 0 } command ? command : "查看执行日志", button);
     }
 
+    // Remote diagnostics can echo a URL containing credentials or a signed query.
+    static string SafeDiagnostic(string message) => System.Text.RegularExpressions.Regex.Replace(message, @"(?i)(?:https?|ssh|git)://[^\s'""<>]+", "[远程地址]");
+
     static Node TraceLines(ExecutionTrace? trace, string? message = null)
     {
         var rows = Box("column scroll liveLines");
         if (!string.IsNullOrWhiteSpace(message))
-        {
-            // Remote diagnostics can echo a URL containing credentials or a signed query.
-            var safe = System.Text.RegularExpressions.Regex.Replace(message, @"(?i)(?:https?|ssh|git)://[^\s'""<>]+", "[远程地址]");
-            rows.Children.Add(T(safe, "wrap liveLine syncMessage"));
-        }
+            rows.Children.Add(T(SafeDiagnostic(message), "wrap liveLine syncMessage"));
         if (trace != null)
             foreach (var line in trace.Lines())
                 rows.Children.Add(T(line, "wrap liveLine"));
@@ -80,7 +114,7 @@ public sealed partial class MainPage
 
     Node? LivePanel()
     {
-        if (expandedTrace is not { Closed: false } trace)
+        if (expandedTrace is not { } trace)
             return null;
         return Box(
             "column livePanel",

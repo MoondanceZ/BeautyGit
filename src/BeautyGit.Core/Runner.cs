@@ -206,11 +206,11 @@ public static class Runner
         });
         var stdout =
             stdoutSpan == null
-                ? Read(proc.StandardOutput, maxChars, cli: cliProvider != null ? step : null)
+                ? Read(proc.StandardOutput, maxChars, cli: cliProvider != null ? step : null, progress: ObserveIntegration(step))
                 : ReadRecords(proc.StandardOutput, maxChars, stdoutSpan, nulDelimited ? '\0' : '\n');
         var stderr = step is { Network: true }
             ? ReadNetworkError(proc.StandardError, step)
-            : Read(proc.StandardError, 64_000, truncate: true, cli: cliProvider != null ? step : null);
+            : Read(proc.StandardError, 64_000, truncate: true, cli: cliProvider != null ? step : null, progress: ObserveIntegration(step));
         try
         {
             if (!string.IsNullOrEmpty(input))
@@ -317,9 +317,32 @@ public static class Runner
         }
     }
 
+    // Observe a bounded prefix of each CR/LF-delimited line while leaving both
+    // original streams unchanged for error handling and conflict detection.
+    static Action<ReadOnlySpan<char>>? ObserveIntegration(ExecutionTrace.Step? step)
+    {
+        if (step is not { Integration: true })
+            return null;
+        var prefix = new StringBuilder();
+        return chunk =>
+        {
+            foreach (var c in chunk)
+            {
+                if (c is '\r' or '\n')
+                {
+                    if (prefix.Length > 0)
+                        ExecutionTrace.ProgressLine(step, prefix.ToString());
+                    prefix.Clear();
+                }
+                else if (prefix.Length < 160)
+                    prefix.Append(c);
+            }
+        };
+    }
+
     // Small commands usually fit one rental. Keep larger outputs in fixed-size
     // blocks and copy once into the returned string, never into a growing array.
-    private static async Task<string> Read(StreamReader stream, int limit, bool truncate = false, ExecutionTrace.Step? cli = null)
+    private static async Task<string> Read(StreamReader stream, int limit, bool truncate = false, ExecutionTrace.Step? cli = null, Action<ReadOnlySpan<char>>? progress = null)
     {
         var buffer = ArrayPool<char>.Shared.Rent(8192);
         List<char[]>? blocks = null;
@@ -332,6 +355,7 @@ public static class Runner
                 var n = await stream.ReadAsync(buffer.AsMemory(used)).ConfigureAwait(false);
                 if (n == 0)
                     break;
+                progress?.Invoke(buffer.AsSpan(used, n));
                 // CLI output may echo the entire prompt. Only report activity, never its text.
                 cli?.Report(truncate ? $"已接收 {total + n:N0} 个日志字符" : $"已接收 {total + n:N0} 个输出字符", "cli");
                 if (n > limit - total)

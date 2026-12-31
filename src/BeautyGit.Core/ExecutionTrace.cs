@@ -32,6 +32,7 @@ public sealed partial class ExecutionTrace : IDisposable
 
     public int Revision => Volatile.Read(ref revision);
     public bool Closed => closed;
+    public string? LastOperation { get; private set; }
     public string Details
     {
         get
@@ -71,13 +72,15 @@ public sealed partial class ExecutionTrace : IDisposable
         revision++;
     }
 
-    Step? Begin(string command, bool network = false, string? details = null)
+    Step? Begin(string command, bool network = false, string? details = null, bool integration = false, bool remember = false)
     {
         lock (running)
         {
             if (closed)
                 return null;
-            var step = new Step(this, command, network, details ?? command);
+            if (remember)
+                LastOperation = command;
+            var step = new Step(this, command, network, details ?? command) { Integration = integration };
             running.Add(step);
             Append("$ " + step.Details);
             return step;
@@ -89,6 +92,7 @@ public sealed partial class ExecutionTrace : IDisposable
         public readonly string Command = command;
         public readonly string Details = details;
         public readonly bool Network = network;
+        public bool Integration { get; init; }
         public string Progress = "";
         public int? ExitCode;
         string? lastPhase;
@@ -134,11 +138,23 @@ public sealed partial class ExecutionTrace : IDisposable
         (
             "--all --amend --cached --staged --prune --tags --ff-only --rebase --no-rebase --set-upstream --hard --mixed --soft --continue --abort --skip "
             + "--global --local --recursive --init --stat --short --autostash --no-autostash --squash --no-ff --no-commit --worktree --detach --index --no-track "
-            + "--no-guess --force --delete --no-tags --ff --verify --list --include-untracked --untracked-files --unset-upstream -A -a -D -d -m -u"
+            + "--no-guess --force --delete --no-tags --ff --verify --list --include-untracked --untracked-files --unset-upstream -A -a -D -d -m -u "
+            + "--interactive --root --no-update-refs --no-fork-point --no-autosquash --no-rebase-merges --no-edit --no-squash --commit --ours --theirs --no-sign"
         ).Split(' ')
     );
 
+    // Follow-up status/log reads must not replace the user operation after a refresh.
+    static readonly HashSet<string> Operations = new(
+        "add restore rm mv apply clean commit switch checkout reset rebase merge cherry-pick revert tag push fetch pull clone branch stash worktree submodule remote archive".Split(
+            ' '
+        )
+    );
+
     internal static Step? Api(string? model = null) => Ambient.Value?.Begin(model == null ? "GET /models" : $"POST /chat/completions · {Model(model)}");
+
+    // Recognize only the argument shapes emitted by TagOperations. Empty source
+    // in a push refspec is significant: it means delete the destination tag.
+    static string TagRef(string name) => "refs/tags/" + (SafeName(name) ? name : "…");
 
     internal static Step? Start(ProcessStartInfo info, bool background, int? cli = null)
     {
@@ -185,6 +201,36 @@ public sealed partial class ExecutionTrace : IDisposable
         if (background && !network || !SafeName(verb))
             return null;
 
+        if (
+            verb == "update-ref"
+            && args.Count == index + 5
+            && args[index + 1] == "--no-deref"
+            && args[index + 2] == "-d"
+            && args[index + 3].StartsWith("refs/tags/", StringComparison.Ordinal)
+        )
+        {
+            var target = TagRef(args[index + 3]["refs/tags/".Length..]);
+            return trace.Begin($"git update-ref -d {target}", details: $"git update-ref --no-deref -d {target} …", remember: true);
+        }
+        if (verb == "push" && args.Count == index + 5 && args[index + 1] == "--no-follow-tags" && args[index + 2] == "--")
+        {
+            var spec = args[index + 4].Split(':', 2);
+            if (
+                spec.Length == 2
+                && spec[1].StartsWith("refs/tags/", StringComparison.Ordinal)
+                && (spec[0].Length == 0 || spec[0].Length is 40 or 64 && spec[0].All(Uri.IsHexDigit))
+            )
+            {
+                var remote = SafeName(args[index + 3]) ? args[index + 3] : "…";
+                var target = TagRef(spec[1]["refs/tags/".Length..]);
+                var source = spec[0].Length == 0 ? "" : spec[0][..8];
+                var push = trace.Begin($"git push {remote} {source}:{target}", true, $"git push --progress --no-follow-tags -- {remote} {spec[0]}:{target}", remember: true);
+                if (push != null)
+                    args.Insert(index + 1, "--progress");
+                return push;
+            }
+        }
+
         // Never echo arbitrary arguments, config values, URLs, paths or stdin.
         List<string> parts = ["git", verb];
         for (var i = index + 1; i < args.Count; i++)
@@ -192,7 +238,9 @@ public sealed partial class ExecutionTrace : IDisposable
             var arg = args[i];
             if (arg == "--")
             {
-                if (verb is "push" or "fetch" or "pull" && i + 1 < args.Count && SafeName(args[i + 1]))
+                if (verb == "tag" && i + 1 < args.Count && SafeName(args[i + 1]))
+                    parts.Add(args[i + 1]);
+                else if (verb is "push" or "fetch" or "pull" && i + 1 < args.Count && SafeName(args[i + 1]))
                 {
                     parts.Add(args[i + 1]);
                     if (i + 2 < args.Count && args[i + 2].Split(':').All(SafeName))
@@ -229,16 +277,49 @@ public sealed partial class ExecutionTrace : IDisposable
                 parts.Add(arg);
             else if (arg.StartsWith("--force-with-lease=", StringComparison.Ordinal))
                 parts.Add("--force-with-lease=…");
-            else if (verb == "commit" && arg == "-F" && i + 1 < args.Count && args[i + 1] == "-")
+            else if (verb is "commit" or "tag" && arg == "-F" && i + 1 < args.Count && args[i + 1] == "-")
                 parts.Add("-F -");
             else if (verb == "switch" && (arg == "-c" || SafeName(arg) && !arg.StartsWith('-')))
                 parts.Add(arg);
         }
         var forceProgress = network && !args.Contains("--progress") && !args.Contains("--no-progress");
-        var display = string.Join(' ', parts);
+        var integration = verb is "rebase" or "merge" or "pull" or "cherry-pick" or "revert";
+        var targetIndex = verb == "reset" && args[^1] == "--" ? args.Count - 2 : args.Count - 1;
+        string? targetRef = null;
+        if ((integration && verb != "pull" || verb == "reset") && targetIndex > index)
+        {
+            var target = args[targetIndex];
+            if (target.Length is 40 or 64 && target.All(Uri.IsHexDigit))
+                targetRef = target[..8];
+            else if (target.StartsWith("refs/", StringComparison.Ordinal) && SafeName(target))
+                targetRef = target;
+        }
+        var display =
+            integration && verb != "pull"
+                ? string.Join(
+                    ' ',
+                    parts.Where(p => p is not ("--no-edit" or "--no-autostash" or "--no-update-refs" or "--no-fork-point" or "--no-autosquash" or "--no-rebase-merges"))
+                )
+                : string.Join(' ', parts);
+        if (targetRef != null)
+        {
+            display += " " + targetRef;
+            parts.Add(args[targetIndex]);
+        }
         if (forceProgress)
             parts.Insert(2, "--progress");
-        var step = trace.Begin(display, network, string.Join(' ', parts));
+        var remember =
+            Operations.Contains(verb)
+            && (
+                verb switch
+                {
+                    "branch" => parts.Count > 2 && !parts.Contains("--list"),
+                    "remote" or "worktree" or "stash" or "submodule" => parts.Count > 2 && parts[2] is not ("list" or "show"),
+                    "tag" => args.Contains("--no-sign"),
+                    _ => true,
+                }
+            );
+        var step = trace.Begin(display, network, string.Join(' ', parts), integration, remember);
         // Git normally suppresses progress when stderr is a pipe.
         if (step != null && forceProgress)
             args.Insert(index + 1, "--progress");
@@ -250,8 +331,32 @@ public sealed partial class ExecutionTrace : IDisposable
     )]
     private static partial Regex GitProgress();
 
+    [GeneratedRegex(@"^(?:Rebasing|正在变基|变基中)\s*[（(]([0-9]{1,9})/([0-9]{1,9})[)）]")]
+    private static partial Regex ReplayProgress();
+
     internal static bool ProgressLine(Step step, string line)
     {
+        if (step.Integration)
+        {
+            var replay = ReplayProgress().Match(line);
+            if (replay.Success)
+            {
+                step.Report($"变基第 {replay.Groups[1].Value}/{replay.Groups[2].Value} 步", "rebase");
+                return true;
+            }
+            // Keep original diagnostics intact. Never copy file names, commit
+            // messages, hook output or the contents of a conflict into the trace.
+            if (line.StartsWith("Auto-merging ", StringComparison.Ordinal))
+                step.Report("正在自动合并文件");
+            else if (line.StartsWith("CONFLICT (", StringComparison.Ordinal))
+                step.Report("检测到合并冲突");
+            else if (line.StartsWith("Created autostash:", StringComparison.Ordinal))
+                step.Report("已自动储藏本地修改");
+            else if (line.StartsWith("Applied autostash.", StringComparison.Ordinal))
+                step.Report("已恢复自动储藏的修改");
+            else if (line == "Fast-forward")
+                step.Report("正在快进");
+        }
         var match = GitProgress().Match(line);
         if (!match.Success)
             return false;

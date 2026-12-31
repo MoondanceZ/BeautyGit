@@ -218,6 +218,8 @@ public sealed partial class MainPage : Component
         using var finished = new CancellationTokenSource();
         _ = DelayedProgress(finished.Token);
         busy = message;
+        recentCommand = null;
+        expandedTrace = null;
         using var trace = foregroundTrace = TraceTask();
         busyButton = button;
         notice = "";
@@ -238,6 +240,8 @@ public sealed partial class MainPage : Component
         finally
         {
             finished.Cancel();
+            if (trace.LastOperation != null)
+                _ = RememberCommand(trace);
             foregroundTrace = null;
             busy = "";
             busyButton = null;
@@ -583,7 +587,7 @@ public sealed partial class MainPage : Component
         var status =
             showProgress ? TaskStatus(foregroundTrace, busy)
             : openingTab != null && !tabs.Contains(openingTab, Projects.Paths) ? TaskStatus(openingTrace, "正在打开仓库")
-            : TransferStatus() ?? (notice.Length > 0 ? T(notice, "tiny accent") : null);
+            : TransferStatus() ?? RecentCommandStatus() ?? (notice.Length > 0 ? T(notice, "tiny accent") : null);
         return Box(
             (status == null ? "foot" : "foot withStatus") + (updating == null ? "" : " withUpdate") + (showProgress && dialog != null ? " busyFoot" : ""),
             Icon(home ? L.Folder : Graphic("branch"), 14),
@@ -685,6 +689,8 @@ public sealed partial class MainPage : Component
         {
             CommandLogTitle => "modal commandDialog",
             "同步记录" => "modal syncDialog",
+            "引用日志 · Reflog" => "modal refLogDialog",
+            "标签详情" or "推送标签" or "删除标签确认" => "modal opDialog",
             "管理项目" or "新建项目" => "modal projectDialog",
             "文件历史" or "目录内容变更历史" => "modal fileLogDialog",
             _ when title.StartsWith("逐行追溯", StringComparison.Ordinal) => "modal fileLogDialog",
@@ -701,6 +707,8 @@ public sealed partial class MainPage : Component
                 "line modalHeader",
                 title == CommandLogTitle ? Box("logTitleIcon", Icon(L.Terminal, 17))
                     : title == "同步记录" ? Box("logTitleIcon", Icon(L.RefreshCw, 17))
+                    : title == "引用日志 · Reflog" ? Box("logTitleIcon", Icon(L.Clock, 17))
+                    : title == "远程仓库" ? Box("logTitleIcon", Icon(L.Cloud, 17))
                     : destructive ? Box("warningMark", Icon(L.TriangleAlert, 17))
                     : null,
                 T(title, "headline grow wrap"),

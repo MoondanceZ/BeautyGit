@@ -15,8 +15,16 @@
 .frame .commitScope:focus,.frame .commitPaths:focus,.frame .toastUndo:focus {outline:1px solid var(--accent);outline-offset:-1px}
 .undoDiscard {color:var(--green)}
 .priorItem.on {color:var(--green);background-color:var(--tint)}
-.refLogRows {height:309px;gap:3px}
-.refLogRow {padding:8px;gap:10px}
+.modal.refLogDialog {width:674px}
+.refLogDialog .find {width:auto;flex:1}
+.refLogDialog .modalFooter {padding-top:0}
+.refLogRows {height:328px;border-radius:9px;border:1px solid var(--line)}
+.refLogRow {padding:8px 12px;gap:10px}
+.refLogMeta {gap:6px}
+.refLogMeta .tool {width:22px;height:22px}
+.frame .refLogName {flex-shrink:1}
+.refLogAuthor {max-width:118px}
+.refLogRow .recoverRef {height:28px;font-size:var(--ui-small)}
 .refLogRow+.refLogRow {border-top:1px solid var(--line)}
 .refLogRow .column {gap:3px;min-width:0;user-select:text}
 .openTransfers,.priorItem {cursor:pointer}

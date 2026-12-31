@@ -6,8 +6,26 @@ public sealed record TagRemoteFailure(string Remote, string Error);
 
 public sealed record TagSyncResult(string[] Succeeded, TagRemoteFailure[] Failed);
 
+public sealed record TagOverview(bool Annotated, string Tagger, string Date, string Message, Revision? Commit);
+
 public sealed partial class Repository
 {
+    public async Task<TagOverview> ReadTagOverview(string name, CancellationToken ct = default)
+    {
+        var reference = "refs/tags/" + name;
+        const string format = "--format=%(objectname)%00%(objecttype)%00%(taggername) %(taggeremail)%00%(taggerdate:short)%00%(contents)";
+        var fields = (await Run(["for-each-ref", format, "--", reference], ct: ct)).Require().Split('\0', 5);
+        if (fields.Length != 5)
+            throw new InvalidOperationException("标签已变化，请刷新后重试。");
+        var annotated = fields[1] == "tag";
+        // Peel annotated tags against the same object even if the ref moves while loading.
+        var target = await Run(["rev-parse", "--verify", "--quiet", CommitId(fields[0]) + "^{commit}"], ct: ct);
+        if (target.Code != 0)
+            return new(annotated, "", "", await TagInfo(name), null);
+        var commit = ParseHistory((await Run(["log", "--no-walk", .. HistoryFormat, "-z", CommitId(target.Output.Trim()), "--"], ct: ct)).Require()).Single();
+        return new(annotated, fields[2].Trim(), fields[3], annotated ? fields[4].TrimEnd() : "", commit);
+    }
+
     public async Task<TagMetadata> ReadTag(string tag, CancellationToken ct = default)
     {
         var reference = "refs/tags/" + tag;
