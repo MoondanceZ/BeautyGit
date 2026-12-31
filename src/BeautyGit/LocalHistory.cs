@@ -178,15 +178,7 @@ public sealed partial class MainPage
                     body.Children.Add(Box("line refLogMore", Icon(L.LoaderCircle, 14, "muted"), T("正在加载较早记录…", "tiny muted")));
                 if (more && !reading)
                     GrowAtEnd(body, LoadMore);
-                return Box(
-                    "form",
-                    Box(
-                        "line",
-                        Search("搜索操作、分支、作者或哈希", filter, v => Update(() => filter = v), "reflogSearch"),
-                        T(more && filter.Length == 0 ? $"{rows.Length}+ 条记录" : $"{rows.Length} 条记录", "tiny")
-                    ),
-                    body
-                );
+                return Box("form", Box("line", Search("搜索操作、分支、作者或哈希", filter, v => Update(() => filter = v), "reflogSearch")), body);
             }
             void List() => Show("引用日志 · Reflog", Content);
             List();
