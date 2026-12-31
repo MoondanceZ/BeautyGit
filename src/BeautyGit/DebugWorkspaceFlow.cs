@@ -412,15 +412,15 @@ public sealed partial class MainPage
             );
             Check(data.Changes.Length == 0, "nested checkout leaves the parent workspace clean");
             Element FeatureGroup() => All("branchFolder").Single(e => e.AriaLabel == "feature");
-            void CheckLabel(bool collapsed)
+            void CheckMarker(bool collapsed)
             {
                 var target = collapsed ? FeatureGroup() : All("localBranch").Single(e => e.AriaLabel == linked.Branch);
-                var label = All("worktreeLabel").Single();
-                Check(target.IsInclusiveAncestorOf(label) && label.TextContent.Contains("工作树"), "worktree label follows the visible branch or folder");
+                var marker = All("worktreeMarker").Single();
+                Check(target.IsInclusiveAncestorOf(marker) && !target.TextContent.Contains("工作树"), "only the linked branch or its folded folder has an icon without text");
                 var name = walk(target).Single(e => e.HasClass("branchName"));
                 Check(
-                    name.BoundingRect.Right <= label.BoundingRect.Left && label.BoundingRect.Right <= target.BoundingRect.Right,
-                    "worktree label fits without covering branch name"
+                    marker.BoundingRect.Width > 0 && name.BoundingRect.Right <= marker.BoundingRect.Left && marker.BoundingRect.Right <= target.BoundingRect.Right,
+                    "worktree icon fits without covering branch name"
                 );
             }
             foreach (var compact in new[] { false, true })
@@ -429,19 +429,19 @@ public sealed partial class MainPage
                 await Task.Delay(300);
                 panelScrolls["refs"].Scroll.JumpTo(0, 0);
                 await Idle();
-                CheckLabel(false);
+                CheckMarker(false);
                 await capture(compact ? "compact-expanded" : "normal-expanded");
                 await Mouse(FeatureGroup());
-                CheckLabel(true);
+                CheckMarker(true);
                 await capture(compact ? "compact-folded" : "normal-folded");
                 FeatureGroup().Focus();
                 await Key(PhysicalKey.Enter);
-                CheckLabel(false);
+                CheckMarker(false);
             }
             Update(() => FilterRefs("existing"));
             await Idle();
             await Mouse(FeatureGroup());
-            Check(All("worktreeLabel").Length == 0, "filtered folders do not inherit badges from hidden branches");
+            Check(All("worktreeMarker").Length == 0, "filtered folders do not inherit icons from hidden branches");
             Update(() => FilterRefs(""));
             await Idle();
             await ScrollDown();
@@ -496,7 +496,7 @@ public sealed partial class MainPage
             await Mouse(Find("worktreeRow"), twice: true);
             Check(IsActiveTab(linked.Folder) && data.Branch == "feature/login", "double click opens linked checkout");
             Check(ExplorerVisible, "file tree follows the linked checkout");
-            CheckLabel(false);
+            CheckMarker(false);
             Element LinkedTab() => All("repoTab").Single(t => t.AriaLabel == linked.Folder);
             void CheckBadge()
             {

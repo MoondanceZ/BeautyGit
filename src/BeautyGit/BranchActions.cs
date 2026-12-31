@@ -70,20 +70,19 @@ public sealed partial class MainPage
         var target = new BranchTarget(remote?.FullName ?? branch.Path, remote);
         var name = target.Name;
         var current = remote == null && data!.Branch == name;
-        var linked = marker == null && remote == null && !current && data!.LocalRefs.GetValueOrDefault(name)?.Worktree.Length > 0;
         var reference = Repository.BranchReference(name, remote != null);
         var focus = menuTarget == target || menuTarget == null && locatedReference == reference && page == "history";
         var hue = branchHues.GetValueOrDefault(reference, 3);
         var symbol = Box("line localIcon", Icon(current ? CurrentIcon : Graphic("branch"), 15));
         symbol.Style = "color:" + (current ? "var(--accent)" : Colors[hue]) + ";";
         void Locate() => NavigateBranch(name, remote != null);
-        var caption = BranchLabel(branch.Name, width - (pinned ? 18 : 0) - (linked ? 19 : 0), prefs.Fonts.UiSize - 1, current ? 600 : 400, true);
+        var caption = BranchLabel(branch.Name, width - (pinned ? 18 : 0), prefs.Fonts.UiSize - 1, current ? 600 : 400, true);
         var row = Hit(
             "branchRow " + (remote == null ? "localBranch" : "remoteBranch") + (focus ? " branchFocus" : ""),
             Locate,
             symbol,
             T(caption, "small branchName grow wrap" + (current ? " strong" : "")),
-            marker ?? (linked ? Icon(L.Share2, 13, "muted linkedBranch") : null),
+            marker,
             pinned ? Icon(L.Pin, 12, "muted") : null
         );
         row.Key = reference;

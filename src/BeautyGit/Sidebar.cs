@@ -40,8 +40,6 @@ public sealed partial class MainPage
             folded.Remove(name[..slash]);
     }
 
-    static Node WorktreeLabel(bool compact) => Box("line worktreeLabel", Icon(L.Share2, 11), compact ? null : T("工作树", "tiny"));
-
     Node BranchTree(BranchNode[] roots, RemoteTree? remote = null)
     {
         var folded = FilteringRefs ? searchFolders : BranchFolders();
@@ -50,7 +48,7 @@ public sealed partial class MainPage
             remote == null && data!.Worktrees.Length > 1
                 ? data.Worktrees.Where(t => !t.Main && !t.Missing && t.Branch.Length > 0).Select(t => t.Branch).ToHashSet(StringComparer.Ordinal)
                 : null;
-        var labelWidth = linked is { Count: > 0 } ? LabelWidth("工作树", 11, 400) + 24 : 0;
+        const int markerSize = 13;
         IEnumerable<BranchNode> Ordered(BranchNode[] nodes) =>
             pinned.Count == 0
                 ? nodes
@@ -72,11 +70,9 @@ public sealed partial class MainPage
             var containsCurrent = remote == null && closed && data!.Branch.StartsWith(node.Path + "/", StringComparison.Ordinal);
             // Only aggregate the visible subtree so filtered-out branches never mark a folder.
             var marked = linked is { Count: > 0 } && (node.IsFolder ? closed && node.Leaves().Any(linked.Contains) : linked.Contains(node.Path));
-            var isPinned = pinned.Contains(node.Path);
-            var reserved = node.IsFolder ? (containsCurrent ? 86 : 68) : (isPinned ? 39 : 21);
-            var compact = marked && room - reserved - labelWidth < 20;
-            var marker = marked ? WorktreeLabel(compact) : null;
-            var markerWidth = !marked ? 0 : (compact ? 21 : labelWidth) + 6;
+            var marker = marked ? Icon(L.Share2, markerSize, "accent worktreeMarker") : null;
+            if (marked)
+                room -= markerSize + (node.IsFolder ? 5 : 6);
             void Toggle() =>
                 Update(() =>
                 {
@@ -90,7 +86,7 @@ public sealed partial class MainPage
                     Icon(closed ? L.ChevronRight : L.ChevronDown, 12, "muted"),
                     Icon(closed ? L.Folder : L.FolderOpen, 15, containsCurrent ? "accent" : "folderInk"),
                     T(
-                        marked ? node.Name : BranchLabel(node.Name, room - reserved, prefs.Fonts.UiSize - 1, containsCurrent ? 600 : 500, true),
+                        BranchLabel(node.Name, room - (containsCurrent ? 86 : 68), prefs.Fonts.UiSize - 1, containsCurrent ? 600 : 500, true),
                         "branchName small wrap" + (containsCurrent ? " strong accent" : " medium")
                     ),
                     T($"({node.Count})", "tiny muted"),
@@ -98,7 +94,7 @@ public sealed partial class MainPage
                     containsCurrent ? Icon(L.Check, 13, "accent") : null,
                     marker
                 )
-                : BranchRow(node, isPinned, remote?.Branches[node.Path], room - (narrow ? 19 : 21) - markerWidth, marker);
+                : BranchRow(node, pinned.Contains(node.Path), remote?.Branches[node.Path], room - (narrow ? 19 : 21), marker);
             row.AriaLabel = name;
             row.Style = $"padding-left:{left + offset}px;";
             var hint =
