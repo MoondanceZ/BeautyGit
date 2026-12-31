@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace BeautyGit.Core;
@@ -28,6 +29,9 @@ public static class ExplorerContextMenu
     public const string OpenKeyName = "BeautyGitOpen";
     public const string CloneKeyName = "BeautyGitClone";
     public const string CloneLabel = "使用 BeautyGit 克隆";
+    public const string OpenLabel = "使用 BeautyGit 打开";
+    const string OpenStateId = "{BC8F5F5C-B971-4A09-95EE-6E67336DC423}";
+    const string OpenStateDll = "BeautyGit.OpenState.dll";
 
     static readonly (string Context, string Arg)[] Contexts = [(@"Directory\shell", "%1"), (@"Directory\Background\shell", "%V")];
 
@@ -47,15 +51,23 @@ public static class ExplorerContextMenu
             return;
         var menu = preferences.Normalize();
         var root = EffectiveRoot(classesRoot);
-        ClearAll(root);
         if (!menu.Active)
+        {
+            ClearAll(root);
+            DeleteTree($@"{root}\CLSID\{OpenStateId}");
             return;
+        }
 
         if (string.IsNullOrWhiteSpace(executablePath))
             throw new InvalidOperationException("无法确定当前 BeautyGit 程序路径。");
         var exe = Path.GetFullPath(executablePath.Trim().Trim('"'));
         var icon = exe + ",0";
         var cascade = menu.Submenu && menu.ShowOpen && menu.ShowClone;
+        if (menu.ShowOpen)
+            RegisterOpenState(root);
+        else
+            DeleteTree($@"{root}\CLSID\{OpenStateId}");
+        ClearAll(root);
 
         foreach (var (context, arg) in Contexts)
         {
@@ -67,36 +79,101 @@ public static class ExplorerContextMenu
                 SetString(parent, "Icon", icon);
                 SetString(parent, "SubCommands", "");
 
-                WriteSubCommand($@"{parent}\shell\01_Open", "用 BeautyGit 打开", icon, BuildCommand(exe, "open", arg));
+                WriteOpenCommand($@"{parent}\shell\01_Open", icon, BuildCommand(exe, "open", arg), true);
                 WriteSubCommand($@"{parent}\shell\02_Clone", CloneLabel, icon, BuildCommand(exe, "clone", arg));
             }
             else
             {
                 if (menu.ShowOpen)
-                    WriteFlatCommand($@"{basePath}\{OpenKeyName}", "用 BeautyGit 打开", icon, BuildCommand(exe, "open", arg));
+                    WriteOpenCommand($@"{basePath}\{OpenKeyName}", icon, BuildCommand(exe, "open", arg), false);
                 if (menu.ShowClone)
                     WriteFlatCommand($@"{basePath}\{CloneKeyName}", CloneLabel, icon, BuildCommand(exe, "clone", arg));
             }
         }
     }
 
-    public static void UpgradeCloneLabel(string executablePath, string? classesRoot = null)
+    // Explorer can keep a previous DLL mapped until it exits. Give each build
+    // its own file and publish it atomically before pointing the shell at it.
+    static void RegisterOpenState(string root)
+    {
+        using var stream = typeof(ExplorerContextMenu).Assembly.GetManifestResourceStream(OpenStateDll) ?? throw new IOException("缺少资源管理器菜单组件。");
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        var hash = SHA256.HashData(bytes);
+        var basePath = root == DefaultClassesRoot ? Path.GetDirectoryName(Preferences.DataPath)! : Path.GetTempPath();
+        var folder = Path.Combine(basePath, "BeautyGit.Shell", Convert.ToHexString(hash));
+        var dll = Path.Combine(folder, OpenStateDll);
+        if (!File.Exists(dll) || !SHA256.HashData(File.ReadAllBytes(dll)).AsSpan().SequenceEqual(hash))
+        {
+            Directory.CreateDirectory(folder);
+            var temp = Path.Combine(folder, Path.GetRandomFileName());
+            try
+            {
+                File.WriteAllBytes(temp, bytes);
+                File.Move(temp, dll, true);
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
+        }
+        var server = $@"{root}\CLSID\{OpenStateId}\InprocServer32";
+        if (GetString(server, null) != dll || GetString(server, "ThreadingModel") != "Apartment")
+        {
+            SetString(server, "ThreadingModel", "Apartment");
+            SetString(server, null, dll);
+        }
+    }
+
+    static void SetOpenState(string path)
+    {
+        SetString(path, "CommandStateHandler", OpenStateId);
+        SetString(path, "CommandStateSync", "");
+    }
+
+    static void WriteOpenCommand(string path, string icon, string command, bool submenu)
+    {
+        SetOpenState(path);
+        if (!submenu)
+            SetString(path, null, OpenLabel);
+        WriteSubCommand(path, OpenLabel, icon, command);
+    }
+
+    public static void UpgradeCommands(string executablePath, string? classesRoot = null)
     {
         if (!OperatingSystem.IsWindows())
             return;
         var root = EffectiveRoot(classesRoot);
+        var registered = false;
         foreach (var (context, arg) in Contexts)
-        foreach (var key in new[] { CloneKeyName, $@"{SubmenuKeyName}\shell\02_Clone" })
         {
-            var path = $@"{root}\{context}\{key}";
-            if (
-                GetString(path, "MUIVerb") != "在此克隆仓库"
-                || !string.Equals(GetString($@"{path}\command", null), BuildCommand(executablePath, "clone", arg), StringComparison.OrdinalIgnoreCase)
-            )
-                continue;
-            if (key == CloneKeyName)
-                SetString(path, null, CloneLabel);
-            SetString(path, "MUIVerb", CloneLabel);
+            var parent = $@"{root}\{context}";
+            var submenu = KeyExists($@"{parent}\{SubmenuKeyName}");
+            var open = submenu ? $@"{parent}\{SubmenuKeyName}\shell\01_Open" : $@"{parent}\{OpenKeyName}";
+            var clone = submenu ? $@"{parent}\{SubmenuKeyName}\shell\02_Clone" : $@"{parent}\{CloneKeyName}";
+            bool Owned(string path, string verb) => string.Equals(GetString($@"{path}\command", null), BuildCommand(executablePath, verb, arg), StringComparison.OrdinalIgnoreCase);
+            if (Owned(open, "open"))
+            {
+                if (!registered)
+                {
+                    RegisterOpenState(root);
+                    registered = true;
+                }
+                if (GetString(open, "CommandStateHandler") != OpenStateId || GetString(open, "CommandStateSync") == null)
+                    SetOpenState(open);
+                if (GetString(open, "MUIVerb") == "用 BeautyGit 打开")
+                {
+                    if (!submenu)
+                        SetString(open, null, OpenLabel);
+                    SetString(open, "MUIVerb", OpenLabel);
+                }
+            }
+            if (GetString(clone, "MUIVerb") == "在此克隆仓库" && Owned(clone, "clone"))
+            {
+                if (!submenu)
+                    SetString(clone, null, CloneLabel);
+                SetString(clone, "MUIVerb", CloneLabel);
+            }
         }
     }
 

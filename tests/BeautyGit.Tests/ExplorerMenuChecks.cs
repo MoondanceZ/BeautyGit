@@ -80,13 +80,24 @@ static class ExplorerMenuChecks
             );
 
             var submenu = $@"{testRoot}\Directory\shell\BeautyGit\shell\02_Clone";
+            string stateId;
+            using (var key = Registry.CurrentUser.OpenSubKey($@"{testRoot}\Directory\shell\BeautyGit\shell\01_Open")!)
+            {
+                stateId = (string)key.GetValue("CommandStateHandler")!;
+                using var server = Registry.CurrentUser.OpenSubKey($@"{testRoot}\CLSID\{stateId}\InprocServer32");
+                test(
+                    key.GetValue("MUIVerb") as string == "使用 BeautyGit 打开" && File.Exists(server?.GetValue(null) as string),
+                    "open submenu uses installed Git directory check"
+                );
+            }
             using (var key = Registry.CurrentUser.OpenSubKey(submenu, true)!)
             {
+                test(key.GetValue("CommandStateHandler") == null, "clone remains available in ordinary folders");
                 test(key.GetValue("MUIVerb") as string == "使用 BeautyGit 克隆", "clone submenu uses the branded caption");
                 key.SetValue("MUIVerb", "在此克隆仓库");
-                ExplorerContextMenu.UpgradeCloneLabel(exeB, testRoot);
+                ExplorerContextMenu.UpgradeCommands(exeB, testRoot);
                 test(key.GetValue("MUIVerb") as string == "在此克隆仓库", "leave another installation's menu untouched");
-                ExplorerContextMenu.UpgradeCloneLabel(exeA, testRoot);
+                ExplorerContextMenu.UpgradeCommands(exeA, testRoot);
                 test(key.GetValue("MUIVerb") as string == "使用 BeautyGit 克隆", "upgrade existing clone submenu caption");
             }
 
@@ -102,11 +113,28 @@ static class ExplorerMenuChecks
                 test(key.GetValue(null) as string == "使用 BeautyGit 克隆", "flat clone menu uses the branded caption");
                 key.SetValue(null, "在此克隆仓库");
                 key.SetValue("MUIVerb", "在此克隆仓库");
-                ExplorerContextMenu.UpgradeCloneLabel(exeA, testRoot);
+                ExplorerContextMenu.UpgradeCommands(exeA, testRoot);
                 test(key.GetValue(null) as string == "使用 BeautyGit 克隆" && key.GetValue("MUIVerb") as string == "使用 BeautyGit 克隆", "upgrade both flat menu caption values");
             }
 
             ExplorerContextMenu.Apply(new(true, true, true, false), exeA, testRoot);
+            foreach (var context in new[] { "Directory", @"Directory\Background" })
+            {
+                using var key = Registry.CurrentUser.OpenSubKey($@"{testRoot}\{context}\shell\BeautyGitOpen", true)!;
+                test(key.GetValue(null) as string == "使用 BeautyGit 打开" && key.GetValue("CommandStateHandler") as string == stateId, "flat open checks Git root on " + context);
+                key.SetValue(null, "用 BeautyGit 打开");
+                key.SetValue("MUIVerb", "用 BeautyGit 打开");
+                key.DeleteValue("CommandStateHandler");
+                ExplorerContextMenu.UpgradeCommands(exeB, testRoot);
+                test(key.GetValue("CommandStateHandler") == null, "do not take over a different installation");
+                ExplorerContextMenu.UpgradeCommands(exeA, testRoot);
+                test(
+                    key.GetValue(null) as string == "使用 BeautyGit 打开"
+                        && key.GetValue("MUIVerb") as string == "使用 BeautyGit 打开"
+                        && key.GetValue("CommandStateHandler") as string == stateId,
+                    "upgrade legacy open-only registration on " + context
+                );
+            }
             var singleStatus = ExplorerContextMenu.Inspect(exeA, testRoot);
             test(
                 singleStatus is { State: ExplorerMenuState.Active, RegisteredSubmenu: false, RegisteredOpen: true, RegisteredClone: false },
@@ -120,6 +148,7 @@ static class ExplorerMenuChecks
             );
 
             ExplorerContextMenu.Apply(new(false, true, true, true), exeB, testRoot);
+            test(Registry.CurrentUser.OpenSubKey($@"{testRoot}\CLSID\{stateId}") == null, "disable unregisters the open state provider");
             test(ExplorerContextMenu.Inspect(exeB, testRoot).State == ExplorerMenuState.Disabled, "disabling removes all managed registry keys");
         }
         finally

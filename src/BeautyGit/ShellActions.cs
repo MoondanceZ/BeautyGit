@@ -15,13 +15,13 @@ public sealed partial class MainPage
         if (singleInstance != null)
             return;
         singleInstance = SingleInstance.Start(SettingsPath, ReceiveLaunchCommand);
-        if (prefs.ExplorerMenu is { Enabled: true, ShowClone: true })
+        if (prefs.ExplorerMenu.Active)
         {
             try
             {
-                ExplorerContextMenu.UpgradeCloneLabel(CurrentExecutablePath);
+                ExplorerContextMenu.UpgradeCommands(CurrentExecutablePath);
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 NotifyError(ex.Message);
             }

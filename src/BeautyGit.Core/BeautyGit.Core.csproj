@@ -2,4 +2,14 @@
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+  <Target Name="BuildExplorerOpenState" BeforeTargets="PrepareForBuild" Condition="'$(OS)' == 'Windows_NT'"
+          Inputs="Explorer/OpenState.cpp;Explorer/OpenState.def;Explorer/Build.cmd" Outputs="$(IntermediateOutputPath)BeautyGit.OpenState.dll">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="&quot;$(MSBuildProjectDirectory)\Explorer\Build.cmd&quot; &quot;$(IntermediateOutputPath)BeautyGit.OpenState.dll&quot;" />
+  </Target>
+  <Target Name="EmbedExplorerOpenState" BeforeTargets="PrepareForBuild" DependsOnTargets="BuildExplorerOpenState" Condition="'$(OS)' == 'Windows_NT'">
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)BeautyGit.OpenState.dll" LogicalName="BeautyGit.OpenState.dll" />
+    </ItemGroup>
+  </Target>
 </Project>

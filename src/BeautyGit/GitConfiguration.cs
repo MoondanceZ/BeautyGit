@@ -299,7 +299,7 @@ public sealed partial class MainPage
             Box(
                 "column displayCard explorerCard",
                 Box("line displayRow explorerHeaderRow", headerToggle, styleControl),
-                menu.Enabled ? ActionRow("explorerOpen", "用 BeautyGit 打开", "文件夹与空白处", menu.ShowOpen, () => ToggleAction(true)) : null,
+                menu.Enabled ? ActionRow("explorerOpen", ExplorerContextMenu.OpenLabel, "仅在 Git 仓库或工作树根目录显示", menu.ShowOpen, () => ToggleAction(true)) : null,
                 menu.Enabled ? ActionRow("explorerClone", ExplorerContextMenu.CloneLabel, "在独立小窗中克隆并查看进度", menu.ShowClone, () => ToggleAction(false)) : null
             ),
             stale && status.RegisteredExecutable is { Length: > 0 } oldExe ? T("当前注册路径：" + oldExe, "tiny error wrap") : null,
