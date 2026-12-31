@@ -15,7 +15,7 @@ public sealed partial class MainPage
     {
         recentCommand = trace;
         recentCommandRoot = repo?.Root;
-        await Task.Delay(3000);
+        await Task.Delay(2000);
         if (recentCommand == trace)
         {
             recentCommand = null;
