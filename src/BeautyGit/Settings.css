@@ -5,7 +5,7 @@
 .frame .prefTitle {font-size:var(--ui-title);font-weight:650;line-height:33px;color:var(--ink)}
 .prefsNav .prefTitle {margin:0 0 17px 11px}
 .prefsContent {padding:0 0 0 34px;gap:19px}
-.prefsContent > .scroll {margin-right:-10px;padding-right:10px}
+.prefsContent > .scroll {margin-right:-10px;padding-right:10px;scrollbar-width:none}
 .prefsChanged {width:6px;height:6px;border-radius:3px;background-color:var(--accent)}
 .prefsActions {border-top:1px solid var(--line);padding-top:15px;gap:10px}
 .prefsActions .cancelPrefs {min-width:78px}
