@@ -73,54 +73,162 @@ public sealed partial class MainPage
             Show(directory ? "目录内容变更历史" : "文件历史", Content);
         });
 
+    static int BlameAgeBucket(BlameLine line, long minTime, long maxTime)
+    {
+        if (line.When is not { } when)
+            return 1;
+        var span = maxTime - minTime;
+        if (span <= 0)
+            return 4;
+        var ratio = (double)(when.ToUnixTimeSeconds() - minTime) / span;
+        return Math.Clamp((int)Math.Floor(ratio * 5), 0, 4);
+    }
+
+    static string BlameStamp(BlameLine line) => line.When is { } when ? when.ToString("yyyy/M/d HH:mm") : line.Date;
+
+    static string BlameTooltip(BlameLine line)
+    {
+        var head = $"{line.Id[..Math.Min(8, line.Id.Length)]} · {line.Author} · {BlameStamp(line)}";
+        return string.IsNullOrWhiteSpace(line.Summary) ? head : $"{head}\n{line.Summary}";
+    }
+
+    Node BlameCanvas(
+        BlameLine[] allLines,
+        BlameLine[] visible,
+        string path,
+        int limit,
+        Action loadMore,
+        string? activeCommit,
+        Action<string?> setActiveCommit,
+        Action<string> jumpToCommit,
+        string listKey,
+        bool embedded = false
+    )
+    {
+        long minTime = long.MaxValue,
+            maxTime = long.MinValue;
+        foreach (var item in allLines)
+        {
+            if (item.When is not { } when)
+                continue;
+            var s = when.ToUnixTimeSeconds();
+            if (s < minTime)
+                minTime = s;
+            if (s > maxTime)
+                maxTime = s;
+        }
+        var shown = visible.Take(limit).ToArray();
+        var syntax = new SourceHighlighter(path);
+        var rendered = new List<Node>(shown.Length);
+        var previousId = "";
+        foreach (var line in shown)
+        {
+            var groupStart = line.Id != previousId;
+            previousId = line.Id;
+            var same = activeCommit == line.Id;
+            var age = BlameAgeBucket(line, minTime, maxTime);
+            var gutter = Box(
+                "line blameGutter" + (groupStart ? " blameGroupStart" : "") + (same ? " blameSameGutter" : ""),
+                Box("blameAge blameAge" + age),
+                groupStart
+                    ? Box(
+                        "line grow blameMeta",
+                        prefs.Avatars ? AuthorBadge(line.Author, line.Mail, 18, prefs.AvatarStyle, Photo(line.Author, line.Mail)) : null,
+                        T($"{BlameStamp(line)} - {line.Author}", "tiny blameAuthorText grow")
+                    )
+                    : Box("grow")
+            );
+            var code = SourceLine(line.Content, syntax, "blameCode grow");
+            var row = Hit(
+                "line blameChoice blameRow" + (groupStart && rendered.Count > 0 ? " blameBlockTop" : "") + (same ? " blameSame" : ""),
+                () =>
+                {
+                    if (embedded)
+                        setActiveCommit(activeCommit == line.Id ? null : line.Id);
+                    else
+                        jumpToCommit(line.Id);
+                },
+                Hint(BlameTooltip(line), gutter),
+                T(line.Number.ToString(), "blameNumber mono" + (same ? " strong" : " muted")),
+                code
+            );
+            row.Key = line.Number.ToString();
+            row.AriaLabel = line.Id;
+            var commitId = line.Id;
+            row.OnPointerEnter = _ =>
+            {
+                if (!embedded && activeCommit != commitId)
+                    setActiveCommit(commitId);
+            };
+            row.OnClick = e =>
+            {
+                e.StopPropagation();
+                if (embedded)
+                {
+                    if (e.ClickCount >= 2)
+                        jumpToCommit(commitId);
+                    else
+                        setActiveCommit(commitId);
+                }
+                else
+                    jumpToCommit(commitId);
+            };
+            rendered.Add(row);
+        }
+
+        var list = ListBox("column scroll fileLogList blameList" + (embedded ? " grow embeddedBlameList" : ""), rendered);
+        list.Key = listKey;
+        if (visible.Length > limit)
+            GrowAtEnd(list, loadMore);
+
+        var focused = activeCommit == null ? null : allLines.FirstOrDefault(l => l.Id == activeCommit);
+        Node? banner =
+            focused == null
+                ? null
+                : Box(
+                    "line blameBanner",
+                    prefs.Avatars ? AuthorBadge(focused.Author, focused.Mail, 20, prefs.AvatarStyle, Photo(focused.Author, focused.Mail)) : null,
+                    T(focused.Id[..Math.Min(8, focused.Id.Length)], "mono small accent"),
+                    T(string.IsNullOrWhiteSpace(focused.Summary) ? "(无提交说明)" : focused.Summary, "small strong grow"),
+                    T($"{focused.Author} · {BlameStamp(focused)}", "tiny muted"),
+                    Btn("定位到提交", () => jumpToCommit(focused.Id), LocateIcon, "flat accent blameJumpBtn")
+                );
+
+        return Box("column grow blameCanvas", banner, visible.Length == 0 ? T(allLines.Length == 0 ? "空文件" : "没有匹配的行", "small muted") : list);
+    }
+
     void BlameView(string head, string path, string? label = null) => Run("读取逐行追溯", async () =>
         {
             var tag = string.IsNullOrWhiteSpace(label) ? "HEAD" : label;
             var lines = await repo!.BlameAt(head, path, lifetime.Token);
             var filter = "";
-            var limit = 120;
-            Node Row(BlameLine line)
-            {
-                var row = Hit(
-                    "line logChoice blameChoice",
-                    () => OpenFileCommit(line.Id),
-                    T(line.Id[..8], "mono accent"),
-                    T(line.Author, "small muted fileLogAuthor"),
-                    T(line.Date, "tiny muted"),
-                    T(line.Number.ToString(), "blameNumber mono muted"),
-                    T(line.Content.Replace("\t", "    "), "mono grow wrap")
-                );
-                row.Key = line.Number.ToString();
-                row.AriaLabel = line.Id;
-                return row;
-            }
+            var limit = 160;
+            string? activeCommit = lines.FirstOrDefault()?.Id;
             Node Content()
             {
-                var visible = lines.Where(l => Match(l.Content, filter) || Match(l.Author, filter) || Match(l.Id, filter)).Take(limit + 1).ToArray();
-                var list = ListBox("column scroll fileLogList", visible.Take(limit).Select(Row));
-                list.Key = filter;
-                if (visible.Length > limit)
-                    GrowAtEnd(list, () => limit += 120);
+                var visible = string.IsNullOrWhiteSpace(filter)
+                    ? lines
+                    : lines.Where(l => Match(l.Content, filter) || Match(l.Author, filter) || Match(l.Id, filter) || Match(l.Summary, filter)).ToArray();
                 return Box(
-                    "column listGroup",
+                    "column listGroup grow",
                     FileContext(path, tag == "HEAD" ? "HEAD · " + head[..8] : tag),
                     Box(
                         "line blameFilter",
                         Search(
-                            "搜索代码、作者或哈希",
+                            "搜索代码、作者、提交说明或哈希",
                             filter,
                             s =>
                                 Update(() =>
                                 {
                                     filter = s;
-                                    limit = 120;
+                                    limit = 160;
                                 }),
                             "blameQuery"
                         ),
                         Gap(),
-                        T("单击定位到提交", "tiny muted")
+                        T("悬停高亮同次提交 · 单击定位到提交", "tiny muted")
                     ),
-                    visible.Length == 0 ? T(lines.Length == 0 ? "空文件" : "没有匹配的行", "small muted") : list
+                    BlameCanvas(lines, visible, path, limit, () => Update(() => limit += 160), activeCommit, id => Update(() => activeCommit = id), OpenFileCommit, filter)
                 );
             }
             Show($"逐行追溯 ({tag})", Content);

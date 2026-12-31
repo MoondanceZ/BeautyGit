@@ -92,7 +92,11 @@ public sealed partial class MainPage
         // Open Blame from review file menu
         await click("cmd-commitFileBlame", 0);
         await Idle();
-        Check(title.StartsWith("逐行追溯") && ByClass("fileLogDialog").Length == 1 && ByClass("blameChoice").Length > 0, "Blame dialog uses wide fileLogDialog layout");
+        Check(
+            title.StartsWith("逐行追溯") && ByClass("fileLogDialog").Length == 1 && ByClass("blameChoice").Length > 0 && ByClass("blameGutter").Length > 0,
+            "Blame dialog uses wide fileLogDialog layout with blame gutter"
+        );
+        await capture("blame-modal");
         await SendKey(PhysicalKey.Escape);
         Check(dialog == null, "Esc closes blame dialog");
 
@@ -126,9 +130,18 @@ public sealed partial class MainPage
         await capture("tree-file-menu");
         CloseBranchMenu();
 
+        // 3b. Toggle embedded Blame mode right inside File Tree preview pane
+        await click("treeBlameBtn", 0);
+        await Idle();
+        Check(ByClass("embeddedBlameList").Length == 1 && ByClass("blameGutter").Length > 0 && ByClass("blameCode").Length > 0, "Embedded tree blame view renders gutter and code");
+        await capture("tree-blame-inline");
+
         // 4. Compact 1080x660 window bounds check
         HostWindow!.Resize(new Size(1080, 660));
         await Task.Delay(400);
+        await capture("tree-blame-compact");
+        await click("treeBlameBtn", 0);
+        await Idle();
         await RightClick(ByClass("treeEntry").First(e => !(e.AriaLabel ?? "").EndsWith('/')));
         var popup = ByClass("branchPopup").FirstOrDefault();
         Check(popup != null && popup.BoundingRect.Right <= 1080 && popup.BoundingRect.Bottom <= 660, "Compact tree file menu fits window");

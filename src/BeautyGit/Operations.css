@@ -166,6 +166,30 @@
 .historyChoice {min-height:38px;padding:7px 6px;gap:12px}
 .blameFilter {padding:9px 2px}
 .blameFilter .find {width:270px;height:32px}
-.blameChoice {padding:3px 5px;min-height:29px}
-.blameNumber {width:45px;text-align:right;margin-right:9px}
+.blameCanvas {min-height:0}
+.blameBanner {padding:6px 10px;gap:8px;background-color:#f6f9fb;border:1px solid var(--line);border-radius:7px;margin-bottom:6px;flex-shrink:0}
+.blameBanner .blameJumpBtn {height:26px;padding:0 8px;font-size:12px;flex-shrink:0}
+.blameList {border:1px solid var(--line);border-radius:7px;background-color:#fff}
+.embeddedBlameList {border:none;border-radius:0}
+.blameChoice {padding:0;min-height:24px;align-items:stretch;gap:0;cursor:pointer}
+.blameChoice:hover {background-color:#f7fafb}
+.blameBlockTop {border-top:1px solid #eceff4}
+.blameSame,.blameSame:hover {background-color:#edf6f4}
+.blameGutter {width:244px;flex-shrink:0;padding:0 8px 0 0;gap:6px;border-right:1px solid var(--line);align-items:center;background-color:#fafbfc}
+.blameSameGutter {background-color:#e2f2ef}
+.blameAge {width:3px;align-self:stretch;flex-shrink:0}
+.blameAge0 {background-color:#dfe4ec}
+.blameAge1 {background-color:#bfe3dd}
+.blameAge2 {background-color:#7fd0c3}
+.blameAge3 {background-color:#34b8a5}
+.blameAge4 {background-color:#00a18b}
+.blameMeta {gap:6px;overflow:hidden}
+.blameAuthorText {color:#525d6d;font-variant-numeric:tabular-nums}
+.blameNumber {width:42px;flex-shrink:0;text-align:right;padding:0 8px 0 4px;font-size:var(--code-size);line-height:var(--code-row);align-self:center}
+.blameCode {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row);padding:0 10px 0 4px;white-space:pre;align-self:center;user-select:text}
+.treeBlameBtn {height:26px;padding:0 8px;font-size:12px;gap:5px}
+.treeBlameBtn.modeOn {background-color:var(--tint);color:var(--green)}
 .fileLogAuthor {width:128px;gap:6px}
+@media (max-width:1250px){
+    .embeddedBlameList .blameGutter {width:186px}
+}

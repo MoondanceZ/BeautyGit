@@ -10,7 +10,7 @@ public enum IgnoreScope
     Folder,
 }
 
-public sealed record BlameLine(string Id, string Author, string Date, int Number, string Content);
+public sealed record BlameLine(string Id, string Author, string Date, int Number, string Content, string Mail = "", DateTimeOffset? When = null, string Summary = "");
 
 public sealed record FileTools(bool Lfs, string? Diff, string? Merge);
 
@@ -103,18 +103,43 @@ public sealed partial class Repository
         if (raw.Contains('\0'))
             throw new InvalidOperationException("二进制文件不支持逐行追溯。");
         var authors = new Dictionary<string, string>();
+        var mails = new Dictionary<string, string>();
         var dates = new Dictionary<string, string>();
+        var times = new Dictionary<string, DateTimeOffset>();
+        var summaries = new Dictionary<string, string>();
         var rows = new List<BlameLine>();
         var id = "";
         var number = 0;
         foreach (var line in raw.Split('\n'))
         {
             if (line.StartsWith('\t'))
-                rows.Add(new(id, authors.GetValueOrDefault(id, ""), dates.GetValueOrDefault(id, ""), number, line[1..].TrimEnd('\r')));
+            {
+                DateTimeOffset? when = times.TryGetValue(id, out var ts) ? ts : null;
+                rows.Add(
+                    new(
+                        id,
+                        authors.GetValueOrDefault(id, ""),
+                        dates.GetValueOrDefault(id, ""),
+                        number,
+                        line[1..].TrimEnd('\r'),
+                        mails.GetValueOrDefault(id, ""),
+                        when,
+                        summaries.GetValueOrDefault(id, "")
+                    )
+                );
+            }
             else if (line.StartsWith("author "))
-                authors[id] = line[7..];
-            else if (line.StartsWith("author-time ") && long.TryParse(line[12..], out var at))
-                dates[id] = DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("yyyy-MM-dd");
+                authors[id] = line[7..].TrimEnd('\r');
+            else if (line.StartsWith("author-mail "))
+                mails[id] = line[12..].Trim('\r', ' ', '<', '>');
+            else if (line.StartsWith("author-time ") && long.TryParse(line[12..].Trim(), out var at))
+            {
+                var local = DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime();
+                times[id] = local;
+                dates[id] = local.ToString("yyyy-MM-dd");
+            }
+            else if (line.StartsWith("summary "))
+                summaries[id] = line[8..].TrimEnd('\r');
             else if (line.Length > head.Length && line[head.Length] == ' ' && char.IsAsciiHexDigit(line[0]))
             {
                 var parts = line.Split(' ');

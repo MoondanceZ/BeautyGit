@@ -32,6 +32,7 @@ public sealed partial class MainPage
         preview = treeDir = treeQuery = "";
         treePaths = null;
         treeLimit = 150;
+        ClearTreeBlame(disable: true);
         treeDiff = null;
         focusHistory = revealFile = false;
         watchedFiles = null;
@@ -210,6 +211,8 @@ public sealed partial class MainPage
     void InspectTab(int tab, Revision r, CommitDetail detail, bool showDiff = false)
     {
         CancelPreview();
+        if (tab != 2)
+            ClearTreeBlame(disable: true);
         if (detailTab == tab)
         {
             Invalidate();
@@ -277,6 +280,84 @@ public sealed partial class MainPage
             focusHistory = !focusHistory;
         });
 
+    bool treeBlame;
+    string? treeBlameCommit,
+        treeBlamePath,
+        treeBlameActive,
+        treeBlameError;
+    BlameLine[]? treeBlameLines;
+    int treeBlameLimit = 200;
+
+    void ClearTreeBlame(bool disable = false)
+    {
+        if (disable)
+            treeBlame = false;
+        treeBlameCommit = null;
+        treeBlamePath = null;
+        treeBlameActive = null;
+        treeBlameError = null;
+        treeBlameLines = null;
+        treeBlameLimit = 200;
+    }
+
+    void LoadTreeBlame(Revision r, string path)
+    {
+        treeBlameCommit = r.Id;
+        treeBlamePath = path;
+        treeBlameError = null;
+        treeBlameLines = null;
+        treeBlameActive = null;
+        treeBlameLimit = 200;
+        ReadView(
+            async (source, ct) =>
+            {
+                try
+                {
+                    return (Lines: (BlameLine[]?)await source.BlameAt(r.Id, path, ct), Error: (string?)null);
+                }
+                catch (Exception ex)
+                {
+                    return (Lines: (BlameLine[]?)null, Error: ex.Message);
+                }
+            },
+            result =>
+            {
+                treeBlameCommit = r.Id;
+                treeBlamePath = path;
+                treeBlameLines = result.Lines;
+                treeBlameError = result.Error;
+                treeBlameActive = result.Lines?.FirstOrDefault()?.Id;
+                detailPath = path;
+            },
+            () => pendingDelta = path
+        );
+    }
+
+    void ToggleTreeBlame(Revision r, string path)
+    {
+        if (treeBlame)
+        {
+            ClearTreeBlame(disable: true);
+            if (preview.Length > 0)
+            {
+                Invalidate();
+                return;
+            }
+            ReadView(
+                (source, ct) => source.PreviewFile(r.Id, path, ct),
+                text =>
+                {
+                    preview = text;
+                    detailPath = path;
+                },
+                () => pendingDelta = path
+            );
+            return;
+        }
+        treeBlame = true;
+        LoadTreeBlame(r, path);
+    }
+
     Node HistoryFile(Revision r)
     {
         if (pendingDelta != null)
@@ -292,19 +373,44 @@ public sealed partial class MainPage
             return Box("empty", Icon(L.FileText, 22), T(detailTab == 2 ? "选择文件预览内容" : "没有文件变更", "muted"));
         if (detailTab == 1 && detailVersion != null)
             return DiffView(detailVersion, preview, history: true);
-        var missing = detailTab == 1 || preview.Length == 0;
+        var missing = detailTab == 1 || !treeBlame && preview.Length == 0;
+        var isImage = ImageFiles.IsRasterImage(detailPath);
+        var canBlame = detailTab == 2 && !missing && !isImage;
+        var showingBlame = canBlame && treeBlame;
         var width = InFocusedHistory ? panelWindowWidth : HistoryWidth - FilesWidth(detailTab == 1 ? Panel.HistoryFiles : Panel.Tree);
         return Box(
             "column grow",
             Box(
                 "fileCaption",
-                Hint(detailPath, T(FitLabel(detailPath, width - 102, prefs.Fonts.UiSize - 1, 500, true), "grow small medium")),
+                Hint(detailPath, T(FitLabel(detailPath, width - (canBlame ? 196 : 102), prefs.Fonts.UiSize - 1, 500, true), "grow small medium")),
+                canBlame ? Btn("逐行追溯", () => ToggleTreeBlame(r, detailPath), BlameIcon, "flat treeBlameBtn" + (showingBlame ? " modeOn" : "")) : null,
                 CopyButton(detailPath, "复制文件路径"),
                 missing ? null : HistoryZoom()
             ),
             missing ? Box("empty", Icon(L.FileText, 22), T(detailTab == 1 ? "本次提交未修改此文件" : "此文件已从该版本删除", "muted small"))
-                : ImageFiles.IsRasterImage(detailPath) ? ImageTreeBody(new FileVersion(detailPath, r.Id))
+                : isImage ? ImageTreeBody(new FileVersion(detailPath, r.Id))
+                : showingBlame ? TreeBlameBody(r, detailPath)
                 : TreeDocument(r)
+        );
+    }
+
+    Node TreeBlameBody(Revision r, string path)
+    {
+        if (treeBlameError != null && treeBlameCommit == r.Id && treeBlamePath == path)
+            return Box("empty", Icon(L.FileText, 22), T(treeBlameError, "muted small"));
+        if (treeBlameLines == null || treeBlameCommit != r.Id || treeBlamePath != path)
+            return ReadingFile(path);
+        return BlameCanvas(
+            treeBlameLines,
+            treeBlameLines,
+            path,
+            treeBlameLimit,
+            () => Update(() => treeBlameLimit += 200),
+            treeBlameActive,
+            id => Update(() => treeBlameActive = id),
+            OpenFileCommit,
+            r.Id + ":" + path,
+            embedded: true
         );
     }
 
@@ -659,6 +765,12 @@ public sealed partial class MainPage
                     Go(path);
                     return;
                 }
+                if (treeBlame && !ImageFiles.IsRasterImage(path))
+                {
+                    LoadTreeBlame(r, path);
+                    return;
+                }
+                ClearTreeBlame();
                 ReadView(
                     (source, ct) => source.PreviewFile(r.Id, path, ct),
                     text =>

@@ -99,10 +99,13 @@ static class CommitFileChecks
         await repo.RestoreFileFromCommit(c3, renameInC3, parentVersion: true);
         test(File.Exists(PathOf("beta.txt")) && !File.Exists(PathOf("gamma.txt")), "restore renamed file to parent version restores old path");
 
-        // 9. Blame at historical commit reflects historical line count
+        // 9. Blame at historical commit reflects historical line count and metadata (mail, timestamp, summary)
         var blameC2 = await repo.BlameAt(c2.Id, "alpha.txt");
         var blameC4 = await repo.BlameAt(c4.Id, "alpha.txt");
-        test(blameC2.Length == 2 && blameC4.Length == 3, "blame at historical commit reads that commit version");
+        test(
+            blameC2.Length == 2 && blameC4.Length == 3 && blameC4[0].Mail == "file@example.invalid" && blameC4[0].When != null && blameC4[0].Summary == "modify alpha to v3",
+            "blame at historical commit reads metadata and commit version"
+        );
 
         // 10. Tree file Save As (binary-safe) & directory history (follow: false)
         Directory.CreateDirectory(PathOf("sub"));
