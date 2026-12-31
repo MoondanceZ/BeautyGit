@@ -35,9 +35,10 @@
 }
 .roleLabel {width:56px}
 .opOption {cursor:pointer;gap:9px;min-height:29px}
+.modal .opOption {align-items:flex-start;padding:3px 0 4px}
+.modal .opOption svg {margin-top:3px}
 .opOption.regular:hover .optionLabel,.opMethod.modeOn text {color:var(--green)}
 .opOption.risky:hover {background-color:var(--hover);border-radius:5px}
-.opOption .notedLabel {max-width:52%}
 .opMethods {padding:3px;background-color:var(--hover);border:1px solid var(--line);border-radius:8px;gap:2px}
 .opMethod {height:31px;border-radius:6px;justify-content:center;color:var(--mute);cursor:pointer}
 .opMethod:hover {color:var(--green)}

@@ -35,14 +35,15 @@ public sealed partial class MainPage
         }
         await Git("remote", "add", "origin", Path.Combine(output, "local.git"));
         await Git("update-ref", "refs/remotes/origin/main", "HEAD");
-        await Git("update-ref", "refs/remotes/origin/topic", topic);
+        await Git("update-ref", "refs/remotes/origin/" + topic, topic);
+        await Git("branch", "--set-upstream-to=origin/" + topic, topic);
         await Git("branch", "--set-upstream-to=origin/main", "main");
         File.AppendAllText(file, "Local draft\n");
         prefs.Avatars = prefs.DetailAvatars = false;
         await Open(path, "history");
         StopWorkspaceWatch();
         var commit = new HistoryTarget(data!.History[1], data.Branch, data.Head);
-        var remote = data.RemoteByName("origin/topic")!;
+        var remote = data.RemoteByName("origin/" + topic)!;
         var comparison = await source.CompareBranches(topic, topic, "main", "main");
         var stash = new StashEntry(0, data.Head!, [commit.Id], DateTimeOffset.Now, "On main: 测试储藏");
         var size = "normal";
@@ -127,6 +128,17 @@ public sealed partial class MainPage
                 throw new Exception("Unmerged local delete should start disabled without an extra text input");
             if (key == "delete-forceDelete" && (!walk(panel).Any(e => e.HasClass("applyDialog")) || walk(body).OfType<InputElement>().Any()))
                 throw new Exception("Force delete should enable directly without a secondary branch-name input");
+            if (key == "delete-alsoRemote")
+            {
+                var option = Find("alsoRemote");
+                var caption = walk(option).Single(e => e.HasClass("optionLabel"));
+                if (caption.BoundingRect.Right < option.BoundingRect.Right - 1 || !caption.TextContent.Contains(remote.FullName))
+                    throw new Exception("Remote deletion label and warning should share the full row");
+                var single = Find("forceDelete");
+                var firstLine = single.Children.First().BoundingRect.Center.Y - single.BoundingRect.Top;
+                if (Math.Abs(option.Children.First().BoundingRect.Center.Y - option.BoundingRect.Top - firstLine) > 1)
+                    throw new Exception("Wrapping should keep the checkbox aligned to the first line");
+            }
             // Subtracting two fractional device coordinates can leave a float rounding residue.
             const double epsilon = .001;
             if (
@@ -568,7 +580,8 @@ public sealed partial class MainPage
             Find("branchQuery").Focus();
             Root.Input.DispatchTextInput("customer");
             await Idle();
-            if (walk(Find("branchResults")).Count(e => e.HasClass("branchResult")) != 1)
+            var matches = walk(Find("branchResults")).Where(e => e.HasClass("branchResult")).Select(e => e.TextContent);
+            if (!matches.SequenceEqual([topic, remote.FullName]))
                 throw new Exception("Branch filter");
             await Key(PhysicalKey.Enter);
             await Idle();
@@ -835,7 +848,7 @@ public sealed partial class MainPage
             await Check("rebasePicker", ChooseRebaseTarget);
             await Check("rebase", () => PreviewRebase(topic, false), "rebaseStash");
             await Check("interactive", () => PreviewRebase(topic, true), "replayReword");
-            await Check("delete", () => ConfirmDeleteLocal(topic), "forceDelete");
+            await Check("delete", () => ConfirmDeleteLocal(topic), "forceDelete", "alsoRemote");
             await Check("rename", () => EditBranch(topic, "rename", "重命名分支"));
             await Check("longName", () => EditBranch("feat/" + new string('a', 140), "new", "新建分支"));
             await Check("description", () => DescribeBranch(topic));

@@ -4,14 +4,17 @@ public sealed partial class MainPage
 {
     static readonly SvgDocument OptionChecked = BranchIcon("M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM7.5 12l3 3 6-6");
 
-    static Node Option(string key, string label, bool active, Action toggle, bool danger = false, string? note = null) =>
-        Hit(
+    static Node Option(string key, string label, bool active, Action toggle, bool danger = false, string? note = null)
+    {
+        var css = "small wrap grow optionLabel" + (danger && active ? " error" : "");
+        var text = note == null ? T(label, css) : new Text { Class = css, Children = [new TextNode(label), new Span("  " + note) { Class = "tiny muted" }] };
+        return Hit(
             "line opOption " + key + (danger ? " risky" : " regular"),
             toggle,
             Icon(active ? OptionChecked : L.Square, 16, active ? (danger ? "error" : "accent") : "muted"),
-            T(label, "small wrap optionLabel" + (note == null ? " grow" : " notedLabel") + (danger && active ? " error" : "")),
-            note == null ? null : T(note, "tiny muted wrap grow optionNote")
+            text
         );
+    }
 
     static Node FlowRef(string label, string name, string? tip = null, bool remote = false, bool singleLine = false) =>
         Box(
