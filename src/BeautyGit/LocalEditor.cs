@@ -35,8 +35,7 @@ public sealed partial class MainPage
             Delay?.Cancel();
             Blame?.Dispose();
             Blame = null;
-            FindRefresh?.Dispose();
-            FindRefresh = null;
+            ClearSearch();
             Document = null;
             cachedText = null;
             if (View is { IsMounted: true })
@@ -66,14 +65,31 @@ public sealed partial class MainPage
 
         public string Query = "";
         public IDisposable? FindRefresh;
-        public bool NoMatches;
+        public bool NoMatches => Matches?.Count == 0;
+        public EditorMatchIndex? Matches;
+        public EditorHit? CurrentHit;
+        public ArcSearchMarks? Marks;
+        public CancellationTokenSource? FindRead;
+
+        public void ClearSearch()
+        {
+            FindRead?.Cancel();
+            FindRead = null;
+            FindRefresh?.Dispose();
+            FindRefresh = null;
+            Marks?.Clear();
+            CurrentHit = null;
+            Matches = null;
+            Pattern = null;
+            SearchError = null;
+        }
+
         public EditorSearch? Pattern;
         public bool MatchCase,
             WholeWord,
             UseRegex;
-        public int MatchLength;
         public string? SearchError;
-        public int MatchAt = -1;
+        public int MatchAt => CurrentHit?.Index ?? -1;
         public bool Finding,
             Conflict,
             Prompt;
@@ -241,20 +257,19 @@ public sealed partial class MainPage
             return;
         file.OnChange(change);
         file.Blame?.Move(file.View?.GetPosition()?.LineNumber ?? 1);
-        file.MatchAt = -1;
         // Keeping Find open must not flatten and scan the whole document per keystroke.
         if (file.Finding && file.Query.Length > 0)
         {
-            file.FindRefresh?.Dispose();
-            file.NoMatches = false;
-            file.SearchError = null;
+            var pattern = file.Pattern;
+            file.ClearSearch();
+            file.Pattern = pattern;
             file.FindRefresh = Root?.Clock?.Schedule(TimeSpan.FromMilliseconds(300), () =>
             {
-                RefreshSearch(file);
+                RefreshSearch(file, false);
                 Invalidate();
             });
             if (file.FindRefresh == null)
-                RefreshSearch(file);
+                RefreshSearch(file, false);
         }
         if (!file.Conflict)
             file.Error = null;

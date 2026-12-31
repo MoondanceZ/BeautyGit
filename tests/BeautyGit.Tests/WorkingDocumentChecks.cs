@@ -33,6 +33,19 @@ static class WorkingDocumentChecks
         check(doc.ReplaceAll("CAT cat catalog cat_1", new("cat", matchCase: true, wholeWord: true), "A") == "CAT A catalog cat_1", "whole-word and match-case apply together");
         var pattern = new EditorSearch(@"v(\d+)", regex: true);
         check(pattern.Find("v1 v222", 0, true) == (3, 4) && pattern.Find("v1 v222", 7) == (0, 2), "regex navigation wraps using actual match lengths");
+        var matches = new EditorMatchIndex(pattern, "v1 v222 v3");
+        check(
+            matches.Count == 3 && matches.At(2) == new EditorHit(3, 4, 2) && matches.FirstAtOrAfter(6) == 3 && matches.FirstAtOrAfter(11) == 1,
+            "find shows current and total for variable-length regex"
+        );
+        check(matches.Between(5, 9, 30).Select(h => h.Number).SequenceEqual([2, 3]), "visible matches include partially visible ranges");
+        var dense = new EditorMatchIndex(new("a"), new string('a', 4 * 1024 * 1024));
+        check(
+            dense.Count == 4194304 && dense.At(dense.Count).Index == 4194303 && dense.FirstAtOrAfter(256) == 257 && dense.Between(100000, 4000000, 8).Count == 8,
+            "bounded editor marks and exact count at 4 MiB"
+        );
+        var zeroWidth = new EditorMatchIndex(new("(?=a)", regex: true), new string('a', 600));
+        check(zeroWidth.Count == 600 && zeroWidth.At(513).Index == 512 && zeroWidth.Between(0, 600, 32).Count == 0, "zero-width results advance and have no painted width");
         check(doc.ReplaceAll("v1 v222", pattern, "r$1$$") == "r1$ r222$", "regex capture replacements and literal dollar");
         check(doc.ReplaceAll("a\nb", new("^", regex: true), ">") == ">a\n>b", "zero width regex replacement terminates");
         try

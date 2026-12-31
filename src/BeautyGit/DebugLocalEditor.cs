@@ -185,6 +185,7 @@ public sealed partial class MainPage
         await Key(PhysicalKey.KeyH, KeyModifiers.Control);
         Root!.Input.DispatchTextInput("public");
         Check(editor!.Replacing && editor.Query == "public", "Ctrl+H 打开替换");
+        Check(MatchLabel(editor) == "第 1 项，共 2 项" && editor.Marks?.Count == 2, "输入即计数并高亮所有匹配");
         await Key(PhysicalKey.KeyC, KeyModifiers.Alt);
         await Key(PhysicalKey.KeyW, KeyModifiers.Alt);
         await Key(PhysicalKey.KeyR, KeyModifiers.Alt);
@@ -193,10 +194,11 @@ public sealed partial class MainPage
         await Key(PhysicalKey.KeyC, KeyModifiers.Alt);
         await Key(PhysicalKey.KeyW, KeyModifiers.Alt);
         Check(!editor.MatchCase && !editor.WholeWord && !editor.UseRegex, "鼠标与快捷键同步");
-        await Key(PhysicalKey.F3);
         var firstHit = editor.MatchAt;
         await Key(PhysicalKey.F3);
         Check(firstHit >= 0 && editor.MatchAt > firstHit, "F3 定位下一处");
+        Check(MatchLabel(editor) == "第 2 项，共 2 项", "切换匹配时更新序号");
+        await capture("find-next");
         await Key(PhysicalKey.F3, KeyModifiers.Shift);
         Check(editor.MatchAt == firstHit, "Shift+F3 返回上一处");
         editor.Replace.Current!.Focus();
@@ -206,6 +208,7 @@ public sealed partial class MainPage
         await capture("replace");
         await click("replaceMatch", 0);
         Check(editor.Text == saved.Replace("public class", "internal class"), "替换一处并定位下一处");
+        Check(MatchLabel(editor) == "第 1 项，共 1 项", "替换后更新计数");
         await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
         Check(editor.Text == saved, "撤销单次替换");
         await click("replaceAll", 0);
@@ -316,17 +319,36 @@ public sealed partial class MainPage
         await capture("long");
         await Key(PhysicalKey.KeyF, KeyModifiers.Control);
         Root!.Input.DispatchTextInput("missingMarker");
+        async Task WaitForMatches()
+        {
+            for (var i = 0; i < 120 && editor.FindRead != null; i++)
+                await Task.Delay(25);
+        }
+        await WaitForMatches();
         Check(editor.NoMatches, "长文档查找提示无匹配");
         Type("missing");
         Type("Marker");
         Check(editor.FindRefresh != null, "查找栏打开时连续编辑延后扫描全文");
         await Task.Delay(460);
-        Check(editor.FindRefresh == null && !editor.NoMatches, "停止输入后重新检查匹配");
+        await WaitForMatches();
+        Check(editor.FindRefresh == null && editor.Matches?.Count == 1, "停止输入后重新检查匹配");
         await Key(PhysicalKey.Escape);
         await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
         if (editor.Dirty)
             await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
         Check(!editor.Dirty && editor.Text == code, "关闭查找并撤销长文档输入");
+        await Key(PhysicalKey.KeyF, KeyModifiers.Control);
+        Root.Input.DispatchTextInput("public");
+        await WaitForMatches();
+        Check(editor.Matches?.Count == 100000 && editor.Marks?.Count is > 0 and < 1537, "十万处匹配精确计数并按视口高亮");
+        await Key(PhysicalKey.F3, KeyModifiers.Shift);
+        Check(editor.CurrentHit?.Number == 100000, "反向跳转到十万处匹配的最后一处");
+        await capture("find-long");
+        view.RevealLineInCenter(50000);
+        await Task.Delay(450);
+        Check(editor.Marks?.Contains(50000) == true, "滚动到文档中间时刷新可见匹配");
+        await Key(PhysicalKey.Escape);
+        Check(editor.Marks?.Count == 0 && editor.Matches == null, "关闭查找移除高亮与索引");
         view.SetPosition(new(99998, 1), "test");
         view.FocusEditor();
         var client = Root!.Input.TextInputMethod!.Client!;

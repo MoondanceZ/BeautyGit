@@ -6,48 +6,102 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    static void RefreshSearch(LocalEditor file)
+    async void RefreshSearch(LocalEditor file, bool reveal = true, int? offset = null)
     {
-        file.FindRefresh?.Dispose();
-        file.FindRefresh = null;
-        file.SearchError = null;
-        file.NoMatches = false;
-        file.Pattern = null;
+        var anchor = offset ?? Math.Max(0, file.MatchAt);
+        if (
+            file.Finding
+            && reveal
+            && file.CurrentHit is { } previous
+            && file.View is { } view
+            && file.Buffer is { } buffer
+            && view.GetSelection() is { } selection
+            && buffer.GetOffsetAt(new(selection.StartLineNumber, selection.StartColumn)) == previous.Index
+            && buffer.GetOffsetAt(new(selection.EndLineNumber, selection.EndColumn)) == previous.Index + previous.Length
+        )
+            view.SetPosition(new(selection.StartLineNumber, selection.StartColumn), "find");
+        file.ClearSearch();
         if (!file.Finding || file.Query.Length == 0)
             return;
+        using var read = new CancellationTokenSource();
+        file.FindRead = read;
         try
         {
             var pattern = new EditorSearch(file.Query, file.MatchCase, file.WholeWord, file.UseRegex);
-            file.NoMatches = !pattern.Any(file.Text);
+            var text = file.Text;
+            var matches =
+                text.Length > 128 * 1024 || file.UseRegex && text.Length > 4096
+                    ? await Task.Run(() => new EditorMatchIndex(pattern, text, read.Token), read.Token)
+                    : new EditorMatchIndex(pattern, text);
+            if (read.IsCancellationRequested)
+                return;
             file.Pattern = pattern;
+            file.Matches = matches;
+            var number = matches.FirstAtOrAfter(anchor);
+            if (number > 0)
+                ShowMatch(file, number, reveal);
         }
+        catch (OperationCanceledException) when (read.IsCancellationRequested) { }
         catch (ArgumentException)
         {
-            file.SearchError = "正则表达式无效";
+            if (!read.IsCancellationRequested)
+                file.SearchError = "正则表达式无效";
         }
         catch (RegexMatchTimeoutException)
         {
+            if (!read.IsCancellationRequested)
+                file.SearchError = "搜索超时，请简化表达式";
+        }
+        finally
+        {
+            if (file.FindRead == read)
+            {
+                file.FindRead = null;
+                if (IsMounted && editor == file)
+                    Invalidate();
+            }
+        }
+    }
+
+    void ShowMatch(LocalEditor file, int number, bool reveal)
+    {
+        if (file.View is not { } view || file.Buffer is not { } buffer || file.Matches is not { } matches)
+            return;
+        var hit = matches.At(number);
+        file.CurrentHit = hit;
+        if (reveal)
+        {
+            var position = buffer.GetPositionAt(hit.Index);
+            view.SetSelection(new(position, buffer.GetPositionAt(hit.Index + hit.Length)), "find");
+            view.RevealPositionInCenterIfOutsideViewport(position);
+        }
+        file.Marks ??= new();
+        file.Marks.Paint(view, buffer, matches, hit);
+    }
+
+    void UpdateFindViewport(UIRoot root)
+    {
+        if (editor is not { Finding: true, Matches: { Count: > 256 } matches, CurrentHit: { } hit, Buffer: { } buffer, View: { } view, Marks: { } marks } file)
+            return;
+        try
+        {
+            marks.Paint(view, buffer, matches, hit);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            file.ClearSearch();
             file.SearchError = "搜索超时，请简化表达式";
+            Invalidate();
         }
     }
 
     void FindInDocument(LocalEditor file, int direction)
     {
-        if (file.Pattern is not { } pattern || file.View is not { } view || file.Buffer is not { } buffer)
+        if (file.Matches is not { Count: > 0 } matches || file.CurrentHit is not { } current)
             return;
         try
         {
-            var start = file.MatchAt + (direction > 0 ? Math.Max(1, file.MatchLength) : 0);
-            var hit = pattern.Find(file.Text, file.MatchAt < 0 ? 0 : start, direction < 0);
-            file.MatchAt = hit.Index;
-            file.MatchLength = hit.Length;
-            file.NoMatches = hit.Index < 0;
-            if (hit.Index >= 0)
-            {
-                var position = buffer.GetPositionAt(hit.Index);
-                view.SetSelection(new(position, buffer.GetPositionAt(hit.Index + hit.Length)), "find");
-                view.RevealPositionInCenterIfOutsideViewport(position);
-            }
+            ShowMatch(file, (current.Number - 1 + direction + matches.Count) % matches.Count + 1, true);
         }
         catch (RegexMatchTimeoutException)
         {
@@ -56,12 +110,22 @@ public sealed partial class MainPage
         Invalidate();
     }
 
+    static string MatchLabel(LocalEditor file)
+    {
+        if (file.Matches is not { } index)
+            return file.FindRead == null ? "" : "搜索中…";
+        if (index.Count == 0)
+            return "共 0 项";
+        var number = file.CurrentHit?.Number ?? 1;
+        return index.Count > 9999 ? $"{number} / {index.Count}" : $"第 {number} 项，共 {index.Count} 项";
+    }
+
     void ReplaceMatch(LocalEditor file, bool all, bool keepInputFocus = false)
     {
         if (file.Pattern is not { } pattern || file.Buffer is not { } buffer || file.Document is not { } doc)
             return;
         var text = file.Text;
-        var start = !all && file.View?.GetSelection() is { } selected ? buffer.GetOffsetAt(new(selected.StartLineNumber, selected.StartColumn)) : 0;
+        var start = Math.Max(0, file.MatchAt);
         try
         {
             var hit = pattern.Find(text, start);
@@ -79,19 +143,9 @@ public sealed partial class MainPage
                 NotifyError(result.Message ?? "无法替换选中内容。");
                 return;
             }
-            RefreshSearch(file);
-            if (all)
-            {
-                file.MatchAt = -1;
+            RefreshSearch(file, offset: all ? 0 : at + replacement.Length + (hit.Length == 0 ? 1 : 0));
+            if (all || !keepInputFocus)
                 file.View?.FocusEditor();
-                Invalidate();
-                return;
-            }
-            file.MatchAt = at + replacement.Length - (hit.Length == 0 ? 0 : 1);
-            file.MatchLength = 0;
-            if (!keepInputFocus)
-                file.View?.FocusEditor();
-            FindInDocument(file, 1);
         }
         catch (RegexMatchTimeoutException)
         {
@@ -106,20 +160,20 @@ public sealed partial class MainPage
 
     void ToggleFind(LocalEditor file, bool open, bool replace = false)
     {
+        int? seedOffset = null;
         if (open && !file.Finding && file.View?.GetSelection() is { } selection && selection.StartLineNumber == selection.EndLineNumber)
         {
             var length = selection.EndColumn - selection.StartColumn;
             if (length is > 0 and <= 512)
             {
-                file.MatchAt = file.Buffer!.GetOffsetAt(new(selection.StartLineNumber, selection.StartColumn));
-                file.MatchLength = length;
-                var seed = file.Text.Substring(file.MatchAt, length);
+                seedOffset = file.Buffer!.GetOffsetAt(new(selection.StartLineNumber, selection.StartColumn));
+                var seed = file.Text.Substring(seedOffset.Value, length);
                 file.Query = file.UseRegex ? Regex.Escape(seed) : seed;
             }
         }
         file.Finding = open;
         file.Replacing = open && replace;
-        RefreshSearch(file);
+        RefreshSearch(file, offset: seedOffset);
         Invalidate();
         Root!.RequestAfterLayout(() =>
         {
@@ -150,8 +204,7 @@ public sealed partial class MainPage
                 file.UseRegex = !file.UseRegex;
                 break;
         }
-        file.MatchAt = -1;
-        RefreshSearch(file);
+        RefreshSearch(file, offset: 0);
         Invalidate();
     }
 
@@ -212,14 +265,14 @@ public sealed partial class MainPage
                             Update(() =>
                             {
                                 file.Query = e.Value;
-                                file.MatchAt = -1;
-                                RefreshSearch(file);
+                                RefreshSearch(file, offset: 0);
                             }),
                     },
                     Option("Aa", "区分大小写 (Alt + C)", PhysicalKey.KeyC, file.MatchCase, "findCase"),
                     Option("ab", "全字匹配 (Alt + W)", PhysicalKey.KeyW, file.WholeWord, "findWord"),
                     Option(".*", "使用正则表达式 (Alt + R)", PhysicalKey.KeyR, file.UseRegex, "findRegex")
                 ),
+                T(MatchLabel(file), "tiny findCounter" + (file.NoMatches ? " error" : "")),
                 Tool(L.ArrowUp, "上一个 (Shift + F3)", () => FindInDocument(file, -1)),
                 Tool(L.ArrowDown, "下一个 (F3)", () => FindInDocument(file, 1)),
                 Tool(L.X, "关闭查找 (Esc)", () => ToggleFind(file, false), "closeFind")
@@ -242,7 +295,7 @@ public sealed partial class MainPage
                     Btn("全部替换", () => ReplaceMatch(file, true), css: "flat replaceAll")
                 )
                 : null,
-            file.SearchError != null || file.NoMatches ? T(file.SearchError ?? "无匹配", "tiny findWarning") : null
+            file.SearchError != null ? T(file.SearchError, "tiny findWarning") : null
         );
     }
 }

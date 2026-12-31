@@ -80,6 +80,7 @@ public sealed partial class MainPage : Component
         HostWindow!.Host!.EnableSynchronizationContext();
         BindWindowChrome();
         Root!.LayoutCompleted += CheckPanelWidth;
+        Root!.LayoutCompleted += UpdateFindViewport;
         Root.Input.PreviewKeyDown += PreviewShortcuts;
         Root!.LayoutCompleted += LayoutTabs;
         // The constructor can fail to read settings before notifications can render.
@@ -114,6 +115,7 @@ public sealed partial class MainPage : Component
         UnbindWindowChrome();
         StopSingleInstance();
         Root!.LayoutCompleted -= CheckPanelWidth;
+        Root!.LayoutCompleted -= UpdateFindViewport;
         Root.Input.PreviewKeyDown -= PreviewShortcuts;
         Root!.LayoutCompleted -= LayoutTabs;
         FlushDrafts();
