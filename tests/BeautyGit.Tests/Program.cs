@@ -43,6 +43,7 @@ try
     ExplorerMenuChecks.Run(dir, Test);
     await AvatarChecks.Run(dir, Test);
     TechnologyChecks.Run(dir, Test);
+    FileIconChecks.Run(Test);
     TabSessionChecks.Run(dir, Test);
     await DraftChecks.Run(dir, Test);
     await WorkspaceWatchChecks.Run(dir, Test);

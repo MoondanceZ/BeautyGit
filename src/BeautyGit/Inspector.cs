@@ -179,24 +179,6 @@ public sealed partial class MainPage
 
     Node CopyButton(string text, string label) => Tool(L.Copy, label, () => Run(label, () => CopyToClipboard(text)));
 
-    static readonly Dictionary<string, string> FileIcons = new();
-
-    static Node FileIcon(string path)
-    {
-        if (ImageFiles.IsRasterImage(path))
-            return Icon(L.Image, 14, "muted");
-        var key = Path.GetExtension(path).ToLowerInvariant();
-        if (key.Length == 0 || key.Length > 12)
-            return Icon(L.File, 14, "muted");
-        if (!FileIcons.TryGetValue(key, out var id))
-        {
-            id = TechnologyDetector.Analyze(["file" + key]).Icon;
-            if (FileIcons.Count < 500)
-                FileIcons[key] = id;
-        }
-        return id == "repo" ? Icon(L.FileText, 14, "muted") : Logo(id, 14);
-    }
-
     void SelectDelta(Revision r, FileDelta f, bool showDiff = false)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
