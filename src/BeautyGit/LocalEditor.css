@@ -10,7 +10,7 @@
 .replaceToggle:hover,.workspaceGroup:hover {background-color:var(--hover)}
 .workspaceInputs > .findShell {flex:none}
 .workspaceReplace {gap:4px}
-.workspaceSummary {min-height:24px;gap:3px;padding-left:10px;margin-bottom:3px}
+.workspaceSummary {min-height:22px;gap:3px;padding-left:10px}
 .workspaceSummary .workspaceDetails {height:21px}
 .workspaceGroup {height:31px;gap:5px;cursor:pointer;border-radius:4px}
 .workspaceFields .disabledReplace {opacity:0.38;cursor:default}
