@@ -7,7 +7,6 @@
 .cloneHint {padding-left:74px;align-items:flex-start}
 .cloneHint svg {margin-top:4px}
 .cloneHint .wrap {max-height:44px}
-.cloneActions {padding-top:14px;border-top:1px solid var(--line);gap:10px}
 .cloneActions .btn {min-width:78px}
 .cloneActions .cloneStart,.cloneActions .blockedAction {min-width:100px}
 .cloneWindow .btn:focus-visible,.cloneWindow .tool:focus-visible {outline:1px solid var(--accent)}

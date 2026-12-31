@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace BeautyGit;
 
@@ -6,6 +7,12 @@ public sealed partial class MainPage
 {
     internal sealed partial class CloneWindow : Component
     {
+        const int DwmCaptionColor = 35;
+        const int DwmTextColor = 36;
+
+        [DllImport("dwmapi.dll", ExactSpelling = true)]
+        static extern int DwmSetWindowAttribute(nint hwnd, int attribute, in int color, int size);
+
         readonly string theme;
         string source = "",
             parent = Program.StartPath!,
@@ -32,6 +39,12 @@ public sealed partial class MainPage
         protected override void OnMount()
         {
             HostWindow!.Host!.EnableSynchronizationContext();
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && HostWindow.TryGetPlatformHandle()?.Handle is nint hwnd && hwnd != 0)
+            {
+                // Match the white client area while retaining native window controls.
+                if (DwmSetWindowAttribute(hwnd, DwmCaptionColor, 0xffffff, sizeof(int)) == 0)
+                    DwmSetWindowAttribute(hwnd, DwmTextColor, 0x211b17, sizeof(int));
+            }
             HostWindow.ClosingRequested += Closing;
             Root!.Input.PreviewKeyDown += KeyDown;
 #if DEBUG
@@ -182,7 +195,7 @@ public sealed partial class MainPage
                         )
                     );
             var actions = Box(
-                "line cloneActions",
+                "line modalFooter cloneActions",
                 Gap(),
                 Btn(
                     done ? "关闭"

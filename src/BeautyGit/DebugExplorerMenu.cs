@@ -189,7 +189,12 @@ public sealed partial class MainPage
             await RunChildCli("open", plainDir);
             await WaitFor(() => dialog != null && All("shellGuide").Length == 1, "非 Git 目录弹出友好引导对话框");
             await capture("shell-non-repo-guide");
-            Check(All("shellScanFolder").Length == 1 && All("shellCloneHere").Length == 1, "非 Git 目录引导提供扫描下级仓库与在此克隆选项");
+            var body = Find("modalBody").BoundingRect;
+            foreach (var action in new[] { "shellScanFolder", "shellCloneHere", "shellInitHere" })
+            {
+                var bounds = Find(action).BoundingRect;
+                Check(bounds.Height >= 35 && bounds.Bottom + 1 <= body.Bottom && bounds.Right <= body.Right, $"非 Git 目录引导按钮完整显示 · {action}");
+            }
 
             // 10. An Explorer clone must leave the main window and its open dialog alone.
             var checkouts = Directory.CreateDirectory(Path.Combine(output, "checkouts")).FullName;

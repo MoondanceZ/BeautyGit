@@ -1,4 +1,5 @@
 using BeautyGit.Core;
+using Microsoft.Win32;
 
 static class ExplorerMenuChecks
 {
@@ -78,12 +79,32 @@ static class ExplorerMenuChecks
                 "apply cascading submenu registers both actions under BeautyGit"
             );
 
+            var submenu = $@"{testRoot}\Directory\shell\BeautyGit\shell\02_Clone";
+            using (var key = Registry.CurrentUser.OpenSubKey(submenu, true)!)
+            {
+                test(key.GetValue("MUIVerb") as string == "使用 BeautyGit 克隆", "clone submenu uses the branded caption");
+                key.SetValue("MUIVerb", "在此克隆仓库");
+                ExplorerContextMenu.UpgradeCloneLabel(exeB, testRoot);
+                test(key.GetValue("MUIVerb") as string == "在此克隆仓库", "leave another installation's menu untouched");
+                ExplorerContextMenu.UpgradeCloneLabel(exeA, testRoot);
+                test(key.GetValue("MUIVerb") as string == "使用 BeautyGit 克隆", "upgrade existing clone submenu caption");
+            }
+
             ExplorerContextMenu.Apply(new(true, false, true, true), exeA, testRoot);
             var flatStatus = ExplorerContextMenu.Inspect(exeA, testRoot);
             test(
                 flatStatus is { State: ExplorerMenuState.Active, RegisteredSubmenu: false, RegisteredOpen: true, RegisteredClone: true },
                 "switching to flat removes submenu and registers top-level items"
             );
+
+            using (var key = Registry.CurrentUser.OpenSubKey($@"{testRoot}\Directory\Background\shell\BeautyGitClone", true)!)
+            {
+                test(key.GetValue(null) as string == "使用 BeautyGit 克隆", "flat clone menu uses the branded caption");
+                key.SetValue(null, "在此克隆仓库");
+                key.SetValue("MUIVerb", "在此克隆仓库");
+                ExplorerContextMenu.UpgradeCloneLabel(exeA, testRoot);
+                test(key.GetValue(null) as string == "使用 BeautyGit 克隆" && key.GetValue("MUIVerb") as string == "使用 BeautyGit 克隆", "upgrade both flat menu caption values");
+            }
 
             ExplorerContextMenu.Apply(new(true, true, true, false), exeA, testRoot);
             var singleStatus = ExplorerContextMenu.Inspect(exeA, testRoot);

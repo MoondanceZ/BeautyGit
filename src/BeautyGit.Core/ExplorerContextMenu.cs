@@ -27,6 +27,7 @@ public static class ExplorerContextMenu
     public const string SubmenuKeyName = "BeautyGit";
     public const string OpenKeyName = "BeautyGitOpen";
     public const string CloneKeyName = "BeautyGitClone";
+    public const string CloneLabel = "使用 BeautyGit 克隆";
 
     static readonly (string Context, string Arg)[] Contexts = [(@"Directory\shell", "%1"), (@"Directory\Background\shell", "%V")];
 
@@ -67,15 +68,35 @@ public static class ExplorerContextMenu
                 SetString(parent, "SubCommands", "");
 
                 WriteSubCommand($@"{parent}\shell\01_Open", "用 BeautyGit 打开", icon, BuildCommand(exe, "open", arg));
-                WriteSubCommand($@"{parent}\shell\02_Clone", "在此克隆仓库", icon, BuildCommand(exe, "clone", arg));
+                WriteSubCommand($@"{parent}\shell\02_Clone", CloneLabel, icon, BuildCommand(exe, "clone", arg));
             }
             else
             {
                 if (menu.ShowOpen)
                     WriteFlatCommand($@"{basePath}\{OpenKeyName}", "用 BeautyGit 打开", icon, BuildCommand(exe, "open", arg));
                 if (menu.ShowClone)
-                    WriteFlatCommand($@"{basePath}\{CloneKeyName}", "在此克隆仓库", icon, BuildCommand(exe, "clone", arg));
+                    WriteFlatCommand($@"{basePath}\{CloneKeyName}", CloneLabel, icon, BuildCommand(exe, "clone", arg));
             }
+        }
+    }
+
+    public static void UpgradeCloneLabel(string executablePath, string? classesRoot = null)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        var root = EffectiveRoot(classesRoot);
+        foreach (var (context, arg) in Contexts)
+        foreach (var key in new[] { CloneKeyName, $@"{SubmenuKeyName}\shell\02_Clone" })
+        {
+            var path = $@"{root}\{context}\{key}";
+            if (
+                GetString(path, "MUIVerb") != "在此克隆仓库"
+                || !string.Equals(GetString($@"{path}\command", null), BuildCommand(executablePath, "clone", arg), StringComparison.OrdinalIgnoreCase)
+            )
+                continue;
+            if (key == CloneKeyName)
+                SetString(path, null, CloneLabel);
+            SetString(path, "MUIVerb", CloneLabel);
         }
     }
 

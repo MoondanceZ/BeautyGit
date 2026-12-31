@@ -15,6 +15,17 @@ public sealed partial class MainPage
         if (singleInstance != null)
             return;
         singleInstance = SingleInstance.Start(SettingsPath, ReceiveLaunchCommand);
+        if (prefs.ExplorerMenu is { Enabled: true, ShowClone: true })
+        {
+            try
+            {
+                ExplorerContextMenu.UpgradeCloneLabel(CurrentExecutablePath);
+            }
+            catch (IOException ex)
+            {
+                NotifyError(ex.Message);
+            }
+        }
     }
 
     void StopSingleInstance()
