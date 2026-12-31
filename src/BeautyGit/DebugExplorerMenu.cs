@@ -65,8 +65,10 @@ public sealed partial class MainPage
             psi.Environment[ExplorerContextMenu.RootOverrideEnv] = testRoot;
             psi.Environment.Remove("BEAUTYGIT_CAPTURE");
             psi.Environment.Remove("BEAUTYGIT_TEST_EXPLORER_MENU");
+            if (args[0] == "clone")
+                psi.Environment["BEAUTYGIT_TEST_CLONE"] = output;
             using var proc = Process.Start(psi)!;
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             await proc.WaitForExitAsync(cts.Token);
             Check(proc.ExitCode == 0, $"子进程转发命令成功 ({string.Join(' ', args)})");
         }
@@ -196,21 +198,13 @@ public sealed partial class MainPage
             await capture("shell-non-repo-guide");
             Check(All("shellScanFolder").Length == 1 && All("shellCloneHere").Length == 1, "非 Git 目录引导提供扫描下级仓库与在此克隆选项");
 
-            // 10. Real single-instance IPC: clone folder -> prefilled path + URL auto-derives folder name.
-            await RunChildCli("clone", plainDir);
-            await WaitFor(() => dialog != null && title == "克隆仓库", "单实例打开克隆仓库对话框");
-            var inputs = walk(Find("modal")).OfType<InputElement>().ToArray();
-            Check(inputs.Length == 2 && Projects.Paths.Equals(inputs[1].Value, plainDir), "克隆对话框自动预填右键目标目录");
-            inputs[0].Focus();
-            Root!.Input.DispatchTextInput("https://github.com/org/sample-demo.git");
-            await Task.Delay(180);
-            await AfterLayout();
-            var expectedDest = Path.Combine(plainDir, "sample-demo");
-            inputs = walk(Find("modal")).OfType<InputElement>().ToArray();
-            Check(Projects.Paths.Equals(inputs[1].Value, expectedDest), "填写仓库地址后自动拼接子文件夹名 · " + inputs[1].Value);
-            await capture("shell-clone-prefilled");
+            // 10. An Explorer clone must leave the main window and its open dialog alone.
+            var checkouts = Directory.CreateDirectory(Path.Combine(output, "checkouts")).FullName;
+            await RunChildCli("clone", checkouts);
+            Check(All("shellGuide").Length == 1 && repo?.Root == repoA.Root, "独立克隆不切换主窗口或关闭原有弹窗");
+            Check(File.Exists(Path.Combine(output, "clone-done.png")) && File.Exists(Path.Combine(checkouts, "RepoA", "hello.txt")), "独立克隆窗口完成本地克隆");
             await Key(PhysicalKey.Escape);
-            Check(dialog == null, "按 Esc 关闭克隆对话框");
+            Check(dialog == null, "按 Esc 关闭原有引导");
         }
         finally
         {

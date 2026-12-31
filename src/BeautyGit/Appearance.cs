@@ -78,11 +78,13 @@ public sealed partial class MainPage
 
     string Family(string name, bool code) => (code ? CodeFaces : UiFaces).Contains(name) && Installed(name) ? name : "";
 
-    string FontStyle(FontPreferences fonts)
+    string FontStyle(FontPreferences fonts) => FontStyle(fonts, Family(fonts.UiFamily, false), Family(fonts.CodeFamily, true));
+
+    static string FontStyle(FontPreferences fonts, string uiFamily, string codeFamily)
     {
         string Stack(string family, string fallback) => family.Length == 0 ? fallback : $"\"{family}\",{fallback}";
-        var ui = Stack(Family(fonts.UiFamily, false), "\"Segoe UI\",\"Microsoft YaHei UI\"");
-        var code = Stack(Family(fonts.CodeFamily, true), "Consolas,\"Microsoft YaHei UI\"");
+        var ui = Stack(uiFamily, "\"Segoe UI\",\"Microsoft YaHei UI\"");
+        var code = Stack(codeFamily, "Consolas,\"Microsoft YaHei UI\"");
         int size = fonts.UiSize,
             mono = fonts.CodeSize;
         var spacing = fonts.Spacing switch

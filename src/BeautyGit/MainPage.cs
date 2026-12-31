@@ -633,7 +633,11 @@ public sealed partial class MainPage : Component
     }
 
     bool InPreferences => dialog != null && title == PreferencesTitle;
-    string AccentColor => System.Text.RegularExpressions.Regex.IsMatch(prefs.Accent, @"^#[0-9A-Fa-f]{6}$") ? prefs.Accent : Preferences.DefaultAccent;
+
+    static string ThemeAccent(Preferences settings) =>
+        System.Text.RegularExpressions.Regex.IsMatch(settings.Accent, @"^#[0-9A-Fa-f]{6}$") ? settings.Accent : Preferences.DefaultAccent;
+
+    string AccentColor => ThemeAccent(prefs);
     readonly Ref<Element> dialogFrame = new();
     readonly Ref<Element> pickerFrame = new();
 

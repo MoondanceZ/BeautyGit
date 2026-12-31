@@ -26,9 +26,26 @@ internal static class Program
     {
         if (args is ["--apply-update", ..])
             return UpdateInstaller.Apply(args);
+        var launch = LaunchCommand.Parse(args);
+        // Explorer clones have their own lifetime, even when a workspace is already open.
+        if (launch is { Action: LaunchAction.Clone })
+        {
+            StartPath = launch.Path;
+            StartupProfile.Begin();
+            using var icon = LoadWindowIcon();
+            return AwAppBuilder
+                .Create()
+                .Run<MainPage.CloneWindow>([], w =>
+                {
+                    w.Title = "克隆仓库 · BeautyGit";
+                    w.Icon = icon;
+                    w.Size = new Size(600, 338);
+                    w.MinWidth = 480;
+                    w.MinHeight = 326;
+                });
+        }
         UpdateInstaller.CleanupPrevious();
         AwA.Arc.ArcEditorControls.Register();
-        var launch = LaunchCommand.Parse(args);
         var settingsPath = StartupProfile.SettingsPath;
         if (!SingleInstance.TryAcquireLock(settingsPath, out var instanceLock))
         {

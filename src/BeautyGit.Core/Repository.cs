@@ -47,13 +47,23 @@ public sealed partial class Repository
         return await Open(dir);
     }
 
-    public static async Task<Repository> Clone(string url, string destination, CancellationToken ct)
+    public static async Task<Repository> Clone(string url, string destination, CancellationToken ct, string? branch = null)
     {
         var dir = Path.GetFullPath(destination);
         if (string.IsNullOrWhiteSpace(url))
             throw new ArgumentException("请输入仓库地址。");
-        (await Runner.Run(Environment.CurrentDirectory, GitInstallation.Executable, ["clone", "--", url.Trim(), dir], ct: ct, timeoutSeconds: 900)).Require();
-        return await Open(dir);
+        string[] selection = string.IsNullOrWhiteSpace(branch) ? [] : ["--branch", branch.Trim()];
+        (
+            await Runner.Run(
+                Environment.CurrentDirectory,
+                GitInstallation.Executable,
+                ["clone", .. selection, "--", url.Trim(), dir],
+                ct: ct,
+                timeoutSeconds: 900,
+                invariantOutput: true
+            )
+        ).Require();
+        return await Open(dir, ct);
     }
 
     internal async Task<CommandResult> Run(
