@@ -40,7 +40,7 @@ public sealed partial class MainPage
     {
         if (!IsMounted || headerRef.Current is not { IsAttached: true } header)
             return WindowHitTestKind.Client;
-        if ((dialog != null && !InPreferences) || MenuVisible || dropdown != Dropdown.None || panelDrag != null || tabPress != null)
+        if ((dialog != null && !InPreferences) || MenuVisible || updates.Popup || dropdown != Dropdown.None || panelDrag != null || tabPress != null)
             return WindowHitTestKind.Client;
         if (!header.BoundingRect.Contains(point))
             return WindowHitTestKind.Client;

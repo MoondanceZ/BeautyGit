@@ -80,6 +80,16 @@ public sealed partial class MainPage
     // Tab is normally consumed by the focus manager before routed keys arrive.
     void PreviewShortcuts(KeyEvent e)
     {
+        if (updates.Popup)
+        {
+            if (e.Key == "Escape" && !e.IsComposing)
+            {
+                e.PreventDefault();
+                e.StopPropagation();
+                CloseUpdatePopup();
+            }
+            return;
+        }
         if (!e.HasPrimaryModifier || e.Key == "Control")
             cycle = null;
         if (e.IsComposing || busy != "" || MenuVisible || tabPress != null || panelDrag != null)

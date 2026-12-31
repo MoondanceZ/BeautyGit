@@ -137,6 +137,17 @@
 .variable:hover {border-color:var(--accent);background-color:var(--tint)}
 .promptCardHint {flex-shrink:0}
 .aboutPage {gap:16px}
+.top .updateBadge {width:auto;min-width:77px;height:27px;padding:0 9px;gap:5px;color:var(--green);background-color:var(--tint);margin-right:4px}
+.top .updateBadge:hover,.top .updateBadge.updateOpen {background-color:color-mix(in srgb,var(--accent) 18%,white)}
+.updateCard {position:absolute;top:47px;gap:6px;padding:12px 16px 16px;border:1px solid #dfe3e8;border-radius:10px;background-color:white;box-shadow:0 6px 23px #192a4421}
+.updatePointer {position:absolute;top:-10px;right:30px;pointer-events:none}
+.updateCard .closeUpdate {width:25px;height:25px}
+.updateCard .btn {height:31px;padding:0 10px;gap:5px}
+.updateCard .releaseNotes {gap:5px;color:var(--green);height:31px;cursor:pointer}
+.updateCard .releaseNotes:hover {color:var(--accent)}
+.updateActions,.updateCard .updateTrack,.updateCard .aboutDownloads {margin-top:9px}
+.updateCard .aboutDownloads {gap:6px}
+.updateCard .btn:focus-visible,.updateCard .releaseNotes:focus-visible,.updateCard .tool:focus-visible,.top .updateBadge:focus-visible {outline:1px solid var(--accent)}
 .aboutHero {padding:16px 18px;border:1px solid var(--line);border-radius:10px;background-color:#fafbfc;gap:14px}
 .aboutHeroMain {gap:14px;align-items:center}
 .aboutIdentity {gap:3px}

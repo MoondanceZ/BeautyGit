@@ -3,6 +3,11 @@ using System.Text.Json.Serialization;
 
 namespace BeautyGit.Core;
 
+public sealed record UpdateReminder(string Tag, DateTimeOffset Until)
+{
+    public bool Hides(string tag, DateTimeOffset now) => Tag == tag && now < Until;
+}
+
 public sealed class Preferences
 {
     public string Theme { get; set; } = "纯白";
@@ -16,6 +21,8 @@ public sealed class Preferences
     public Dictionary<string, List<string>> PinnedBranches { get; set; } = [];
     public Dictionary<string, DateTime> LastOpened { get; set; } = [];
     public bool HideProjects { get; set; }
+    public bool AutoCheckUpdates { get; set; } = true;
+    public UpdateReminder? UpdateReminder { get; set; }
     public int? SidebarWidth { get; set; }
     public int? ProjectsWidth { get; set; }
     public int? WorkFilesWidth { get; set; }
@@ -112,6 +119,7 @@ public sealed class Preferences
     {
         Shortcuts = new(draft.Shortcuts);
         Accent = draft.Accent;
+        AutoCheckUpdates = draft.AutoCheckUpdates;
         Avatars = draft.Avatars;
         Fonts = draft.Fonts.Normalize();
         ShowReviewMarks = draft.ShowReviewMarks;

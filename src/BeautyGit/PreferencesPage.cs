@@ -114,6 +114,7 @@ public sealed partial class MainPage
                 2 => ServicesChanged() || TemplatesChanged(),
                 4 => form.Sync != prefs.Sync || form.RepositoryPull(syncRoot) != prefs.RepositoryPull(syncRoot) || interval != prefs.Sync.FetchMinutes.ToString(),
                 6 => !form.Shortcuts.OrderBy(v => v.Key).SequenceEqual(prefs.Shortcuts.OrderBy(v => v.Key)),
+                7 => form.AutoCheckUpdates != prefs.AutoCheckUpdates,
                 _ => false,
             };
         bool HasChanges() => Enumerable.Range(0, labels.Length).Any(Changed);
@@ -520,8 +521,6 @@ public sealed partial class MainPage
                         "nav prefTab prefsTab" + id + (section == id ? " navHere" : ""),
                         () =>
                         {
-                            if (id != 7)
-                                updates.CancelCheck();
                             Edit(() => section = id);
                             if (id == 1 && (git.OriginalGlobal == null || git.Version == null && form.GitPath == prefs.GitPath))
                                 DetectGit(git);
@@ -537,7 +536,12 @@ public sealed partial class MainPage
             {
                 0 => Appearance(form, Change, cacheDays, v => Change(() => cacheDays = v), ClearAvatars),
                 6 => ShortcutSettings(form, Change),
-                7 => AboutView(showDeviconNotice, () => Update(() => showDeviconNotice = !showDeviconNotice)),
+                7 => AboutView(
+                    showDeviconNotice,
+                    () => Update(() => showDeviconNotice = !showDeviconNotice),
+                    form.AutoCheckUpdates,
+                    () => Change(() => form.AutoCheckUpdates = !form.AutoCheckUpdates)
+                ),
                 1 => GitConfiguration(git),
                 2 => AiCommit(),
                 4 => SyncSettings(
@@ -588,7 +592,6 @@ public sealed partial class MainPage
                 },
                 OnUnmountAutoFocus = e =>
                 {
-                    updates.CancelCheck();
                     // A sidebar or tab click can already have moved focus outside settings.
                     if (Root?.FocusManager.FocusedElement != null)
                         e.PreventDefault();

@@ -19,6 +19,7 @@ public sealed partial class MainPage
             || prefs.DetailAvatars != pending.DetailAvatars;
         var refresh = globalChanged || localChanged || pathChanged || pending.IgnoreCrAtEol != prefs.IgnoreCrAtEol;
         var timerChanged = pending.Sync.AutoFetch != prefs.Sync.AutoFetch || pending.Sync.FetchMinutes != prefs.Sync.FetchMinutes;
+        var updateCheckChanged = pending.AutoCheckUpdates != prefs.AutoCheckUpdates;
         var previousGit = GitInstallation.Executable;
         var previousExplorer = prefs.ExplorerMenu.Normalize();
         var nextExplorer = pending.ExplorerMenu.Normalize();
@@ -100,6 +101,14 @@ public sealed partial class MainPage
             throw new IOException("无法保存设置。" + failure.Message, failure);
         }
         apiKey = sessionKey;
+        if (updateCheckChanged)
+        {
+            if (updates.Automatic)
+                updates.CancelCheck();
+            updates.NextCheck = DateTimeOffset.UtcNow;
+            if (prefs.AutoCheckUpdates)
+                PollUpdates();
+        }
         if (imagesChanged)
             ResetPhotos();
         // Repository watchers cannot see a global config change outside the repository.

@@ -68,6 +68,10 @@ static class GitSettingsChecks
         new Projects(loaded).Forget(first);
         test(loaded.RepositoryPull(first) == null, "forgetting a repository also clears its pull override");
         var edit = loaded.SettingsDraft();
+        test(edit.AutoCheckUpdates, "automatic release checks default to enabled");
+        edit.AutoCheckUpdates = false;
+        var now = DateTimeOffset.UtcNow;
+        loaded.UpdateReminder = new("v1.2.3", now.AddHours(24));
         edit.SetRepositoryPull(first, PullMode.Merge);
         edit.Sync = edit.Sync with { DefaultPull = PullMode.Rebase };
         edit.Templates.Add(new("team", "{{diff}}"));
@@ -108,6 +112,11 @@ static class GitSettingsChecks
         test(!loaded.ShowReviewMarks && !Preferences.Load(profile).ShowReviewMarks, "unsaved review marks stay hidden");
         loaded.SaveSettings(edit, session, profile);
         var saved = Preferences.Load(profile);
+        test(!loaded.AutoCheckUpdates && !saved.SettingsDraft().AutoCheckUpdates, "disabling automatic release checks survives restart");
+        test(
+            saved.UpdateReminder is { } reminder && reminder.Hides("v1.2.3", now.AddHours(23)) && !reminder.Hides("v1.2.4", now) && !reminder.Hides("v1.2.3", now.AddHours(24)),
+            "a reminder set while preferences are open only hides the same release for 24 hours"
+        );
         test(loaded.ShowReviewMarks && saved.ShowReviewMarks && saved.SettingsDraft().ShowReviewMarks, "explicitly enabled review marks survive saving and reopening settings");
         test(
             saved.SidebarWidth == 265 && saved.ProjectsWidth == 345 && saved.InspectorHeight == 320 && saved.CommitEditorHeight == 176 && saved.CommitMessageRatio == .57,

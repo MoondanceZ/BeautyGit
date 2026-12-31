@@ -102,6 +102,7 @@ public sealed partial class MainPage : Component
             Root!.RequestAfterLayout(() => HandleLaunchCommand(pendingCommand));
         }
         _ = WatchInactiveTabs(lifetime.Token);
+        _ = WatchUpdates(lifetime.Token);
     }
 
     protected override void OnUnmount()
@@ -286,6 +287,7 @@ public sealed partial class MainPage : Component
             return;
         preferencesGuard = null;
         showUpdates = null;
+        updates.Popup = false;
         // A shortcut can cover the hovered control without a pointer move.
         Root?.Input.UpdateHover(null, default);
         CancelTabNavigation();
@@ -569,6 +571,7 @@ public sealed partial class MainPage : Component
             TabStrip(),
             Tool(L.Plus, "打开仓库", () => Run("选择仓库", Pick)),
             drag,
+            UpdateBadge(),
             Tool(L.RefreshCw, "刷新", RefreshCurrent),
             home ? RailToggle() : null,
             Tool(L.Settings, "偏好设置", Settings),
@@ -804,6 +807,7 @@ public sealed partial class MainPage : Component
             dialog != null && !InPreferences ? Overlay() : preferencesPrompt?.Invoke(),
             LivePanel(),
             MenuVisible ? ContextPopup() : null,
+            updates.Popup && updates.Release is { IsNewer: true } release ? UpdatePopup(release) : null,
             Notifications()
         );
         if (HostWindow?.UsesClientSideDecorations == true && HostWindow.IsMaximized != true)
@@ -836,7 +840,7 @@ public sealed partial class MainPage : Component
         {
             branchLookup?.Cancel();
             CloseOutsideDropdown(e.Target);
-            if (busy == "" || InLiveControl(e.Target))
+            if (busy == "" || updates.Popup || InLiveControl(e.Target) || e.Target != null && updateBadge.Current?.IsInclusiveAncestorOf(e.Target) == true)
                 return;
             for (var node = e.Target; node != null; node = node.Parent)
                 if (node.Classes.Contains("windowBtn") || node.Classes.Contains("cancelScan") || node.Classes.Contains("cancelAi") || node.HasClass("closeToast"))
@@ -847,6 +851,8 @@ public sealed partial class MainPage : Component
         main.OnKeyDownCapture = e =>
         {
             lastInput = Environment.TickCount64;
+            if (updates.Popup)
+                return;
             if (expandedTrace != null && e.Key == "Escape")
             {
                 e.PreventDefault();
@@ -854,7 +860,7 @@ public sealed partial class MainPage : Component
                 Update(() => expandedTrace = null);
                 return;
             }
-            if (InLiveControl(e.Target) && e.Key is "Enter" or " ")
+            if ((InLiveControl(e.Target) || e.Target?.HasClass("updateBadge") == true) && e.Key is "Enter" or " ")
                 return;
             if (panelDrag != null)
             {
@@ -908,7 +914,7 @@ public sealed partial class MainPage : Component
         };
         main.OnKeyDown = e =>
         {
-            if (e.DefaultPrevented || e.IsComposing)
+            if (e.DefaultPrevented || e.IsComposing || updates.Popup)
                 return;
             if (e.Key == "Escape" && dialog != null)
                 RequestDismiss();

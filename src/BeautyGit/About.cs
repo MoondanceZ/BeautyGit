@@ -41,6 +41,9 @@ public sealed partial class MainPage
 
     sealed class UpdateCheck
     {
+        public DateTimeOffset NextCheck;
+        public bool Automatic;
+        public bool Popup;
         public CancellationTokenSource? Request;
         public ReleaseUpdate? Release;
         public string? Error;
@@ -61,14 +64,50 @@ public sealed partial class MainPage
         }
     }
 
-    async Task CheckForUpdates(UpdateCheck state)
+    async Task WatchUpdates(CancellationToken token)
     {
-        if (state.Request != null || state.Active)
+#if DEBUG
+        // UI snapshots must not contact GitHub or depend on the latest public build.
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BEAUTYGIT_CAPTURE")))
+            return;
+#endif
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), token);
+            while (!token.IsCancellationRequested)
+            {
+                PollUpdates();
+                // Re-evaluate wall time after sleep and when a reminder expires.
+                await Task.Delay(TimeSpan.FromMinutes(1), token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    void PollUpdates()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (prefs.UpdateReminder is { } reminder && now >= reminder.Until)
+        {
+            prefs.UpdateReminder = null;
+            Invalidate();
+        }
+        if (!prefs.AutoCheckUpdates || failedSettings || updates.Popup || updates.Active || now < updates.NextCheck)
+            return;
+        _ = CheckForUpdates(automatic: true);
+    }
+
+    async Task CheckForUpdates(bool automatic = false)
+    {
+        var state = updates;
+        if (state.Request != null || state.Active || lifetime.IsCancellationRequested)
             return;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        state.NextCheck = DateTimeOffset.UtcNow.AddHours(6);
+        state.Automatic = automatic;
         state.Request = request;
-        state.DownloadError = null;
-        state.Finished = false;
+        if (!automatic)
+            state.DownloadError = null;
         Invalidate();
         ReleaseUpdate? release = null;
         string? failure = null;
@@ -90,10 +129,25 @@ public sealed partial class MainPage
         {
             failure = "无法读取版本信息，请稍后重试或查看发布页。";
         }
-        if (!IsMounted || state.Request != request || request.IsCancellationRequested)
+        if (!IsMounted || state.Request != request)
             return;
         state.Request = null;
-        state.Release = release;
+        if (request.IsCancellationRequested)
+            return;
+        if (automatic && failure != null)
+        {
+            Invalidate();
+            return;
+        }
+        if (failure == null)
+        {
+            if (release?.Tag != state.Release?.Tag)
+            {
+                state.DownloadError = null;
+                state.Popup = false;
+            }
+            state.Release = release;
+        }
         state.Error = failure;
         state.Finished = true;
         Invalidate();
@@ -114,7 +168,7 @@ public sealed partial class MainPage
     Node UpdateResult(UpdateCheck state)
     {
         var release = state.Release;
-        if (release is { IsNewer: true })
+        if (state.Error == null && release is { IsNewer: true })
             return AvailableUpdate(release);
         var message = state.Error ?? (release == null ? "GitHub 上暂无正式版。" : $"当前无需更新，最新正式版为 {release.Tag}。");
         var status = Box(
@@ -134,7 +188,7 @@ public sealed partial class MainPage
         return Box("column aboutUpdate", status);
     }
 
-    Node AboutView(bool showDeviconNotice, Action toggleDeviconNotice)
+    Node AboutView(bool showDeviconNotice, Action toggleDeviconNotice, bool autoCheck, Action toggleAutoCheck)
     {
         (string Name, string License, string Description, bool HasNotice)[] stacks =
         [
@@ -171,7 +225,7 @@ public sealed partial class MainPage
         var checking = updates.Request != null;
         var check = Hit(
             "btn outline checkUpdates" + (checking ? " checkingUpdates" : ""),
-            () => _ = CheckForUpdates(updates),
+            () => _ = CheckForUpdates(),
             checking ? Icon(L.LoaderCircle, 16, "actionRing") : Icon(L.RefreshCw, 16),
             T(checking ? "检查中…" : "检查更新")
         );
@@ -191,7 +245,8 @@ public sealed partial class MainPage
                     ),
                     Box("line aboutHeroActions", updates.Active ? null : check, Btn("GitHub", () => OpenGitHub(ReleaseChecker.RepositoryUrl), L.ExternalLink, "outline openGitHub"))
                 ),
-                updates.Finished ? UpdateResult(updates) : null
+                Option("autoCheckUpdates", "自动检查更新", autoCheck, toggleAutoCheck, note: "启动后检查 GitHub 正式版，之后每 6 小时检查一次。"),
+                updates.Finished && !checking ? UpdateResult(updates) : null
             ),
             Box("column appearanceSection", T("开源技术与组件", "strong"), T("BeautyGit 基于以下开源项目与工具构建，感谢所有开源社区贡献者。", "small muted wrap"), list)
         );

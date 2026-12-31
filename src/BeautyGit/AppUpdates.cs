@@ -6,10 +6,13 @@ public sealed partial class MainPage
 
     async Task DownloadUpdate(ReleaseAsset package)
     {
-        if (updates.Active || updates.Request != null)
+        if (updates.Active)
             return;
+        // Pin the selected release for the lifetime of this download.
+        updates.CancelCheck();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         updates.Download = request;
+        updates.Error = null;
         updates.DownloadError = null;
         updates.Progress = new(0, package.Size, 0);
         Invalidate();
@@ -70,6 +73,7 @@ public sealed partial class MainPage
 
     void RestartForUpdate()
     {
+        CloseUpdatePopup();
         if (updates.Ready is { } file && !updates.Preparing && CanRestart())
             _ = PrepareRestart(file);
     }
@@ -151,12 +155,11 @@ public sealed partial class MainPage
     Node AvailableUpdate(ReleaseUpdate release)
     {
         var asset = InstalledEdition.Value ? release.Installer : release.Portable;
-        var progress = updates.Progress;
         var downloading = updates.Download != null;
         var ready = updates.Ready != null;
         var title =
             ready ? $"{release.Tag} 已下载并通过校验"
-            : downloading ? (progress.Verifying ? "正在校验 " : "正在下载 ") + release.Tag
+            : downloading ? (updates.Progress.Verifying ? "正在校验 " : "正在下载 ") + release.Tag
             : $"发现新版本 {release.Tag}";
         var panel = Box(
             "column aboutUpdate",
@@ -173,30 +176,8 @@ public sealed partial class MainPage
                 Btn("更新说明", () => OpenGitHub(release.ReleaseUrl), L.ExternalLink, "flat aboutReleaseLink")
             )
         );
-        if (downloading)
-        {
-            var speed = progress.BytesPerSecond > 0 ? $"{UpdateSize(progress.BytesPerSecond)}/s" : "";
-            panel.Children.Add(UpdateMeter(progress.Percent));
-            panel.Children.Add(
-                Box(
-                    "line aboutDownloads",
-                    T($"{progress.Percent}%", "small strong accent"),
-                    T($"{UpdateSize(progress.Received)} / {UpdateSize(progress.Total)}", "tiny muted"),
-                    T(speed, "tiny muted grow"),
-                    Btn("取消", CancelUpdate, null, "outline cancelUpdate")
-                )
-            );
-        }
-        else if (ready)
-        {
-            panel.Children.Add(
-                Box(
-                    "line aboutDownloads",
-                    Btn(updates.Preparing ? "准备中…" : "重启并更新", RestartForUpdate, updates.Preparing ? L.LoaderCircle : L.RefreshCw, "primary restartUpdate"),
-                    updates.Preparing ? null : Btn("取消更新", CancelUpdate, null, "flat cancelUpdate")
-                )
-            );
-        }
+        if (updates.Active)
+            AddUpdateProgress(panel);
         else if (asset?.CanDownload == true)
         {
             if (updates.DownloadError != null)
@@ -222,6 +203,33 @@ public sealed partial class MainPage
                 panel.Children.Add(manual);
         }
         return panel;
+    }
+
+    void AddUpdateProgress(Div panel)
+    {
+        if (updates.Ready != null)
+        {
+            panel.Children.Add(
+                Box(
+                    "line aboutDownloads",
+                    Btn(updates.Preparing ? "准备中…" : "重启并更新", RestartForUpdate, updates.Preparing ? L.LoaderCircle : L.RefreshCw, "primary restartUpdate"),
+                    updates.Preparing ? null : Btn("取消更新", CancelUpdate, null, "flat cancelUpdate")
+                )
+            );
+            return;
+        }
+        var progress = updates.Progress;
+        var speed = progress.BytesPerSecond > 0 ? $"{UpdateSize(progress.BytesPerSecond)}/s" : "";
+        panel.Children.Add(UpdateMeter(progress.Percent));
+        panel.Children.Add(
+            Box(
+                "line aboutDownloads",
+                T($"{progress.Percent}%", "small strong accent"),
+                T($"{UpdateSize(progress.Received)} / {UpdateSize(progress.Total)}", "tiny muted"),
+                T(speed, "tiny muted grow"),
+                Btn("取消", CancelUpdate, null, "outline cancelUpdate")
+            )
+        );
     }
 
     Node? UpdateFooter()
