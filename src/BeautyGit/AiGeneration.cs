@@ -116,41 +116,7 @@ public sealed partial class MainPage
             throw new InvalidOperationException("没有生成可用的提交说明。");
         await repo!.CheckCommitSnapshot(initial, ct);
         ct.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(commit))
-        {
-            commit = generated;
-            Notify(ToastKind.Success, note.Summary, note.Details);
-            return;
-        }
-        var original = commit;
-        Show(
-            "预览 AI 提交说明",
-            () =>
-                Box(
-                    "form",
-                    note.Details != null ? T(note.Details, "tiny muted wrap selectable") : null,
-                    T("当前草稿", "strong small"),
-                    T(original, "wrap muted small selectable"),
-                    T("AI 生成", "strong small accent"),
-                    T(generated, "wrap small selectable")
-                ),
-            "替换草稿",
-            async () =>
-            {
-                try
-                {
-                    await repo.CheckCommitSnapshot(initial, lifetime.Token);
-                }
-                catch (InvalidOperationException)
-                {
-                    Dismiss();
-                    checkWorkspace = true;
-                    throw;
-                }
-                if (commit != original)
-                    throw new InvalidOperationException("当前草稿已经修改，已保留新内容。");
-                commit = generated;
-            }
-        );
+        commit = generated;
+        Notify(ToastKind.Success, note.Summary, note.Details);
     }
 }

@@ -228,34 +228,20 @@ public sealed partial class MainPage
                 AwAUI.Imaging.PngCodec.Save(snap, Path.Combine(output, "flow2-34files-direct-normal.png"));
             File.AppendAllText(Path.Combine(output, "ai-ui.log"), $"flow2-direct-600kb OK: len={requests[0].Length} | {toasts.Last().Message}\n");
 
-            // Flow 3: Existing draft -> direct generation opens only "预览 AI 提交说明" (normal & compact 1080x660)
+            // Flow 3: Existing draft -> direct generation replaces the existing draft without any confirmation modal (normal & compact 1080x660)
             foreach (var compact in new[] { false, true })
             {
-                var sz = compact ? "compact" : "normal";
                 HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
                 await Task.Delay(200);
                 Update(() => commit = "chore: 已有草稿");
                 await Tap("aiDraft");
-                await Idle();
-                if (title != "预览 AI 提交说明")
-                    throw new Exception($"Expected preview dialog, got {title}");
-                await InspectModal($"{sz}-preview-draft");
-                if (!compact)
-                {
-                    await Key(PhysicalKey.Escape);
-                    await Idle(allowDialog: false);
-                    if (commit != "chore: 已有草稿")
-                        throw new Exception("Escape did not preserve original draft");
-                }
-                else
-                {
-                    await Tap("applyDialog", inModal: true);
-                    await Idle(allowDialog: false);
-                    if (!commit.Contains("客服工作台"))
-                        throw new Exception("Replace draft failed");
-                }
+                await Idle(allowDialog: false);
+                if (dialog != null)
+                    throw new Exception($"Expected direct draft replacement without dialog, got {title}");
+                if (!commit.Contains("客服工作台"))
+                    throw new Exception($"Direct draft replacement failed: {commit}");
             }
-            File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow3-preview-normal-and-compact OK\n");
+            File.AppendAllText(Path.Combine(output, "ai-ui.log"), "flow3-direct-replace-normal-and-compact OK\n");
 
             // Flow 4: Sensitive file (.env.local) still triggers "检查 AI 提交内容" and excludes cleanly
             Write(".env.local", "SECRET_TOKEN=demo-secret-123456\n");
