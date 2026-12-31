@@ -301,12 +301,10 @@ public sealed partial class MainPage
                     foreach (var file in results.Files)
                         search.Collapsed.Add(file.Path);
             }
+            else if (tree.Expanded.Count == 0)
+                return;
             else
-            {
-                tree.Expanded.Clear();
-                tree.Children.Clear();
-                ReloadExplorer();
-            }
+                tree.Collapse();
             Invalidate();
         }
         void ToggleIgnored()

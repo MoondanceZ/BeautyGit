@@ -56,6 +56,8 @@ public sealed partial class MainPage
         await source.Stage(null);
         await source.Commit("公开 AdminHub 类型");
         File.WriteAllText(source.WorkPath("src/Hubs/ChatHub.cs"), "// new\n// Aurora.Web\n");
+        Directory.CreateDirectory(source.WorkPath("src2"));
+        File.WriteAllText(source.WorkPath("src2/Other.cs"), "// sibling\n");
         await Open(source.Root);
         HostWindow!.Resize(new Size(1440, 900));
         await Task.Delay(400);
@@ -73,6 +75,10 @@ public sealed partial class MainPage
         await Scanned();
         Check(tree.Content!.Results is { Count: 2, Files.Count: 2 }, "搜索已跟踪和未跟踪的文件");
         Check(walk(Find("workspaceHits")).Count(e => e.HasClass("workspaceMatch")) == 2, "搜索结果高亮匹配片段");
+        await click("collapseFolders", 0);
+        Check(tree.Content.Collapsed.Count == 2 && tree.Loading == null, "全部折叠搜索结果不重读文件树");
+        await click("collapseFolders", 0);
+        Check(tree.Content.Collapsed.Count == 0, "全部展开搜索结果");
         await capture("workspace-find");
         await click("workspaceGroup", 0);
         Check(walk(Find("workspaceHits")).Count(e => e.HasClass("workspaceMatch")) == 1, "按文件折叠搜索结果");
@@ -129,6 +135,65 @@ public sealed partial class MainPage
         Check(tree.Children.ContainsKey("src") && !tree.Children.ContainsKey("src/Hubs"), "仅加载展开目录的直接子项");
         await FileRow("src");
         Check(tree.Children.Count == 1, "收起目录释放子项");
+        void ClickFolder(string folder) => Root!.Input.DispatchClick(walk(Root.RootElement).First(e => e.HasClass("explorerFolder") && e.AriaLabel == folder));
+        void FoldAll() => Root!.Input.DispatchClick(Find("collapseFolders"));
+        foreach (var width in new[] { 1440, 1080 })
+        {
+            HostWindow!.Resize(new Size(width, width == 1440 ? 900 : 660));
+            await Ready();
+            var root = tree.Children[""];
+            await FileRow("src");
+            await Ready();
+            await FileRow("src/Hubs");
+            await Ready();
+            FoldAll();
+            Check(tree.Loading == null && tree.Expanded.Count == 0 && tree.Children.Count == 1 && tree.Children[""] == root, $"{width} 连续全部折叠保留根目录且不发起读取");
+            Find("collapseFolders").Focus();
+            await Key(PhysicalKey.Enter);
+            await Ready();
+            Check(tree.Children[""] == root, $"{width} 键盘重复折叠不重读根目录");
+            ClickFolder("src");
+            var loading = tree.Loading!.Token;
+            ClickFolder("src2");
+            Check(!loading.IsCancellationRequested, $"{width} 展开相邻目录不打断前一次读取");
+            ClickFolder("src");
+            Check(loading.IsCancellationRequested, $"{width} 快速收起取消本目录读取");
+            await Ready();
+            Check(tree.Children[""] == root && !tree.Children.ContainsKey("src") && tree.Children.ContainsKey("src2"), $"{width} 收起不重读根目录且不丢失相邻目录");
+            ClickFolder("src");
+            FoldAll();
+            await Ready();
+            Check(tree.Children.Count == 1 && tree.Children[""] == root, $"{width} 全部折叠不接收迟到的目录结果");
+            await FileRow("src");
+            await Ready();
+            ClickFolder("src/Hubs");
+            var nested = tree.Loading!.Token;
+            ClickFolder("src");
+            await Ready();
+            Check(nested.IsCancellationRequested && tree.Children.Count == 1 && tree.Children[""] == root, $"{width} 收起父目录取消子目录读取");
+            await FileRow("src");
+            await Ready();
+            Check(tree.Children.ContainsKey("src/Hubs"), $"{width} 重新展开父目录恢复原有子目录");
+            Root!.Input.DispatchClick(Find("workspaceRefresh"));
+            var refresh = tree.Loading;
+            FoldAll();
+            Check(refresh != null && tree.Loading == refresh && !refresh.IsCancellationRequested, $"{width} 折叠保留正在进行的手动刷新");
+            await Ready();
+            Check(tree.Children.Count == 1 && tree.Children[""] != root && tree.Expanded.Count == 0, $"{width} 刷新仅更新仍可见的目录");
+        }
+        HostWindow!.Resize(new Size(1440, 900));
+        var added = source.WorkPath("new-file.txt");
+        foreach (var create in new[] { true, false })
+        {
+            if (create)
+                File.WriteAllText(added, "new");
+            else
+                File.Delete(added);
+            bool Updated() => tree.Rows().Any(e => e.Path == "new-file.txt") == create;
+            for (var i = 0; i < 100 && !Updated(); i++)
+                await Task.Delay(80);
+            Check(Updated(), create ? "折叠后自动显示新增文件" : "折叠后自动移除已删除文件");
+        }
         await FileRow("src");
         await FileRow("src/Hubs");
         await FileRow(name);

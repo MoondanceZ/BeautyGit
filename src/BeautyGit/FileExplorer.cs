@@ -15,7 +15,9 @@ public sealed partial class MainPage
         public int Limit = 120;
         public readonly HashSet<string> Expanded = [];
         public readonly ScrollController Scroll = new() { ScrollAnchoring = false };
-        public CancellationTokenSource? Loading;
+        public CancellationTokenSource? Loading { get; private set; }
+        string loadingFolder = "";
+        readonly HashSet<string> pending = [];
         public string? Error;
         public readonly Dictionary<string, List<ExplorerEntry>> Children = [];
         public ExplorerEntry[]? Matches;
@@ -23,11 +25,47 @@ public sealed partial class MainPage
 
         public void Release()
         {
-            Loading?.Cancel();
+            CancelReads();
             Content?.Read?.Cancel();
             Content = null;
             Children.Clear();
             Matches = null;
+        }
+
+        void CancelReads()
+        {
+            pending.Clear();
+            if (Loading != null)
+                _ = Loading.CancelAsync();
+        }
+
+        public CancellationTokenSource? BeginRead(string folder, CancellationToken lifetime)
+        {
+            // A refresh covers all expanded folders. Sibling expansions only need their own subtree.
+            if (folder.Length == 0)
+                CancelReads();
+            else if (Loading != null)
+            {
+                pending.Add(folder);
+                return null;
+            }
+            Error = null;
+            loadingFolder = folder;
+            return Loading = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        }
+
+        public string? FinishRead()
+        {
+            Loading = null;
+            loadingFolder = "";
+            while (pending.Count > 0)
+            {
+                var next = pending.First();
+                pending.Remove(next);
+                if (!Children.ContainsKey(next) && IsOpen(next))
+                    return next;
+            }
+            return null;
         }
 
         public IEnumerable<ExplorerEntry> Rows(string parent = "")
@@ -49,12 +87,30 @@ public sealed partial class MainPage
             }
         }
 
-        public void Collapse(string path)
+        public void Collapse(string path = "")
         {
-            Expanded.Remove(path);
+            if (path.Length == 0)
+                Expanded.Clear();
+            else
+                Expanded.Remove(path);
             var prefix = path + "/";
-            foreach (var key in Children.Keys.Where(k => k == path || k.StartsWith(prefix, StringComparison.Ordinal)).ToArray())
+            // The root listing and any in-flight refresh are shared by all folders.
+            bool Below(string key) => key.Length > 0 && (path.Length == 0 || key == path || key.StartsWith(prefix, StringComparison.Ordinal));
+            pending.RemoveWhere(Below);
+            if (Loading != null && Below(loadingFolder))
+                _ = Loading.CancelAsync();
+            foreach (var key in Children.Keys.Where(Below).ToArray())
                 Children.Remove(key);
+        }
+
+        public bool IsOpen(string path)
+        {
+            // A closed parent remembers which descendants to expand next time.
+            var open = Expanded.GetAlternateLookup<ReadOnlySpan<char>>();
+            for (var end = path.Length; end > 0; end = path.LastIndexOf('/', end - 1))
+                if (!open.Contains(path.AsSpan(0, end)))
+                    return false;
+            return true;
         }
     }
 
@@ -91,6 +147,7 @@ public sealed partial class MainPage
             children[parent].Add(new(path.ToString(), false));
         }
         await source.ReadWorkingFiles(folder, ignored, Visit, token);
+        token.ThrowIfCancellationRequested();
         foreach (var list in children.Values)
             list.Sort((a, b) => a.Folder != b.Folder ? b.Folder.CompareTo(a.Folder) : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path));
         return children;
@@ -113,13 +170,9 @@ public sealed partial class MainPage
             return;
         var source = repo!;
         var state = explorers[source.Root];
-        // A fast second expansion may supersede a pending sibling read.
-        if (state.Loading != null || state.Error != null)
-            folder = "";
-        state.Loading?.Cancel();
-        using var read = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        state.Loading = read;
-        state.Error = null;
+        using var read = state.BeginRead(folder, lifetime.Token);
+        if (read == null)
+            return;
         var ignored = state.IncludeIgnored;
         try
         {
@@ -150,7 +203,8 @@ public sealed partial class MainPage
                 if (folder.Length == 0)
                     state.Children.Clear();
                 foreach (var (key, entries) in children)
-                    state.Children[key] = entries;
+                    if (state.IsOpen(key))
+                        state.Children[key] = entries;
             }
         }
         catch (OperationCanceledException) when (read.IsCancellationRequested) { }
@@ -162,9 +216,16 @@ public sealed partial class MainPage
         finally
         {
             if (state.Loading == read)
-                state.Loading = null;
-            if (IsMounted && repo == source)
-                Invalidate();
+            {
+                var next = state.FinishRead();
+                if (IsMounted && repo == source && ExplorerVisible)
+                {
+                    if (next != null)
+                        LoadExplorer(next);
+                    if (!read.IsCancellationRequested)
+                        Invalidate();
+                }
+            }
         }
     }
 
@@ -231,11 +292,7 @@ public sealed partial class MainPage
                         if (tree.Expanded.Add(path))
                             LoadExplorer(path);
                         else
-                        {
                             tree.Collapse(path);
-                            if (tree.Loading != null)
-                                ReloadExplorer();
-                        }
                     });
             }
             var row = Hit(
