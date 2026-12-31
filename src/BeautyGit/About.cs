@@ -245,7 +245,7 @@ public sealed partial class MainPage
                     ),
                     Box("line aboutHeroActions", updates.Active ? null : check, Btn("GitHub", () => OpenGitHub(ReleaseChecker.RepositoryUrl), L.ExternalLink, "outline openGitHub"))
                 ),
-                Option("autoCheckUpdates", "自动检查更新", autoCheck, toggleAutoCheck, note: "启动后检查 GitHub 正式版，之后每小时检查一次。"),
+                Option("autoCheckUpdates", "自动检查更新", autoCheck, toggleAutoCheck),
                 updates.Finished && !checking ? UpdateResult(updates) : null
             ),
             Box("column appearanceSection", T("开源技术与组件", "strong"), T("BeautyGit 基于以下开源项目与工具构建，感谢所有开源社区贡献者。", "small muted wrap"), list)
