@@ -2,6 +2,8 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
+    bool dialogExpanded;
+
     void OpenFileCommit(string id) => Run("定位到提交", () => GoToCommit(id));
 
     static Node FileContext(string path, string label, bool directory = false) =>
@@ -102,7 +104,8 @@ public sealed partial class MainPage
         Action<string?> setActiveCommit,
         Action<string> jumpToCommit,
         string listKey,
-        bool embedded = false
+        bool embedded = false,
+        Action? openInTree = null
     )
     {
         long minTime = long.MaxValue,
@@ -191,6 +194,7 @@ public sealed partial class MainPage
                     T(focused.Id[..Math.Min(8, focused.Id.Length)], "mono small accent"),
                     T(string.IsNullOrWhiteSpace(focused.Summary) ? "(无提交说明)" : focused.Summary, "small strong grow"),
                     T($"{focused.Author} · {BlameStamp(focused)}", "tiny muted"),
+                    openInTree != null ? Btn("在文件树中打开", openInTree, L.FolderOpen, "flat accent openBlameTreeBtn") : null,
                     Btn("定位到提交", () => jumpToCommit(focused.Id), LocateIcon, "flat accent blameJumpBtn")
                 );
 
@@ -228,7 +232,18 @@ public sealed partial class MainPage
                         Gap(),
                         T("悬停高亮同次提交 · 单击定位到提交", "tiny muted")
                     ),
-                    BlameCanvas(lines, visible, path, limit, () => Update(() => limit += 160), activeCommit, id => Update(() => activeCommit = id), OpenFileCommit, filter)
+                    BlameCanvas(
+                        lines,
+                        visible,
+                        path,
+                        limit,
+                        () => Update(() => limit += 160),
+                        activeCommit,
+                        id => Update(() => activeCommit = id),
+                        OpenFileCommit,
+                        filter,
+                        openInTree: () => OpenBlameInFileTree(head, path, lines, activeCommit)
+                    )
                 );
             }
             Show($"逐行追溯 ({tag})", Content);

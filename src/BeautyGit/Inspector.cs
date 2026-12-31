@@ -333,6 +333,34 @@ public sealed partial class MainPage
         );
     }
 
+    void OpenBlameInFileTree(string head, string path, BlameLine[] lines, string? activeCommit) => Run("在文件树中打开", async () =>
+        {
+            var current = repo!;
+            var files = await current.Files(head, lifetime.Token);
+            if (!files.Contains(path, StringComparer.Ordinal))
+                throw new InvalidOperationException("该提交的文件树中不包含此文件。");
+            var info = await ReadDetail(current, head, lifetime.Token);
+            await GoToCommit(head);
+            details = info;
+            treePaths = files;
+            treeDir = path.Contains('/') ? path[..(path.LastIndexOf('/') + 1)] : "";
+            treeQuery = "";
+            treeLimit = 150;
+            detailTab = 2;
+            detailPath = path;
+            detailVersion = null;
+            preview = "";
+            revealFile = true;
+            treeBlame = true;
+            treeBlameCommit = head;
+            treeBlamePath = path;
+            treeBlameLines = lines;
+            treeBlameActive = activeCommit ?? lines.FirstOrDefault()?.Id;
+            treeBlameError = null;
+            treeBlameLimit = 200;
+            Invalidate();
+        });
+
     void ToggleTreeBlame(Revision r, string path)
     {
         if (treeBlame)
@@ -382,8 +410,10 @@ public sealed partial class MainPage
             "column grow",
             Box(
                 "fileCaption",
-                Hint(detailPath, T(FitLabel(detailPath, width - (canBlame ? 196 : 102), prefs.Fonts.UiSize - 1, 500, true), "grow small medium")),
-                canBlame ? Btn("逐行追溯", () => ToggleTreeBlame(r, detailPath), BlameIcon, "flat treeBlameBtn" + (showingBlame ? " modeOn" : "")) : null,
+                Hint(detailPath, T(FitLabel(detailPath, width - (canBlame ? 136 : 102), prefs.Fonts.UiSize - 1, 500, true), "grow small medium")),
+                canBlame
+                    ? Tool(BlameIcon, showingBlame ? "退出逐行追溯" : "逐行追溯", () => ToggleTreeBlame(r, detailPath), "treeBlameBtn" + (showingBlame ? " modeOn" : ""))
+                    : null,
                 CopyButton(detailPath, "复制文件路径"),
                 missing ? null : HistoryZoom()
             ),

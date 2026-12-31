@@ -293,6 +293,7 @@ public sealed partial class MainPage : Component
         onDismiss = returnTo;
         hasDialogEdits = hasEdits;
         askDiscard = false;
+        dialogExpanded = false;
         accept = caption;
         dialogNext = next;
         confirm = apply;
@@ -329,6 +330,7 @@ public sealed partial class MainPage : Component
         onDismiss = null;
         hasDialogEdits = null;
         askDiscard = false;
+        dialogExpanded = false;
         dialogNext = null;
         confirm = null;
         canConfirm = null;
@@ -690,6 +692,9 @@ public sealed partial class MainPage : Component
             "合并分支" or "合并标签" or "获取分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库" => "modal opDialog",
             _ => "modal",
         };
+        var expandable = css == "modal fileLogDialog";
+        if (expandable && dialogExpanded)
+            css += " expandedDialog";
         var panel = Box(
             css,
             Box(
@@ -699,6 +704,14 @@ public sealed partial class MainPage : Component
                     : destructive ? Box("warningMark", Icon(L.TriangleAlert, 17))
                     : null,
                 T(title, "headline grow wrap"),
+                expandable
+                    ? Tool(
+                        dialogExpanded ? RestoreCodeIcon : FocusCodeIcon,
+                        dialogExpanded ? "还原窗口大小" : "大屏浏览",
+                        () => Update(() => dialogExpanded = !dialogExpanded),
+                        "modalExpand"
+                    )
+                    : null,
                 Tool(L.X, "关闭", RequestDismiss, "modalClose")
             ),
             Box("modalBody", dialog!()),

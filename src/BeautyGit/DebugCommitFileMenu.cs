@@ -93,12 +93,27 @@ public sealed partial class MainPage
         await click("cmd-commitFileBlame", 0);
         await Idle();
         Check(
-            title.StartsWith("逐行追溯") && ByClass("fileLogDialog").Length == 1 && ByClass("blameChoice").Length > 0 && ByClass("blameGutter").Length > 0,
-            "Blame dialog uses wide fileLogDialog layout with blame gutter"
+            title.StartsWith("逐行追溯")
+                && ByClass("fileLogDialog").Length == 1
+                && ByClass("blameChoice").Length > 0
+                && ByClass("blameGutter").Length > 0
+                && ByClass("openBlameTreeBtn").Length == 1
+                && ByClass("modalExpand").Length == 1,
+            "Blame dialog uses wide fileLogDialog layout with blame gutter, expand and open-in-tree button"
         );
         await capture("blame-modal");
-        await SendKey(PhysicalKey.Escape);
-        Check(dialog == null, "Esc closes blame dialog");
+        var normalW = ByClass("fileLogDialog").First().BoundingRect.Width;
+        await click("modalExpand", 0);
+        await Task.Delay(240);
+        Check(ByClass("expandedDialog").Length == 1 && ByClass("fileLogDialog").First().BoundingRect.Width > normalW + 200, "Modal expand toggles large-screen browsing");
+        await capture("blame-modal-expanded");
+        await click("openBlameTreeBtn", 0);
+        await Idle();
+        Check(dialog == null && detailTab == 2 && ByClass("embeddedBlameList").Length == 1, "Open in file tree switches from blame modal into embedded tree blame");
+        await capture("blame-opened-in-tree");
+        await click("treeBlameBtn", 0);
+        await Idle();
+        Check(ByClass("embeddedBlameList").Length == 0, "Icon-only tree blame toggle returns to normal preview");
 
         // 3. Switch to File Tree tab (文件树) and test folder + file context menus
         InspectTab(2, data!.History[selected], details!);
