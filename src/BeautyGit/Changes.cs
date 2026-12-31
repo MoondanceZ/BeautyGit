@@ -17,7 +17,7 @@ public sealed partial class MainPage
 
     readonly HashSet<string> closedGroups = [];
     bool InWork => !home && page == "work";
-    bool InFileView => !home && page is "work" or "stash";
+    bool InFileView => !home && (ExplorerVisible || page is "work" or "stash");
     bool RailVisible => !InFocusedHistory && (home || merge == null) && (InFileView ? workRail && !focusDiff : !prefs.HideProjects);
 
     void ToggleRail()

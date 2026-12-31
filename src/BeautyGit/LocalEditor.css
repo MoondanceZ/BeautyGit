@@ -1,8 +1,18 @@
-.explorerTabs {margin:12px 0 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);gap:4px}
-.explorerTab {height:39px;gap:6px;justify-content:center;cursor:pointer;border-bottom:2px solid transparent}
-.explorerTab:hover {background-color:var(--hover)}
-.explorerTab.activeExplorer {color:var(--green);border-color:var(--accent)}
-.explorerFilter {gap:1px;margin-bottom:8px}
+.explorerBody {min-height:0;min-width:0;padding:10px 10px 0}
+.explorerBody .refTree {margin-right:-10px;padding-right:10px}
+.workspaceSearchBar {gap:3px}
+.workspaceSearchBar .tool,.workspaceHit .tool {width:24px;height:24px}
+.workspaceSearch .workspaceField {flex:none;margin-top:6px}
+.workspaceSummary {min-height:34px;gap:3px;padding:6px 0}
+.workspaceSummary .btn {height:25px;padding:0 5px;font-size:var(--ui-tiny);color:var(--green);background-color:var(--tint)}
+.workspaceGroup {height:32px;gap:5px}
+.workspaceHit {height:29px;gap:7px;padding:0 3px 0 9px;cursor:pointer;border-radius:5px;overflow:hidden}
+.workspaceHit:hover {background-color:var(--hover)}
+.workspaceHit.chosen {background-color:var(--tint)}
+.workspaceSnippet {gap:0;overflow:hidden}
+.frame .workspaceSnippet text {white-space:pre;line-height:18px;flex-shrink:0}
+.frame .workspaceSnippet .workspaceMatch {color:var(--green);background-color:var(--tint);border-radius:3px;flex-shrink:1}
+.explorerFilter {gap:3px;margin-bottom:8px}
 .explorerFilter .find {margin-bottom:0;width:auto;gap:5px;padding:0 6px}
 .explorerFilter .tool {width:26px;height:28px}
 .explorerItem {height:31px;padding-right:6px;gap:6px;border-radius:5px;cursor:pointer}
@@ -37,7 +47,6 @@
 .saveChoices {width:288px}
 @media (max-width:1250px) {
     .editorBar {padding:4px;gap:2px}
-    .explorerTabs {margin:7px 0}
-    .explorerTab {height:34px}
+    .explorerFilter .tool {width:22px}
     .editorInfo {gap:7px}
 }

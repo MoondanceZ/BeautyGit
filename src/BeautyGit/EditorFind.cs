@@ -180,14 +180,16 @@ public sealed partial class MainPage
         return true;
     }
 
+    static Node SearchOption(string label, string tooltip, PhysicalKey key, bool active, string css, Action action)
+    {
+        var button = Hit("findOption " + css + (active ? " findOptionOn" : ""), action, T(label, key == PhysicalKey.KeyW ? "findAb" : "small"));
+        button.AriaLabel = tooltip;
+        return Hint(tooltip, button);
+    }
+
     Node DocumentSearch(LocalEditor file)
     {
-        Node Option(string label, string tooltip, PhysicalKey key, bool active, string css)
-        {
-            var b = Hit("findOption " + css + (active ? " findOptionOn" : ""), () => ToggleSearchOption(file, key), T(label, key == PhysicalKey.KeyW ? "findAb" : "small"));
-            b.AriaLabel = tooltip;
-            return Hint(tooltip, b);
-        }
+        Node Option(string label, string tooltip, PhysicalKey key, bool active, string css) => SearchOption(label, tooltip, key, active, css, () => ToggleSearchOption(file, key));
         return Box(
             "column editorSearchPanel",
             Box(

@@ -5,21 +5,26 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    // Retain just the active line. Inlay hints are never part of the saved text.
+    // Cache one small range per revision, but render only the active line.
     sealed class EditorBlame : ICodeEditorInlayHintsProvider, IDisposable
     {
         readonly Repository source;
         readonly LocalEditor file;
         readonly IDisposable registration;
         CancellationTokenSource? pending;
-        (int Line, int Version) requested;
+        readonly Func<string?> head;
+        (int Line, int Version, string? Head) requested;
+        Dictionary<int, BlameLine> nearby = [];
+        int first,
+            last;
         public CodeEditorInlayHint? Hint { get; private set; }
         public event Action? Changed;
 
-        public EditorBlame(Repository source, LocalEditor file)
+        public EditorBlame(Repository source, LocalEditor file, Func<string?> head)
         {
             this.source = source;
             this.file = file;
+            this.head = head;
             registration = file.Buffer!.RegisterInlayHintsProvider(this);
         }
 
@@ -31,30 +36,46 @@ public sealed partial class MainPage
 
         public async void Move(int line)
         {
-            if (file.Buffer is not { } doc || requested == (line, doc.Version))
+            if (file.Buffer is not { } doc || line < 1 || line > doc.LineCount)
                 return;
-            requested = (line, doc.Version);
-            pending?.Cancel();
+            var current = head();
+            if (requested == (line, doc.Version, current))
+                return;
+            var valid = requested.Version == doc.Version && requested.Head == current;
+            if (!valid)
+                nearby.Clear();
+            requested = (line, doc.Version, current);
+            if (valid && nearby.TryGetValue(line, out var cached) && doc.GetLineLength(line) > 0)
+            {
+                pending?.Cancel();
+                Display(doc, cached);
+                return;
+            }
             if (Hint != null)
             {
                 Hint = null;
                 Changed?.Invoke();
             }
+            if (valid && pending is { IsCancellationRequested: false } && line >= first && line <= last)
+                return;
+            pending?.Cancel();
+            if (doc.GetLineLength(line) == 0)
+                return;
+            first = Math.Max(1, line - 12);
+            last = Math.Min(doc.LineCount, line + 12);
             using var wait = new CancellationTokenSource();
             pending = wait;
             try
             {
-                await Task.Delay(350, wait.Token);
-                if (doc.IsDisposed || line > doc.LineCount || doc.GetLineLength(line) == 0)
+                await Task.Delay(file.Dirty ? 200 : 65, wait.Token);
+                if (doc.IsDisposed || requested.Version != doc.Version)
                     return;
-                var row = await source.BlameEditorLine(file.Path, line, file.Dirty ? file.Document!.BlameInput(file.Text) : null, wait.Token);
-                if (wait.IsCancellationRequested || doc.IsDisposed || row == null)
+                var rows = await source.BlameEditorLines(file.Path, first, last, file.Dirty ? file.Document!.BlameInput(file.Text) : null, wait.Token);
+                if (wait.IsCancellationRequested || doc.IsDisposed || requested.Version != doc.Version || head() != current)
                     return;
-                var local = row.Id.All(c => c == '0');
-                var stamp = row.When is { } when ? Since(when.LocalDateTime) : row.Date;
-                var label = local ? "尚未提交" : $"{row.Author}，{stamp}  ·  {row.Summary}";
-                Hint = new(new(line, doc.GetLineMaxColumn(line)), "   " + Shorten(label, 78), PaddingLeft: true, Tooltip: local ? label : BlameTooltip(row));
-                Changed?.Invoke();
+                nearby = rows;
+                if (rows.TryGetValue(requested.Line, out var row) && doc.GetLineLength(row.Number) > 0)
+                    Display(doc, row);
             }
             catch (Exception ex)
                 when (ex
@@ -73,6 +94,15 @@ public sealed partial class MainPage
                 if (pending == wait)
                     pending = null;
             }
+        }
+
+        void Display(EditorDocument doc, BlameLine row)
+        {
+            var local = row.Id.All(c => c == '0');
+            var stamp = row.When is { } when ? Since(when.LocalDateTime) : row.Date;
+            var label = local ? "尚未提交" : $"{row.Author}，{stamp}  ·  {row.Summary}";
+            Hint = new(new(row.Number, doc.GetLineMaxColumn(row.Number)), "   " + Shorten(label, 78), PaddingLeft: true, Tooltip: local ? label : BlameTooltip(row));
+            Changed?.Invoke();
         }
 
         public ValueTask<IReadOnlyList<CodeEditorInlayHint>?> ProvideInlayHintsAsync(EditorDocument document, AwA.Arc.Editor.TextRange range, CancellationToken cancellationToken)

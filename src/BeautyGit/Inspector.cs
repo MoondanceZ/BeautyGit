@@ -703,7 +703,7 @@ public sealed partial class MainPage
                 T($"{d.Files.Length} 个文件变更", "strong small grow"),
                 T("+" + d.Added, "addedText mono"),
                 T("−" + d.Deleted, "deletedText mono"),
-                d.Files.Length > 1 ? Tool(L.Search, "筛选变更文件 · Ctrl+Shift+F", FocusReview, "openReview") : null
+                d.Files.Length > 1 ? Tool(L.Search, "筛选变更文件", FocusReview, "openReview") : null
             ),
             files
         );

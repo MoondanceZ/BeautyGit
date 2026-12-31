@@ -100,9 +100,7 @@ public sealed partial class MainPage
         )
             return false;
         var view = Review(details);
-        if (e.Modifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key.ToUpperInvariant() == "F")
-            FocusReview();
-        else if (detailTab != 1)
+        if (detailTab != 1)
             return false;
         else if (e.Modifiers == KeyModifiers.Alt && e.Key is "ArrowDown" or "Down" or "ArrowUp" or "Up")
             ReviewStep(HistoryRows[selected], view, e.Key is "ArrowDown" or "Down" ? 1 : -1);

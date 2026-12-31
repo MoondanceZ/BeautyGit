@@ -101,6 +101,8 @@ public sealed partial class MainPage
         }
         if (LeaveDocument(() => OpenDocument(path)))
             return;
+        if (!ExplorerVisible)
+            ShowExplorer();
         CancelPreview();
         editor = new(path);
         try
@@ -116,7 +118,7 @@ public sealed partial class MainPage
                 && file.Document.EncodingLabel.StartsWith("utf-8", StringComparison.OrdinalIgnoreCase)
                 && file.Document.LineEnding != "CR"
             )
-                file.Blame = new(repo, file);
+                file.Blame = new(repo, file, () => data?.Head);
             file.Buffer.ContentChanged += change => EditDocument(file, change);
         }
         catch (Exception ex)
@@ -346,7 +348,7 @@ public sealed partial class MainPage
         var canHistory = data.Head != null && change?.Index is not ('?' or 'A');
         var name = Path.GetFileName(path);
         var dir = path[..^name.Length];
-        var wide = panelWindowWidth - sidebarWidth - projectsWidth >= 710;
+        var wide = HistoryWidth - FilesWidth(Panel.WorkFiles) >= 710;
         var location = wide && dir.Length > 0 ? T(FitLabel(dir, 164, prefs.Fonts.UiSize - 1, path: true).Replace("/", "  /  "), "small muted editorPath") : null;
         var toolbar = Box(
             "line editorBar",

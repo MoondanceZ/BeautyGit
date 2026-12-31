@@ -20,6 +20,7 @@ public sealed partial class MainPage
     {
         if (LeaveDocument(() => FilterHistory(text)) || ProtectPreferences(() => FilterHistory(text)))
             return;
+        HideExplorer();
         if (InPreferences)
             Dismiss();
         CancelPreview();

@@ -46,13 +46,40 @@ static class WorkingDocumentChecks
         }
         await repo.SetIdentity("测试作者", "test@example.invalid");
         await repo.Commit("记录初始文本");
-        var first = await repo.BlameEditorLine(name, 1);
+        var first = (await repo.BlameEditorLines(name, 1, 10))[1];
         check(first is { Author: "测试作者", Summary: "记录初始文本", When: not null }, "inline blame returns author, timestamp and summary");
         var draft = doc.BlameInput("a\n插入\nb");
-        var moved = await repo.BlameEditorLine(name, 3, draft);
-        var local = await repo.BlameEditorLine(name, 2, draft);
+        var lines = await repo.BlameEditorLines(name, 1, 3, draft);
+        var moved = lines[3];
+        var local = lines[2];
+        check(lines[1].Author == moved.Author && moved.Summary == first!.Summary && moved.Number == 3, "nearby blame shares commit metadata across split runs");
         check(moved?.Id == first!.Id && local != null && local.Id.All(c => c == '0'), "inline blame tracks unsaved insertion without misattributing original lines");
         check(File.ReadAllText(path) == "a\r\nb", "draft blame never writes the worktree");
+        var search = new EditorSearch(@"^(a|b)$", wholeWord: true, regex: true);
+        var results = await repo.SearchWorkspace(search, false, null, null, default);
+        var only = results.Files.Single();
+        check(only.Path == name && only.Hits.Select(h => h.Line).SequenceEqual([1, 2]), "workspace search respects ignore rules and normalized line numbers");
+        check((await repo.SearchWorkspace(search, true, null, null, default)).Count == 3, "workspace search can include ignored files");
+        check((await repo.SearchWorkspace(search, false, name, "draft", default)).Count == 0, "workspace search sees unsaved edits");
+        check(repo.ReplaceWorkspaceFile(only, search, "x$1", only.Hits[1]) && File.ReadAllText(path) == "a\r\nxb", "replace one workspace hit");
+        try
+        {
+            repo.ReplaceWorkspaceFile(only, search, "wrong");
+            throw new Exception("stale workspace search");
+        }
+        catch (FileChangedException)
+        {
+            check(File.ReadAllText(path) == "a\r\nxb", "workspace replacement rejects stale results");
+        }
+        var restore = new EditorSearch("x(b)", regex: true);
+        var updated = await repo.SearchWorkspace(restore, false, null, null, default);
+        check(
+            repo.ReplaceWorkspaceFile(updated.Files.Single(), restore, "$1") && File.ReadAllBytes(path).SequenceEqual(new byte[] { 239, 187, 191, 97, 13, 10, 98 }),
+            "workspace replace all preserves BOM and CRLF"
+        );
+        var many = await repo.SearchWorkspace(new("a"), false, name, new string('a', 100000), default);
+        check(many.Files[0].Hits[20] is { PreviewStart: 8, Offset: 20, Length: 1 }, "workspace snippet highlights the selected occurrence on long lines");
+        check(many.Truncated && many.Count == 2000, "bound workspace results for repetitive text");
         doc.Save("一\n二\n");
         doc.Save("三\n四");
         check(

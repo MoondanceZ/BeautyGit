@@ -10,6 +10,7 @@ public sealed partial class MainPage
         ("history", "提交历史", "Alt+1"),
         ("work", "工作区", "Alt+2"),
         ("stash", "储藏", "Alt+3"),
+        ("files", "文件树", "Alt+4"),
         ("fetch", "获取", "Ctrl+Alt+F"),
         ("pull", "拉取选项", "Ctrl+Alt+L"),
         ("push", "推送选项", "Ctrl+Alt+P"),
@@ -46,6 +47,7 @@ public sealed partial class MainPage
         "Ctrl+Shift+B",
         "Ctrl+Shift+T",
         "Ctrl+Shift+F",
+        "Ctrl+Shift+H",
     ];
 
     Node ShortcutSettings(Preferences form, Action<Action> change)
@@ -120,8 +122,13 @@ public sealed partial class MainPage
     {
         if (repo == null || home)
             return;
+        if (id is "history" or "work" or "stash" or "recent")
+            HideExplorer();
         switch (id)
         {
+            case "files":
+                ShowExplorer();
+                break;
             case "history":
                 Update(ShowHistory);
                 break;

@@ -183,7 +183,7 @@ public sealed partial class MainPage
             Apply();
     }
 
-    static Div Search(string label, string value, Action<string> edit, string key, string inputClass = "searchInput")
+    static Div Search(string label, string value, Action<string> edit, string key, string inputClass = "searchInput", SvgDocument? icon = null)
     {
         var input = new Input
         {
@@ -203,7 +203,7 @@ public sealed partial class MainPage
         var clear = value.Length > 0 ? Hit("clear", Clear, Icon(L.X, 13)) : null;
         if (clear != null)
             clear.AriaLabel = "清空搜索";
-        return Box("find", Icon(L.Search, 15), input, clear);
+        return Box("find", Icon(icon ?? L.Search, 15), input, clear);
     }
 
     static string Shorten(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";

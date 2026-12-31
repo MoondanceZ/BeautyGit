@@ -24,6 +24,8 @@ public sealed class EditorSearch
 
     public bool Any(string text) => pattern.IsMatch(text);
 
+    internal Regex.ValueMatchEnumerator Matches(string text) => pattern.EnumerateMatches(text);
+
     public (int Index, int Length) Find(string text, int start, bool backwards = false)
     {
         if (!backwards)

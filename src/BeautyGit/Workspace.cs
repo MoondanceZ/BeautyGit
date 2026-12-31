@@ -97,6 +97,7 @@ public sealed partial class MainPage
             )
         )
             return;
+        HideExplorer();
         if (record)
             RecordCommit(tip.Id);
         StopSearch();
@@ -241,8 +242,22 @@ public sealed partial class MainPage
 
     Node RepositoryView()
     {
-        if (editor != null)
-            return Box("body", RepositorySidebar(), Splitter(Panel.Branches), DocumentPane(editor));
+        if (ExplorerVisible)
+        {
+            var width = FilesWidth(Panel.WorkFiles);
+            var pane = Box("column workFiles explorerPane", FileSidebar(width));
+            pane.Style = $"width:{width}px";
+            return Box(
+                "body",
+                RepositorySidebar(),
+                Splitter(Panel.Branches),
+                pane,
+                Splitter(Panel.WorkFiles),
+                editor != null
+                    ? DocumentPane(editor)
+                    : Box("empty", Icon(L.FileCode, 30, "muted"), T("选择文件进行编辑", "medium"), Btn("搜索文件内容", () => OpenWorkspaceSearch(false), L.Search, "outline"))
+            );
+        }
         if (InFocusedHistory)
             return HistoryFile(HistoryRows[selected]);
         var sidebar = page != "work" || !focusDiff;
@@ -276,7 +291,7 @@ public sealed partial class MainPage
                 : selected == i;
             var when = r.When.LocalDateTime;
             var dateBox = Box("line " + dateClass, T(CommitTime.Format(when, prefs.CommitTimeFormat), "grow"));
-            Node dateNode = fullTime ? dateBox : Hint(CommitTime.Full(when), dateBox);
+            var dateNode = fullTime ? dateBox : Hint(CommitTime.Full(when), dateBox);
             var row = Hit(
                 "rev commitRow" + (active ? " activeRev" : ""),
                 () => PickCommit(r.Id, KeyModifiers.None, i),

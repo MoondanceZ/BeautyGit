@@ -97,28 +97,50 @@ public sealed partial class Repository
     }
 
     // Incremental output omits the source text, even if the requested line is several MiB.
-    public async Task<BlameLine?> BlameEditorLine(string path, int number, string? draft = null, CancellationToken ct = default)
+    public async Task<Dictionary<int, BlameLine>> BlameEditorLines(string path, int first, int last, string? draft = null, CancellationToken ct = default)
     {
         CheckedFile(path);
-        if (number < 1)
-            throw new ArgumentOutOfRangeException(nameof(number));
+        if (first < 1 || last < first || last - first > 64)
+            throw new ArgumentOutOfRangeException(nameof(first));
         string[] contents = draft == null ? [] : ["--contents", "-"];
         var result = await Run(
-            ["blame", "--incremental", "--encoding=UTF-8", "-L", $"{number},{number}", .. contents, "--", path],
+            ["blame", "--incremental", "--encoding=UTF-8", "-L", $"{first},{last}", .. contents, "--", path],
             stdin: draft,
             ct: ct,
             log: false,
             background: true
         );
         if (result.Code != 0 || string.IsNullOrWhiteSpace(result.Output))
-            return null;
+            return [];
+        // Git emits runs out of order and supplies the metadata only once per commit.
+        Dictionary<int, BlameLine> rows = [];
+        Dictionary<string, BlameLine> commits = [];
         var lines = result.Require().Split('\n');
-        var id = CommitId(lines[0].Split(' ')[0]);
-        if (id.All(c => c == '0'))
-            return new(id, "", "", number, "");
-        string Field(string key) => lines.FirstOrDefault(s => s.StartsWith(key, StringComparison.Ordinal))?[key.Length..].TrimEnd('\r') ?? "";
-        DateTimeOffset? time = long.TryParse(Field("author-time "), out var seconds) ? DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime() : null;
-        return new(id, Field("author "), time?.ToString("yyyy-MM-dd") ?? "", number, "", Field("author-mail ").Trim('<', '>'), time, Field("summary "));
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var header = lines[i].Split(' ');
+            if (header.Length != 4 || !int.TryParse(header[2], out var start) || !int.TryParse(header[3], out var count))
+                continue;
+            var id = CommitId(header[0]);
+            var begin = ++i;
+            while (i < lines.Length && !lines[i].StartsWith("filename ", StringComparison.Ordinal))
+                i++;
+            if (!commits.TryGetValue(id, out var row))
+            {
+                string Field(string key)
+                {
+                    for (var j = begin; j < i; j++)
+                        if (lines[j].StartsWith(key, StringComparison.Ordinal))
+                            return lines[j][key.Length..].TrimEnd('\r');
+                    return "";
+                }
+                DateTimeOffset? time = long.TryParse(Field("author-time "), out var seconds) ? DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime() : null;
+                commits[id] = row = new(id, Field("author "), time?.ToString("yyyy-MM-dd") ?? "", start, "", Field("author-mail ").Trim('<', '>'), time, Field("summary "));
+            }
+            for (var n = Math.Max(first, start); n <= last && n < start + count; n++)
+                rows[n] = row with { Number = n };
+        }
+        return rows;
     }
 
     public async Task<BlameLine[]> BlameAt(string head, string path, CancellationToken ct = default)

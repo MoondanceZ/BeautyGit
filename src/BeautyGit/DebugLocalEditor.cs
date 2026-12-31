@@ -47,17 +47,53 @@ public sealed partial class MainPage
         var path = source.WorkPath(name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(source.WorkPath("README.md"), "# Aurora\n");
-        File.WriteAllText(source.WorkPath("src/Startup.cs"), "// startup\n");
+        File.WriteAllText(source.WorkPath("src/Startup.cs"), "// startup\n// Aurora.Web\n");
         var initial = "using System;\n\nnamespace Aurora.Hubs;\n\npublic class AdminHub\n{\n    // 工作区文件\n    public string Name => \"Aurora\";\n}\n";
         File.WriteAllText(path, initial);
         await source.Stage(null);
         await source.Commit("初始化项目");
-        File.WriteAllText(source.WorkPath("src/Hubs/ChatHub.cs"), "// new\n");
+        File.WriteAllText(source.WorkPath("src/Hubs/ChatHub.cs"), "// new\n// Aurora.Web\n");
         await Open(source.Root);
         HostWindow!.Resize(new Size(1440, 900));
         await Task.Delay(400);
-        await click("showFiles", 0);
+        await Key(PhysicalKey.KeyF, KeyModifiers.Control | KeyModifiers.Shift);
         var tree = explorers[source.Root];
+        async Task Scanned()
+        {
+            for (var i = 0; i < 100 && tree.Content?.Read != null; i++)
+                await Task.Delay(60);
+            await Task.Delay(120);
+        }
+        await Scanned();
+        Check(tree.Content?.Find.Current?.IsFocused == true, "历史页 Ctrl+Shift+F 聚焦工作目录搜索");
+        Root!.Input.DispatchTextInput("Aurora.Web");
+        await Scanned();
+        Check(tree.Content!.Results is { Count: 2, Files.Count: 2 }, "搜索已跟踪和未跟踪的文件");
+        Check(walk(Find("workspaceHits")).Count(e => e.HasClass("workspaceMatch")) == 2, "搜索结果高亮匹配片段");
+        await capture("workspace-find");
+        await click("workspaceHit", 0);
+        Check(editor?.View?.GetSelection() is { StartLineNumber: 2, EndLineNumber: 2, StartColumn: 4, EndColumn: 14 }, "点击结果打开文件并选中匹配");
+        await Key(PhysicalKey.KeyH, KeyModifiers.Control | KeyModifiers.Shift);
+        await Scanned();
+        Check(tree.Content.Replacing && tree.Content.Replace.Current?.IsFocused == true, "编辑器内 Ctrl+Shift+H 聚焦跨文件替换");
+        Root.Input.DispatchTextInput("Aurora.App");
+        await capture("workspace-replace");
+        await click("workspaceAll", 0);
+        await click("cancelDialog", 0);
+        Check(editor!.Text.Contains("Aurora.Web") && File.ReadAllText(source.WorkPath("src/Startup.cs")).Contains("Aurora.Web"), "取消批量替换不写入");
+        await click("workspaceAll", 0);
+        await click("applyDialog", 0);
+        await Scanned();
+        Check(
+            tree.Content.Results?.Count == 0 && editor?.Text.Contains("Aurora.App") == true && File.ReadAllText(source.WorkPath("src/Startup.cs")).Contains("Aurora.App"),
+            "跨文件替换刷新已打开文档和匹配列表"
+        );
+        await Key(PhysicalKey.Escape);
+        Check(tree.Content == null && ExplorerVisible, "Esc 返回文件树");
+        await click("editorBack", 0);
+        await click("nav-history", 0);
+        Check(!ExplorerVisible, "返回提交历史显示分支");
+        await click("nav-files", 0);
         async Task Ready()
         {
             for (var i = 0; i < 100 && tree.Loading != null; i++)
@@ -90,6 +126,14 @@ public sealed partial class MainPage
         for (var i = 0; i < 40 && Input().InlayHintCount == 0; i++)
             await Task.Delay(100);
         Check(editor!.Blame?.Hint is { Position.LineNumber: 5 } hint && hint.Label.Contains("林雨") && Input().InlayHintCount == 1, "光标行仅显示当前提交信息");
+        Check(
+            Find("explorerPane").BoundingRect.Left >= Find("sidebar").BoundingRect.Right - 1
+                && Find("documentPane").BoundingRect.Left >= Find("explorerPane").BoundingRect.Right - 1,
+            "分支、文件树与编辑器三栏排列"
+        );
+        Input().SetPosition(new(8, 4), "test");
+        Check(editor.Blame?.Hint?.Position.LineNumber == 8, "相邻行同步显示缓存的追溯信息");
+        Input().SetPosition(new(5, 3), "test");
         await capture("blame");
         Type("// a");
         await Task.Delay(625);
@@ -202,13 +246,28 @@ public sealed partial class MainPage
         await Key(PhysicalKey.KeyS, KeyModifiers.Control);
         Check(File.ReadAllText(path) == saved + "c" && !editor.Dirty, "Ctrl+S 保存");
         Type("d");
-        await click("showRefs", 0);
+        await click("nav-history", 0);
         await click("discardDocument", 0);
         Check(editor == null && !ExplorerVisible && File.ReadAllText(path) == saved + "c", "放弃修改并返回分支");
         Check(tree.Children.Count == 0 && tree.Matches == null, "离开文件树释放缓存");
         prefs.EditorSave = FileSaveMode.OnBlur;
-        await click("showFiles", 0);
+        await click("nav-files", 0);
         await FileRow(name);
+        await click("openWorkspaceSearch", 0);
+        await click("workspaceToggle", 0);
+        await Scanned();
+        Root.Input.DispatchTextInput("Aurora.App");
+        await Scanned();
+        Check(tree.Content?.Results?.Count == 2, "小窗口从路径筛选进入内容搜索");
+        tree.Content!.Replace.Current!.Focus();
+        Root.Input.DispatchTextInput("Aurora.Site");
+        await capture("workspace-compact");
+        await click("workspaceSingle", 0);
+        await click("applyDialog", 0);
+        await Scanned();
+        Check(tree.Content.Results?.Count == 1, "仅替换单处匹配");
+        await click("workspaceClose", 0);
+        Check(tree.Expanded.Contains("src/Hubs") && editor?.Path == name, "退出搜索保留目录与打开文件");
         Type("e");
         await FileRow("README.md");
         Check(File.ReadAllText(path) == saved + "ce" && editor?.Path == "README.md", "失焦保存");
