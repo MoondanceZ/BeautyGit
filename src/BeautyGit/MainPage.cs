@@ -682,6 +682,7 @@ public sealed partial class MainPage : Component
         var css = title switch
         {
             CommandLogTitle => "modal commandDialog",
+            "同步记录" => "modal syncDialog",
             "管理项目" or "新建项目" => "modal projectDialog",
             "文件历史" or "目录内容变更历史" => "modal fileLogDialog",
             _ when title.StartsWith("逐行追溯", StringComparison.Ordinal) => "modal fileLogDialog",
@@ -694,6 +695,7 @@ public sealed partial class MainPage : Component
             Box(
                 "line modalHeader",
                 title == CommandLogTitle ? Box("logTitleIcon", Icon(L.Terminal, 17))
+                    : title == "同步记录" ? Box("logTitleIcon", Icon(L.RefreshCw, 17))
                     : destructive ? Box("warningMark", Icon(L.TriangleAlert, 17))
                     : null,
                 T(title, "headline grow wrap"),

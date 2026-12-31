@@ -10,7 +10,22 @@
 .liveHeading {gap:9px}
 .liveLines {background-color:#f5f7fa;border-radius:6px;max-height:210px;padding:8px 10px;gap:4px;user-select:text}
 .frame .liveLine {font-family:var(--code-face);font-size:12px;line-height:18px;color:#334357}
-.transferRow .liveLines {max-height:125px;margin-top:5px}
+.modal.syncDialog {width:576px;gap:16px}
+.syncDialog .modalFooter {padding-top:0}
+.syncList {max-height:420px;border:1px solid var(--line);border-radius:9px}
+.transferRow {padding:12px 10px 12px 14px;gap:4px}
+.transferRow+.transferRow {border-top:1px solid var(--line)}
+.syncHeading {gap:10px;min-height:28px}
+.frame .syncRepo {max-width:178px;flex-shrink:1;user-select:text}
+.syncHeading .btn {height:28px;gap:5px;padding:0 9px;font-size:var(--ui-small)}
+.syncHeading .syncToggle {padding:0 5px;gap:3px}
+.syncHeading .syncToggle:hover {color:var(--green)}
+.syncHint {margin-left:27px;user-select:text}
+.transferRow .liveLines {margin-top:5px;max-height:184px}
+.frame .syncMessage {margin-bottom:4px;line-height:19px;color:#596477}
+@media (max-height:750px){
+    .syncList {max-height:340px}
+}
 .modal.commandDialog {width:860px;gap:16px}
 .logList .empty {min-height:120px}
 .logLine .perfCell {width:96px;text-align:right}

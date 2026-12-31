@@ -7,6 +7,7 @@ public sealed partial class MainPage
         public readonly string Path = path,
             Label = label;
         public readonly CancellationTokenSource Stop = stop;
+        public readonly DateTime Started = DateTime.Now;
         public bool FromCommit { get; init; }
         public Task Completion = Task.CompletedTask;
         public ExecutionTrace? Trace;
@@ -151,8 +152,31 @@ public sealed partial class MainPage
 
     Func<Node>? retryTransferDialog;
 
+    static string TransferHint(Transfer item)
+    {
+        if (item.Running)
+            return item.Status == "正在取消" ? "" : item.Trace?.Current.Progress ?? "";
+        if (!item.Failed)
+            return item.Status == item.Label + "完成" || item.Status == item.Label + "成功" ? "" : item.Status;
+        if (item.Cancelled)
+            return item.FromCommit ? "本地提交已成功，请核对远程状态。" : "请核对仓库状态。";
+
+        bool Has(string text) => item.Status.Contains(text, StringComparison.OrdinalIgnoreCase);
+        var reason =
+            Has("操作超时") || Has("推送超时") || Has("timed out") ? "操作超时，请核对仓库状态后重试。"
+            : Has("Authentication failed") || Has("Permission denied (publickey)") ? "身份验证失败，请检查登录凭据或 SSH 密钥。"
+            : Has("does not appear to be a git repository") || Has("repository not found") || Has("could not read from remote repository")
+                ? "无法访问远程仓库，请检查仓库地址和访问权限。"
+            : Has("could not resolve host") || Has("failed to connect") || Has("could not resolve hostname") ? "无法连接远程服务器，请检查网络和代理设置。"
+            : Has("non-fast-forward") || Has("fetch first") ? "远程分支有新提交，请先获取并核对分支差异。"
+            : Has("index.lock") ? "暂存区已被锁定，请稍后重试。"
+            : "请展开详情查看失败原因。";
+        return item.FromCommit ? "本地提交已成功。" + reason : reason;
+    }
+
     void ShowTransfers()
     {
+        var expanded = new HashSet<Transfer>();
         Node Row(Transfer item)
         {
             void Retry()
@@ -172,46 +196,65 @@ public sealed partial class MainPage
                 );
                 retryTransferDialog = dialog;
             }
-            return Box(
-                "line transferRow",
-                Icon(
-                    item.Running ? L.LoaderCircle
-                        : item.Cancelled ? L.CircleX
-                        : item.Failed || item.Warning ? L.CircleAlert
-                        : L.CircleCheck,
-                    16,
-                    item.Running ? "actionRing accent"
-                        : item.Cancelled ? "muted"
-                        : item.Failed ? "error"
-                        : "accent"
-                ),
-                Box(
-                    "column grow",
-                    Hint(item.Path, T(projects.DisplayName(item.Path) + "  ·  " + item.Label, "small strong")),
-                    T(Shorten(item.Status, 160), "tiny wrap " + (item.Failed && !item.Cancelled ? "error" : "muted")),
-                    item.Trace is { Revision: > 0 } trace ? TraceLines(trace) : null
-                ),
+            var (icon, tone, status) =
+                item.Running ? (L.LoaderCircle, "accent", item.Status == "正在" + item.Label ? item.Status : item.Label + " · " + item.Status)
+                : item.Cancelled ? (L.CircleX, "muted", item.Label + "已取消")
+                : item.Failed ? (L.CircleAlert, "error", item.Label + "失败")
+                : item.Warning ? (L.TriangleAlert, "scopeWarning", item.Label + (item.Review == null ? "需注意" : "待处理"))
+                : (L.CircleCheck, "accent", item.Label + "成功");
+            var name = projects.DisplayName(item.Path);
+            var hint = TransferHint(item);
+            var open = expanded.Contains(item);
+            var log = item.Trace is { Revision: > 0 } trace ? trace : null;
+            var message = item.Failed && !item.Cancelled ? item.Status : item.Details;
+            var action =
                 item.Running
-                        ? Btn(
-                            "取消",
-                            () =>
+                    ? Btn(
+                        "取消",
+                        () =>
+                        {
+                            if (item.Running)
                             {
-                                if (item.Running)
-                                {
-                                    item.Status = "正在取消";
-                                    _ = item.Stop.CancelAsync();
-                                    Invalidate();
-                                }
-                            },
-                            null,
-                            "flat stopTransfer"
-                        )
-                    : item.Review != null ? Btn(IsActiveTab(item.Path) ? "处理" : "打开仓库", () => ReviewJob(item), null, "flat accent")
-                    : item.Retry != null ? Btn("重试", Retry, null, "flat accent retryTransfer")
-                    : null
+                                item.Status = "正在取消";
+                                _ = item.Stop.CancelAsync();
+                                Invalidate();
+                            }
+                        },
+                        null,
+                        "flat stopTransfer"
+                    )
+                : item.Review != null ? Btn(IsActiveTab(item.Path) ? "处理" : "打开仓库", () => ReviewJob(item), null, "flat accent")
+                : item.Retry != null ? Btn("重试", Retry, L.RotateCcw, "outline retryTransfer")
+                : null;
+            var toggle = Hit(
+                "btn flat muted syncToggle",
+                () =>
+                    Update(() =>
+                    {
+                        if (!expanded.Remove(item))
+                            expanded.Add(item);
+                    }),
+                T(open ? "收起" : "详情"),
+                Icon(open ? L.ChevronUp : L.ChevronDown, 14)
+            );
+            toggle.AriaLabel = (open ? "收起" : "查看") + name + "同步详情";
+            return Box(
+                "column transferRow",
+                Box(
+                    "line syncHeading",
+                    Icon(icon, 17, item.Running ? "actionRing accent" : tone),
+                    Hint(item.Path, T(name, "strong syncRepo")),
+                    T(status, "small " + tone),
+                    T(item.Started.ToString(item.Started.Date == DateTime.Today ? "HH:mm:ss" : "MM-dd HH:mm"), "tiny"),
+                    Gap(),
+                    action,
+                    log != null || message != null ? toggle : null
+                ),
+                hint.Length > 0 ? T(hint, "small muted wrap syncHint") : null,
+                open ? TraceLines(log, message) : null
             );
         }
-        Show("同步记录", () => ListBox("column scroll refLogRows", transfers.Select(Row)));
+        Show("同步记录", () => ListBox("column scroll syncList", transfers.Select(Row)), footer: () => T($"共 {transfers.Count} 个仓库 · 每个仓库仅显示最近一次同步", "tiny"));
     }
 
     void NetworkOperation(string label, string description, Func<Repository, CancellationToken, Task> action) =>

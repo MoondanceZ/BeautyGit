@@ -63,10 +63,19 @@ public sealed partial class MainPage
         return Hint(trace.Details is { Length: > 0 } command ? command : "查看执行日志", button);
     }
 
-    static Node TraceLines(ExecutionTrace trace)
+    static Node TraceLines(ExecutionTrace? trace, string? message = null)
     {
-        var rows = trace.Lines();
-        return ListBox("column scroll liveLines", rows.Select(line => T(line, "wrap liveLine")));
+        var rows = Box("column scroll liveLines");
+        if (!string.IsNullOrWhiteSpace(message))
+        {
+            // Remote diagnostics can echo a URL containing credentials or a signed query.
+            var safe = System.Text.RegularExpressions.Regex.Replace(message, @"(?i)(?:https?|ssh|git)://[^\s'""<>]+", "[远程地址]");
+            rows.Children.Add(T(safe, "wrap liveLine syncMessage"));
+        }
+        if (trace != null)
+            foreach (var line in trace.Lines())
+                rows.Children.Add(T(line, "wrap liveLine"));
+        return rows;
     }
 
     Node? LivePanel()
