@@ -170,19 +170,14 @@ public sealed partial class MainPage
                 "一键更新为当前程序路径成功"
             );
 
-            // 7. Verify compact 1080x660 window layout.
+            // 7. Run each layout at its startup size without moving the window during interaction.
             await click("explorerClone", 0);
             await click("savePrefs", 0);
-            HostWindow!.Resize(new Size(1080, 660));
-            await Task.Delay(350);
             await ScrollGit(true);
-            await capture("git-explorer-compact");
+            await capture(HostWindow!.ClientSize.Width <= 1080 ? "git-explorer-compact" : "git-explorer-normal");
             var card = Find("explorerCard").BoundingRect;
             var content = Find("prefsContent").BoundingRect;
-            Check(
-                card.Right <= content.Right + 1 && Find("savePrefs").BoundingRect.Bottom <= Find("prefsPage").BoundingRect.Bottom + 1,
-                "1080x660 小窗口下右键菜单配置卡片无溢出且底栏可见"
-            );
+            Check(card.Right <= content.Right + 1 && Find("savePrefs").BoundingRect.Bottom <= Find("prefsPage").BoundingRect.Bottom + 1, "右键菜单配置卡片无溢出且底栏可见");
             await click("closePrefs", 0);
 
             // 8. Real single-instance Named Pipe IPC: open Git repo via child process.
@@ -191,8 +186,6 @@ public sealed partial class MainPage
             Check(tabs.Any(p => Projects.Paths.Equals(p, repoA.Root)), "通过单实例管道唤醒窗口并打开仓库");
 
             // 9. Real single-instance IPC: open non-Git folder -> friendly guidance dialog.
-            HostWindow!.Resize(new Size(1440, 900));
-            await Task.Delay(300);
             await RunChildCli("open", plainDir);
             await WaitFor(() => dialog != null && All("shellGuide").Length == 1, "非 Git 目录弹出友好引导对话框");
             await capture("shell-non-repo-guide");

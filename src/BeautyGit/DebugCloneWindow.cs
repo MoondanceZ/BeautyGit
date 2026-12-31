@@ -7,6 +7,7 @@ public sealed partial class MainPage
     {
         async Task CheckCloneWindow(string output)
         {
+            Size? initialSize = null;
             IEnumerable<Element> Walk(Element e)
             {
                 yield return e;
@@ -23,6 +24,8 @@ public sealed partial class MainPage
             async Task Capture(string name)
             {
                 await Task.Delay(240);
+                initialSize ??= HostWindow!.ClientSize;
+                Check(initialSize.Value.Equals(HostWindow!.ClientSize), $"克隆窗口在 {name} 阶段保持原尺寸");
                 using var image = Root!.CaptureSnapshot()!;
                 AwAUI.Imaging.PngCodec.Save(image, Path.Combine(output, "clone-" + name + ".png"));
             }
@@ -59,7 +62,6 @@ public sealed partial class MainPage
                 await Enter(0, "https://github.com/org/sample-demo.git");
                 Check(Destination == Path.Combine(parent, "sample-demo"), "根据仓库地址推断目录");
                 await Capture("form");
-                HostWindow!.Resize(new Size(480, 326));
                 await Enter(2, "existing");
                 await Enter(0, new Uri(root).AbsoluteUri);
                 Check(Destination == Path.Combine(parent, "existing"), "保留自定义子目录");
@@ -85,7 +87,6 @@ public sealed partial class MainPage
                     Check(problem?.Contains("已取消") == true, "Esc 取消后返回表单");
                     Check(!Directory.Exists(target) && !Directory.EnumerateDirectories(parent, ".beautygit-*").Any(), "取消后可用相同目录重试");
                 }
-                HostWindow!.Resize(new Size(600, 338));
                 await Enter(0, new Uri(root).AbsoluteUri);
                 await Enter(3, "main");
                 Key(PhysicalKey.Enter);

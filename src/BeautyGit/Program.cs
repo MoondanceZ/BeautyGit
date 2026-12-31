@@ -13,6 +13,15 @@ internal static class Program
     internal static string? StartPath;
     internal static LaunchCommand? PendingLaunchCommand;
 
+    static Size InitialSize(Size normal, Size compact)
+    {
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_EXPLORER_COMPACT") == "1")
+            return compact;
+#endif
+        return normal;
+    }
+
     static AwAUI.Graphics.Bitmap LoadWindowIcon()
     {
         using var stream = typeof(Program).Assembly.GetManifestResourceStream("BeautyGit.ico")!;
@@ -39,7 +48,7 @@ internal static class Program
                 {
                     w.Title = "克隆仓库 · BeautyGit";
                     w.Icon = icon;
-                    w.Size = new Size(600, 338);
+                    w.Size = InitialSize(new Size(600, 338), new Size(480, 326));
                     w.MinWidth = 480;
                     w.MinHeight = 326;
                 });
@@ -66,7 +75,7 @@ internal static class Program
                 {
                     w.Title = "BeautyGit";
                     w.Icon = icon;
-                    w.Size = new Size(1440, 900);
+                    w.Size = InitialSize(new Size(1440, 900), new Size(1080, 660));
                     w.MinWidth = 1080;
                     w.MinHeight = 660;
                     w.Decorations = WindowDecorations.ExtendClientArea;
