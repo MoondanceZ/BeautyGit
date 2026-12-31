@@ -216,6 +216,8 @@ public sealed partial class MainPage
         return Box("line headLocator", Box("vline"), ToolbarHint(label, button));
     }
 
+    Node RailToggle() => Tool(L.PanelRight, RailVisible ? "收起项目栏" : "显示项目栏", ToggleRail, "toggleRail");
+
     Node Bar() =>
         Box(
             "bar",
@@ -231,7 +233,8 @@ public sealed partial class MainPage
             Gap(),
             Search(NarrowWindow ? "搜索提交" : "搜索提交、作者或哈希", historyFilter, FilterHistory, "history"),
             InPreferences ? null : Tool(L.Clock, "引用日志 · Reflog", ShowReflog, "openReflog"),
-            InPreferences ? null : Tool(L.User, "提交身份 · 设置全局和当前仓库的用户名、邮箱", () => PreferencesPage(1), "openIdentity")
+            InPreferences ? null : Tool(L.User, "提交身份 · 设置全局和当前仓库的用户名、邮箱", () => PreferencesPage(1), "openIdentity"),
+            InPreferences ? null : RailToggle()
         );
 
     Node RepositoryView()

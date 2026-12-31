@@ -566,7 +566,7 @@ public sealed partial class MainPage : Component
             Tool(L.Plus, "打开仓库", () => Run("选择仓库", Pick)),
             drag,
             Tool(L.RefreshCw, "刷新", RefreshCurrent),
-            Tool(L.PanelRight, RailVisible ? "收起项目栏" : "显示项目栏", ToggleRail),
+            home ? RailToggle() : null,
             Tool(L.Settings, "偏好设置", Settings),
             Box("vline"),
             Box("windowControls", minBtn, maxBtn, closeBtn)

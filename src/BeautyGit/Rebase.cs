@@ -210,7 +210,8 @@ public sealed partial class MainPage
             InWork ? null : Btn("查看工作区", OpenWorkView, L.FileCode, "flat"),
             Btn("中止", () => Confirm(RebaseAction.Abort), null, "flat abortRebase"),
             Btn("跳过此提交", () => Confirm(RebaseAction.Skip), null, "outline skipCommit"),
-            conflicts > 0 ? Box("btn inactive", T("继续变基")) : Btn("继续变基", () => Run("正在继续变基", () => Resume(RebaseAction.Continue)), L.Play, "primary continueRebase")
+            conflicts > 0 ? Box("btn inactive", T("继续变基")) : Btn("继续变基", () => Run("正在继续变基", () => Resume(RebaseAction.Continue)), L.Play, "primary continueRebase"),
+            InPreferences ? null : RailToggle()
         );
     }
 }
