@@ -38,5 +38,16 @@ static class ExecutionTraceChecks
         test(trace.Lines()[0].Contains("git fetch"), "nested scopes restore the parent trace");
         var failed = await Runner.Run(repo.Root, "git", ["rev-parse", "--verify", "missing"]);
         test(failed.Code != 0 && trace.Current.Command == "" && trace.Lines()[0].Contains("退出码"), "failed commands release the active slot");
+
+        // Use Git as an offline stand-in for CLI processes writing to stdout and stderr.
+        using var cli = new ExecutionTrace();
+        var reply = await Runner.Run(repo.Root, "git", ["rev-parse", "--", "--model", "mock", "private-output"], cliProvider: 1);
+        test(reply.Require().Contains("private-output") && cli.Lines() is [var command] && command.EndsWith("--model mock -"), "CLI stdout adds no progress entries");
+        var error = await Runner.Run(repo.Root, "git", ["rev-parse", "--verify", "missing"], cliProvider: 2);
+        var lines = cli.Lines();
+        test(
+            error.Code != 0 && error.Error.Length > 0 && lines.Length == 3 && lines[0].Contains("退出码") && lines[1].EndsWith("agy models"),
+            "CLI stderr keeps only command and exit status"
+        );
     }
 }
