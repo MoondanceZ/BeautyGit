@@ -146,7 +146,7 @@ public sealed partial class MainPage
                                     removeRemote,
                                     () => Change(() => removeRemote = !removeRemote),
                                     danger: true,
-                                    note: "影响他人，远程更新后拒绝删除。"
+                                    note: "影响他人，远程有更新则不删"
                                 )
                         )
                     ),
