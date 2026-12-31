@@ -154,7 +154,10 @@
 .workNames,.assumedList {gap:4px;background-color:#fafbfc;border:1px solid var(--line);border-radius:7px;padding:8px 10px}
 .workName {min-height:24px}
 .workName .btn {height:28px}
-.fileLogDialog {width:875px}
+.fileLogDialog {width:875px;max-height:600px}
+@media (max-height:760px){
+    .fileLogDialog {max-height:74%}
+}
 .fileLogContext {padding:0 4px 11px;gap:9px;border-bottom:1px solid var(--line)}
 .logChoice {cursor:pointer}
 .logChoice+.logChoice {border-top:1px solid #f2f4f6}
