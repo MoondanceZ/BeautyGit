@@ -282,12 +282,33 @@ public sealed partial class MainPage
             Volatile.Write(ref delayMs, 6000);
             foreach (var useButton in new[] { false, true })
             {
+                HostWindow!.Resize(useButton ? new Size(1080, 660) : new Size(1440, 900));
                 Update(() => commit = "keep-original");
                 await Tap("aiDraft");
                 for (var i = 0; i < 80 && aiRequest == null; i++)
                     await Task.Delay(30);
                 if (aiRequest == null)
                     throw new Exception("Expected active AI request to cancel");
+                for (var i = 0; i < 80 && foregroundTrace?.Current.Command.StartsWith("POST") != true; i++)
+                    await Task.Delay(30);
+                await Task.Delay(600);
+                if (
+                    !Find("liveToggle").TextContent.Contains("POST /chat/completions · mock-model")
+                    || Find("liveToggle").BoundingRect.Right > Find("openCommandLog").BoundingRect.Left
+                )
+                    throw new Exception("Expected safe model and operation in the footer");
+                await Tap("liveToggle");
+                var log = Find("livePanel").TextContent;
+                if (!log.Contains("POST /chat/completions") || log.Contains(".env.local") || log.Contains("keep-original") || log.Contains("demo-secret"))
+                    throw new Exception("Unexpected live log content");
+                using (var snap = Root!.CaptureSnapshot()!)
+                    AwAUI.Imaging.PngCodec.Save(snap, Path.Combine(output, useButton ? "compact-live.png" : "normal-live.png"));
+                if (useButton)
+                    await Tap("closeLive");
+                else
+                    await Key(PhysicalKey.Escape);
+                if (expandedTrace != null || aiRequest == null)
+                    throw new Exception("Closing the execution log must not cancel generation");
                 var cancelBtn = Find("cancelAi");
                 if (HasToolTipParent(cancelBtn))
                     throw new Exception("cancelAi button should not be wrapped in a hover ToolTip");

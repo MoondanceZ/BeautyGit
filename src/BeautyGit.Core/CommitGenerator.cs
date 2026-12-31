@@ -107,9 +107,12 @@ public sealed partial class CommitGenerator(HttpClient client)
         using var req = Request(HttpMethod.Post, Endpoint(c.ApiBase), key);
         var request = new ChatRequest(c.Model.Trim(), [new("user", prompt)]);
         req.Content = JsonContent.Create(request, RequestJson.Default.ChatRequest);
+        using var step = ExecutionTrace.Api(request.Model);
+        step?.Report("等待模型响应");
         using var res = await client.SendAsync(req, token);
         if (!res.IsSuccessStatusCode)
             throw new InvalidOperationException($"生成失败，HTTP {(int)res.StatusCode}。请核对服务地址、密钥和模型。");
+        step?.Report("解析模型响应");
         using var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync(token));
         return json.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
     }
@@ -144,7 +147,7 @@ public sealed partial class CommitGenerator(HttpClient client)
         return exe;
     }
 
-    static Task<CommandResult> RunCli(string cwd, string exe, List<string> args, string? input, CancellationToken token, int seconds)
+    static Task<CommandResult> RunCli(string cwd, string exe, List<string> args, string? input, CancellationToken token, int seconds, int provider)
     {
         // The Windows codex.cmd shim only receives fixed flags and a validated model ID.
         // Keep the prompt on stdin and never put API credentials on a command line.
@@ -153,7 +156,7 @@ public sealed partial class CommitGenerator(HttpClient client)
             args = ["/d", "/s", "/c", exe, .. args];
             exe = Path.Combine(Environment.SystemDirectory, "cmd.exe");
         }
-        return Runner.Run(cwd, exe, args, input, token, seconds);
+        return Runner.Run(cwd, exe, args, input, token, seconds, cliProvider: provider);
     }
 
     private static async Task<string> ViaCli(Preferences c, string prompt, CancellationToken token)
@@ -171,7 +174,7 @@ public sealed partial class CommitGenerator(HttpClient client)
             if (codex)
                 args.Add("-");
             var input = codex ? prompt : JsonSerializer.Serialize(new AgyRequest("user", new(prompt)), RequestJson.Default.AgyRequest) + "\n";
-            var result = await RunCli(work.FullName, exe, args, input, token, 180);
+            var result = await RunCli(work.FullName, exe, args, input, token, 180, c.Provider);
             if (result.Code != 0)
                 throw new InvalidOperationException($"{Providers[c.Provider]} 退出码 {result.Code}，请检查 CLI 登录、模型和版本。");
             if (!codex)

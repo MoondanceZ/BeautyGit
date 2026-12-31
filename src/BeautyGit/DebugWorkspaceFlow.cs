@@ -464,10 +464,13 @@ public sealed partial class MainPage
             StartTransfer(source.Root, "推送", async (_, ct) =>
             {
                 if (++tries == 1)
+                {
+                    await source.ReadChanges();
                     await Task.Delay(Timeout.Infinite, ct);
+                }
                 return "推送成功";
             });
-            await Idle();
+            await Wait(() => transfers[0].Trace is { Revision: > 0, Current.Command: "" } && All("openTransfers").Any(e => e.TextContent == "正在推送"));
             Check(
                 Find("openTransfers").TextContent == "正在推送" && walk(Find("openTransfers")).Any(x => x.HasClass("actionRing")),
                 "push shows the active operation with a spinner"
@@ -478,6 +481,7 @@ public sealed partial class MainPage
             Check(IsActiveTab(first.Root) && Transferring(source.Root) && busy == "", "switch while another tab synchronizes");
             Check(Find("openTransfers").TextContent.Contains(projects.DisplayName(source.Root)), "background push identifies its repository");
             await Mouse(Find("openTransfers"));
+            Check(Find("liveLines").TextContent.Contains("git status"), "running transfer shows its own command history");
             await capture("small-tasks");
             await Mouse(Find("stopTransfer"));
             await Wait(() => All("retryTransfer").Length == 1);
@@ -502,6 +506,7 @@ public sealed partial class MainPage
             await Mouse(Find("openCommandLog"));
             await capture("small-sync-log");
             await Mouse(Find("transferHistory"));
+            Check(All("liveLines").Count(e => e.TextContent.Contains("git fetch")) == 2, "each repository has its own fetch log");
             Check(All("retryTransfer").Length == 1, "failed sync can be retried from the log");
             await capture("small-results");
             await Key(PhysicalKey.Escape);

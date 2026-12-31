@@ -1,5 +1,16 @@
 .openCommandLog,.logFilter,.logSort {cursor:pointer}
 .openCommandLog:hover,.logSort:hover {color:var(--green)}
+.foot.busyFoot {position:relative;z-index:11;background-color:white}
+.foot .footerStatus,.foot .liveToggle,.foot .footerProgress,.foot .openTransfers,.foot .progressText {flex-shrink:1;min-width:0}
+.foot .progressText {max-width:42vw;text-overflow:ellipsis}
+.liveToggle {height:24px;gap:7px;cursor:pointer;color:var(--green);border-radius:5px}
+.liveToggle:hover,.liveToggle:focus-visible {background-color:var(--tint)}
+.livePanel {position:absolute;bottom:39px;left:16px;width:610px;max-width:94%;padding:10px 12px 12px;gap:8px;
+    background-color:white;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 26px #1b294722;z-index:15}
+.liveHeading {gap:9px}
+.liveLines {background-color:#f5f7fa;border-radius:6px;max-height:210px;padding:8px 10px;gap:4px;user-select:text}
+.frame .liveLine {font-family:var(--code-face);font-size:12px;line-height:18px;color:#334357}
+.transferRow .liveLines {max-height:125px;margin-top:5px}
 .modal.commandDialog {width:860px;gap:16px}
 .logList .empty {min-height:120px}
 .logLine .perfCell {width:96px;text-align:right}

@@ -218,6 +218,7 @@ public sealed partial class MainPage : Component
         using var finished = new CancellationTokenSource();
         _ = DelayedProgress(finished.Token);
         busy = message;
+        using var trace = foregroundTrace = TraceTask();
         busyButton = button;
         notice = "";
         error = null;
@@ -237,6 +238,7 @@ public sealed partial class MainPage : Component
         finally
         {
             finished.Cancel();
+            foregroundTrace = null;
             busy = "";
             busyButton = null;
             showProgress = false;
@@ -571,17 +573,17 @@ public sealed partial class MainPage : Component
         return top;
     }
 
-    static Node ProgressCaption(string text) => Box("line footerProgress", Icon(L.LoaderCircle, 14, "actionRing accent"), T(text, "tiny accent"));
+    static Node ProgressCaption(string text) => Box("line footerProgress", Icon(L.LoaderCircle, 14, "actionRing accent"), T(text, "tiny accent progressText"));
 
     Node Footer()
     {
         var updating = UpdateFooter();
         var status =
-            showProgress ? ProgressCaption(busy)
-            : openingTab != null && !tabs.Contains(openingTab, Projects.Paths) ? ProgressCaption("正在打开仓库")
+            showProgress ? TaskStatus(foregroundTrace, busy)
+            : openingTab != null && !tabs.Contains(openingTab, Projects.Paths) ? TaskStatus(openingTrace, "正在打开仓库")
             : TransferStatus() ?? (notice.Length > 0 ? T(notice, "tiny accent") : null);
         return Box(
-            (status == null ? "foot" : "foot withStatus") + (updating == null ? "" : " withUpdate"),
+            (status == null ? "foot" : "foot withStatus") + (updating == null ? "" : " withUpdate") + (showProgress && dialog != null ? " busyFoot" : ""),
             Icon(home ? L.Folder : Graphic("branch"), 14),
             home ? T($"{prefs.Projects.Count} 个项目    ·    {prefs.Recent.Count} 个仓库", "tiny") : Hint(data!.Branch, T(data.Branch, "tiny statusRef")),
             !home && data?.Upstream is { } upstream ? Box("line", Box("vline"), Icon(L.Cloud, 14), Hint(upstream, T(upstream, "tiny statusRef"))) : null,
@@ -766,6 +768,7 @@ public sealed partial class MainPage : Component
             ),
             Footer(),
             dialog != null && !InPreferences ? Overlay() : preferencesPrompt?.Invoke(),
+            LivePanel(),
             MenuVisible ? ContextPopup() : null,
             Notifications()
         );
@@ -779,6 +782,8 @@ public sealed partial class MainPage : Component
         main.OnPointerDownCapture = e =>
         {
             lastInput = Environment.TickCount64;
+            if (expandedTrace != null && !InLiveControl(e.Target))
+                Update(() => expandedTrace = null);
             CloseOutsideDropdown(e.Target);
             if (e.Button is PointerButtons.X1 or PointerButtons.X2 && dialog == null && !home && page == "history")
             {
@@ -797,7 +802,7 @@ public sealed partial class MainPage : Component
         {
             branchLookup?.Cancel();
             CloseOutsideDropdown(e.Target);
-            if (busy == "")
+            if (busy == "" || InLiveControl(e.Target))
                 return;
             for (var node = e.Target; node != null; node = node.Parent)
                 if (node.Classes.Contains("windowBtn") || node.Classes.Contains("cancelScan") || node.Classes.Contains("cancelAi") || node.HasClass("closeToast"))
@@ -808,6 +813,15 @@ public sealed partial class MainPage : Component
         main.OnKeyDownCapture = e =>
         {
             lastInput = Environment.TickCount64;
+            if (expandedTrace != null && e.Key == "Escape")
+            {
+                e.PreventDefault();
+                e.StopPropagation();
+                Update(() => expandedTrace = null);
+                return;
+            }
+            if (InLiveControl(e.Target) && e.Key is "Enter" or " ")
+                return;
             if (panelDrag != null)
             {
                 if (e.Key == "Escape")

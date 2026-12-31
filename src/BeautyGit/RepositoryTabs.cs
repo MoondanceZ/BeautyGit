@@ -41,6 +41,7 @@ public sealed partial class MainPage
         CancelTabNavigation(replacing: true);
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         tabRead = request;
+        using var trace = openingTrace = TraceTask();
         if (remoteFetch != null)
             _ = remoteFetch.CancelAsync();
         if (branchLookup != null)
@@ -60,6 +61,7 @@ public sealed partial class MainPage
         {
             if (tabRead == request)
             {
+                openingTrace = null;
                 tabRead = null;
                 openingTab = null;
                 restoringView = false;

@@ -37,6 +37,7 @@ try
     await HistoryPerformanceChecks.Run(dir, Test);
     await WorkspaceReviewChecks.Run(dir, Test);
     await CommitGeneratorChecks.Run(Test);
+    await ExecutionTraceChecks.Run(dir, Test);
     await CommitPatchChecks.Run(dir, Test);
     await ImagePreviewChecks.Run(dir, Test);
     CommitTimeChecks.Run(dir, Test);

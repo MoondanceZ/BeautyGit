@@ -9,6 +9,7 @@ public sealed partial class MainPage
         public readonly CancellationTokenSource Stop = stop;
         public bool FromCommit { get; init; }
         public Task Completion = Task.CompletedTask;
+        public ExecutionTrace? Trace;
         public string Status = "等待中";
         public string? Details;
         public bool Running = true,
@@ -56,6 +57,7 @@ public sealed partial class MainPage
             try
             {
                 job.Stop.CancelAfter(TimeSpan.FromMinutes(5));
+                using var trace = job.Trace = TraceTask();
                 job.Status = "正在" + job.Label;
                 Invalidate();
                 job.Status = await execute(job, ct);
@@ -124,27 +126,27 @@ public sealed partial class MainPage
 
     Node? TransferStatus()
     {
-        var job = transfers.FirstOrDefault(t => t.Running);
+        var job = transfers.FirstOrDefault(t => t.Running && t.Trace != null && IsActiveTab(t.Path))
+            ?? transfers.FirstOrDefault(t => t.Running && t.Trace != null)
+            ?? transfers.FirstOrDefault(t => t.Running);
         if (job == null)
         {
             if (transfers.Any(t => t.Review != null))
                 return Hit("line openTransfers", ShowTransfers, Icon(L.CircleAlert, 14, "scopeWarning"), T("推送待处理", "tiny scopeWarning"));
-            return remoteFetch is { IsCancellationRequested: false } ? ProgressCaption("正在获取") : null;
+            return remoteFetch is { IsCancellationRequested: false } ? TaskStatus(fetchTrace, "正在获取") : null;
         }
 
         var count = transfers.Count(t => t.Running);
-        var text = job.Status;
+        var current = job.Trace?.Current ?? ("", "");
+        var text = job.Stop.IsCancellationRequested ? job.Status : CommandCaption(current, job.Status);
+        if (count > 1 || !IsActiveTab(job.Path))
+            text = Shorten(projects.DisplayName(job.Path), NarrowWindow ? 12 : 20) + " · " + text;
         if (count > 1)
-        {
-            var same = transfers.All(t => !t.Running || t.Label == job.Label);
-            text = $"正在{(same ? job.Label : "同步")} · {count} 个仓库";
-        }
-        else if (!IsActiveTab(job.Path))
-            text += " · " + Shorten(projects.DisplayName(job.Path), NarrowWindow ? 12 : 20);
+            text = $"{count} 个仓库 · " + text;
 
         var button = Hit("line openTransfers", ShowTransfers, ProgressCaption(text));
         button.AriaLabel = text + "，查看同步记录";
-        return Hint("查看同步记录", button);
+        return Hint(job.Trace?.Details is { Length: > 0 } command ? command : "查看同步记录", button);
     }
 
     Func<Node>? retryTransferDialog;
@@ -186,7 +188,8 @@ public sealed partial class MainPage
                 Box(
                     "column grow",
                     Hint(item.Path, T(projects.DisplayName(item.Path) + "  ·  " + item.Label, "small strong")),
-                    T(Shorten(item.Status, 160), "tiny wrap " + (item.Failed && !item.Cancelled ? "error" : "muted"))
+                    T(Shorten(item.Status, 160), "tiny wrap " + (item.Failed && !item.Cancelled ? "error" : "muted")),
+                    item.Trace is { Revision: > 0 } trace ? TraceLines(trace) : null
                 ),
                 item.Running
                         ? Btn(

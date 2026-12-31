@@ -51,7 +51,16 @@ static class CommitGeneratorChecks
         prefs.Provider = 0;
         prefs.Model = "  private/model:rc1  ";
         const string prompt = "提交说明\n包含 \"引号\"、\\ 和 🚀";
-        var draft = await generator.Generate(prefs, prompt, key, default);
+        string draft;
+        using (var trace = new ExecutionTrace())
+        {
+            draft = await generator.Generate(prefs, prompt, key, default);
+            var log = string.Join('\n', trace.Lines());
+            test(
+                log.Contains("POST /chat/completions · private/model:rc1") && !log.Contains(key) && !log.Contains("提交说明") && !log.Contains("example.invalid"),
+                "AI progress only reports model and phases"
+            );
+        }
         test(api.Model == "private/model:rc1" && draft == "done", "Manual API model need not be in the fetched list");
         test(api.Role == "user" && api.Prompt == prompt, "chat request preserves role and multiline prompt without reflection");
         api.Reply = new string('长', 200) + "\n\n详细说明";

@@ -40,6 +40,7 @@ public static class Runner
         info.Environment["GIT_FLUSH"] = "0";
         if (localOnly)
             info.Environment["GIT_NO_LAZY_FETCH"] = "1";
+        using var step = ExecutionTrace.Start(info, localOnly);
         Process Start() => Process.Start(info) ?? throw new InvalidOperationException($"未能启动 {exe}");
         using var proc = await Task.Run(Start, ct).ConfigureAwait(false);
         proc.StandardInput.Close();
@@ -60,6 +61,8 @@ public static class Runner
         {
             await proc.WaitForExitAsync(limit.Token);
             var result = new BinaryCommandResult(proc.ExitCode, await stdout, await stderr);
+            if (step != null)
+                step.ExitCode = result.Code;
             limit.Token.ThrowIfCancellationRequested();
             return result;
         }
@@ -112,7 +115,8 @@ public static class Runner
         Action<string>? stdoutLine = null,
         Action<ReadOnlySpan<char>>? stdoutSpan = null,
         bool repositoryRead = false,
-        bool nulDelimited = false
+        bool nulDelimited = false,
+        int? cliProvider = null
     )
     {
         if (stdoutLine != null)
@@ -186,6 +190,7 @@ public static class Runner
         }
         // Process.Start itself can block for several frames on Windows.
         // Keep read launches off the UI thread and honor cancellation while queued.
+        using var step = ExecutionTrace.Start(info, background, cliProvider);
         Process Start() => Process.Start(info) ?? throw new InvalidOperationException($"未能启动 {exe}");
         using var proc = repositoryRead ? await Task.Run(Start, ct).ConfigureAwait(false) : Start();
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -199,8 +204,13 @@ public static class Runner
             }
             catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
-        var stdout = stdoutSpan == null ? Read(proc.StandardOutput, maxChars) : ReadRecords(proc.StandardOutput, maxChars, stdoutSpan, nulDelimited ? '\0' : '\n');
-        var stderr = Read(proc.StandardError, 64_000, truncate: true);
+        var stdout =
+            stdoutSpan == null
+                ? Read(proc.StandardOutput, maxChars, cli: cliProvider != null ? step : null)
+                : ReadRecords(proc.StandardOutput, maxChars, stdoutSpan, nulDelimited ? '\0' : '\n');
+        var stderr = step is { Network: true }
+            ? ReadNetworkError(proc.StandardError, step)
+            : Read(proc.StandardError, 64_000, truncate: true, cli: cliProvider != null ? step : null);
         try
         {
             if (!string.IsNullOrEmpty(input))
@@ -214,6 +224,8 @@ public static class Runner
         {
             await proc.WaitForExitAsync(limit.Token);
             var result = new CommandResult(proc.ExitCode, await stdout, await stderr);
+            if (step != null)
+                step.ExitCode = result.Code;
             limit.Token.ThrowIfCancellationRequested();
             return result;
         }
@@ -221,6 +233,35 @@ public static class Runner
         {
             throw new TimeoutException($"运行 {Path.GetFileName(exe)} 超时");
         }
+    }
+
+    // Git overwrites progress with CR, sometimes splitting a record across pipe reads.
+    // Keep progress out of the error returned to callers, and continue draining after the error cap.
+    static async Task<string> ReadNetworkError(StreamReader reader, ExecutionTrace.Step step)
+    {
+        const int limit = 64_000;
+        var error = new StringBuilder();
+        var line = new StringBuilder();
+        var buffer = new char[4096];
+        void Flush(char separator)
+        {
+            if (line.Length > 0 && !ExecutionTrace.ProgressLine(step, line.ToString()) && error.Length < limit)
+            {
+                error.Append(line, 0, Math.Min(line.Length, limit - error.Length));
+                if (separator != '\0' && error.Length < limit)
+                    error.Append('\n');
+            }
+            line.Clear();
+        }
+        int count;
+        while ((count = await reader.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)) != 0)
+            for (var i = 0; i < count; i++)
+                if (buffer[i] is '\r' or '\n')
+                    Flush(buffer[i]);
+                else if (line.Length < limit)
+                    line.Append(buffer[i]);
+        Flush('\0');
+        return error.ToString();
     }
 
     // A record may straddle any number of reads. Carry only the unfinished tail
@@ -278,7 +319,7 @@ public static class Runner
 
     // Small commands usually fit one rental. Keep larger outputs in fixed-size
     // blocks and copy once into the returned string, never into a growing array.
-    private static async Task<string> Read(StreamReader stream, int limit, bool truncate = false)
+    private static async Task<string> Read(StreamReader stream, int limit, bool truncate = false, ExecutionTrace.Step? cli = null)
     {
         var buffer = ArrayPool<char>.Shared.Rent(8192);
         List<char[]>? blocks = null;
@@ -291,6 +332,8 @@ public static class Runner
                 var n = await stream.ReadAsync(buffer.AsMemory(used)).ConfigureAwait(false);
                 if (n == 0)
                     break;
+                // CLI output may echo the entire prompt. Only report activity, never its text.
+                cli?.Report(truncate ? $"已接收 {total + n:N0} 个日志字符" : $"已接收 {total + n:N0} 个输出字符", "cli");
                 if (n > limit - total)
                 {
                     if (!truncate)

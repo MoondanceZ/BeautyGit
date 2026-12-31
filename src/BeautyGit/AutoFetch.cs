@@ -39,6 +39,7 @@ public sealed partial class MainPage
     {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(session);
         remoteFetch = request;
+        using var trace = fetchTrace = TraceTask();
         Invalidate();
         var ct = request.Token;
         bool Ready() =>
@@ -76,6 +77,7 @@ public sealed partial class MainPage
             if (remoteFetch == request)
             {
                 remoteFetch = null;
+                fetchTrace = null;
                 if (IsMounted)
                     Invalidate();
             }

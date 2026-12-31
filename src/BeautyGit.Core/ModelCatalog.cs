@@ -11,6 +11,7 @@ public sealed partial class CommitGenerator
         if (provider == 0)
         {
             using var request = Request(HttpMethod.Get, ServiceEndpoint(address, "models"), key);
+            using var step = ExecutionTrace.Api();
             using var result = await client.SendAsync(request, token);
             if (!result.IsSuccessStatusCode)
                 throw new InvalidOperationException($"获取模型列表失败，HTTP {(int)result.StatusCode}。请检查地址和密钥，或手动输入模型名称。");
@@ -24,7 +25,7 @@ public sealed partial class CommitGenerator
             var work = Directory.CreateTempSubdirectory("BeautyGit-Models-");
             try
             {
-                var result = await RunCli(work.FullName, exe, provider == 1 ? ["debug", "models"] : ["models"], null, token, 25);
+                var result = await RunCli(work.FullName, exe, provider == 1 ? ["debug", "models"] : ["models"], null, token, 25, provider);
                 if (result.Code != 0)
                     throw new InvalidOperationException($"{Providers[provider]} 无法获取模型列表。请检查版本和登录状态，或手动输入模型名称。");
                 response = result.Output;
