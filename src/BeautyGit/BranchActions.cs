@@ -65,12 +65,12 @@ public sealed partial class MainPage
         """
     );
 
-    Div BranchRow(BranchNode branch, bool pinned, RemoteRef? remote, int width)
+    Div BranchRow(BranchNode branch, bool pinned, RemoteRef? remote, int width, Node? marker)
     {
         var target = new BranchTarget(remote?.FullName ?? branch.Path, remote);
         var name = target.Name;
         var current = remote == null && data!.Branch == name;
-        var linked = remote == null && !current && data!.LocalRefs.GetValueOrDefault(name)?.Worktree.Length > 0;
+        var linked = marker == null && remote == null && !current && data!.LocalRefs.GetValueOrDefault(name)?.Worktree.Length > 0;
         var reference = Repository.BranchReference(name, remote != null);
         var focus = menuTarget == target || menuTarget == null && locatedReference == reference && page == "history";
         var hue = branchHues.GetValueOrDefault(reference, 3);
@@ -83,7 +83,7 @@ public sealed partial class MainPage
             Locate,
             symbol,
             T(caption, "small branchName grow wrap" + (current ? " strong" : "")),
-            linked ? Icon(L.Share2, 13, "muted linkedBranch") : null,
+            marker ?? (linked ? Icon(L.Share2, 13, "muted linkedBranch") : null),
             pinned ? Icon(L.Pin, 12, "muted") : null
         );
         row.Key = reference;

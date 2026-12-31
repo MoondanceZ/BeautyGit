@@ -411,6 +411,39 @@ public sealed partial class MainPage
                 "new branch and suggested directory"
             );
             Check(data.Changes.Length == 0, "nested checkout leaves the parent workspace clean");
+            Element FeatureGroup() => All("branchFolder").Single(e => e.AriaLabel == "feature");
+            void CheckLabel(bool collapsed)
+            {
+                var target = collapsed ? FeatureGroup() : All("localBranch").Single(e => e.AriaLabel == linked.Branch);
+                var label = All("worktreeLabel").Single();
+                Check(target.IsInclusiveAncestorOf(label) && label.TextContent.Contains("工作树"), "worktree label follows the visible branch or folder");
+                var name = walk(target).Single(e => e.HasClass("branchName"));
+                Check(
+                    name.BoundingRect.Right <= label.BoundingRect.Left && label.BoundingRect.Right <= target.BoundingRect.Right,
+                    "worktree label fits without covering branch name"
+                );
+            }
+            foreach (var compact in new[] { false, true })
+            {
+                HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
+                await Task.Delay(300);
+                panelScrolls["refs"].Scroll.JumpTo(0, 0);
+                await Idle();
+                CheckLabel(false);
+                await capture(compact ? "compact-expanded" : "normal-expanded");
+                await Mouse(FeatureGroup());
+                CheckLabel(true);
+                await capture(compact ? "compact-folded" : "normal-folded");
+                FeatureGroup().Focus();
+                await Key(PhysicalKey.Enter);
+                CheckLabel(false);
+            }
+            Update(() => FilterRefs("existing"));
+            await Idle();
+            await Mouse(FeatureGroup());
+            Check(All("worktreeLabel").Length == 0, "filtered folders do not inherit badges from hidden branches");
+            Update(() => FilterRefs(""));
+            await Idle();
             await ScrollDown();
             await Mouse(Find("worktreeRow"));
             Check(IsActiveTab(source.Root) && dialog == null, "single click does not switch tabs");
@@ -463,6 +496,7 @@ public sealed partial class MainPage
             await Mouse(Find("worktreeRow"), twice: true);
             Check(IsActiveTab(linked.Folder) && data.Branch == "feature/login", "double click opens linked checkout");
             Check(ExplorerVisible, "file tree follows the linked checkout");
+            CheckLabel(false);
             Element LinkedTab() => All("repoTab").Single(t => t.AriaLabel == linked.Folder);
             void CheckBadge()
             {

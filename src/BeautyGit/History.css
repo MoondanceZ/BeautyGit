@@ -51,6 +51,8 @@
 .branchAction svg,.branchAction .menuNote {flex-shrink:0}
 .branchBlock .localIcon {width:15px}
 .branchBlock .branchFolder {gap:5px}
+.branchBlock .worktreeLabel {height:19px;padding:0 5px;gap:3px;border-radius:5px;background-color:var(--tint);color:var(--green);pointer-events:none}
+.frame .worktreeLabel .tiny {font-size:11px;line-height:17px;color:var(--green)}
 .folderInk {color:#72849b}
 .branchStem,.branchElbow {position:absolute;pointer-events:none}
 .branchStem {top:0;border-left:1px solid #dce2e9}
