@@ -62,6 +62,7 @@ try
     await GitIdentityChecks.Run(dir, Test);
     await GitSettingsChecks.Run(dir, Test);
     await CommitMenuChecks.Run(dir, Test);
+    await CommitFileChecks.Run(dir, Test);
     await TagChecks.Run(dir, Test);
     await SelectionStashChecks.Run(dir, Test);
     await FileMenuChecks.Run(dir, Test);

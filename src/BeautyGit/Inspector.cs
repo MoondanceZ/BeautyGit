@@ -565,6 +565,7 @@ public sealed partial class MainPage
             );
             row.Key = f.Path;
             row.AriaLabel = f.Path;
+            AttachCommitFileMenu(row, r, f);
             return row;
         }
         var files = ListBox("scroll deltaFiles grow", d.Files.Take(changeLimit).Select(Row));
@@ -700,6 +701,7 @@ public sealed partial class MainPage
             );
             row.Key = path;
             row.AriaLabel = path;
+            AttachTreeEntryMenu(row, r, path, folder);
             return row;
         }
         var list = ListBox("scroll grow treeEntries", visible.Take(treeLimit).Select(Entry));

@@ -278,6 +278,7 @@ public sealed partial class MainPage
             dir.Key = "/dir/" + row.Path;
             dir.AriaLabel = row.Path + "/";
             dir.Style = $"padding-left:{3 + indent}px";
+            AttachTreeEntryMenu(dir, r, row.Path, true);
             return dir;
         }
         var path = file.Path;
@@ -306,6 +307,7 @@ public sealed partial class MainPage
         node.Style = $"padding-left:{4 + indent}px";
         node.Key = path;
         node.AriaLabel = path;
+        AttachCommitFileMenu(node, r, file);
         PrepareOnHover(node, new(null, false, r.Id, file, repo!.IgnoreCrAtEol));
         return node;
     }

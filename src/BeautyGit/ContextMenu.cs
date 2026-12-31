@@ -48,6 +48,8 @@ public sealed partial class MainPage
         }
         menuTarget = null;
         commitMenu = null;
+        commitFileMenu = null;
+        treeEntryMenu = null;
         actionMenu = null;
         workMenu = null;
         tabMenuPath = null;
@@ -108,6 +110,10 @@ public sealed partial class MainPage
         if (tabMenuPath is { } path && TabShortcut(e, path))
             return;
         if (workMenu is { } files && FileShortcut(e, files, true))
+            return;
+        if (commitFileMenu is { } fileEntry && CommitFileShortcut(e, fileEntry.Revision, fileEntry.File, true))
+            return;
+        if (treeEntryMenu is { } treeEntry && TreeEntryShortcut(e, treeEntry.Path, true))
             return;
         if (actionMenu?.All.Any(item => item?.Key == "copyIds") == true && e.HasPrimaryModifier && e.Key.ToUpperInvariant() == "C")
         {

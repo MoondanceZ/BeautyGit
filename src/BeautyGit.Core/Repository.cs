@@ -295,13 +295,13 @@ public sealed partial class Repository
         return new(text[fields[0]].ToString(), ids, text[fields[2]].ToString(), text[fields[3]].ToString(), when, text[fields[5]].ToString(), text[fields[6]].ToString());
     }
 
-    public async Task<Revision[]> History(int skip = 0, string? path = null, string? query = null, int count = HistoryPageSize, CancellationToken ct = default)
+    public async Task<Revision[]> History(int skip = 0, string? path = null, string? query = null, int count = HistoryPageSize, CancellationToken ct = default, bool follow = true)
     {
         List<string> args = [.. HistoryArgs, "-z", "-n", count.ToString(), $"--skip={skip}"];
         if (!string.IsNullOrEmpty(query))
             args.AddRange(["--fixed-strings", "-i", "--grep=" + query]);
         if (path != null)
-            args.AddRange(["--follow", "--", path]);
+            args.AddRange(follow ? ["--follow", "--", path] : ["--", path]);
         return ParseHistory((await Run([.. args], ct: ct)).Require());
     }
 
