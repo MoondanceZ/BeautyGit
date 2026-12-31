@@ -384,6 +384,7 @@ public sealed partial class MainPage : Component
         StopSearch();
         CancelTabNavigation();
         StopWorkspaceWatch();
+        ReleaseExplorer();
         home = true;
         selectedGroup = group;
         ungroupedOnly = other;
@@ -422,6 +423,7 @@ public sealed partial class MainPage : Component
         ClearAmend();
         if (!Projects.Paths.Equals(repo?.Root, next.Root))
         {
+            ReleaseExplorer();
             FlushDrafts();
             RestoreDraft(next.Root);
             merge = null;

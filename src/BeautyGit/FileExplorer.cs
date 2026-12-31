@@ -15,28 +15,40 @@ public sealed partial class MainPage
         public CancellationTokenSource? Loading;
         public string? Error;
         public ExplorerIndex? Index;
+
+        public void Release()
+        {
+            Loading?.Cancel();
+            Index = null;
+        }
     }
 
     // Build the hierarchy once off the UI thread. Only create controls for expanded rows.
     sealed class ExplorerIndex
     {
         readonly Dictionary<string, List<ExplorerEntry>> children = [];
-        readonly ExplorerEntry[] files;
+        readonly List<ExplorerEntry> files;
 
         public ExplorerIndex(string[] paths)
         {
             children[""] = [];
-            var entries = new List<ExplorerEntry>();
-            foreach (var path in paths.Distinct(StringComparer.Ordinal))
+            files = new(paths.Length);
+            // Git already deduplicates tracked entries. Handle tracked/untracked overlaps
+            // without keeping a second hash table of every filename.
+            Array.Sort(paths, StringComparer.Ordinal);
+            string? previous = null;
+            var lookup = children.GetAlternateLookup<ReadOnlySpan<char>>();
+            foreach (var path in paths)
             {
-                if (path.EndsWith('/')) // Git reports nested repositories as one directory.
+                if (path == previous || path.EndsWith('/')) // Git reports nested repositories as one directory.
                     continue;
+                previous = path;
                 var parent = "";
                 for (var i = path.IndexOf('/'); i >= 0; i = path.IndexOf('/', i + 1))
                 {
-                    var folder = path[..i];
-                    if (!children.ContainsKey(folder))
+                    if (!lookup.TryGetValue(path.AsSpan(0, i), out var folder, out _))
                     {
+                        folder = path[..i];
                         children[folder] = [];
                         children[parent].Add(new(folder, true));
                     }
@@ -44,11 +56,10 @@ public sealed partial class MainPage
                 }
                 var file = new ExplorerEntry(path, false);
                 children[parent].Add(file);
-                entries.Add(file);
+                files.Add(file);
             }
             foreach (var list in children.Values)
                 list.Sort((a, b) => a.Folder != b.Folder ? b.Folder.CompareTo(a.Folder) : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path));
-            files = [.. entries];
         }
 
         public IEnumerable<ExplorerEntry> Rows(ExplorerState state, string parent = "")
@@ -73,6 +84,12 @@ public sealed partial class MainPage
 
     readonly Dictionary<string, ExplorerState> explorers = new(Projects.Paths);
     bool ExplorerVisible => !home && repo != null && explorers.GetValueOrDefault(repo.Root)?.Visible == true;
+
+    void ReleaseExplorer()
+    {
+        if (repo != null)
+            explorers.GetValueOrDefault(repo.Root)?.Release();
+    }
 
     async void ReloadExplorer()
     {
@@ -119,7 +136,7 @@ public sealed partial class MainPage
             if (files)
                 ReloadExplorer();
             else
-                state.Loading?.Cancel();
+                state.Release();
             Invalidate();
         }
         var active = files == ExplorerVisible;

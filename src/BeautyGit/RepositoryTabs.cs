@@ -242,7 +242,8 @@ public sealed partial class MainPage
             // Other tabs may have been pinned, reordered or closed during the read.
             tabs.RemoveAll(p => closing.Contains(p) && !pinnedTabs.Contains(p));
             foreach (var closed in closing)
-                explorers.Remove(closed);
+                if (explorers.Remove(closed, out var explorer))
+                    explorer.Release();
             TrimSnapshots();
             Save();
             Invalidate();

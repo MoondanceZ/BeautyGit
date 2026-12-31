@@ -117,6 +117,7 @@ public sealed partial class MainPage
         await click("showRefs", 0);
         await click("discardDocument", 0);
         Check(editor == null && !ExplorerVisible && File.ReadAllText(path) == saved + "c", "放弃修改并返回分支");
+        Check(explorers[source.Root].Index == null, "离开文件树后释放索引");
         prefs.EditorSave = FileSaveMode.OnBlur;
         await click("showFiles", 0);
         await FileRow(name);
@@ -154,6 +155,44 @@ public sealed partial class MainPage
         Check(numbers[1].BoundingRect.Top - numbers[0].BoundingRect.Top > 60, "长行自动折行并预留行号高度");
         await click("editorDiff", 0);
         Check(editor == null && InWork && picked?.Path == name, "打开工作区差异");
+        var dense = string.Concat(Enumerable.Repeat("int count = 42;\n", 600));
+        File.WriteAllText(path, dense);
+        OpenDocument(name);
+        await Task.Delay(350);
+        Check(Input().Value == dense && Input().HighlightSpans?.Count is null or 0, "高密度代码跳过高开销着色");
+        await click("editorBack", 0);
+        var longText = new string('a', 24 * 1024 - 1) + "🎉" + new string('b', 70000) + "正文末尾";
+        File.WriteAllText(path, longText);
+        OpenDocument(name);
+        await Task.Delay(350);
+        Check(editor!.Pages > 2 && Input().Value == longText[..longText.IndexOf("🎉", StringComparison.Ordinal)], "长行分段不拆开代理对");
+        var first = Input().Value;
+        Type("A");
+        await click("nextSection", 0);
+        Check(Input().Value.StartsWith("🎉", StringComparison.Ordinal), "下一段保留完整字符");
+        Type("B");
+        var expected = longText.Insert(first.Length + 24 * 1024, "B").Insert(first.Length, "A");
+        await click("prevSection", 0);
+        Check(Input().Value == first + "A" && File.ReadAllText(path) == longText, "跨段保留手动保存草稿");
+        await capture("sections");
+        await Key(PhysicalKey.KeyF, KeyModifiers.Control);
+        Root!.Input.DispatchTextInput("正文末尾");
+        await Key(PhysicalKey.Enter);
+        Check(Input().SelectedText == "正文末尾", "全文查找跳到末段");
+        await Key(PhysicalKey.Escape);
+        await Key(PhysicalKey.Home, KeyModifiers.Control);
+        Check(editor.Page == 0, "Ctrl+Home 回到首段");
+        await Key(PhysicalKey.End, KeyModifiers.Control);
+        Check(editor.Page == editor.Pages - 1, "Ctrl+End 跳到末段");
+        Type("C");
+        await Key(PhysicalKey.KeyS, KeyModifiers.Control);
+        Check(!editor.Dirty && File.ReadAllText(path) == expected + "C", "保存多段编辑且不丢失中间文本");
+        await Key(PhysicalKey.KeyF, KeyModifiers.Control);
+        Root!.Input.DispatchTextInput("A🎉");
+        await Key(PhysicalKey.Enter);
+        Check(Input().SelectedText == "A🎉" && editor.Text == expected + "C" && !editor.Dirty, "跨段查找选中完整结果且不改变原文");
+        await Key(PhysicalKey.Escape);
+        await click("editorBack", 0);
     }
 }
 #endif
