@@ -27,6 +27,7 @@
 .refLogRow .recoverRef {height:28px;font-size:var(--ui-small)}
 .refLogRow+.refLogRow {border-top:1px solid var(--line)}
 .refLogRow .column {gap:3px;min-width:0;user-select:text}
+.refLogMore {justify-content:center;padding:10px 12px;gap:6px;border-top:1px solid var(--line)}
 .openTransfers,.priorItem {cursor:pointer}
 .foot.withStatus .statusRef {max-width:21vw;text-overflow:ellipsis}
 .footerProgress,.openTransfers {height:24px;gap:6px}

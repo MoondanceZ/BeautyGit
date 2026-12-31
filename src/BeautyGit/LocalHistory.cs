@@ -76,6 +76,7 @@ public sealed partial class MainPage
             var source = repo!;
             List<RefLogEntry> records = [];
             var more = true;
+            var reading = false;
             var filter = "";
             async Task Load()
             {
@@ -109,6 +110,35 @@ public sealed partial class MainPage
                     () => !string.IsNullOrWhiteSpace(branch),
                     returnTo: List
                 );
+            }
+            async void LoadMore()
+            {
+                if (reading || !more || dialog != Content)
+                    return;
+                reading = true;
+                Invalidate();
+                try
+                {
+                    var page = await source.Reflog(records.Count, lifetime.Token);
+                    if (dialog != Content)
+                        return;
+                    records.AddRange(page);
+                    more = page.Length == 150;
+                }
+                catch (Exception ex)
+                {
+                    if (dialog == Content)
+                    {
+                        more = false;
+                        error = ex.Message;
+                    }
+                }
+                finally
+                {
+                    reading = false;
+                    if (IsMounted && dialog == Content)
+                        Invalidate();
+                }
             }
             Node Content()
             {
@@ -144,13 +174,18 @@ public sealed partial class MainPage
                 }
                 if (rows.Length == 0)
                     body.Children.Add(Box("empty grow", Icon(L.Search, 22, "muted"), T(filter.Length == 0 ? "暂无引用记录" : "没有匹配的引用记录", "small muted")));
-                if (more)
-                    GrowAtEnd(body, () => Run("读取较早记录", Load));
+                else if (reading)
+                    body.Children.Add(Box("line refLogMore", Icon(L.LoaderCircle, 14, "muted"), T("正在加载较早记录…", "tiny muted")));
+                if (more && !reading)
+                    GrowAtEnd(body, LoadMore);
                 return Box(
                     "form",
-                    Box("line", Search("搜索操作、分支、作者或哈希", filter, v => Update(() => filter = v), "reflogSearch"), T($"{rows.Length} 条记录", "tiny")),
-                    body,
-                    more ? DialogTask("读取较早记录", Load, L.ChevronDown, "flat") : null
+                    Box(
+                        "line",
+                        Search("搜索操作、分支、作者或哈希", filter, v => Update(() => filter = v), "reflogSearch"),
+                        T(more && filter.Length == 0 ? $"{rows.Length}+ 条记录" : $"{rows.Length} 条记录", "tiny")
+                    ),
+                    body
                 );
             }
             void List() => Show("引用日志 · Reflog", Content);
