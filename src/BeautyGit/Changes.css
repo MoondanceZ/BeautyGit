@@ -18,6 +18,10 @@
 .changeToggle,.changeItem,.modeBtn,.foldChunk,.amendBox {cursor:pointer}
 .changeItem {position:relative;height:35px;border-radius:6px;padding:0 6px 0 12px;gap:9px}
 .changeItem:hover {background-color:var(--hover)}
+.workFileLabel {gap:6px;overflow:hidden;align-items:center}
+.changeItem .workFileName {flex:0 1 auto;min-width:0}
+.changeItem .workFileDir {flex:1;min-width:0;color:#8a929e}
+.frame .changeItem.pickedFile .workFileDir,.frame .changeItem.chosen .workFileDir {color:color-mix(in srgb,var(--green) 65%,white)}
 .changeActions {gap:1px}
 .changeActions .discardFile {width:26px;height:26px}
 .changeActions .tool {display:none}

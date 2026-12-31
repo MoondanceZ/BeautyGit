@@ -151,7 +151,6 @@ public sealed partial class MainPage
     {
         var folded = closedGroups.Contains(title);
         var files = group.Files;
-        var labels = WorkLabels(data!.Changes);
         var filtered = !string.IsNullOrWhiteSpace(fileQuery);
         void Toggle() =>
             Update(() =>
@@ -169,6 +168,15 @@ public sealed partial class MainPage
                 (pendingFile != null ? pendingFile == c.Path && index == pendingIndex : picked?.Path == c.Path && index == stagedSide)
                 && (!selectionConflict || workSelection.Count == 0);
             var many = (workSelection.Count > 1 || conflict) && selectionIndex == index && selectionConflict == conflict && workSelection.Contains(c.Path);
+            var tip = c.From == null ? c.Path : c.Path + "\n原 " + c.From;
+            var dir = Path.GetDirectoryName(c.Path)?.Replace('\\', '/') ?? "";
+            Node label = fileTree
+                ? T(c.Name, "small grow")
+                : Box(
+                    "line grow workFileLabel",
+                    T(c.Name, dir.Length > 0 ? "small workFileName" : "small grow workFileName"),
+                    dir.Length > 0 ? T(dir, "tiny workFileDir grow") : null
+                );
             // Keep hints beyond the 26px discard and 30px stage buttons, clear of adjacent rows.
             var row = Hit(
                 "changeItem"
@@ -185,11 +193,7 @@ public sealed partial class MainPage
                 active ? Box("fileMarker") : null,
                 Box("deltaKind kind" + kind, T(kind, "medium")),
                 FileIcon(c.Path),
-                FileHint(
-                    c.Path,
-                    fileTree ? T(c.Name, "small grow") : FileLabel(c.Path, labels, FilesWidth(Panel.WorkFiles) - (NarrowWindow ? 117 : 136)),
-                    index || c.Conflict ? 54 : 78
-                ),
+                FileHint(tip, label, index || c.Conflict ? 54 : 78),
                 c.Conflict
                     ? Icon(L.ChevronRight)
                     : Box(

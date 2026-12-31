@@ -136,7 +136,7 @@ public sealed partial class MainPage
             Content = path,
             Side = AwAUI.Controls.Primitives.Side.Right,
             SideOffset = offset,
-            ShowDelay = 700,
+            ShowDelay = 450,
             Children = [HintTarget(child)],
         };
 

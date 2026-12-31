@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Message,
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string[]]$StagedFiles,
-    [switch]$PublishWorkspace
+    [switch]$PublishWorkspace,
+    [switch]$NoLaunch
 )
 
 $ErrorActionPreference = 'Stop'
@@ -108,6 +109,13 @@ try {
     New-Item -ItemType Directory -Path $archive | Out-Null
     Copy-Item -LiteralPath $candidate.FullName -Destination $archive
     if ((Get-FileHash -LiteralPath (Join-Path $archive 'BeautyGit.exe')).Hash -ne $hash) { throw '存档校验失败。' }
+
+    if ($NoLaunch) {
+        $archivedExe = Join-Path $archive 'BeautyGit.exe'
+        Write-Host "Archive: $archivedExe"
+        Write-Host "BeautyGit $version  $commit  (archived, NoLaunch)"
+        return
+    }
 
     # Close old previews first so the current client saves its session last.
     $old = @(Get-BeautyGitInstance | Sort-Object { $_.Path -eq $live })
