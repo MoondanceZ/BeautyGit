@@ -12,7 +12,7 @@ public sealed partial class MainPage
     sealed class Replacement(DiffLine old, DiffLine next)
     {
         LineEdit[]? edits;
-        public LineEdit[] Edits => edits ??= LineEdit.Between(old.Text.Replace("\t", "    "), next.Text.Replace("\t", "    "));
+        public LineEdit[] Edits => edits ??= LineEdit.Highlights(old.Text.Replace("\t", "    "), next.Text.Replace("\t", "    "));
     }
 
     // Separate logical lines from visual elements. Code lines stay single-line
@@ -616,7 +616,7 @@ public sealed partial class MainPage
         Div? scrollRow = null;
         if (leftOverflow > 0 || rightOverflow > 0)
         {
-            Div? corner = layout.VerticalBarWidth > 0 ? new Div { Class = "diffHCorner", Style = $"width:{layout.VerticalBarWidth}px" } : null;
+            var corner = layout.VerticalBarWidth > 0 ? new Div { Class = "diffHCorner", Style = $"width:{layout.VerticalBarWidth}px" } : null;
             scrollRow = layout.Split
                 ? Box(
                     "diffScrollRow",

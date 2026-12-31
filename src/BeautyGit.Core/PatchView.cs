@@ -56,17 +56,98 @@ public sealed record DiffHunk(string Label, string Raw, DiffLine[] Lines)
                 i++;
             var deletions = i - left;
             // Git may insert a missing-newline marker between the old and new lines.
-            DiffLine? oldNote = deletions > 0 && i < Lines.Length && Lines[i].Kind == '\\' ? Lines[i++] : null;
+            var oldNote = deletions > 0 && i < Lines.Length && Lines[i].Kind == '\\' ? Lines[i++] : null;
             var right = i;
             while (i < Lines.Length && Lines[i].Kind == '+')
                 i++;
             var additions = i - right;
-            DiffLine? newNote = additions > 0 && i < Lines.Length && Lines[i].Kind == '\\' ? Lines[i++] : null;
-            for (var j = 0; j < Math.Max(deletions, additions); j++)
-                yield return new(j < deletions ? Lines[left + j] : null, j < additions ? Lines[right + j] : null);
+            var newNote = additions > 0 && i < Lines.Length && Lines[i].Kind == '\\' ? Lines[i++] : null;
+            if (deletions > 0 && additions > 0 && (deletions > 1 || additions > 1) && deletions * additions <= 4096)
+            {
+                foreach (var pair in AlignBlock(Lines, left, deletions, right, additions))
+                    yield return pair;
+            }
+            else
+            {
+                for (var j = 0; j < Math.Max(deletions, additions); j++)
+                    yield return new(j < deletions ? Lines[left + j] : null, j < additions ? Lines[right + j] : null);
+            }
             if (oldNote != null || newNote != null)
                 yield return new(oldNote, newNote);
         }
+    }
+
+    // Align similar lines in order inside a replacement block while keeping unrelated gaps compact.
+    static IEnumerable<LinePair> AlignBlock(DiffLine[] lines, int left, int deletions, int right, int additions)
+    {
+        var leftTokens = new LineEdit.LineTokens[deletions];
+        for (var x = 0; x < deletions; x++)
+            leftTokens[x] = LineEdit.TokenizeForAlignment(lines[left + x].Content);
+        var rightTokens = new LineEdit.LineTokens[additions];
+        for (var y = 0; y < additions; y++)
+            rightTokens[y] = LineEdit.TokenizeForAlignment(lines[right + y].Content);
+
+        var cols = additions + 1;
+        var dp = new double[(deletions + 1) * cols];
+        // 0 = skip left, 1 = skip right, 2 = match pair
+        var choice = new byte[deletions * additions];
+
+        for (var x = deletions - 1; x >= 0; x--)
+        {
+            for (var y = additions - 1; y >= 0; y--)
+            {
+                var best = dp[(x + 1) * cols + y];
+                byte move = 0;
+                var skipRight = dp[x * cols + y + 1];
+                if (skipRight > best + 1e-9)
+                {
+                    best = skipRight;
+                    move = 1;
+                }
+                var sim = LineEdit.AlignmentSimilarity(leftTokens[x], rightTokens[y]);
+                if (sim > 0)
+                {
+                    var score = sim - Math.Abs(x - y) * 1e-6 + dp[(x + 1) * cols + y + 1];
+                    if (score > best + 1e-9)
+                    {
+                        best = score;
+                        move = 2;
+                    }
+                }
+                dp[x * cols + y] = best;
+                choice[x * additions + y] = move;
+            }
+        }
+
+        int prevX = 0,
+            prevY = 0;
+        int curX = 0,
+            curY = 0;
+        while (curX < deletions && curY < additions)
+        {
+            var move = choice[curX * additions + curY];
+            if (move == 2)
+            {
+                var gapL = curX - prevX;
+                var gapR = curY - prevY;
+                for (var k = 0; k < Math.Max(gapL, gapR); k++)
+                    yield return new(k < gapL ? lines[left + prevX + k] : null, k < gapR ? lines[right + prevY + k] : null);
+                yield return new(lines[left + curX], lines[right + curY]);
+                curX++;
+                curY++;
+                prevX = curX;
+                prevY = curY;
+            }
+            else if (move == 0)
+                curX++;
+            else
+                curY++;
+        }
+
+        var remL = deletions - prevX;
+        var remR = additions - prevY;
+        for (var k = 0; k < Math.Max(remL, remR); k++)
+            yield return new(k < remL ? lines[left + prevX + k] : null, k < remR ? lines[right + prevY + k] : null);
     }
 }
 

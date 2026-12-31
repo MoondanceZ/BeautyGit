@@ -94,5 +94,28 @@ static class ChangeChecks
         var multi = HistoryGraph.Trace([new("a", ["b", "c"], "", "", default, "", ""), new("b", ["c"], "", "", default, "", ""), new("c", [], "", "", default, "", "")]);
         test(multi.Select(r => r.LaneCount).SequenceEqual([2, 2, 1]), "graph width follows occupied lanes on each row");
         test(multi[2].Color == multi[0].Color && multi[1].Edges.Any(e => e.From == 0 && e.To == 0), "first-parent line stays straight at a join");
+
+        // Histogram diff avoids splitting unrelated CSS blocks across bare closing braces and still supports hunk staging.
+        const string cssName = "styles.css";
+        var cssPath = Path.Combine(repo.Root, cssName);
+        var cssOld =
+            ".panel {\n  gap: 10rpx;\n}\n\n.status-dot {\n  width: 16rpx;\n  height: 16rpx;\n  background: #20b486;\n}\n\n.status-dot.pending {\n  background: #e89f3c;\n}\n";
+        var cssNew =
+            ".panel {\n  gap: 16rpx;\n}\n\n.connection-banner {\n  background: #fff4f4;\n  color: #c81e1e;\n}\n\n.connection-banner-left {\n  display: flex;\n}\n\n.status-dot {\n  width: 14rpx;\n  height: 14rpx;\n  background: #f59e0b;\n}\n\n.status-dot.pending {\n  background: #e89f3c;\n}\n";
+        File.WriteAllText(cssPath, cssOld);
+        await repo.Stage(null);
+        await repo.Commit("add css");
+        File.WriteAllText(cssPath, cssNew);
+        var cssChange = (await repo.Load()).Changes.Single(c => c.Path == cssName);
+        var cssDiff = await repo.Diff(cssChange, false);
+        var cssView = PatchView.Parse(cssDiff);
+        var cssPairs = cssView.Hunks.SelectMany(h => h.SideBySide()).ToArray();
+        test(
+            cssPairs.Any(p => p.Left?.Text == "  width: 16rpx;" && p.Right?.Text == "  width: 14rpx;")
+                && !cssPairs.Any(p => p.Left?.Text == "  width: 16rpx;" && p.Right?.Text == "  background: #fff4f4;"),
+            "histogram diff keeps CSS rules aligned instead of matching unrelated closing braces"
+        );
+        await repo.StageHunk(cssChange, false, cssDiff, 0);
+        test((await repo.StagedPatch()).Contains("+  gap: 16rpx;"), "histogram diff supports partial hunk staging");
     }
 }

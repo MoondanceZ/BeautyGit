@@ -47,7 +47,9 @@ public sealed partial class Repository
         if (file.Binary)
             return "二进制文件";
         string[] paths = file.Previous == null ? [file.Path] : [file.Previous, file.Path];
-        return (await Run(["diff", .. PreviewFlags, "--no-ext-diff", "--no-textconv", "-M", .. DiffRange(comparison.Left, comparison.Right), "--", .. paths], ct: ct)).Require();
+        return (
+            await Run(["diff", DiffAlgorithmFlag, .. PreviewFlags, "--no-ext-diff", "--no-textconv", "-M", .. DiffRange(comparison.Left, comparison.Right), "--", .. paths], ct: ct)
+        ).Require();
     }
 
     public async Task SaveComparison(BranchComparison comparison, string destination, CancellationToken ct = default)

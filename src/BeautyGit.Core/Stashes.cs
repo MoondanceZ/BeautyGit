@@ -216,7 +216,7 @@ public sealed partial class Repository
             preview.Untracked.Contains(file.Path) && file.Status == 'A'
                 ? ["show", "--format=", "--root", "--no-show-signature", "--no-notes", entry.Parents[2]]
                 : ["diff", entry.Parents[0], preview.Index ? entry.Parents[1] : entry.Id];
-        return (await Run([.. args, .. PreviewFlags, "--no-ext-diff", "--no-textconv", "-M", "--", .. paths], ct: ct)).Require();
+        return (await Run([.. args, DiffAlgorithmFlag, .. PreviewFlags, "--no-ext-diff", "--no-textconv", "-M", "--", .. paths], ct: ct)).Require();
     }
 
     public async Task ApplyStash(Snapshot state, StashEntry entry, bool pop, bool restoreIndex, CancellationToken ct = default)

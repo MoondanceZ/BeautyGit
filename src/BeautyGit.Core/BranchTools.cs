@@ -17,7 +17,7 @@ public sealed partial class Repository
         return Lines(refs).Where(r => r.EndsWith('\t')).Select(r => r[13..^1]).ToArray();
     }
 
-    public Task<string> CompareRefs(string left, string right) => Git(["diff", .. PreviewFlags, "--no-ext-diff", "--no-textconv", left, right, "--"]);
+    public Task<string> CompareRefs(string left, string right) => Git(["diff", DiffAlgorithmFlag, .. PreviewFlags, "--no-ext-diff", "--no-textconv", left, right, "--"]);
 
     static string DescriptionKey(string name, bool remote) => (remote ? "beautygit-remote." : "branch.") + name + ".description";
 

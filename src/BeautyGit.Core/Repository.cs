@@ -15,7 +15,8 @@ public sealed partial class Repository
     public event Action<GitCommandEntry>? CommandLogged;
     public bool IgnoreCrAtEol { get; set; }
 
-    // Only display commands use this option. Exports, staging and generated commit input require exact bytes.
+    // Only display commands use PreviewFlags. Histogram diff produces valid exact patches so partial staging shares it.
+    internal const string DiffAlgorithmFlag = "--diff-algorithm=histogram";
     string[] PreviewFlags => IgnoreCrAtEol ? ["--ignore-cr-at-eol"] : [];
     readonly string gitDirectory;
     readonly bool preload;
@@ -444,7 +445,7 @@ public sealed partial class Repository
 
     public async Task<string> Patch(string hash, FileDelta? file = null, CancellationToken ct = default)
     {
-        List<string> args = ["show", "--no-ext-diff", "--no-textconv", "--no-show-signature", "--format=", "--diff-merges=first-parent", "-M", hash, "--"];
+        List<string> args = ["show", DiffAlgorithmFlag, "--no-ext-diff", "--no-textconv", "--no-show-signature", "--format=", "--diff-merges=first-parent", "-M", hash, "--"];
         if (file != null)
             args.InsertRange(1, PreviewFlags);
         if (file?.Previous != null)
@@ -469,7 +470,7 @@ public sealed partial class Repository
 
     public Task<string> Blame(string file) => Git("blame", "--date=short", "--", file);
 
-    public Task<string> Compare(string name) => Git(["diff", .. PreviewFlags, "--no-ext-diff", "--no-textconv", "HEAD", "refs/heads/" + name, "--"]);
+    public Task<string> Compare(string name) => Git(["diff", DiffAlgorithmFlag, .. PreviewFlags, "--no-ext-diff", "--no-textconv", "HEAD", "refs/heads/" + name, "--"]);
 
     public async Task<bool> HasLocalChanges() => (await Git("status", "--porcelain=v1", "-z", "--untracked-files=normal")).Length > 0;
 
@@ -509,7 +510,7 @@ public sealed partial class Repository
             var r = await Run(["diff", "--no-index", "--no-ext-diff", "--no-textconv", "--", "/dev/null", file.Path], ct: ct, log: log);
             return r.Code == 1 ? r.Output : r.Require();
         }
-        List<string> args = ["diff", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--no-color"];
+        List<string> args = ["diff", DiffAlgorithmFlag, "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--no-color"];
         if (!exact)
             args.AddRange(PreviewFlags);
         if (staged)
