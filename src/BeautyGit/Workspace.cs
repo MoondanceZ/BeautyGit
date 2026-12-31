@@ -183,19 +183,21 @@ public sealed partial class MainPage
     Node HeadIndicator()
     {
         var s = data!;
-        var name = s.Branch == "HEAD" && s.Head != null ? "分离 HEAD · " + s.Head[..8] : s.Branch;
-        var row = Hit(
-            "branchBtn" + (s.Head == null ? " unborn" : " headLocation"),
-            LocateHead,
-            s.Branch == "HEAD" ? Icon(DetachIcon, 17, "accent") : Logo("branch", 17),
-            CurrentBranchName(name, s.Head == null ? name : name + " · 定位到当前提交"),
-            s.Ahead > 0 ? T("↑" + s.Ahead, "accent") : null,
-            s.Behind > 0 ? T("↓" + s.Behind, "muted") : null
+        var folder = repo!.Name.Length > 0 ? repo.Name : repo.Root;
+        var detached = s.Branch == "HEAD" && s.Rebase == null;
+        var name = detached && s.Head != null ? "分离 HEAD · " + s.Head[..8] : s.Branch;
+        var canLocate = s.Head != null && s.Rebase == null;
+        var title = Box("line headFolder", Icon(L.Folder, 16, "muted"), Hint(folder, T(folder, "strong grow")));
+        var branch = Box(
+            "line headBranch",
+            Icon(detached ? DetachIcon : Graphic("branch"), 15, "accent"),
+            Hint(canLocate ? name + " · 定位到当前提交" : name, T(name, "muted small grow")),
+            s.Ahead > 0 ? T("↑" + s.Ahead, "small accent") : null,
+            s.Behind > 0 ? T("↓" + s.Behind, "small muted") : null
         );
-        row.AriaLabel = s.Head == null ? name : "定位到当前提交 " + name;
-        if (s.Head == null)
-            row.TabIndex = -1;
-        else if (s.LocalRefs.ContainsKey(s.Branch))
+        var row = canLocate ? Hit("branchBtn headLocation", LocateHead, title, branch) : Box("branchBtn", title, branch);
+        row.AriaLabel = folder + " · " + (canLocate ? "定位到当前提交 " : "") + name;
+        if (canLocate && s.LocalRefs.ContainsKey(s.Branch))
             AttachBranchMenu(row, new(s.Branch));
         return row;
     }

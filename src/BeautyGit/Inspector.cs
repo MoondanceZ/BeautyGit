@@ -58,22 +58,6 @@ public sealed partial class MainPage
         return (int)Math.Ceiling(Root!.TextEngine!.CreateLayout(text, style, float.PositiveInfinity).MaxIntrinsicWidth);
     }
 
-    Node CurrentBranchName(string name, string? hint = null)
-    {
-        var width = sidebarWidth - 61;
-        if (data is { } s)
-        {
-            if (s.Ahead > 0)
-                width -= TextWidth("↑" + s.Ahead, 14) + 9;
-            if (s.Behind > 0)
-                width -= TextWidth("↓" + s.Behind, 14) + 9;
-        }
-        if (LabelWidth(name, prefs.Fonts.UiSize, 600) <= width)
-            return Box("grow currentName", Hint(hint ?? name, T(name, "strong grow")));
-        var label = BranchLabel(name, width, Math.Max(11, prefs.Fonts.UiSize - 2), 600, true);
-        return Box("grow currentName", Hint(hint ?? name, T(label, "strong branchPart wrap")));
-    }
-
     static Text MessageText(string value, string css)
     {
         static int RunEnd(string text, int start)

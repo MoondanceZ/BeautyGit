@@ -515,7 +515,7 @@ public sealed partial class MainPage
         }
         Node Page()
         {
-            var sidebar = Box("prefsNav", T(PreferencesTitle, "prefTitle"));
+            var sidebar = Box("prefsNav");
             foreach (var i in new[] { 0, 1, 4, 2, 6, 7 })
             {
                 var id = i;

@@ -1,11 +1,15 @@
 /* Repository navigation */
-.branchBtn {gap:9px}
-.currentName {align-items:center;overflow:hidden;max-height:48px}
-.frame .branchPart {font-size:var(--ui-tiny);line-height:18px}
+.branchBtn {flex-direction:column;align-items:stretch;justify-content:center;gap:1px;cursor:default}
+.headFolder {gap:9px}
+.headBranch {gap:10px}
+.frame .headFolder text {line-height:20px}
+.frame .headBranch text {line-height:18px}
+.branchBtn.headLocation {cursor:pointer}
+.repositoryNavigation {width:var(--sidebar-width)}
+.repositoryNavigation .branchBtn {height:54px;border-bottom:1px solid var(--line)}
 .refSearch.find {height:31px;width:100%;margin-bottom:8px;background-color:var(--hover);border-color:var(--hover)}
 .refSearch .searchInput {height:29px;font-size:var(--ui-tiny)}
 .refSearch.find:focus-within {border-color:var(--accent);background-color:#fff}
-.branchBtn svg:first-child {color:var(--green)}
 .sidebar,.navBlock,.refTree,.tagList,.inspector,.messagePane,.changePane,.browserPane,.messageBody,.deltaFiles {flex-direction:column}
 .sidebar {gap:0;padding:14px 12px;overflow:hidden}
 .navBlock {gap:3px}
@@ -169,4 +173,3 @@
 }
 
 .headLocation:hover {background-color:var(--hover)}
-.branchBtn.unborn {cursor:default}

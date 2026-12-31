@@ -373,6 +373,9 @@ public sealed partial class MainPage
         TrackPanel("refs", tree);
         var search = Search("筛选分支、标签等", refQuery, v => Update(() => FilterRefs(v)), "refQuery");
         search.Class += " refSearch";
-        return Box("sidebar", nav, Box("divider"), search, tree);
+        // Settings hides the repository toolbar. Keep its branch cell above the same navigation tree.
+        var sidebar = Box("sidebar grow", nav, Box("divider"), search, tree);
+        sidebar.Key = "repositorySidebar";
+        return Box("column repositoryNavigation", InPreferences ? HeadIndicator() : null, sidebar);
     }
 }

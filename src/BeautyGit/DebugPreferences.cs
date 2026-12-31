@@ -314,7 +314,7 @@ public sealed partial class MainPage
             await Key(PhysicalKey.Escape);
             Check(dropdown == Dropdown.None && InPreferences && Find("uiFont").IsFocused && FamilyOf("sampleTitle") == initialFamily, "Esc 取消字体选择并返回控件");
             await Mouse("codeFont");
-            await Mouse("prefTitle", 1);
+            await Mouse("prefTitle");
             Check(dropdown == Dropdown.None && InPreferences, "点击标题收起字体列表");
             await Mouse("uiFontUp");
             await Mouse("codeFontDown");

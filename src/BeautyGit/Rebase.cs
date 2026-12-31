@@ -194,7 +194,7 @@ public sealed partial class MainPage
         }
         return Box(
             "bar rebaseBar",
-            Box("line branchBtn", Logo("branch", 16), CurrentBranchName(data.Branch)),
+            HeadIndicator(),
             Icon(RebaseIcon, 17, "accent"),
             T("正在变基", "strong"),
             state.Total > 0 ? T($"{state.Step} / {state.Total}", "count changeCount") : null,

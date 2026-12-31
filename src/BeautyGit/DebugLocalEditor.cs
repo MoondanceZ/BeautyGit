@@ -100,6 +100,14 @@ public sealed partial class MainPage
         await click("editorBack", 0);
         await click("nav-history", 0);
         Check(!ExplorerVisible, "返回提交历史显示分支");
+        Check(Find("headFolder").TextContent == source.Name && Find("headBranch").TextContent == data!.Branch, "左上角分别显示仓库文件夹与当前分支");
+        await capture("repository-heading");
+        Settings();
+        await Task.Delay(250);
+        await click("prefsTab2", 0);
+        await capture("settings-ai");
+        await click("branchBtn", 0);
+        Check(!InPreferences && locatedBranch == data!.Branch && selected >= 0 && data.History[selected].Id == data.Head, "设置页点击分支定位当前提交");
         await click("nav-files", 0);
         async Task Ready()
         {
@@ -234,19 +242,47 @@ public sealed partial class MainPage
         Check(editor.SearchError == null && editor.NoMatches, "切回普通搜索清除错误");
         await Key(PhysicalKey.Escape);
         await click("editorBack", 0);
+        var historyTop = Find("nav-history").BoundingRect.Top;
+        var branch = Find("branchBtn").AriaLabel;
+        void CheckSettingsBranch()
+        {
+            var head = Find("branchBtn");
+            Check(Find("headFolder").BoundingRect.Bottom <= Find("headBranch").BoundingRect.Top + 1, "仓库和分支分两行显示");
+            Check(Find("prefsNav").BoundingRect.Top == Find("prefsTab0").BoundingRect.Top && Find("prefTitle").TextContent == "外观设置", "设置分类顶对齐且只显示内容标题");
+            Check(
+                head.AriaLabel == branch
+                    && Math.Abs(head.BoundingRect.Right - Find("sidebar").BoundingRect.Right) < 1
+                    && Math.Abs(Find("nav-history").BoundingRect.Top - historyTop) < 1,
+                "设置页保留当前分支并固定导航位置"
+            );
+            Check(!walk(Root!.RootElement).Any(e => e.HasClass("bar")) && Find("prefsSurface").BoundingRect.Top < head.BoundingRect.Bottom, "设置页右侧不保留工具栏或空行");
+        }
         PreferencesPage(0);
         await Task.Delay(300);
+        CheckSettingsBranch();
+        await capture("settings-branch");
         var appearance = Find("appearance");
         var scroll = appearance.ScrollController ?? appearance.GetScrollContainer()!;
         scroll.JumpTo(0, Math.Clamp(Find("saveChoices").BoundingRect.Top - appearance.BoundingRect.Top - 105, 0, scroll.MaxOffset.Y));
         await capture("settings");
         await click("editorSaveManual", 0);
+        await click("branchBtn", 0);
+        Check(InPreferences && preferencesPrompt != null, "点击分支时保护未保存的设置");
+        await Key(PhysicalKey.Escape);
+        Check(InPreferences && preferencesPrompt == null, "取消定位后保留设置草稿");
         await Key(PhysicalKey.KeyS, KeyModifiers.Control);
         Check(prefs.EditorSave == FileSaveMode.Manual && Preferences.Load(SettingsPath).EditorSave == FileSaveMode.Manual, "设置页保存手动模式");
         if (InPreferences)
             Dismiss();
         HostWindow.Resize(new Size(1080, 660));
         await Task.Delay(400);
+        historyTop = Find("nav-history").BoundingRect.Top;
+        Settings();
+        await Task.Delay(250);
+        CheckSettingsBranch();
+        await capture("settings-branch-compact");
+        await Key(PhysicalKey.Escape);
+        Check(!InPreferences && Math.Abs(Find("nav-history").BoundingRect.Top - historyTop) < 1, "Esc 关闭设置后导航位置不变");
         await FileRow(name);
         Input().FocusEditor();
         await Key(PhysicalKey.KeyH, KeyModifiers.Control);
