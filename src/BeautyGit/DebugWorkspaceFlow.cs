@@ -430,6 +430,11 @@ public sealed partial class MainPage
                 panelScrolls["refs"].Scroll.JumpTo(0, 0);
                 await Idle();
                 CheckMarker(false);
+                await Mouse(All("localBranch").Single(e => e.AriaLabel == linked.Branch));
+                Check(locatedBranch == linked.Branch && data.Branch == "main", "locating a worktree branch keeps the current checkout");
+                var badges = walk(Find("activeRev")).Where(e => e.HasClass("refPill")).ToArray();
+                Check(badges.Length >= 2 && badges[0].HasClass("headBadge") && badges[0].AriaLabel == data.Branch, "current branch stays first when another branch points to HEAD");
+                Check(badges[1].AriaLabel == linked.Branch, "located branch follows the current branch");
                 await capture(compact ? "compact-expanded" : "normal-expanded");
                 await Mouse(FeatureGroup());
                 CheckMarker(true);

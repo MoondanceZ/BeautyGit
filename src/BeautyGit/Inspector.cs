@@ -112,8 +112,8 @@ public sealed partial class MainPage
         var labels = r
             .Labels.OrderBy(label => label.Tag)
             .ThenByDescending(label =>
-                label.Reference == located ? 3
-                : label.Current ? 2
+                label.Current ? 3
+                : label.Reference == located ? 2
                 : label.Remote ? 0
                 : 1
             )
