@@ -12,10 +12,28 @@ public sealed partial class MainPage
         public CodeEditor? View;
         public EditorDocument? Buffer;
         public EditorDocumentSnapshot? Saved;
+        string? cachedText;
+        public bool Wrap = true;
+
+        // Soft-wrapping multi-megabyte lines rebuilds thousands of visual rows on each edit.
+        public static bool HasLongLine(string text)
+        {
+            const int threshold = 128 * 1024;
+            if (text.Length <= threshold)
+                return false;
+            foreach (var line in text.AsSpan().EnumerateLines())
+                if (line.Length > threshold)
+                    return true;
+            return false;
+        }
 
         public void Close()
         {
             Delay?.Cancel();
+            Document = null;
+            cachedText = null;
+            if (View is { IsMounted: true })
+                View.TrimMemoryCaches();
             View = null;
             Saved = null;
             Buffer?.Dispose();
@@ -23,7 +41,22 @@ public sealed partial class MainPage
         }
 
         public WorkingDocument? Document;
-        public string Text => Buffer?.GetText() ?? "";
+
+        // Searching, copying and saving share one string per revision. Normal typing
+        // uses the piece tree without requesting a flattened document.
+        public string Text =>
+            Buffer == null ? ""
+            : !Dirty ? Document!.Text
+            : cachedText ??= Buffer.GetText();
+
+        public void OnChange(EditorDocumentContentChangedEvent change)
+        {
+            cachedText = null;
+            if (Wrap && change.Changes.Any(c => HasLongLine(c.Text)))
+                Wrap = false;
+            Dirty = Buffer!.Length != Saved!.Length || !Buffer.CaptureTextSnapshot().ContentEquals(Saved);
+        }
+
         public string Query = "";
         public int MatchAt = -1;
         public bool Finding,
@@ -59,14 +92,14 @@ public sealed partial class MainPage
         {
             editor.Document = repo!.OpenDocument(path);
             var file = editor;
+            file.Wrap = !LocalEditor.HasLongLine(file.Document.Text);
             file.Buffer = new(new Uri(repo.WorkPath(path)), file.Document.Text, EditorLanguage(path));
             file.Saved = file.Buffer.CaptureTextSnapshot();
-            file.Buffer.ContentChanged += _ => EditDocument(file);
+            file.Buffer.ContentChanged += change => EditDocument(file, change);
         }
         catch (Exception ex)
         {
             editor.Close();
-            editor.Document = null;
             editor.Error = ex.Message;
         }
         Invalidate();
@@ -269,11 +302,11 @@ public sealed partial class MainPage
             Tool(L.X, "关闭查找", () => ToggleFind(file, false))
         );
 
-    void EditDocument(LocalEditor file)
+    void EditDocument(LocalEditor file, EditorDocumentContentChangedEvent change)
     {
         if (file != editor || file.Buffer == null)
             return;
-        file.Dirty = !file.Buffer.CaptureTextSnapshot().ContentEquals(file.Saved!);
+        file.OnChange(change);
         file.MatchAt = -1;
         if (!file.Conflict)
             file.Error = null;
@@ -319,7 +352,7 @@ public sealed partial class MainPage
             Borderless = true,
             ShowMinimap = false,
             ShowLineNumbers = true,
-            WordWrap = true,
+            WordWrap = file.Wrap,
             InsertSpaces = true,
             TabSize = 4,
             FontFamily = [font.Length == 0 ? "Consolas" : font, "Microsoft YaHei UI"],

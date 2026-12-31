@@ -13,11 +13,22 @@ public sealed class FileChangedException() : IOException("磁盘上的文件已�
 
 public sealed partial class Repository
 {
-    public async Task<string[]> WorkingFiles(bool includeIgnored, CancellationToken ct = default)
+    // Keep Git's tracked/untracked and ignore semantics. The caller can discard paths
+    // under collapsed directories without allocating a string for each file.
+    public async Task ReadWorkingFiles(string folder, bool includeIgnored, Action<ReadOnlySpan<char>> visit, CancellationToken ct = default)
     {
         string[] options = includeIgnored ? [] : ["--exclude-standard"];
-        var result = await Run(["ls-files", "--cached", "--others", "--deduplicate", "-z", .. options], ct: ct, log: false);
-        return result.Require().Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        if (folder.Length > 0)
+            WorkPath(folder);
+        string[] paths = folder.Length == 0 ? [] : ["--", folder + "/"];
+        (await Run(["ls-files", "--cached", "--others", "--deduplicate", "-z", .. options, .. paths], ct: ct, log: false, stdoutLine: visit, nulDelimited: true)).Require();
+    }
+
+    public async Task<string[]> WorkingFiles(bool includeIgnored, CancellationToken ct = default)
+    {
+        List<string> files = [];
+        await ReadWorkingFiles("", includeIgnored, path => files.Add(path.ToString()), ct);
+        return files.ToArray();
     }
 
     public WorkingDocument OpenDocument(string path) => new(path, () => CheckedFile(path));
@@ -26,7 +37,7 @@ public sealed partial class Repository
 // The editable buffer always uses LF. Only the original, complete file may be saved.
 public sealed class WorkingDocument
 {
-    const int MaxBytes = 1024 * 1024;
+    const int MaxBytes = 4 * 1024 * 1024;
     readonly Func<string> checkedPath;
     readonly Encoding encoding;
     readonly int bom;
@@ -47,7 +58,7 @@ public sealed class WorkingDocument
         checkedPath = resolve;
         using var file = File.OpenRead(resolve());
         if (file.Length > MaxBytes)
-            throw new InvalidOperationException("文件超过 1 MiB，请使用外部编辑器打开。");
+            throw new InvalidOperationException("文件超过 4 MiB，请使用外部编辑器打开。");
         original = new byte[file.Length];
         file.ReadExactly(original);
         (encoding, bom) = Detect(original);
@@ -66,9 +77,11 @@ public sealed class WorkingDocument
             source.Contains("\r\n") ? "\r\n"
             : source.Contains('\r') ? "\r"
             : "\n";
-        Text = Normalize(source);
-        if (Text.Replace("\n", newline) != source)
+        var cr = source.AsSpan().Count('\r');
+        var lf = source.AsSpan().Count('\n');
+        if (cr > 0 && lf > 0 && (cr != lf || source.AsSpan().Count("\r\n") != cr))
             throw new InvalidOperationException("文件包含混合换行符，请使用外部编辑器打开，以免改变原格式。");
+        Text = Normalize(source);
     }
 
     static (Encoding, int) Detect(ReadOnlySpan<byte> bytes)
@@ -95,9 +108,12 @@ public sealed class WorkingDocument
         if (value == Text)
             return;
         var content = value.Replace("\n", newline);
-        if (value.Contains('\0') || encoding.GetByteCount(content) + bom > MaxBytes)
-            throw new InvalidOperationException("仅支持保存 1 MiB 以内且不含空字符的文本。");
-        byte[] bytes = [.. original.AsSpan(0, bom), .. encoding.GetBytes(content)];
+        var size = encoding.GetByteCount(content);
+        if (value.Contains('\0') || size > MaxBytes - bom)
+            throw new InvalidOperationException("仅支持保存 4 MiB 以内且不含空字符的文本。");
+        var bytes = new byte[size + bom];
+        original.AsSpan(0, bom).CopyTo(bytes);
+        encoding.GetBytes(content, bytes.AsSpan(bom));
         var path = checkedPath();
         if (!File.Exists(path))
             throw new FileChangedException();
@@ -106,10 +122,14 @@ public sealed class WorkingDocument
         using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
         if (file.Length != original.Length)
             throw new FileChangedException();
-        var current = new byte[original.Length];
-        file.ReadExactly(current);
-        if (!current.AsSpan().SequenceEqual(original))
-            throw new FileChangedException();
+        Span<byte> block = stackalloc byte[8192];
+        for (var offset = 0; offset < original.Length; offset += block.Length)
+        {
+            var part = block[..Math.Min(block.Length, original.Length - offset)];
+            file.ReadExactly(part);
+            if (!part.SequenceEqual(original.AsSpan(offset, part.Length)))
+                throw new FileChangedException();
+        }
         void Write(byte[] buffer)
         {
             file.Position = 0;

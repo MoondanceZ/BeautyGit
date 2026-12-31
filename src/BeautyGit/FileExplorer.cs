@@ -14,72 +14,80 @@ public sealed partial class MainPage
         public readonly ScrollController Scroll = new() { ScrollAnchoring = false };
         public CancellationTokenSource? Loading;
         public string? Error;
-        public ExplorerIndex? Index;
+        public readonly Dictionary<string, List<ExplorerEntry>> Children = [];
+        public ExplorerEntry[]? Matches;
 
         public void Release()
         {
             Loading?.Cancel();
-            Index = null;
-        }
-    }
-
-    // Build the hierarchy once off the UI thread. Only create controls for expanded rows.
-    sealed class ExplorerIndex
-    {
-        readonly Dictionary<string, List<ExplorerEntry>> children = [];
-        readonly List<ExplorerEntry> files;
-
-        public ExplorerIndex(string[] paths)
-        {
-            children[""] = [];
-            files = new(paths.Length);
-            // Git already deduplicates tracked entries. Handle tracked/untracked overlaps
-            // without keeping a second hash table of every filename.
-            Array.Sort(paths, StringComparer.Ordinal);
-            string? previous = null;
-            var lookup = children.GetAlternateLookup<ReadOnlySpan<char>>();
-            foreach (var path in paths)
-            {
-                if (path == previous || path.EndsWith('/')) // Git reports nested repositories as one directory.
-                    continue;
-                previous = path;
-                var parent = "";
-                for (var i = path.IndexOf('/'); i >= 0; i = path.IndexOf('/', i + 1))
-                {
-                    if (!lookup.TryGetValue(path.AsSpan(0, i), out var folder, out _))
-                    {
-                        folder = path[..i];
-                        children[folder] = [];
-                        children[parent].Add(new(folder, true));
-                    }
-                    parent = folder;
-                }
-                var file = new ExplorerEntry(path, false);
-                children[parent].Add(file);
-                files.Add(file);
-            }
-            foreach (var list in children.Values)
-                list.Sort((a, b) => a.Folder != b.Folder ? b.Folder.CompareTo(a.Folder) : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path));
+            Children.Clear();
+            Matches = null;
         }
 
-        public IEnumerable<ExplorerEntry> Rows(ExplorerState state, string parent = "")
+        public IEnumerable<ExplorerEntry> Rows(string parent = "")
         {
-            if (state.Query.Length != 0)
+            if (Query.Length != 0)
             {
-                var query = state.Query.Trim().Replace('\\', '/');
-                foreach (var file in files)
-                    if (Match(file.Path, query))
-                        yield return file;
+                foreach (var match in Matches ?? [])
+                    yield return match;
                 yield break;
             }
-            foreach (var entry in children[parent])
+            if (!Children.TryGetValue(parent, out var entries))
+                yield break;
+            foreach (var entry in entries)
             {
                 yield return entry;
-                if (entry.Folder && state.Expanded.Contains(entry.Path))
-                    foreach (var child in Rows(state, entry.Path))
+                if (entry.Folder && Expanded.Contains(entry.Path))
+                    foreach (var child in Rows(entry.Path))
                         yield return child;
             }
         }
+
+        public void Collapse(string path)
+        {
+            Expanded.Remove(path);
+            var prefix = path + "/";
+            foreach (var key in Children.Keys.Where(k => k == path || k.StartsWith(prefix, StringComparison.Ordinal)).ToArray())
+                Children.Remove(key);
+        }
+    }
+
+    // Git may list a whole subtree. Retain just the children of open folders.
+    static async Task<Dictionary<string, List<ExplorerEntry>>> ReadFolders(Repository source, string folder, HashSet<string> expanded, bool ignored, CancellationToken token)
+    {
+        Dictionary<string, List<ExplorerEntry>> children = new() { [folder] = [] };
+        HashSet<string> folders = [];
+        void Visit(ReadOnlySpan<char> path)
+        {
+            if (path.Length <= folder.Length || path[^1] == '/')
+                return;
+            var parent = folder;
+            var start = folder.Length == 0 ? 0 : folder.Length + 1;
+            while (true)
+            {
+                var slash = path[start..].IndexOf('/');
+                if (slash < 0)
+                    break;
+                var prefix = path[..(start + slash)];
+                if (!folders.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(prefix, out var dir))
+                {
+                    dir = prefix.ToString();
+                    folders.Add(dir);
+                    children[parent].Add(new(dir, true));
+                    if (expanded.Contains(dir))
+                        children[dir] = [];
+                }
+                if (!children.ContainsKey(dir))
+                    return;
+                parent = dir;
+                start += slash + 1;
+            }
+            children[parent].Add(new(path.ToString(), false));
+        }
+        await source.ReadWorkingFiles(folder, ignored, Visit, token);
+        foreach (var list in children.Values)
+            list.Sort((a, b) => a.Folder != b.Folder ? b.Folder.CompareTo(a.Folder) : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path));
+        return children;
     }
 
     readonly Dictionary<string, ExplorerState> explorers = new(Projects.Paths);
@@ -91,12 +99,17 @@ public sealed partial class MainPage
             explorers.GetValueOrDefault(repo.Root)?.Release();
     }
 
-    async void ReloadExplorer()
+    void ReloadExplorer() => LoadExplorer("");
+
+    async void LoadExplorer(string folder)
     {
         if (!ExplorerVisible)
             return;
         var source = repo!;
         var state = explorers[source.Root];
+        // A fast second expansion may supersede a pending sibling read.
+        if (state.Loading != null || state.Error != null)
+            folder = "";
         state.Loading?.Cancel();
         using var read = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         state.Loading = read;
@@ -104,9 +117,35 @@ public sealed partial class MainPage
         var ignored = state.IncludeIgnored;
         try
         {
-            var index = await Task.Run(async () => new ExplorerIndex(await source.WorkingFiles(ignored, read.Token)), read.Token);
-            if (!read.IsCancellationRequested)
-                state.Index = index;
+            if (state.Query.Length != 0)
+            {
+                var query = state.Query.Trim().Replace('\\', '/');
+                await Task.Delay(90, read.Token);
+                List<ExplorerEntry> matches = [];
+                await source.ReadWorkingFiles(
+                    "",
+                    ignored,
+                    path =>
+                    {
+                        if (!path.IsEmpty && path[^1] != '/' && path.Contains(query, StringComparison.OrdinalIgnoreCase))
+                            matches.Add(new(path.ToString(), false));
+                    },
+                    read.Token
+                );
+                if (!read.IsCancellationRequested)
+                    state.Matches = matches.ToArray();
+            }
+            else
+            {
+                var expanded = new HashSet<string>(state.Expanded);
+                var children = await Task.Run(() => ReadFolders(source, folder, expanded, ignored, read.Token), read.Token);
+                if (read.IsCancellationRequested)
+                    return;
+                if (folder.Length == 0)
+                    state.Children.Clear();
+                foreach (var (key, entries) in children)
+                    state.Children[key] = entries;
+            }
         }
         catch (OperationCanceledException) when (read.IsCancellationRequested) { }
         catch (Exception ex)
@@ -162,6 +201,8 @@ public sealed partial class MainPage
         void Filter(string query)
         {
             tree.Query = query;
+            tree.Matches = null;
+            ReloadExplorer();
             tree.Limit = 120;
             tree.Scroll.JumpTo(0, 0);
             Invalidate();
@@ -174,6 +215,7 @@ public sealed partial class MainPage
             () =>
             {
                 tree.Expanded.Clear();
+                tree.Children.Clear();
                 Filter("");
             },
             "collapseFolders"
@@ -189,7 +231,7 @@ public sealed partial class MainPage
             },
             tree.IncludeIgnored ? "chosen" : ""
         );
-        var items = tree.Index?.Rows(tree).Take(tree.Limit + 1).ToArray() ?? [];
+        var items = tree.Rows().Take(tree.Limit + 1).ToArray();
         Node Row(ExplorerEntry entry)
         {
             var path = entry.Path;
@@ -206,8 +248,14 @@ public sealed partial class MainPage
                 else
                     Update(() =>
                     {
-                        if (!tree.Expanded.Add(path))
-                            tree.Expanded.Remove(path);
+                        if (tree.Expanded.Add(path))
+                            LoadExplorer(path);
+                        else
+                        {
+                            tree.Collapse(path);
+                            if (tree.Loading != null)
+                                ReloadExplorer();
+                        }
                     });
             }
             var row = Hit(

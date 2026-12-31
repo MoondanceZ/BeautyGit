@@ -49,6 +49,20 @@ public sealed partial class MainPage
         HostWindow!.Resize(new Size(1440, 900));
         await Task.Delay(400);
         await click("showFiles", 0);
+        var tree = explorers[source.Root];
+        async Task Ready()
+        {
+            for (var i = 0; i < 100 && tree.Loading != null; i++)
+                await Task.Delay(50);
+            await Task.Delay(100);
+        }
+        await Ready();
+        Check(tree.Children.Count == 1 && tree.Children.ContainsKey(""), "首次只加载根目录");
+        await FileRow("src");
+        await Ready();
+        Check(tree.Children.ContainsKey("src") && !tree.Children.ContainsKey("src/Hubs"), "仅加载展开目录的直接子项");
+        await FileRow("src");
+        Check(tree.Children.Count == 1, "收起目录释放子项");
         await FileRow("src");
         await FileRow("src/Hubs");
         await FileRow(name);
@@ -117,6 +131,7 @@ public sealed partial class MainPage
         await click("showRefs", 0);
         await click("discardDocument", 0);
         Check(editor == null && !ExplorerVisible && File.ReadAllText(path) == saved + "c", "放弃修改并返回分支");
+        Check(tree.Children.Count == 0 && tree.Matches == null, "离开文件树释放缓存");
         prefs.EditorSave = FileSaveMode.OnBlur;
         await click("showFiles", 0);
         await FileRow(name);
@@ -145,7 +160,7 @@ public sealed partial class MainPage
         var search = walk(Find("explorerFilter")).OfType<InputElement>().Single();
         search.Focus();
         Root!.Input.DispatchTextInput("hubs/admin");
-        await Task.Delay(180);
+        await Ready();
         Check(walk(Find("explorerList")).Count(e => e.HasClass("explorerFile")) == 1, "跨目录按路径筛选");
         File.WriteAllText(path, "// " + string.Concat(Enumerable.Repeat("中文行和长文本测试 ", 24)) + "\n// next\n");
         await FileRow(name);
@@ -154,17 +169,17 @@ public sealed partial class MainPage
         await click("editorDiff", 0);
         Check(editor == null && InWork && picked?.Path == name, "打开工作区差异");
         HostWindow.Resize(new Size(1440, 900));
-        var code = string.Concat(Enumerable.Range(0, 25000).Select(i => $"public int Value{i} => {i} + 100;\n"));
+        var code = string.Concat(Enumerable.Range(0, 100000).Select(i => $"public int Value{i} => {i} + 100;\n"));
         File.WriteAllText(path, code);
         OpenDocument(name);
         await Task.Delay(500);
         var buffer = editor!.Buffer!;
         var view = Input();
         view.FocusEditor();
-        view.SetPosition(new(24998, 1), "test");
-        view.RevealLineInCenter(24998);
+        view.SetPosition(new(99998, 1), "test");
+        view.RevealLineInCenter(99998);
         await Task.Delay(400);
-        Check(buffer.LineCount == 25001 && view.GetLineTokenSpans(24998, true).Select(t => t.Foreground).Distinct().Count() > 1, "连续滚动到末尾保留语法高亮");
+        Check(buffer.LineCount == 100001 && view.GetLineTokenSpans(99998, true).Select(t => t.Foreground).Distinct().Count() > 1, "十万行代码末尾保留语法高亮");
         await capture("long");
         var client = Root!.Input.TextInputMethod!.Client!;
         client.SetComposition("zhongwen", new(8, 0));
@@ -172,21 +187,34 @@ public sealed partial class MainPage
         Check(view.IsImeComposing && !editor.Dirty, "输入法预编辑不写入文档");
         client.Commit("中文");
         await Task.Delay(180);
-        Check(!view.IsImeComposing && buffer.GetLineContent(24998).StartsWith("中文public"), "提交中文候选文本");
+        Check(!view.IsImeComposing && buffer.GetLineContent(99998).StartsWith("中文public"), "提交中文候选文本");
         await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
         Check(!editor.Dirty && editor.Text == code, "长文档撤销恢复原文");
         await Key(PhysicalKey.KeyY, KeyModifiers.Control);
         await Key(PhysicalKey.KeyS, KeyModifiers.Control);
-        Check(!editor.Dirty && File.ReadAllText(path) == code.Replace("public int Value24997 ", "中文public int Value24997 "), "长文档重做与完整保存");
+        Check(!editor.Dirty && File.ReadAllText(path) == code.Replace("public int Value99997 ", "中文public int Value99997 "), "长文档重做与完整保存");
         await click("editorBack", 0);
         Check(buffer.IsDisposed, "关闭文件释放编辑器文档");
-        File.WriteAllText(path, "// 示例\r\n");
-        OpenDocument(name);
+        var windowsPath = source.WorkPath("Windows.cs");
+        File.WriteAllText(windowsPath, "// 示例\r\n");
+        OpenDocument("Windows.cs");
         await Task.Delay(350);
         Type("中文");
         await Key(PhysicalKey.KeyS, KeyModifiers.Control);
-        Check(File.ReadAllText(path) == "// 示例\r\n中文", "保留原始 CRLF 并保存中文");
+        Check(File.ReadAllText(windowsPath) == "// 示例\r\n中文", "保留原始 CRLF 并保存中文");
         await click("editorBack", 0);
+        var single = new string('a', 4 * 1024 * 1024);
+        var singlePath = source.WorkPath("single.txt");
+        File.WriteAllText(singlePath, single);
+        OpenDocument("single.txt");
+        await Task.Delay(450);
+        Check(!Input().WordWrap && editor!.Buffer!.Length == single.Length, "恰好 4 MiB 的单行文件完整打开并默认横向滚动");
+        Check(Input().Document == editor.Buffer && !editor.Dirty, "长文件使用一份连续文档");
+        Type("z");
+        await Key(PhysicalKey.KeyS, KeyModifiers.Control);
+        Check(editor.Dirty && editor.Error?.Contains("4 MiB") == true && File.ReadAllText(singlePath) == single, "超限保存保留草稿与磁盘原文");
+        await click("editorBack", 0);
+        await click("discardDocument", 0);
     }
 }
 #endif

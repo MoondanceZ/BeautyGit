@@ -20,6 +20,11 @@ static class WorkingDocumentChecks
         File.WriteAllText(path, "a\r\nb", new UTF8Encoding(true));
         var paths = await repo.WorkingFiles(false);
         check(paths.Contains(name) && !paths.Contains("ignored.txt") && (await repo.WorkingFiles(true)).Contains("ignored.txt"), "tree handles untracked files and ignored paths");
+        Directory.CreateDirectory(repo.WorkPath("src[1]"));
+        File.WriteAllText(repo.WorkPath("src[1]/中文.cs"), "code");
+        List<string> scoped = [];
+        await repo.ReadWorkingFiles("src[1]", false, entry => scoped.Add(entry.ToString()));
+        check(scoped.SequenceEqual(["src[1]/中文.cs"]), "folder reads use literal paths and exclude sibling directories");
         await repo.Stage(null);
         var doc = repo.OpenDocument(name);
         check(doc.Text == "a\nb", "editor exposes normalized text");
@@ -59,7 +64,33 @@ static class WorkingDocumentChecks
         File.WriteAllText(path, "中文\n", Encoding.Unicode);
         repo.OpenDocument(name).Save("修改\n");
         check(File.ReadAllText(path) == "修改\n" && File.ReadAllBytes(path)[0] == 255, "UTF-16 and LF retained");
-        foreach (var bytes in new byte[][] { [1, 0, 2], [0xff, 0xf0, 0xff], new byte[1024 * 1024 + 1] })
+        const int limit = 4 * 1024 * 1024;
+        var body = new string('a', limit - 8);
+        File.WriteAllText(path, body + "\r\n中", new UTF8Encoding(true));
+        var large = repo.OpenDocument(name);
+        check(large.Text == body + "\n中" && new FileInfo(path).Length == limit, "open exactly 4 MiB including BOM and CRLF");
+        large.Save(body + "\n文");
+        check(File.ReadAllText(path) == body + "\r\n文" && new FileInfo(path).Length == limit, "save exactly 4 MiB preserving encoding");
+        try
+        {
+            large.Save(body + "\n文!");
+            throw new Exception("saved oversized content");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("4 MiB"))
+        {
+            check(large.Text == body + "\n文" && File.ReadAllText(path) == body + "\r\n文", "oversized edit leaves disk and saved snapshot intact");
+        }
+        File.WriteAllText(path, body + "\r\n外", new UTF8Encoding(true));
+        try
+        {
+            large.Save("short");
+            throw new Exception("overwrote modified tail");
+        }
+        catch (FileChangedException)
+        {
+            check(File.ReadAllText(path).EndsWith("外"), "detect external changes in last block");
+        }
+        foreach (var bytes in new byte[][] { [1, 0, 2], [0xff, 0xf0, 0xff], "a\r\nb\n"u8.ToArray(), "a\rb\n"u8.ToArray(), Encoding.UTF8.GetBytes(new string('x', limit + 1)) })
         {
             File.WriteAllBytes(path, bytes);
             try
