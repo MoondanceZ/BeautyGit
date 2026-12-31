@@ -191,7 +191,7 @@ public sealed partial class MainPage
         var branch = Box(
             "line headBranch",
             Icon(detached ? DetachIcon : Graphic("branch"), 15, "accent"),
-            Hint(canLocate ? name + " · 定位到当前提交" : name, T(name, "muted small grow")),
+            T(name, "muted small grow"),
             s.Ahead > 0 ? T("↑" + s.Ahead, "small accent") : null,
             s.Behind > 0 ? T("↓" + s.Behind, "small muted") : null
         );
