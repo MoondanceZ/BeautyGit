@@ -1,5 +1,4 @@
 using AwA.Arc;
-using Input = AwAUI.UI.Input;
 
 namespace BeautyGit;
 
@@ -9,7 +8,11 @@ public sealed partial class MainPage
     {
         public readonly string Path = path;
         public readonly Ref<Element> Find = new();
+        public readonly Ref<Element> Replace = new();
+        public string Replacement = "";
+        public bool Replacing;
         public CodeEditor? View;
+        public EditorBlame? Blame;
         public EditorDocument? Buffer;
         public EditorDocumentSnapshot? Saved;
         string? cachedText;
@@ -30,6 +33,8 @@ public sealed partial class MainPage
         public void Close()
         {
             Delay?.Cancel();
+            Blame?.Dispose();
+            Blame = null;
             FindRefresh?.Dispose();
             FindRefresh = null;
             Document = null;
@@ -62,6 +67,12 @@ public sealed partial class MainPage
         public string Query = "";
         public IDisposable? FindRefresh;
         public bool NoMatches;
+        public EditorSearch? Pattern;
+        public bool MatchCase,
+            WholeWord,
+            UseRegex;
+        public int MatchLength;
+        public string? SearchError;
         public int MatchAt = -1;
         public bool Finding,
             Conflict,
@@ -99,6 +110,13 @@ public sealed partial class MainPage
             file.Wrap = !LocalEditor.HasLongLine(file.Document.Text);
             file.Buffer = new(new Uri(repo.WorkPath(path)), file.Document.Text, EditorLanguage(path));
             file.Saved = file.Buffer.CaptureTextSnapshot();
+            if (
+                data!.Head != null
+                && !data.Changes.Any(c => c.Path == path && c.Index is '?' or 'A')
+                && file.Document.EncodingLabel.StartsWith("utf-8", StringComparison.OrdinalIgnoreCase)
+                && file.Document.LineEnding != "CR"
+            )
+                file.Blame = new(repo, file);
             file.Buffer.ContentChanged += change => EditDocument(file, change);
         }
         catch (Exception ex)
@@ -215,118 +233,19 @@ public sealed partial class MainPage
         return true;
     }
 
-    void FindInDocument(LocalEditor file, int direction)
-    {
-        if (file.Query.Length == 0)
-            return;
-        var text = file.Text;
-        var at = file.MatchAt;
-        if (direction > 0)
-        {
-            at = text.IndexOf(file.Query, Math.Min(text.Length, at + 1), StringComparison.OrdinalIgnoreCase);
-            if (at < 0)
-                at = text.IndexOf(file.Query, StringComparison.OrdinalIgnoreCase);
-        }
-        else
-        {
-            at = at <= 0 ? -1 : text.LastIndexOf(file.Query, at - 1, StringComparison.OrdinalIgnoreCase);
-            if (at < 0)
-                at = text.LastIndexOf(file.Query, StringComparison.OrdinalIgnoreCase);
-        }
-        file.MatchAt = at;
-        file.NoMatches = at < 0;
-        if (at >= 0 && file.View is { } input)
-        {
-            var start = file.Buffer!.GetPositionAt(at);
-            var end = file.Buffer.GetPositionAt(at + file.Query.Length);
-            input.FocusEditor();
-            input.SetSelection(new(start, end), "find");
-            input.RevealPositionInCenterIfOutsideViewport(start);
-        }
-        Invalidate();
-    }
-
-    static void RefreshSearch(LocalEditor file)
-    {
-        file.FindRefresh?.Dispose();
-        file.FindRefresh = null;
-        file.NoMatches = file.Finding && file.Query.Length > 0 && !file.Text.Contains(file.Query, StringComparison.OrdinalIgnoreCase);
-    }
-
-    void ToggleFind(LocalEditor file, bool open)
-    {
-        file.Finding = open;
-        RefreshSearch(file);
-        Invalidate();
-        Root!.RequestAfterLayout(() =>
-        {
-            if (!open)
-            {
-                file.View?.FocusEditor();
-                return;
-            }
-            if (file.Find.Current is not InputElement input)
-                return;
-            input.Focus(new FocusOptions { PreventScroll = true });
-            input.SelectAll();
-        });
-    }
-
-    bool EditorKey(KeyEvent key)
-    {
-        if (editor is not { Document: not null } file || dialog != null || merge != null)
-            return false;
-        if (key.Modifiers == KeyModifiers.Control && key.Key.Equals("s", StringComparison.OrdinalIgnoreCase))
-            SaveDocument(file);
-        else if (key.Modifiers == KeyModifiers.Control && key.Key.Equals("f", StringComparison.OrdinalIgnoreCase))
-            ToggleFind(file, true);
-        else if (file.Finding && key.Key == "Escape")
-            ToggleFind(file, false);
-        else if (file.Finding && (key.Key == "F3" || key.Key == "Enter" && file.Find.Current?.IsFocused == true))
-            FindInDocument(file, key.Modifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
-        else
-            // Let Arc handle Tab, undo/redo and other text commands before app shortcuts.
-            return file.View?.HasTextFocus == true;
-        key.PreventDefault();
-        key.StopPropagation();
-        return true;
-    }
-
-    Node DocumentSearch(LocalEditor file) =>
-        Box(
-            "line editorSearch",
-            Icon(L.Search, 15, "muted"),
-            new Input
-            {
-                Ref = file.Find,
-                Class = "searchInput",
-                Placeholder = "查找文件内容",
-                Value = file.Query,
-                OnInput = e =>
-                    Update(() =>
-                    {
-                        file.Query = e.Value;
-                        file.MatchAt = -1;
-                        RefreshSearch(file);
-                    }),
-            },
-            file.NoMatches ? T("无匹配", "tiny muted") : null,
-            Tool(L.ArrowUp, "上一个", () => FindInDocument(file, -1)),
-            Tool(L.ArrowDown, "下一个", () => FindInDocument(file, 1)),
-            Tool(L.X, "关闭查找", () => ToggleFind(file, false))
-        );
-
     void EditDocument(LocalEditor file, EditorDocumentContentChangedEvent change)
     {
         if (file != editor || file.Buffer == null)
             return;
         file.OnChange(change);
+        file.Blame?.Move(file.View?.GetPosition()?.LineNumber ?? 1);
         file.MatchAt = -1;
         // Keeping Find open must not flatten and scan the whole document per keystroke.
         if (file.Finding && file.Query.Length > 0)
         {
             file.FindRefresh?.Dispose();
             file.NoMatches = false;
+            file.SearchError = null;
             file.FindRefresh = Root?.Clock?.Schedule(TimeSpan.FromMilliseconds(300), () =>
             {
                 RefreshSearch(file);
@@ -378,6 +297,8 @@ public sealed partial class MainPage
             Key = file,
             Borderless = true,
             ShowMinimap = false,
+            StickyScroll = false,
+            OnCursorPositionChanged = e => file.Blame?.Move(e.Position.LineNumber),
             ShowLineNumbers = true,
             WordWrap = file.Wrap,
             InsertSpaces = true,
@@ -402,6 +323,7 @@ public sealed partial class MainPage
                 if (file.View == view)
                     return;
                 file.View = view;
+                file.Blame?.Move(view.GetPosition()?.LineNumber ?? 1);
                 view.TextFocusChanged += focused =>
                 {
                     if (!focused && editor == file && file.View == view)
@@ -436,7 +358,7 @@ public sealed partial class MainPage
             change != null ? ExplorerBadge(change) : null,
             Gap(),
             doc != null ? Tool(L.Save, "保存 (Ctrl + S)", () => SaveDocument(file), "saveDocument" + (file.Dirty ? " accent" : "")) : null,
-            doc != null ? Tool(L.Search, "查找 (Ctrl + F)", () => ToggleFind(file, true)) : null,
+            doc != null ? Tool(L.Search, "查找 (Ctrl + F) · 替换 (Ctrl + H)", () => ToggleFind(file, true)) : null,
             canHistory
                 ? wide
                     ? LabeledTool(L.Clock, "文件历史", () => FileHistory(change?.From ?? path))
@@ -458,7 +380,6 @@ public sealed partial class MainPage
         return Box(
             "column grow documentPane",
             toolbar,
-            file.Finding ? DocumentSearch(file) : null,
             file.Error != null
                 ? Box(
                     "line editorWarning",
@@ -469,7 +390,7 @@ public sealed partial class MainPage
                 : null,
             doc == null
                 ? Box("empty", Icon(L.File, 32), T(name, "medium"), Btn("用记事本打开", () => OpenWorkFile(new(path, ' ', ' '), false), L.ExternalLink))
-                : DocumentInput(file),
+                : Box("column grow editorSurface", DocumentInput(file), file.Finding ? DocumentSearch(file) : null),
             doc == null
                 ? null
                 : Box(

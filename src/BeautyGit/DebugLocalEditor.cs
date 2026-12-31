@@ -17,6 +17,14 @@ public sealed partial class MainPage
             foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
                 Root!.Input.DispatchKey(new RawKeyEvent(type, key, mods, false, 0, TimeSpan.FromMilliseconds(Environment.TickCount64)), key.ToString().Replace("Key", ""));
             await Task.Delay(170);
+            if (mods == KeyModifiers.Control && key is PhysicalKey.KeyF or PhysicalKey.KeyH && editor is { Finding: true } active)
+            {
+                var field = active.Replacing && active.Query.Length > 0 ? active.Replace : active.Find;
+                for (var i = 0; i < 40 && field.Current?.IsFocused != true; i++)
+                    await Task.Delay(25);
+                if (field.Current?.IsFocused != true)
+                    throw new Exception("查找或替换输入框未获得焦点");
+            }
         }
         async Task FileRow(string path)
         {
@@ -75,6 +83,14 @@ public sealed partial class MainPage
             Root!.Input.DispatchTextInput(value);
         }
         Check(editor?.Text == initial && Input().GetLineTokenSpans(8, true).Select(t => t.Foreground).Distinct().Count() > 1, "打开文件、语法高亮");
+        Check(!Input().StickyScroll, "滚动时不吸顶");
+        Input().FocusEditor();
+        Input().SetPosition(new(3, 1), "test");
+        Input().SetPosition(new(5, 3), "test");
+        for (var i = 0; i < 40 && Input().InlayHintCount == 0; i++)
+            await Task.Delay(100);
+        Check(editor!.Blame?.Hint is { Position.LineNumber: 5 } hint && hint.Label.Contains("林雨") && Input().InlayHintCount == 1, "光标行仅显示当前提交信息");
+        await capture("blame");
         Type("// a");
         await Task.Delay(625);
         Type("b");
@@ -86,11 +102,25 @@ public sealed partial class MainPage
         for (var i = 0; i < 40 && !data!.Changes.Any(c => c.Path == name); i++)
             await Task.Delay(80);
         Check(data!.Changes.Any(c => c.Path == name && c.Unstaged && !c.Staged), "自动刷新 Git 状态且未暂存");
+        for (var i = 0; i < 25 && editor.Blame?.Hint?.Label.Contains("尚未提交") != true; i++)
+            await Task.Delay(80);
+        Check(editor.Blame?.Hint?.Label.Contains("尚未提交") == true, "修改行不误标为旧提交");
         await capture("editor");
         await Key(PhysicalKey.KeyF, KeyModifiers.Control);
         Root!.Input.DispatchTextInput("AdminHub");
         await Key(PhysicalKey.Enter);
         Check(Input().GetSelection() is { } selection && selection.EndColumn - selection.StartColumn == 8, "Ctrl+F 查找");
+        await capture("find");
+        await click("toggleReplace", 0);
+        Check(editor.Replacing, "点击展开替换");
+        await click("toggleReplace", 0);
+        Check(editor.Finding && !editor.Replacing, "再次点击收起替换");
+        await Key(PhysicalKey.KeyF, KeyModifiers.Control);
+        Root.Input.DispatchTextInput("[");
+        await Key(PhysicalKey.KeyR, KeyModifiers.Alt);
+        Check(editor.SearchError != null && editor.Pattern == null, "无效正则提示错误并禁用替换");
+        await Key(PhysicalKey.KeyR, KeyModifiers.Alt);
+        Check(editor.SearchError == null && editor.NoMatches, "切回普通搜索清除错误");
         await Key(PhysicalKey.Escape);
         await click("editorBack", 0);
         PreferencesPage(0);
@@ -108,6 +138,50 @@ public sealed partial class MainPage
         await Task.Delay(400);
         await FileRow(name);
         Input().FocusEditor();
+        await Key(PhysicalKey.KeyH, KeyModifiers.Control);
+        Root!.Input.DispatchTextInput("public");
+        Check(editor!.Replacing && editor.Query == "public", "Ctrl+H 打开替换");
+        await Key(PhysicalKey.KeyC, KeyModifiers.Alt);
+        await Key(PhysicalKey.KeyW, KeyModifiers.Alt);
+        await Key(PhysicalKey.KeyR, KeyModifiers.Alt);
+        Check(editor.MatchCase && editor.WholeWord && editor.UseRegex, "Alt+C/W/R 切换查找选项");
+        await click("findRegex", 0);
+        await Key(PhysicalKey.KeyC, KeyModifiers.Alt);
+        await Key(PhysicalKey.KeyW, KeyModifiers.Alt);
+        Check(!editor.MatchCase && !editor.WholeWord && !editor.UseRegex, "鼠标与快捷键同步");
+        await Key(PhysicalKey.F3);
+        var firstHit = editor.MatchAt;
+        await Key(PhysicalKey.F3);
+        Check(firstHit >= 0 && editor.MatchAt > firstHit, "F3 定位下一处");
+        await Key(PhysicalKey.F3, KeyModifiers.Shift);
+        Check(editor.MatchAt == firstHit, "Shift+F3 返回上一处");
+        editor.Replace.Current!.Focus();
+        Root.Input.DispatchTextInput("internal");
+        await Task.Delay(160);
+        await Task.Delay(1000);
+        await capture("replace");
+        await click("replaceMatch", 0);
+        Check(editor.Text == saved.Replace("public class", "internal class"), "替换一处并定位下一处");
+        await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
+        Check(editor.Text == saved, "撤销单次替换");
+        await click("replaceAll", 0);
+        Check(editor.Text == saved.Replace("public", "internal") && File.ReadAllText(path) == saved, "替换全部遵循手动保存");
+        await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
+        Check(editor.Text == saved && !editor.Dirty, "一次撤销全部替换");
+        await Key(PhysicalKey.Enter, KeyModifiers.Control | KeyModifiers.Alt);
+        Check(editor.Text == saved.Replace("public", "internal"), "Ctrl+Alt+Enter 全部替换");
+        await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
+        await Key(PhysicalKey.Escape);
+        Check(!editor.Finding && !editor.Replacing, "Esc 关闭查找和替换");
+        Input().SetSelection(new(new(5, 14), new(5, 22)), "test");
+        await Key(PhysicalKey.KeyH, KeyModifiers.Control);
+        Check(editor.Query == "AdminHub", "使用选中文本作为查找条件");
+        Root.Input.DispatchTextInput("Hub");
+        await Key(PhysicalKey.Enter);
+        Check(editor.Text == saved.Replace("AdminHub", "Hub"), "回车替换选中内容");
+        await Key(PhysicalKey.Escape);
+        await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
+        Check(!editor.Dirty && editor.Text == saved, "关闭替换后恢复原文");
         Input().SetPosition(new(1, 1), "test");
         await Key(PhysicalKey.Tab);
         Check(editor!.Text == "    " + saved, "Tab 插入缩进");

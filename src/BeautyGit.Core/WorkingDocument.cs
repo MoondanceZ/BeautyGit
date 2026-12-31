@@ -37,7 +37,7 @@ public sealed partial class Repository
 // The editable buffer always uses LF. Only the original, complete file may be saved.
 public sealed class WorkingDocument
 {
-    const int MaxBytes = 4 * 1024 * 1024;
+    internal const int MaxBytes = 4 * 1024 * 1024;
     readonly Func<string> checkedPath;
     readonly Encoding encoding;
     readonly int bom;
@@ -102,9 +102,19 @@ public sealed class WorkingDocument
 
     public static string Normalize(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
-    // Encode the editor's LF text straight into the final byte buffer. In particular,
-    // saving a Windows file shouldn't need a second, multi-megabyte UTF-16 string.
-    byte[] Encode(string value)
+    // Git compares the draft on stdin with the actual file, including BOM and line endings.
+    public string BlameInput(string text) => (bom == 0 ? "" : "\uFEFF") + text.Replace("\n", newline);
+
+    // A short search term can match millions of times. Bound the result before
+    // allocating it and keep replace-all a single undoable edit.
+    public string ReplaceAll(string text, EditorSearch search, string replacement)
+    {
+        var result = search.ReplaceAll(text, replacement);
+        EncodedSize(result);
+        return result;
+    }
+
+    int EncodedSize(string value)
     {
         var text = value.AsSpan();
         var size = encoding.GetByteCount(text);
@@ -112,8 +122,15 @@ public sealed class WorkingDocument
             size += text.Count('\n') * encoding.GetByteCount("\r");
         if (text.Contains('\0') || size > MaxBytes - bom)
             throw new InvalidOperationException("仅支持保存 4 MiB 以内且不含空字符的文本。");
+        return size + bom;
+    }
 
-        var bytes = new byte[size + bom];
+    // Encode the editor's LF text straight into the final byte buffer. In particular,
+    // saving a Windows file shouldn't need a second, multi-megabyte UTF-16 string.
+    byte[] Encode(string value)
+    {
+        var text = value.AsSpan();
+        var bytes = new byte[EncodedSize(value)];
         original.AsSpan(0, bom).CopyTo(bytes);
         var destination = bytes.AsSpan(bom);
         if (newline != "\n")

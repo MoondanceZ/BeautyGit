@@ -1,0 +1,110 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace BeautyGit.Core;
+
+// One matcher for navigation, replace-next and replace-all. Never cache every
+// occurrence: a one-character query can have millions of hits in an editable file.
+public sealed class EditorSearch
+{
+    readonly Regex pattern;
+    readonly bool regex;
+
+    public EditorSearch(string query, bool matchCase = false, bool wholeWord = false, bool regex = false)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(query);
+        this.regex = regex;
+        var expression = regex ? query : Regex.Escape(query);
+        if (wholeWord)
+            expression = @"(?<!\w)(?:" + expression + @")(?!\w)";
+        var options = RegexOptions.CultureInvariant | RegexOptions.Multiline;
+        pattern = new Regex(expression, matchCase ? options : options | RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(150));
+    }
+
+    public bool Any(string text) => pattern.IsMatch(text);
+
+    public (int Index, int Length) Find(string text, int start, bool backwards = false)
+    {
+        if (!backwards)
+        {
+            if (start <= text.Length)
+                foreach (var hit in pattern.EnumerateMatches(text, Math.Max(0, start)))
+                    return (hit.Index, hit.Length);
+            if (start > 0)
+                foreach (var hit in pattern.EnumerateMatches(text))
+                    return (hit.Index, hit.Length);
+            return (-1, 0);
+        }
+        var previous = (Index: -1, Length: 0);
+        var last = previous;
+        foreach (var hit in pattern.EnumerateMatches(text))
+        {
+            if (hit.Index >= start && previous.Index >= 0)
+                break;
+            last = (hit.Index, hit.Length);
+            if (hit.Index < start)
+                previous = last;
+        }
+        return previous.Index < 0 ? last : previous;
+    }
+
+    public string Replacement(string text, int at, string replacement)
+    {
+        if (!regex || !replacement.Contains('$'))
+            return replacement;
+        var match = pattern.Match(text, at);
+        if (!match.Success || match.Index != at)
+            throw new InvalidOperationException("匹配已变化，请重新查找。");
+        // Expand numbered capture groups without allocating an unbounded Match.Result.
+        var result = new StringBuilder();
+        for (var i = 0; i < replacement.Length; i++)
+        {
+            if (replacement[i] == '$' && i + 1 < replacement.Length)
+            {
+                var next = replacement[i + 1];
+                if (next == '$')
+                    i++;
+                else if (char.IsAsciiDigit(next))
+                {
+                    var end = i + 2;
+                    while (end < replacement.Length && char.IsAsciiDigit(replacement[end]))
+                        end++;
+                    if (int.TryParse(replacement.AsSpan(i + 1, end - i - 1), out var number) && pattern.GroupNameFromNumber(number).Length != 0)
+                    {
+                        Append(result, match.Groups[number].ValueSpan);
+                        i = end - 1;
+                        continue;
+                    }
+                }
+            }
+            result.Append(replacement[i]);
+        }
+        return result.ToString();
+    }
+
+    static void Append(StringBuilder output, ReadOnlySpan<char> part)
+    {
+        if (part.Length > WorkingDocument.MaxBytes - output.Length)
+            throw new InvalidOperationException("替换结果超过 4 MiB。");
+        output.Append(part);
+    }
+
+    internal string ReplaceAll(string text, string replacement)
+    {
+        var output = new StringBuilder();
+        var start = 0;
+        var timer = Stopwatch.StartNew();
+        var expand = regex && replacement.Contains('$');
+        foreach (var hit in pattern.EnumerateMatches(text))
+        {
+            if (timer.ElapsedMilliseconds > 750)
+                throw new InvalidOperationException("替换耗时过长，请缩小匹配范围。");
+            Append(output, text.AsSpan(start, hit.Index - start));
+            Append(output, expand ? Replacement(text, hit.Index, replacement) : replacement);
+            start = hit.Index + hit.Length;
+        }
+        Append(output, text.AsSpan(start));
+        return output.ToString();
+    }
+}

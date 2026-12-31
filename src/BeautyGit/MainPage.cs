@@ -104,6 +104,7 @@ public sealed partial class MainPage : Component
             Root!.RequestAfterLayout(() => HandleLaunchCommand(pendingCommand));
         }
         _ = WatchInactiveTabs(lifetime.Token);
+        _ = ReleaseStartupMemory(lifetime.Token);
         _ = WatchUpdates(lifetime.Token);
     }
 

@@ -31,6 +31,27 @@ public sealed partial class MainPage
     long lastInput = Environment.TickCount64;
     bool Idle => Environment.TickCount64 - lastInput >= 60000;
 
+    // Startup settings, styles and the first Git reads leave committed pages behind.
+    // Compact at most once, only for a small heap after the initial view has settled.
+    async Task ReleaseStartupMemory(CancellationToken ct)
+    {
+        const int mib = 1024 * 1024;
+        try
+        {
+            for (var attempt = 0; attempt < 10; attempt++)
+            {
+                await Task.Delay(1500, ct);
+                if (restoringSession || busy != "" || tabRead != null || panelDrag != null || Environment.TickCount64 - lastInput < 1200)
+                    continue;
+                var used = GC.GetTotalMemory(false);
+                if (used < 48 * mib && GC.GetGCMemoryInfo().TotalCommittedBytes - used >= 6 * mib)
+                    GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+                return;
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+
     string? indexingRoot;
 
     async Task UpdateCommitGraph(Repository source)

@@ -96,6 +96,31 @@ public sealed partial class Repository
         (await Run(["update-index", hide ? "--assume-unchanged" : "--no-assume-unchanged", "-z", "--stdin"], PathsInput(files), ct)).Require();
     }
 
+    // Incremental output omits the source text, even if the requested line is several MiB.
+    public async Task<BlameLine?> BlameEditorLine(string path, int number, string? draft = null, CancellationToken ct = default)
+    {
+        CheckedFile(path);
+        if (number < 1)
+            throw new ArgumentOutOfRangeException(nameof(number));
+        string[] contents = draft == null ? [] : ["--contents", "-"];
+        var result = await Run(
+            ["blame", "--incremental", "--encoding=UTF-8", "-L", $"{number},{number}", .. contents, "--", path],
+            stdin: draft,
+            ct: ct,
+            log: false,
+            background: true
+        );
+        if (result.Code != 0 || string.IsNullOrWhiteSpace(result.Output))
+            return null;
+        var lines = result.Require().Split('\n');
+        var id = CommitId(lines[0].Split(' ')[0]);
+        if (id.All(c => c == '0'))
+            return new(id, "", "", number, "");
+        string Field(string key) => lines.FirstOrDefault(s => s.StartsWith(key, StringComparison.Ordinal))?[key.Length..].TrimEnd('\r') ?? "";
+        DateTimeOffset? time = long.TryParse(Field("author-time "), out var seconds) ? DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime() : null;
+        return new(id, Field("author "), time?.ToString("yyyy-MM-dd") ?? "", number, "", Field("author-mail ").Trim('<', '>'), time, Field("summary "));
+    }
+
     public async Task<BlameLine[]> BlameAt(string head, string path, CancellationToken ct = default)
     {
         WorkPath(path);

@@ -28,6 +28,31 @@ static class WorkingDocumentChecks
         await repo.Stage(null);
         var doc = repo.OpenDocument(name);
         check(doc.Text == "a\nb", "editor exposes normalized text");
+        check(doc.ReplaceAll("aA.aA.", new("aA."), "B") == "BB", "replace-all uses the same literal case-insensitive search");
+        check(doc.ReplaceAll("abcabcd", new("abc"), "") == "d", "replace-all can delete adjacent matches");
+        check(doc.ReplaceAll("CAT cat catalog cat_1", new("cat", matchCase: true, wholeWord: true), "A") == "CAT A catalog cat_1", "whole-word and match-case apply together");
+        var pattern = new EditorSearch(@"v(\d+)", regex: true);
+        check(pattern.Find("v1 v222", 0, true) == (3, 4) && pattern.Find("v1 v222", 7) == (0, 2), "regex navigation wraps using actual match lengths");
+        check(doc.ReplaceAll("v1 v222", pattern, "r$1$$") == "r1$ r222$", "regex capture replacements and literal dollar");
+        check(doc.ReplaceAll("a\nb", new("^", regex: true), ">") == ">a\n>b", "zero width regex replacement terminates");
+        try
+        {
+            doc.ReplaceAll(new string('a', 100000), new("a"), new string('x', 100000));
+            throw new Exception("unbounded expansion");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("4 MiB"))
+        {
+            check(doc.Text == "a\nb", "reject oversized replacement before allocating");
+        }
+        await repo.SetIdentity("测试作者", "test@example.invalid");
+        await repo.Commit("记录初始文本");
+        var first = await repo.BlameEditorLine(name, 1);
+        check(first is { Author: "测试作者", Summary: "记录初始文本", When: not null }, "inline blame returns author, timestamp and summary");
+        var draft = doc.BlameInput("a\n插入\nb");
+        var moved = await repo.BlameEditorLine(name, 3, draft);
+        var local = await repo.BlameEditorLine(name, 2, draft);
+        check(moved?.Id == first!.Id && local != null && local.Id.All(c => c == '0'), "inline blame tracks unsaved insertion without misattributing original lines");
+        check(File.ReadAllText(path) == "a\r\nb", "draft blame never writes the worktree");
         doc.Save("一\n二\n");
         doc.Save("三\n四");
         check(
