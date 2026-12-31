@@ -9,71 +9,98 @@ public sealed partial class MainPage
     static Node FileContext(string path, string label, bool directory = false) =>
         Box("line fileLogContext", directory ? Icon(L.Folder, 14, "muted") : FileIcon(path), T(path, "small strong grow wrap"), T(label, "tiny muted"));
 
-    void FileHistory(string path, bool directory = false) => Run(directory ? "读取目录历史" : "读取文件历史", async () =>
+    void EditorLineHistory(LocalEditor file, string path, int line) => Run("读取行历史", async () =>
         {
-            var repository = repo!;
-            const int limit = Repository.HistoryPageSize;
-            var first = await repository.History(path: path, count: limit + 1, ct: lifetime.Token, follow: !directory);
-            var entries = first.Take(limit).ToList();
-            bool more = first.Length > limit,
-                reading = false;
-            async void Next()
-            {
-                if (reading || !more || dialog != Content)
-                    return;
-                reading = true;
-                try
-                {
-                    var rows = await repository.History(entries.Count - 1, path, count: limit + 2, ct: lifetime.Token, follow: !directory);
-                    if (dialog != Content)
-                        return;
-                    if (rows.Length == 0 || rows[0].Id != entries[^1].Id)
-                        throw new InvalidOperationException("文件历史已变化，请重新打开。");
-                    entries.AddRange(rows.Skip(1).Take(limit));
-                    more = rows.Length > limit + 1;
-                }
-                catch (Exception ex)
-                {
-                    if (dialog == Content)
-                    {
-                        more = false;
-                        error = ex.Message;
-                    }
-                }
-                finally
-                {
-                    reading = false;
-                    if (IsMounted && dialog == Content)
-                        Invalidate();
-                }
-            }
-            Node Row(Revision r)
-            {
-                var row = Hit(
-                    "line logChoice historyChoice",
-                    () => OpenFileCommit(r.Id),
-                    T(r.Short, "mono accent"),
-                    T(r.Subject, "grow small wrap"),
-                    Box("line fileLogAuthor", prefs.Avatars ? Avatar(r, 20) : null, T(r.Author, "small muted grow")),
-                    T(r.When.ToString("yyyy-MM-dd HH:mm"), "tiny muted")
-                );
-                row.AriaLabel = r.Id;
-                row.Key = r.Id;
-                return row;
-            }
-            Node Content()
-            {
-                var list = ListBox("column scroll fileLogList", entries.Select(Row));
-                if (more && !reading)
-                    GrowAtEnd(list, Next);
-                return Box(
-                    "column listGroup",
-                    FileContext(path, "单击定位到提交", directory),
-                    entries.Count == 0 ? T(directory ? "暂无目录变更历史" : "暂无文件历史", "muted small") : list
-                );
-            }
-            Show(directory ? "目录内容变更历史" : "文件历史", Content);
+            var head = data!.Head!;
+            var original = await repo!.CommittedLine(head, path, line, file.Document!.BlameInput(file.Text), lifetime.Token);
+            await ShowFileHistory(path, line: (head, line, original));
         });
+
+    void FileHistory(string path, bool directory = false) => Run(directory ? "读取目录历史" : "读取文件历史", () => ShowFileHistory(path, directory));
+
+    async Task ShowFileHistory(string path, bool directory = false, (string Head, int Number, int? Original)? line = null)
+    {
+        var repository = repo!;
+        const int limit = Repository.HistoryPageSize;
+        Task<Revision[]> Read(int skip, int count) =>
+            line is { } target
+                ? target.Original is int original
+                    ? repository.LineHistory(target.Head, path, original, skip, count, lifetime.Token)
+                    : Task.FromResult(Array.Empty<Revision>())
+                : repository.History(skip, path, count: count, ct: lifetime.Token, follow: !directory);
+        var first = await Read(0, limit + 1);
+        var entries = first.Take(limit).ToList();
+        bool more = first.Length > limit,
+            reading = false;
+        async void Next()
+        {
+            if (reading || !more || dialog != Content)
+                return;
+            reading = true;
+            try
+            {
+                var rows = await Read(entries.Count - 1, limit + 2);
+                if (dialog != Content)
+                    return;
+                if (rows.Length == 0 || rows[0].Id != entries[^1].Id)
+                    throw new InvalidOperationException("文件历史已变化，请重新打开。");
+                entries.AddRange(rows.Skip(1).Take(limit));
+                more = rows.Length > limit + 1;
+            }
+            catch (Exception ex)
+            {
+                if (dialog == Content)
+                {
+                    more = false;
+                    error = ex.Message;
+                }
+            }
+            finally
+            {
+                reading = false;
+                if (IsMounted && dialog == Content)
+                    Invalidate();
+            }
+        }
+        Node Row(Revision r)
+        {
+            var row = Hit(
+                "line logChoice historyChoice",
+                () => OpenFileCommit(r.Id),
+                T(r.Short, "mono accent"),
+                T(r.Subject, "grow small wrap"),
+                Box("line fileLogAuthor", prefs.Avatars ? Avatar(r, 20) : null, T(r.Author, "small muted grow")),
+                T(r.When.ToString("yyyy-MM-dd HH:mm"), "tiny muted")
+            );
+            row.AriaLabel = r.Id;
+            row.Key = r.Id;
+            return row;
+        }
+        Node Content()
+        {
+            var list = ListBox("column scroll fileLogList", entries.Select(Row));
+            if (more && !reading)
+                GrowAtEnd(list, Next);
+            return Box(
+                "column listGroup",
+                FileContext(path, line is { } target ? $"第 {target.Number} 行" : "单击定位到提交", directory),
+                entries.Count == 0
+                    ? T(
+                        line != null ? "该行尚未提交，暂无行历史。"
+                            : directory ? "暂无目录变更历史"
+                            : "暂无文件历史",
+                        "muted small"
+                    )
+                    : list
+            );
+        }
+        Show(
+            line != null ? "行历史"
+                : directory ? "目录内容变更历史"
+                : "文件历史",
+            Content
+        );
+    }
 
     static int BlameAgeBucket(BlameLine line, long minTime, long maxTime)
     {

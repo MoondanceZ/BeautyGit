@@ -306,6 +306,57 @@ public sealed partial class Repository
         return ParseHistory((await Run([.. args], ct: ct)).Require());
     }
 
+    // Stop blame at HEAD. Its original line number maps an editor row past local insertions/deletions
+    // without walking history twice or writing the unsaved buffer to the working tree.
+    public async Task<int?> CommittedLine(string head, string path, int line, string contents, CancellationToken ct = default)
+    {
+        WorkPath(path);
+        CommitId(head);
+        if (line < 1)
+            throw new ArgumentOutOfRangeException(nameof(line));
+        if (contents.Length == 0 || contents.EndsWith('\n') && line == contents.AsSpan().Count('\n') + 1)
+            return null;
+        var result = await Run(["blame", "--incremental", "--contents", "-", "-L", $"{line},{line}", "^" + head, "--", path], contents, ct, log: false);
+        var output = result.Require();
+        var end = output.IndexOf('\n');
+        var header = output.AsSpan(0, end < 0 ? output.Length : end);
+        Span<Range> fields = stackalloc Range[4];
+        if (header.Split(fields, ' ') != 4 || !int.TryParse(header[fields[1]], out var original))
+            throw new InvalidOperationException("无法确定该行对应的提交位置。");
+        var id = header[fields[0]];
+        if (id.IndexOfAnyExcept('0') < 0)
+            return null;
+        if (!id.SequenceEqual(head))
+            throw new InvalidOperationException("当前提交已变化，请刷新后重试。");
+        return original;
+    }
+
+    public async Task<Revision[]> LineHistory(string head, string path, int line, int skip = 0, int count = HistoryPageSize, CancellationToken ct = default)
+    {
+        WorkPath(path);
+        if (line < 1)
+            throw new ArgumentOutOfRangeException(nameof(line));
+        var result = await Run(
+            [
+                "log",
+                "--no-patch",
+                "--no-ext-diff",
+                "--no-textconv",
+                .. HistoryFormat,
+                "-z",
+                "-n",
+                count.ToString(),
+                $"--skip={skip}",
+                "-L",
+                $"{line},{line}:{path}",
+                CommitId(head),
+                "--",
+            ],
+            ct: ct
+        );
+        return ParseHistory(result.Require());
+    }
+
     static Revision[] ParseHistory(ReadOnlySpan<char> text)
     {
         Span<Range> fields = stackalloc Range[7];

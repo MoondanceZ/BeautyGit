@@ -75,6 +75,10 @@ static class WorkingDocumentChecks
         check(lines[1].Author == moved.Author && moved.Summary == first!.Summary && moved.Number == 3, "nearby blame shares commit metadata across split runs");
         check(moved?.Id == first!.Id && local != null && local.Id.All(c => c == '0'), "inline blame tracks unsaved insertion without misattributing original lines");
         check(File.ReadAllText(path) == "a\r\nb", "draft blame never writes the worktree");
+        check(await repo.CommittedLine(first.Id, name, 3, draft) == 2, "map a shifted draft line to HEAD with BOM and CRLF");
+        check(await repo.CommittedLine(first.Id, name, 2, draft) == null, "an inserted line has no unrelated history");
+        check(await repo.CommittedLine(first.Id, name, 4, draft + "\r\n") == null, "trailing editor row has no history");
+        await CheckLineLog(dir, check);
         var search = new EditorSearch(@"^(a|b)$", wholeWord: true, regex: true);
         var results = await repo.SearchWorkspace(search, false, null, null, default);
         var only = results.Files.Single();
@@ -191,5 +195,26 @@ static class WorkingDocumentChecks
                 check(File.ReadAllBytes(path).SequenceEqual(bytes), "refuse lossy or truncated edits");
             }
         }
+    }
+
+    static async Task CheckLineLog(DirectoryInfo dir, Action<bool, string> check)
+    {
+        var repo = await Repository.Init(Path.Combine(dir.FullName, "line-history"));
+        await repo.SetIdentity("测试作者", "test@example.invalid");
+        const string path = "中文 [1].txt";
+        async Task Save(string text, string subject)
+        {
+            File.WriteAllText(repo.WorkPath(path), text);
+            await repo.Stage(null);
+            await repo.Commit(subject);
+        }
+        await Save("first\nsecond\nthird\n", "initial");
+        await Save("first\nupdated\nthird\n", "update");
+        await Save("new\nfirst\nupdated\nthird\n", "insert");
+        var head = (await repo.History())[0].Id;
+        var log = await repo.LineHistory(head, path, 3);
+        check(log.Select(r => r.Subject).SequenceEqual(["update", "initial"]), "line history follows line moves and omits other changes");
+        check((await repo.LineHistory(head, path, 3, skip: 1, count: 1)).Single().Id == log[1].Id, "line history paging");
+        check(await repo.CommittedLine(head, path, 2, "first\nupdated\nthird\n") == 3, "deleting a preceding row preserves the right commit");
     }
 }

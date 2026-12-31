@@ -49,9 +49,12 @@ public sealed partial class MainPage
         File.WriteAllText(source.WorkPath("README.md"), "# Aurora\n");
         File.WriteAllText(source.WorkPath("src/Startup.cs"), "// startup\n// Aurora.Web\n");
         var initial = "using System;\n\nnamespace Aurora.Hubs;\n\npublic class AdminHub\n{\n    // 工作区文件\n    public string Name => \"Aurora\";\n}\n";
-        File.WriteAllText(path, initial);
+        File.WriteAllText(path, initial.Replace("public class", "internal class"));
         await source.Stage(null);
         await source.Commit("初始化项目");
+        File.WriteAllText(path, initial);
+        await source.Stage(null);
+        await source.Commit("公开 AdminHub 类型");
         File.WriteAllText(source.WorkPath("src/Hubs/ChatHub.cs"), "// new\n// Aurora.Web\n");
         await Open(source.Root);
         HostWindow!.Resize(new Size(1440, 900));
@@ -141,26 +144,30 @@ public sealed partial class MainPage
         Check(!Input().StickyScroll, "滚动时不吸顶");
         Input().FocusEditor();
         Input().SetSelection(new(new(5, 1), new(5, 7)), "test");
-        var area = Find("editorContext").BoundingRect;
-        var point = new Point(area.Left + 80, area.Top + (float)(Input().LineHeightPx * 4.5));
-        foreach (var type in new[] { RawPointerEventType.Down, RawPointerEventType.Up })
-            Root!.Input.DispatchPointer(
-                new RawPointerEvent(
-                    type,
-                    PointerType.Mouse,
-                    1,
-                    point,
-                    PointerButtons.Right,
-                    type == RawPointerEventType.Down ? PointerButtons.Right : PointerButtons.None,
-                    KeyModifiers.None,
-                    TimeSpan.FromMilliseconds(Environment.TickCount64),
-                    0,
-                    0,
-                    0,
-                    false
-                )
-            );
-        await Task.Delay(270);
+        async Task RightClickLine(int line)
+        {
+            var area = Find("editorContext").BoundingRect;
+            var point = new Point(area.Left + 80, area.Top + (float)(Input().LineHeightPx * (line - 0.5)));
+            foreach (var type in new[] { RawPointerEventType.Down, RawPointerEventType.Up })
+                Root!.Input.DispatchPointer(
+                    new RawPointerEvent(
+                        type,
+                        PointerType.Mouse,
+                        1,
+                        point,
+                        PointerButtons.Right,
+                        type == RawPointerEventType.Down ? PointerButtons.Right : PointerButtons.None,
+                        KeyModifiers.None,
+                        TimeSpan.FromMilliseconds(Environment.TickCount64),
+                        0,
+                        0,
+                        0,
+                        false
+                    )
+                );
+            await Task.Delay(270);
+        }
+        await RightClickLine(5);
         Check(MenuVisible && Input().GetSelection() is { StartLineNumber: 5, StartColumn: 1, EndColumn: 7 }, "右键菜单保留点击位置的选区");
         await capture("editor-menu");
         await click("cmd-editorFind", 0);
@@ -194,6 +201,22 @@ public sealed partial class MainPage
         await Key(PhysicalKey.F10, KeyModifiers.Shift);
         await Key(PhysicalKey.Escape);
         Check(!MenuVisible && !editor.Dirty, "Esc 取消右键菜单不修改文件");
+        Input().SetSelection(new(new(5, 1), new(8, 6)), "test");
+        await RightClickLine(5);
+        await click("cmd-editorLineHistory", 0);
+        Check(
+            title == "行历史" && Find("fileLogContext").TextContent.Contains("第 5 行") && walk(Find("fileLogList")).Count(e => e.HasClass("historyChoice")) == 2,
+            "多行选区使用右键单击行查看所有历史"
+        );
+        await capture("line-history");
+        await Key(PhysicalKey.Escape);
+        Check(dialog == null && Input().GetSelection() is { StartLineNumber: 5, EndLineNumber: 8 }, "关闭行历史后原选区不变");
+        Input().FocusEditor();
+        await Key(PhysicalKey.F10, KeyModifiers.Shift);
+        await click("cmd-editorFileHistory", 0);
+        Check(title == "文件历史" && Find("fileLogList").TextContent.Contains("公开 AdminHub 类型"), "编辑器菜单打开文件历史");
+        await capture("file-history");
+        await Key(PhysicalKey.Escape);
         var previousClipboard = Root.Input.Clipboard;
         var clipboard = new AwAUI.Headless.HeadlessClipboard();
         try
@@ -440,6 +463,14 @@ public sealed partial class MainPage
         Root.Input.DispatchTextInput("2");
         await Key(PhysicalKey.Enter);
         Check(Input().GetPosition() is { LineNumber: 2, Column: 1 } && !editor.Dirty, "小窗口按实际行号跳转，忽略自动折行");
+        await Key(PhysicalKey.F10, KeyModifiers.Shift);
+        await click("cmd-editorLineHistory", 0);
+        Check(
+            title == "行历史" && Find("fileLogContext").TextContent.Contains("第 2 行") && Find("fileLogDialog").TextContent.Contains("尚未提交"),
+            "小窗口键盘菜单使用光标行，新内容不误报旧历史"
+        );
+        await capture("line-history-compact");
+        await Key(PhysicalKey.Escape);
         await click("editorDiff", 0);
         Check(editor == null && InWork && picked?.Path == name, "打开工作区差异");
         HostWindow.Resize(new Size(1440, 900));

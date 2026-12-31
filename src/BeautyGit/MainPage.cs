@@ -718,7 +718,7 @@ public sealed partial class MainPage : Component
             "引用日志 · Reflog" => "modal refLogDialog",
             "标签详情" or "推送标签" or "删除标签确认" => "modal opDialog",
             "管理项目" or "新建项目" => "modal projectDialog",
-            "文件历史" or "目录内容变更历史" => "modal fileLogDialog",
+            "文件历史" or "行历史" or "目录内容变更历史" => "modal fileLogDialog",
             _ when title.StartsWith("逐行追溯", StringComparison.Ordinal) => "modal fileLogDialog",
             "交互式变基" => "modal replayDialog",
             "合并分支" or "合并标签" or "获取分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库" => "modal opDialog",

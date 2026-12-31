@@ -280,7 +280,7 @@ public sealed partial class MainPage
             && file.Buffer is { } buffer
             && Root?.FocusManager.FocusedElement is { } focused
         )
-            OpenActions(focused.BoundingRect.Center, menu => EditorMenu(menu, file, view, buffer));
+            OpenActions(focused.BoundingRect.Center, menu => EditorMenu(menu, file, view, buffer, view.GetPosition()?.LineNumber ?? 1));
         else if (key.Modifiers == KeyModifiers.Control && key.Key.Equals("s", StringComparison.OrdinalIgnoreCase))
             SaveDocument(file);
         else if (key.Modifiers == KeyModifiers.Control && key.PhysicalKey == PhysicalKey.KeyG)

@@ -40,14 +40,14 @@ public sealed partial class MainPage
                     .Any(s => !s.IsEmpty && offset >= buffer.GetOffsetAt(new(s.StartLineNumber, s.StartColumn)) && offset <= buffer.GetOffsetAt(new(s.EndLineNumber, s.EndColumn)))
             )
                 view.SetPosition(position, "mouse");
-            OpenActions(e.Position, menu => EditorMenu(menu, file, view, buffer));
+            OpenActions(e.Position, menu => EditorMenu(menu, file, view, buffer, position.LineNumber));
         };
         return host;
     }
 
-    void EditorMenu(MenuItems menu, LocalEditor file, CodeEditor view, EditorDocument buffer)
+    void EditorMenu(MenuItems menu, LocalEditor file, CodeEditor view, EditorDocument buffer, int line)
     {
-        void Add(string key, SvgDocument icon, string label, string shortcut, Action action, bool enabled = true, bool focusEditor = true) =>
+        void Add(string key, SvgDocument icon, string label, string? shortcut, Action action, bool enabled = true, bool focusEditor = true) =>
             menu.Add(
                 key,
                 icon,
@@ -87,6 +87,10 @@ public sealed partial class MainPage
         Add("editorFind", L.Search, "查找", "Ctrl+F", () => ToggleFind(file, true), focusEditor: false);
         Add("editorReplace", ReplaceIcon, "替换", "Ctrl+H", () => ToggleFind(file, true, true), focusEditor: false);
         Add("editorGoToLine", LocateIcon, "跳转到行", "Ctrl+G", () => OpenLineSearch(file), focusEditor: false);
+        menu.Divider();
+        var path = EditorHistoryPath(file, data!.Changes.FirstOrDefault(c => c.Path == file.Path));
+        Add("editorFileHistory", L.Clock, "查看文件历史", null, () => FileHistory(path!), path != null);
+        Add("editorLineHistory", BlameIcon, "查看该行历史", null, () => EditorLineHistory(file, path!, line), path != null && file.Blame != null);
         menu.Divider();
         Add("editorSave", L.Save, "保存", "Ctrl+S", () => SaveDocument(file), file.Dirty);
     }

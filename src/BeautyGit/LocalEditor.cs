@@ -366,6 +366,8 @@ public sealed partial class MainPage
         return EditorContext(file, input);
     }
 
+    string? EditorHistoryPath(LocalEditor file, Change? change) => data!.Head == null || change?.Index is '?' or 'A' ? null : change?.From ?? file.Path;
+
     Node DocumentPane(LocalEditor file)
     {
         void Back()
@@ -376,7 +378,7 @@ public sealed partial class MainPage
         var path = file.Path;
         var doc = file.Document;
         var change = data!.Changes.FirstOrDefault(c => c.Path == path);
-        var canHistory = data.Head != null && change?.Index is not ('?' or 'A');
+        var historyPath = EditorHistoryPath(file, change);
         var name = Path.GetFileName(path);
         var dir = path[..^name.Length];
         var wide = HistoryWidth - FilesWidth(Panel.WorkFiles) >= 710;
@@ -392,10 +394,10 @@ public sealed partial class MainPage
             Gap(),
             doc != null ? Tool(L.Save, "保存 (Ctrl + S)", () => SaveDocument(file), "saveDocument" + (file.Dirty ? " accent" : "")) : null,
             doc != null ? Tool(L.Search, "查找 (Ctrl + F) · 替换 (Ctrl + H)", () => ToggleFind(file, true)) : null,
-            canHistory
+            historyPath != null
                 ? wide
-                    ? LabeledTool(L.Clock, "文件历史", () => FileHistory(change?.From ?? path))
-                    : Tool(L.Clock, "文件历史", () => FileHistory(change?.From ?? path))
+                    ? LabeledTool(L.Clock, "文件历史", () => FileHistory(historyPath))
+                    : Tool(L.Clock, "文件历史", () => FileHistory(historyPath))
                 : null,
             change != null
                 ? wide
