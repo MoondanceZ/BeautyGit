@@ -15,7 +15,7 @@
 4. 用 PowerShell 7.2 或更高版本在项目根目录运行 `scripts/Update-BeautyGit.ps1` 并加上 `-NoLaunch`，传入简短的中文提交说明和逐一核对过的仓库相对路径。以下示例仅适用于恰好修改了这两个文件的情况。
 
    ```powershell
-   ./scripts/Update-BeautyGit.ps1 -Message 'fix: 统一下拉框交互' -StagedFiles @('src/BeautyGit/Dropdowns.cs','src/BeautyGit/App.css') -NoLaunch
+   ./scripts/Update-BeautyGit.ps1 -Message 'fix: 统一下拉框交互' -StagedFiles @('src/BeautyGit/Shared/Controls/Dropdowns.cs','src/BeautyGit/Styles/App.css') -NoLaunch
    ```
 
 5. 脚本从暂存区构建 Release 并发布 Windows x64 单文件版，构建通过后自动执行本地提交并将单文件版存档到 `artifacts/BeautyGit-<版本>-<短哈希>-win-x64/BeautyGit.exe`（加上 `-NoLaunch` 后不启动便携版）。
@@ -32,10 +32,25 @@
 3. 正常关闭仍在运行的旧安装版或便携版 BeautyGit 实例（其他项目、编辑器和后台测试进程保持原样）。使用 `msiexec.exe /i "<本次生成的 MSI 路径>" INSTALLFOLDER="<安装目录>" /passive /norestart /L*v ".work\BeautyGit-install.log"` 安装或升级（非管理员会话下 `/qn` 会因无法弹出 UAC 而返回 1603，`/passive` 可自动触发提权且无需人工点击向导），等待完成并检查退出码。
 4. 比对安装目录与本次发布存档中 `BeautyGit.exe` 的 SHA-256，确认一致后**仅从安装目录启动**（`<安装目录>\BeautyGit.exe`），最终只保留一个安装版主窗口，**不启动便携版**。交付时说明 MSI 路径、实际安装目录、版本与窗口响应。安装或校验失败时检查安装日志并修复重试，仍受阻时明确说明原因，保留新 MSI。
 
+## 目录与归类规则
+
+桌面端 `src/BeautyGit`、核心库 `src/BeautyGit.Core`、回归测试 `tests/BeautyGit.Tests` 按主要职责使用同名的 `Features/<功能名>/`。例如编辑器界面、文档读写和对应测试分别放在三个工程的 `Features/Editor/`。优先沿用已有目录，新功能用英文 PascalCase 命名，按需建目录。
+
+| 功能 | 目录 |
+| --- | --- |
+| 项目管理、标签页与会话 | `Projects`、`Tabs` |
+| 工作区与提交、历史与提交图、差异与冲突、文件树与编辑器 | `Workspace`、`History`、`Diff`、`Editor` |
+| 分支与标签、远程同步、工作树、子模块、储藏 | `Branches`、`Sync`、`Worktrees`、`Submodules`、`Stashes` |
+| AI 提交与模板、偏好设置、软件更新、命令日志 | `AiCommit`、`Settings`、`Updates`、`CommandLog` |
+
+- 桌面端的启动和主窗口放在 `App/`。共用控件、导航和显示逻辑分别放在 `Shared/Controls/`、`Shared/Navigation/`、`Shared/Presentation/`。
+- 样式集中放在 `Styles/`，保持 `BeautyGit.<文件名>.css` 资源名。SVG 和许可放在 `Icons/`。界面自动化入口为 `Debug/DebugView.cs`，用例放在 `Debug/<功能名>/`，保留 `#if DEBUG`。
+- 核心库的仓库基础操作和命令执行放在 `Git/`，跨功能共用的模型和工具放在 `Shared/`。资源管理器集成统一放在 `Explorer/`。对应测试沿用同名目录。
+- 工程根目录只保留工程文件、入口和应用图标。目录分组不改变现有命名空间及 `MainPage`、`Repository` 等分部类。WiX 5 安装包工程保留在 `installer/`。
+
 ## 开发约定
 
-- 主程序在 `src/BeautyGit`，Git 操作和数据模型在 `src/BeautyGit.Core`，回归测试在 `tests/BeautyGit.Tests`，WiX 5 安装包工程在 `installer/`。按现有职责组织代码。
-- 新的单选下拉优先复用 `Dropdowns.cs`。列表与控件等宽，选项之间留 4 像素间距。点击外部或按 Esc 先收起列表，选中后再由所在表单决定何时保存。多选列表保留连续选择能力。
+- 新的单选下拉优先复用桌面端的 `Shared/Controls/Dropdowns.cs`。列表与控件等宽，选项之间留 4 像素间距。点击外部或按 Esc 先收起列表，选中后再由所在表单决定何时保存。多选列表保留连续选择能力。
 - 版本号统一以 `v*` Git 标签为准（`src/BeautyGit/BeautyGit.csproj` 不写死 `<Version>`），本地与 CI 脚本自动读取最近标签；发版时按需同步更新 `README.md`。临时构建和测试放在 `.work/`，发布存档和 MSI 安装包放在 `artifacts/`，需要生成或刷新 MSI 时运行 `scripts/Build-BeautyGitMsi.ps1`。
 - C# 代码统一使用项目本地工具 CSharpier（`.csharpierrc.json`，行宽 180、4 空格缩进）和 `.editorconfig` 格式化，局部变量优先使用 `var`（`IDE0007`）；修改 `.cs` 文件后在提交前运行 `dotnet format style BeautyGit.slnx --diagnostics IDE0007 --severity info`（如有需要）及 `dotnet csharpier format <修改的文件>`（首次使用先执行 `dotnet tool restore`），可用 `dotnet csharpier check src tests` 校验。
 

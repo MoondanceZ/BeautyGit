@@ -16,7 +16,7 @@
     <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.11" />
     <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.32" />
     <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="BeautyGit.ico" />
-    <EmbeddedResource Include="*.css" />
+    <EmbeddedResource Include="Styles/*.css" LogicalName="BeautyGit.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Icons/*.svg" LogicalName="Icons.%(Filename)" />
     <EmbeddedResource Include="Icons/Devicon-LICENSE.txt" LogicalName="DeviconNotice" />
   </ItemGroup>

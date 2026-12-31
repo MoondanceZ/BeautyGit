@@ -76,10 +76,12 @@ MSI、便携版 ZIP 和 SHA256 校验文件保存在 `artifacts/`。给 `Publish
 
 ### 目录结构
 
-- `src/BeautyGit`：桌面界面、样式与内置 SVG 资源
-- `src/BeautyGit.Core`：Git 操作、提交图、技术栈识别、三方合并与 AI 提交说明核心逻辑
-- `tests/BeautyGit.Tests`：自动化回归测试（基于临时仓库与离线 mock）
-- `installer/`：WiX 5 MSI 安装包定义与中文界面文案
+桌面端、核心库和测试按功能使用同名目录，例如 `Features/Editor/` 和 `Features/History/`。
+
+- `src/BeautyGit/` 包含桌面界面、公共控件、样式（`Styles/`）和界面自动化测试（`Debug/`）
+- `src/BeautyGit.Core/` 包含 Git 基础操作（`Git/`）和各功能的核心逻辑
+- `tests/BeautyGit.Tests/` 包含基于临时仓库和离线数据的回归测试
+- `installer/` 包含 WiX 5 MSI 安装包定义与中文界面文案
 
 ## 配置与数据目录
 
