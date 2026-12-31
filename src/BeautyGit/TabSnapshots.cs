@@ -253,7 +253,10 @@ public sealed partial class MainPage
     {
         var path = source.Root;
         var old = summaries.GetValueOrDefault(path);
-        summaries[path] = new(state.Branch, state.Changes.Length, old?.Technology ?? Technology.Empty, null, state.Ahead, state.Behind, state.Changes.Any(c => c.Conflict));
+        summaries[path] = new(state.Branch, state.Changes.Length, old?.Technology ?? Technology.Empty, null, state.Ahead, state.Behind, state.Changes.Any(c => c.Conflict))
+        {
+            IsLinkedWorktree = state.Worktrees.Any(tree => tree.Current && !tree.Main),
+        };
         if (scanTechnology || old == null && !versions.ContainsKey(path) || old?.Error != null)
             _ = Scan(path, source);
     }

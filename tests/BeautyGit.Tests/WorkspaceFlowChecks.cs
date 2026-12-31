@@ -87,6 +87,10 @@ static class WorkspaceFlowChecks
         var tree = (await repo.Worktrees()).Single(w => !w.Main);
         test(tree.Branch == "feature/demo" && !tree.Current && (await repo.Worktrees()).Single(t => t.Main).Current, "worktree porcelain parses Unicode directory and identities");
         var secondary = await Repository.Open(folder);
+        test(
+            (await RepoSummary.Read(folder, default)).IsLinkedWorktree && !(await RepoSummary.Read(repo.Root, default)).IsLinkedWorktree,
+            "tab summaries distinguish linked and main worktrees"
+        );
         var active = (await secondary.Load()).Worktrees.Single(w => w.Current);
         test(active == tree with { Current = true } && await Rejected(() => secondary.ManageWorktree(active, "remove")), "linked snapshot protects its current checkout");
         test(await Rejected(() => repo.ManageWorktree(tree, "prune")), "cannot clean up a live worktree");

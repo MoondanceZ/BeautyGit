@@ -463,6 +463,17 @@ public sealed partial class MainPage
             await Mouse(Find("worktreeRow"), twice: true);
             Check(IsActiveTab(linked.Folder) && data.Branch == "feature/login", "double click opens linked checkout");
             Check(ExplorerVisible, "file tree follows the linked checkout");
+            Element LinkedTab() => All("repoTab").Single(t => t.AriaLabel == linked.Folder);
+            void CheckBadge()
+            {
+                var badge = Find("worktreeBadge");
+                var name = walk(LinkedTab()).Single(e => e.HasClass("tabCaption"));
+                Check(All("worktreeBadge").Length == 1 && LinkedTab().IsInclusiveAncestorOf(badge), "only the linked tab has a worktree badge");
+                Check(badge.BoundingRect.Width > 0 && badge.BoundingRect.Right + 4 <= name.BoundingRect.Left, "badge clears the tab name");
+                Check(walk(LinkedTab()).Any(e => e.HasClass("tabDirty")), "worktree and change indicators coexist");
+            }
+            CheckBadge();
+            await capture("worktree-active");
             var initialCommit = ViewedCommit;
             await CheckFiles(linked.Folder, "LinkedOnly.cs", "MainOnly.cs", edit: true);
             Check(initialCommit == data.Head, "linked history tree starts at its own HEAD when main has newer commits");
@@ -473,6 +484,19 @@ public sealed partial class MainPage
             await Key(PhysicalKey.F10, KeyModifiers.Shift);
             await Mouse(Find("cmd-openMainTree"));
             Check(IsActiveTab(source.Root) && showWorktrees && tabs.Count == 2, "return to main reuses its tab and restores expansion");
+            HostWindow!.Resize(new Size(1080, 660));
+            await Task.Delay(300);
+            await Mouse(LinkedTab(), PointerButtons.Right);
+            await Key(PhysicalKey.Escape);
+            CheckBadge();
+            await Mouse(LinkedTab(), PointerButtons.Right);
+            await Mouse(Find("cmd-pinTab"));
+            Check(LinkedTab().HasClass("pinnedTab") && IsActiveTab(source.Root), "pin a background worktree tab");
+            CheckBadge();
+            await capture("worktree-pinned");
+            await Mouse(Find("tabPin"));
+            HostWindow.Resize(new Size(1440, 900));
+            await Task.Delay(300);
             await CheckFiles(source.Root, "MainOnly.cs", "LinkedOnly.cs");
             Element Branch(string name) => All("localBranch").Single(b => b.AriaLabel == name);
             await Mouse(Find("nav-files"));

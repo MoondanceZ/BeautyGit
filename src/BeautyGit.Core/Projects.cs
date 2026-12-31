@@ -135,6 +135,8 @@ public sealed class Projects(Preferences config)
 
 public record RepoSummary(string Branch, int Changes, Technology Technology, string? Error = null, int Ahead = 0, int Behind = 0, bool Conflict = false)
 {
+    public bool IsLinkedWorktree { get; init; }
+
     public static async Task<RepoSummary> Read(string path, CancellationToken token)
     {
         var repo = await Repository.Open(path, token);
@@ -144,6 +146,9 @@ public record RepoSummary(string Branch, int Changes, Technology Technology, str
         var technology = TechnologyDetector.Scan(repo, token);
         await Task.WhenAll(workspace, technology);
         var status = await workspace;
-        return new(status.Branch ?? "HEAD", status.Changes.Length, await technology, null, status.Ahead, status.Behind, status.Changes.Any(c => c.Conflict));
+        return new(status.Branch ?? "HEAD", status.Changes.Length, await technology, null, status.Ahead, status.Behind, status.Changes.Any(c => c.Conflict))
+        {
+            IsLinkedWorktree = repo.IsLinkedWorktree,
+        };
     }
 }

@@ -67,6 +67,6 @@
 .treeScope .entireTree {height:25px;font-size:var(--ui-tiny);padding:0 1px;justify-content:flex-start}
 .tabs .compactTab {gap:5px}
 .compactTab .tabCaption {flex-shrink:1;min-width:0}
-.tabs .captionOnly svg,.tabs .captionOnly .tabDirty,
+.tabs .captionOnly svg,.tabs .captionOnly .worktreeLogo,.tabs .captionOnly .tabDirty,
 .tabs .compactTab .tabClose,.tabs .compactTab .tabPin {display:none}
 .tabs .edgeTab {opacity:0;pointer-events:none}

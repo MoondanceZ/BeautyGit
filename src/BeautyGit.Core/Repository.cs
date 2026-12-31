@@ -19,6 +19,7 @@ public sealed partial class Repository
     internal const string DiffAlgorithmFlag = "--diff-algorithm=histogram";
     string[] PreviewFlags => IgnoreCrAtEol ? ["--ignore-cr-at-eol"] : [];
     readonly string gitDirectory;
+    internal bool IsLinkedWorktree => File.Exists(Path.Combine(gitDirectory, "commondir"));
     readonly bool preload;
 
     private Repository(string root, string? metadata = null, bool preload = false)
@@ -165,7 +166,7 @@ public sealed partial class Repository
             File.Exists(Path.Combine(Root, ".gitmodules")) || Directory.Exists(Path.Combine(gitDirectory, "modules")) || previous?.Submodules is { Length: > 0 }
                 ? ReadModuleSummary(ct)
                 : null;
-        var trees = Directory.Exists(Path.Combine(gitDirectory, "worktrees")) || File.Exists(Path.Combine(gitDirectory, "commondir")) ? ReadWorktreeSummary(ct) : null;
+        var trees = Directory.Exists(Path.Combine(gitDirectory, "worktrees")) || IsLinkedWorktree ? ReadWorktreeSummary(ct) : null;
         var config = previous == null ? ReadConfiguration(ct) : Task.FromResult((previous.LocalConfig, previous.InheritedConfig, previous.EffectiveConfig, previous.Tools));
         await Task.WhenAll((Task)status, remote, refs, stashes ?? Task.CompletedTask, config, history, trees ?? Task.CompletedTask, modules ?? Task.CompletedTask);
         var (localConfig, inherited, effective, tools) = await config;

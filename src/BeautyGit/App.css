@@ -59,6 +59,9 @@
 .tabStep.atEdge,.tabStep.atEdge:hover {cursor:default;color:#c6ccd4;background-color:transparent}
 .tab {padding:0 9px;height:48px;gap:10px;color:var(--mute);border-bottom:2px solid transparent}
 .repoTab {position:relative;cursor:pointer}
+.worktreeLogo {position:relative;width:19px;height:16px;overflow:visible}
+.pinnedTab .worktreeLogo,.compactTab .worktreeLogo {width:23px}
+.worktreeBadge {position:absolute;left:7px;top:6px;width:16px;height:16px;align-items:center;justify-content:center;background-color:var(--green);color:white;border:1px solid white;border-radius:50%;pointer-events:none}
 .tabs .draggingTab,.tabs .draggingTab:hover {cursor:grabbing;background-color:var(--tint);color:var(--green)}
 .tabInsert {position:absolute;top:8px;bottom:8px;width:3px;border-radius:2px;background-color:var(--accent);pointer-events:none}
 .tabInsert.insertBefore {left:0}

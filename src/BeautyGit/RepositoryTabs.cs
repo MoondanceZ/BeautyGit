@@ -106,19 +106,23 @@ public sealed partial class MainPage
 
     Node RepositoryTab(string path, int index)
     {
-        var tech = summaries.GetValueOrDefault(path)?.Technology ?? Technology.Empty;
+        var summary = summaries.GetValueOrDefault(path);
+        var tech = summary?.Technology ?? Technology.Empty;
         var name = projects.DisplayName(path);
         var active = IsActiveTab(path);
         var pinned = pinnedTabs.Contains(path);
         var action = pinned ? Hit("clear tabPin", () => ToggleTabPin(path), Icon(L.Pin, 13)) : Hit("clear tabClose", () => CloseTab(path), Icon(L.X, 13));
         action.AriaLabel = (pinned ? "取消固定 " : "关闭 ") + name;
         var state = active ? data : snapshots.Find(t => Projects.Paths.Equals(t.Source.Root, path))?.State;
-        var conflict = state?.Changes.Any(c => c.Conflict) ?? summaries.GetValueOrDefault(path)?.Conflict == true;
-        var changes = state?.Changes.Length ?? summaries.GetValueOrDefault(path)?.Changes ?? 0;
+        var conflict = state?.Changes.Any(c => c.Conflict) ?? summary?.Conflict == true;
+        var changes = state?.Changes.Length ?? summary?.Changes ?? 0;
+        var icon = Projects.Paths.Equals(openingTab, path) ? Icon(L.LoaderCircle, 16, "actionRing openingTab accent") : Logo(tech.Icon, 16);
+        if (summary?.IsLinkedWorktree == true)
+            icon = Box("worktreeLogo", icon, Box("worktreeBadge", Icon(L.Share2, 10)));
         var tab = Hit(
             "tab repoTab" + (pinned ? " pinnedTab" : "") + (active ? " current" : "") + (Projects.Paths.Equals(tabMenuPath, path) ? " menuAnchor" : ""),
             () => SelectTab(path),
-            Projects.Paths.Equals(openingTab, path) ? Icon(L.LoaderCircle, 16, "actionRing openingTab accent") : Logo(tech.Icon, 16),
+            icon,
             Hint(name + "\n" + path, T(name, "medium tabCaption")),
             changes > 0 ? Hint(conflict ? "有未解决的冲突" : $"{changes} 个文件有更改", Box("tabDirty" + (conflict ? " tabConflict" : ""))) : null,
             action
