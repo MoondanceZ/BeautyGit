@@ -10,7 +10,21 @@ public sealed partial class MainPage
     {
         if (visibleDiff is not { } state || dialog != null && title != "比较分支" || state.Layout == null)
             return false;
-        if (e.Modifiers == KeyModifiers.Control && e.Key.ToUpperInvariant() == "F")
+        var layout = state.Layout;
+        var codeFocused = state.ActiveScroll.Element?.IsFocused == true;
+        if (codeFocused && e.Modifiers == KeyModifiers.Control && e.PhysicalKey == PhysicalKey.KeyA)
+        {
+            Root!.Selection.Clear();
+            Update(() => layout.AllSelected = true);
+        }
+        else if (codeFocused && layout.AllSelected && e.Modifiers == KeyModifiers.Control && e.PhysicalKey == PhysicalKey.KeyC)
+        {
+            if (layout.SelectedCode() is { } text)
+                Run("复制代码", () => CopyToClipboard(text));
+        }
+        else if (codeFocused && layout.AllSelected && e.Key == "Escape")
+            Update(() => layout.AllSelected = false);
+        else if (e.Modifiers == KeyModifiers.Control && e.Key.ToUpperInvariant() == "F")
         {
             Update(() =>
             {

@@ -215,7 +215,7 @@ public sealed partial class MainPage
         var nameBudget = Math.Max(90, width - (stacked ? 96 : controlsWidth + 118));
         var fitted = FitLabel(caption, nameBudget, prefs.Fonts.UiSize - 1, 600);
 
-        var heading = Box("line grow diffHeading", FileIcon(path), Hint(path, T(fitted, "small strong diffName")), Box("line " + badgeCss, T(badgeText)));
+        var heading = Box("line grow diffHeading", FileIcon(path), DiffFileName(path, fitted), Box("line " + badgeCss, T(badgeText)));
         var controls = Box("line diffControls", modeSwitch, modeSwitch != null && zoomToggle != null ? Box("controlDivider") : null, zoomToggle);
         var head = stacked ? Box("compareHead stackedHead", Box("line titleRow", heading, copy, zoom), controls) : Box("compareHead", heading, controls, copy, zoom);
         var headRef = new Ref<Element>();

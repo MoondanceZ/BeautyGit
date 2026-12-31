@@ -33,6 +33,8 @@ public sealed partial class MainPage
         public double[] Top { get; private set; }
         public int Start,
             End;
+        public bool ActiveRight,
+            AllSelected;
         public bool Virtual => Rows.Count > 96;
         readonly List<(int Columns, string Text)> leftCandidates = [];
         readonly List<(int Columns, string Text)> rightCandidates = [];
@@ -115,6 +117,25 @@ public sealed partial class MainPage
         }
 
         public int ElementIndex(int row) => row - Start + (Start == 0 ? 0 : 1);
+
+        public string? SelectedCode()
+        {
+            if (File != null)
+                return string.Join(Environment.NewLine, File.Lines);
+            var text = new System.Text.StringBuilder();
+            var first = true;
+            foreach (var row in Rows)
+            {
+                var line = ActiveRight ? row.Right : row.Left;
+                if (line == null || line.Kind == '\\')
+                    continue;
+                if (!first)
+                    text.AppendLine();
+                text.Append(line.Characters);
+                first = false;
+            }
+            return first ? null : text.ToString();
+        }
 
         public int RowAt(double y)
         {
@@ -247,6 +268,37 @@ public sealed partial class MainPage
         return (int)Math.Ceiling(Root!.TextEngine!.CreateLayout(text, style, float.PositiveInfinity).MaxIntrinsicWidth);
     }
 
+    // AwAUI's default SelectAll spans the whole window. Keep the selection on
+    // logical rows so scrolling a virtualized diff cannot drop offscreen lines.
+    void BindCodeSelection(Div body, DiffRows layout)
+    {
+        body.TabIndex = 0;
+        if (layout.AllSelected)
+            body.Class +=
+                !layout.Split ? " allCode"
+                : layout.ActiveRight ? " allRight"
+                : " allLeft";
+
+        void Clear()
+        {
+            if (layout.AllSelected)
+                Update(() => layout.AllSelected = false);
+        }
+        body.OnBlur = _ => Clear();
+        body.OnPointerDownCapture = e =>
+        {
+            if (e.Button != PointerButtons.Left)
+                return;
+            Clear();
+            for (var el = e.Target; el != null && el != e.CurrentTarget; el = el.Parent)
+                if (el.HasClass("codeCell"))
+                {
+                    layout.ActiveRight = el.HasClass("rightCell");
+                    break;
+                }
+        };
+    }
+
     Node CodeBody(DiffState state, Change? file)
     {
         var full = state.Full;
@@ -260,6 +312,7 @@ public sealed partial class MainPage
         var scroll = state.ActiveScroll;
         var diff = state.Patch!;
         var body = Box("column grow scroll codeScroll" + (full != null ? " fullFileBody" : ""));
+        BindCodeSelection(body, layout);
         body.Key = full == null ? layout.Path + "|" + stagedSide : "fullFile";
         var compact = sideBySide && full == null && state.Width is > 0 and < 650;
         if (compact)

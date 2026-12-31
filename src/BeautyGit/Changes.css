@@ -67,7 +67,9 @@
 .compareHead,.workToolbar {height:48px;border-bottom:1px solid var(--line)}
 .compareHead {padding:0 12px 0 18px;gap:9px}
 .diffHeading {gap:6px;overflow:hidden}
-.diffName {min-width:0;flex-shrink:1}
+.diffName {min-width:0;flex-shrink:1;cursor:pointer}
+.diffName:hover text,.diffName:focus-visible text {color:var(--green)}
+.diffName:focus-visible {outline:1px solid var(--accent)}
 .diffHeading .mono,.diffHeading svg {flex-shrink:0}
 .deletedOrigin {flex-shrink:0}
 .diffControls {gap:6px;height:30px}
@@ -85,6 +87,8 @@
 .stageChunk {height:28px;font-size:12px}
 .diffBody,.splitStage {position:relative;overflow:hidden}
 .codeScroll {overflow-x:hidden;overflow-y:auto}
+.codeScroll.allCode .sourceLine,.codeScroll.allLeft .leftCell .sourceLine,.codeScroll.allRight .rightCell .sourceLine {background-color:rgba(60,130,245,.27)}
+.codeScroll .noteCell .sourceLine {background-color:transparent}
 .codePair,.codeCell {align-items:stretch}
 .codePair {width:100%}
 .codeCell {position:relative}

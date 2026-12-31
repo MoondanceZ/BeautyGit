@@ -230,13 +230,6 @@ public sealed partial class MainPage
                     return;
                 e.PreventDefault();
                 e.StopPropagation();
-#if DEBUG
-                if (testErrorCopy != null)
-                {
-                    testErrorCopy(item.Details ?? item.Message);
-                    return;
-                }
-#endif
                 _ = CopyToClipboard(item.Details ?? item.Message, "已复制完整错误信息");
             };
         PauseOnHover(view);
@@ -247,6 +240,13 @@ public sealed partial class MainPage
 
     async Task CopyToClipboard(string text, string success = "已复制到剪贴板")
     {
+#if DEBUG
+        if (testClipboard != null)
+        {
+            testClipboard(text);
+            return;
+        }
+#endif
         if (await Platform.Clipboard.SetTextAsync(text))
             Notify(ToastKind.Success, success);
         else

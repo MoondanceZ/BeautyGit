@@ -57,6 +57,24 @@ public sealed partial class MainPage
     }
 
     DiffState mainDiff = new();
+
+    Node DiffFileName(string path, string caption)
+    {
+        var name = Path.GetFileName(path);
+        void CopyName() => Run("复制文件名", () => CopyToClipboard(name, "已复制文件名"));
+        var button = Hit("diffName", CopyName, T(caption, "small strong"));
+        button.AriaLabel = "复制文件名 " + name;
+        button.OnKeyDown += e =>
+        {
+            if (e.Modifiers != KeyModifiers.Control || e.PhysicalKey != PhysicalKey.KeyC)
+                return;
+            e.PreventDefault();
+            e.StopPropagation();
+            CopyName();
+        };
+        return Hint(path + " · 点击复制文件名", button);
+    }
+
     static readonly SvgDocument SpaceIcon = BranchIcon(
         "M3 5.5h18M11 12h9.8M3 18.5h13M2.95 12a.55 .55 0 1 0 1.1 0a.55 .55 0 1 0 -1.1 0ZM6.75 12a.55 .55 0 1 0 1.1 0a.55 .55 0 1 0 -1.1 0Z"
     );
@@ -301,7 +319,7 @@ public sealed partial class MainPage
         var heading = Box(
             "line grow diffHeading",
             FileIcon(path),
-            Hint(path, T(name, "small strong diffName")),
+            DiffFileName(path, name),
             full != null && version.Deleted ? T("删除前", "tiny muted deletedOrigin") : null,
             full != null ? T(location, "tiny muted mono") : null,
             counts ? T("+" + diff.Added, "addedText mono") : null,

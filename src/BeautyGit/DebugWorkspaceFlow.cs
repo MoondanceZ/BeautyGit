@@ -3,7 +3,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    Action<string>? testErrorCopy;
+    Action<string>? testClipboard;
 
     async Task CheckWorkspaceFlow(string output, Func<string, int, Task> click, Func<string, Task> capture, Func<Element, IEnumerable<Element>> walk)
     {
@@ -75,6 +75,72 @@ public sealed partial class MainPage
         prefs.HideProjects = true;
         var first = await NewRepo("Library");
         var source = await NewRepo("App");
+        if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_CODE_SELECTION") == "1")
+        {
+            const string name = "20261229_RecruitLegacyDropTables_with_a_long_name.sql";
+            var path = source.WorkPath("sql/" + name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string Code(string side) => string.Join(Environment.NewLine, Enumerable.Range(1, 160).Select(i => $"\tSELECT '{side}', {i};"));
+            foreach (var side in new[] { "before", "after" })
+            {
+                File.WriteAllText(path, Code(side) + Environment.NewLine);
+                await source.Stage(null);
+                await source.Commit(side);
+            }
+            await Open(source.Root);
+            await Idle();
+            await Mouse(Find("inspect1"));
+            await Wait(() => All("codeClip").Length > 0);
+            string? clipboard = null;
+            testClipboard = value => clipboard = value;
+            try
+            {
+                foreach (var compact in new[] { false, true })
+                {
+                    HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
+                    await Idle();
+                    await Mouse(Find("diffName"));
+                    Check(clipboard == name, "title copies the full filename without the directory");
+                    clipboard = null;
+                    Find("diffName").Focus();
+                    await Key(PhysicalKey.KeyC, KeyModifiers.Control);
+                    Check(clipboard == name, "Ctrl+C on the filename copies its full name");
+                    async Task SelectCode(string mode, string expected, string? side = null)
+                    {
+                        await Mouse(Find(mode));
+                        await Wait(() => All("codeClip").Length > 0);
+                        var pane = Find("codeScroll");
+                        var cell = side == null ? Find("codeClip") : walk(Find(side)).First(el => el.HasClass("codeClip"));
+                        await Mouse(cell, twice: mode == "inlineMode");
+                        await Key(PhysicalKey.KeyA, KeyModifiers.Control);
+                        Check(All("hash").Length > 0 && !Root!.Selection.HasSelection && mainDiff.Layout!.AllSelected, mode + " excludes history hashes");
+                        clipboard = null;
+                        await Key(PhysicalKey.KeyC, KeyModifiers.Control);
+                        Check(clipboard == expected && All("codeClip").Length < 160, mode + " copies offscreen code with original tabs");
+                        if (side == "rightCell" || mode == "inlineMode")
+                            await capture((compact ? "compact-" : "normal-") + mode);
+                        await Key(PhysicalKey.Escape);
+                        Check(!mainDiff.Layout!.AllSelected && pane.IsFocused, "Escape cancels code selection");
+                    }
+                    await SelectCode("inlineMode", Code("before") + Environment.NewLine + Code("after"));
+                    await SelectCode("parallelMode", Code("before"), "leftCell");
+                    await SelectCode("parallelMode", Code("after"), "rightCell");
+                    await SelectCode("fullMode", Code("after"));
+                    await Key(PhysicalKey.KeyF, KeyModifiers.Control);
+                    Root!.Input.DispatchTextInput("SELECT");
+                    await Key(PhysicalKey.KeyA, KeyModifiers.Control);
+                    Root.Input.DispatchTextInput("after");
+                    await Idle();
+                    Check(mainDiff.Query == "after" && !mainDiff.Layout!.AllSelected, "Ctrl+A in search stays in the input");
+                    await Key(PhysicalKey.Escape);
+                }
+            }
+            finally
+            {
+                testClipboard = null;
+            }
+            return;
+        }
         if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_MODULES") == "1")
         {
             await Open(source.Root);
@@ -806,14 +872,14 @@ public sealed partial class MainPage
         );
         await capture("stack-priority");
         string? copied = null;
-        testErrorCopy = value => copied = value;
+        testClipboard = value => copied = value;
         try
         {
             await Mouse(Find("toastError"), PointerButtons.Right);
         }
         finally
         {
-            testErrorCopy = null;
+            testClipboard = null;
         }
         Check(copied == "模拟错误\n详细信息", "right-click copies complete error text");
         await Mouse(Find("closeToast"));
