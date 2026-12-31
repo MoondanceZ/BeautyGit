@@ -160,6 +160,7 @@ public sealed partial class MainPage
 
     void ToggleFind(LocalEditor file, bool open, bool replace = false)
     {
+        file.LineQuery = null;
         int? seedOffset = null;
         if (open && !file.Finding && file.View?.GetSelection() is { } selection && selection.StartLineNumber == selection.EndLineNumber)
         {
@@ -188,6 +189,67 @@ public sealed partial class MainPage
             input.Focus(new FocusOptions { PreventScroll = true });
             input.SelectAll();
         });
+    }
+
+    void OpenLineSearch(LocalEditor file)
+    {
+        if (file.LineQuery == null)
+        {
+            file.CloseSearchPanel();
+            file.LineQuery = "";
+        }
+        Invalidate();
+        Root!.RequestAfterLayout(() =>
+        {
+            if (editor != file || file.LineInput.Current is not InputElement input)
+                return;
+            input.Focus(new FocusOptions { PreventScroll = true });
+            input.SelectAll();
+        });
+    }
+
+    static int TargetLine(LocalEditor file) =>
+        int.TryParse(file.LineQuery.AsSpan().Trim(), System.Globalization.NumberStyles.None, null, out var line) && line > 0 && line <= file.Buffer!.LineCount ? line : 0;
+
+    void FinishLineSearch(LocalEditor file, bool jump)
+    {
+        if (file.View is not { IsMounted: true } view)
+            return;
+        if (jump)
+        {
+            var line = TargetLine(file);
+            if (line == 0)
+            {
+                OpenLineSearch(file);
+                return;
+            }
+            view.SetPosition(new(line, 1), "goToLine");
+            view.RevealLineInCenter(line);
+        }
+        file.LineQuery = null;
+        Invalidate();
+        view.FocusEditor();
+    }
+
+    Node LineSearch(LocalEditor file)
+    {
+        var valid = TargetLine(file) > 0;
+        var invalid = !valid && !string.IsNullOrEmpty(file.LineQuery);
+        var input = new Input
+        {
+            Ref = file.LineInput,
+            Class = "searchInput",
+            Placeholder = "跳转到行",
+            AriaLabel = "跳转到行",
+            Value = file.LineQuery!,
+            OnInput = e => Update(() => file.LineQuery = e.Value),
+        };
+        return Box(
+            "line editorSearchPanel lineSearch",
+            Box("line findShell", input, T($"1 – {file.Buffer!.LineCount}", invalid ? "tiny error" : "tiny")),
+            valid ? Tool(L.Check, "跳转 (Enter)", () => FinishLineSearch(file, true), "goToLine") : Box("tool disabledJump", Icon(L.Check, 16)),
+            Tool(L.X, "取消 (Esc)", () => FinishLineSearch(file, false), "closeLine")
+        );
     }
 
     void ToggleSearchOption(LocalEditor file, PhysicalKey key)
@@ -221,6 +283,12 @@ public sealed partial class MainPage
             OpenActions(focused.BoundingRect.Center, menu => EditorMenu(menu, file, view, buffer));
         else if (key.Modifiers == KeyModifiers.Control && key.Key.Equals("s", StringComparison.OrdinalIgnoreCase))
             SaveDocument(file);
+        else if (key.Modifiers == KeyModifiers.Control && key.PhysicalKey == PhysicalKey.KeyG)
+            OpenLineSearch(file);
+        else if (file.LineQuery != null && key.Key == "Escape")
+            FinishLineSearch(file, false);
+        else if (file.LineInput.Current?.IsFocused == true && key.Key == "Enter")
+            FinishLineSearch(file, true);
         else if (key.Modifiers == KeyModifiers.Control && key.Key.Equals("f", StringComparison.OrdinalIgnoreCase))
             ToggleFind(file, true);
         else if (key.Modifiers == KeyModifiers.Control && key.Key.Equals("h", StringComparison.OrdinalIgnoreCase))

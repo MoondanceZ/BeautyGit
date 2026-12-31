@@ -34,7 +34,7 @@ public sealed partial class MainPage
         else if (ExplorerVisible && explorers[repo.Root] is { Content: { } search } tree)
         {
             var input = search.Find.Current?.IsFocused == true || search.Replace.Current?.IsFocused == true;
-            if (key.Key == "Escape" && (input || editor?.Finding != true) && (input || search.Query.Length != 0 || tree.Details || search.Replacing))
+            if (key.Key == "Escape" && (input || editor?.SearchPanelOpen != true) && (input || search.Query.Length != 0 || tree.Details || search.Replacing))
                 CloseWorkspaceSearch(tree);
             else if (input && search.Replacing && key.Modifiers == KeyModifiers.Alt && key.PhysicalKey == PhysicalKey.KeyP)
                 Update(() => search.PreserveCase = !search.PreserveCase);
@@ -59,11 +59,7 @@ public sealed partial class MainPage
         var tree = ShowExplorer();
         var search = tree.Content ??= new();
         search.Replacing = replace;
-        if (editor is { Finding: true } file)
-        {
-            file.Finding = file.Replacing = false;
-            RefreshSearch(file);
-        }
+        editor?.CloseSearchPanel();
         // Changing the replace row should not restart the search or lose the current result.
         if (search.Read == null && search.Query.Length != 0 && search.Results == null)
             ScanWorkspace(tree, search);
@@ -180,17 +176,20 @@ public sealed partial class MainPage
             ScanWorkspace(tree, search);
             return;
         }
-        if (active.Finding)
-        {
-            active.Finding = active.Replacing = false;
-            active.ClearSearch();
-        }
+        active.CloseSearchPanel();
         search.Selected = hit;
         var version = buffer.Version;
         Invalidate();
         Root!.RequestAfterLayout(() =>
         {
-            if (editor != active || active.View is not { IsMounted: true } view || active.Finding || tree.Content != search || search.Selected != hit || buffer.Version != version)
+            if (
+                editor != active
+                || active.View is not { IsMounted: true } view
+                || active.SearchPanelOpen
+                || tree.Content != search
+                || search.Selected != hit
+                || buffer.Version != version
+            )
                 return;
             active.Marks ??= new();
             active.Marks.PaintWorkspace(view, buffer, file, hit);

@@ -47,7 +47,7 @@ public sealed partial class MainPage
 
     void EditorMenu(MenuItems menu, LocalEditor file, CodeEditor view, EditorDocument buffer)
     {
-        void Add(string key, SvgDocument icon, string label, string shortcut, Action action, bool enabled = true) =>
+        void Add(string key, SvgDocument icon, string label, string shortcut, Action action, bool enabled = true, bool focusEditor = true) =>
             menu.Add(
                 key,
                 icon,
@@ -56,7 +56,10 @@ public sealed partial class MainPage
                 {
                     if (editor != file || file.View != view || !view.IsMounted)
                         return;
-                    view.FocusEditor();
+                    // Let the search input take focus when the menu closes.
+                    menu.RestoreFocus = focusEditor;
+                    if (focusEditor)
+                        view.FocusEditor();
                     action();
                 },
                 shortcut,
@@ -81,8 +84,9 @@ public sealed partial class MainPage
         Add("editorPaste", L.Clipboard, "粘贴", "Ctrl+V", () => ClipboardAction("Paste"));
         Add("editorSelectAll", EditorSelectIcon, "全选", "Ctrl+A", () => view.SetSelection(new(new(1, 1), buffer.GetPositionAt(buffer.Length))));
         menu.Divider();
-        Add("editorFind", L.Search, "查找", "Ctrl+F", () => ToggleFind(file, true));
-        Add("editorReplace", ReplaceIcon, "替换", "Ctrl+H", () => ToggleFind(file, true, true));
+        Add("editorFind", L.Search, "查找", "Ctrl+F", () => ToggleFind(file, true), focusEditor: false);
+        Add("editorReplace", ReplaceIcon, "替换", "Ctrl+H", () => ToggleFind(file, true, true), focusEditor: false);
+        Add("editorGoToLine", LocateIcon, "跳转到行", "Ctrl+G", () => OpenLineSearch(file), focusEditor: false);
         menu.Divider();
         Add("editorSave", L.Save, "保存", "Ctrl+S", () => SaveDocument(file), file.Dirty);
     }

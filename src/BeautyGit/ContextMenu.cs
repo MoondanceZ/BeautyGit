@@ -10,6 +10,7 @@ public sealed partial class MainPage
     sealed class MenuItems
     {
         public readonly List<Entry?> All = [];
+        public bool RestoreFocus = true;
 
         public void Add(string key, SvgDocument icon, string label, Action invoke, string? shortcut = null, bool enabled = true) =>
             All.Add(new(key, icon, label, invoke, shortcut, enabled, null));
@@ -380,6 +381,11 @@ public sealed partial class MainPage
             {
                 e.PreventDefault();
                 e.Container.Focus(new FocusOptions { PreventScroll = true, FocusVisible = false });
+            },
+            OnUnmountAutoFocus = e =>
+            {
+                if (!items.RestoreFocus)
+                    e.PreventDefault();
             },
         };
     }

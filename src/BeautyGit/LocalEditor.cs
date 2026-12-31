@@ -9,6 +9,9 @@ public sealed partial class MainPage
         public readonly string Path = path;
         public readonly Ref<Element> Find = new();
         public readonly Ref<Element> Replace = new();
+        public readonly Ref<Element> LineInput = new();
+        public string? LineQuery;
+        public bool SearchPanelOpen => Finding || LineQuery != null;
         public string Replacement = "";
         public bool Replacing;
         public CodeEditor? View;
@@ -70,6 +73,15 @@ public sealed partial class MainPage
         public EditorHit? CurrentHit;
         public ArcSearchMarks? Marks;
         public CancellationTokenSource? FindRead;
+
+        public void CloseSearchPanel()
+        {
+            LineQuery = null;
+            if (!Finding)
+                return;
+            Finding = Replacing = false;
+            ClearSearch();
+        }
 
         public void ClearSearch()
         {
@@ -411,7 +423,13 @@ public sealed partial class MainPage
                 : null,
             doc == null
                 ? Box("empty", Icon(L.File, 32), T(name, "medium"), Btn("用记事本打开", () => OpenWorkFile(new(path, ' ', ' '), false), L.ExternalLink))
-                : Box("column grow editorSurface", DocumentInput(file), file.Finding ? DocumentSearch(file) : null),
+                : Box(
+                    "column grow editorSurface",
+                    DocumentInput(file),
+                    file.LineQuery != null ? LineSearch(file)
+                        : file.Finding ? DocumentSearch(file)
+                        : null
+                ),
             doc == null
                 ? null
                 : Box(

@@ -42,6 +42,7 @@ BeautyGit 默认在启动后检查 GitHub 正式版，之后每小时检查一�
 | `Alt+4` | 打开文件树 |
 | `Ctrl+Shift+F` / `Ctrl+Shift+H` | 在文件树中搜索 / 替换当前仓库的文件内容 |
 | `Ctrl+F` / `Ctrl+H` | 在编辑器内查找 / 替换当前文件内容 |
+| `Ctrl+G` | 输入行号，按 Enter 跳转到该行，按 Esc 取消 |
 | `Ctrl+S` | 保存当前偏好设置 |
 | `Ctrl+E` / `F5` / `Ctrl+W` | 打开仓库目录 / 刷新当前仓库 / 关闭标签页 |
 

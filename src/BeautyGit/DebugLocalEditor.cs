@@ -77,6 +77,10 @@ public sealed partial class MainPage
         await click("workspaceHit", 0);
         Check(editor?.Marks?.Count == 1, "跨文件结果在打开的正文中高亮");
         Check(editor?.View?.GetSelection() is { StartLineNumber: 2, EndLineNumber: 2, StartColumn: 4, EndColumn: 14 }, "点击结果打开文件并选中匹配");
+        await Key(PhysicalKey.KeyG, KeyModifiers.Control);
+        Check(editor!.LineInput.Current?.IsFocused == true, "正文按 Ctrl+G 聚焦行号输入框");
+        await Key(PhysicalKey.Escape);
+        Check(!editor.SearchPanelOpen && tree.Content.Results?.Count == 2, "取消跳转保留跨文件搜索结果");
         await Key(PhysicalKey.KeyH, KeyModifiers.Control | KeyModifiers.Shift);
         await Scanned();
         Check(tree.Content.Replacing && tree.Content.Replace.Current?.IsFocused == true, "编辑器内 Ctrl+Shift+H 聚焦跨文件替换");
@@ -160,7 +164,28 @@ public sealed partial class MainPage
         Check(MenuVisible && Input().GetSelection() is { StartLineNumber: 5, StartColumn: 1, EndColumn: 7 }, "右键菜单保留点击位置的选区");
         await capture("editor-menu");
         await click("cmd-editorFind", 0);
-        Check(editor!.Finding && editor.Query == "public", "右键查找选中文本");
+        Check(editor!.Finding && editor.Query == "public" && editor.Find.Current?.IsFocused == true, "右键查找选中文本并聚焦查找框");
+        var beforeJump = Input().GetSelection();
+        await Key(PhysicalKey.KeyG, KeyModifiers.Control);
+        Check(!editor.Finding && editor.LineInput.Current?.IsFocused == true, "Ctrl+G 从查找切换到行号输入");
+        foreach (var invalid in new[] { "0", "abc", "999999999999" })
+        {
+            Root.Input.DispatchTextInput(invalid);
+            await Key(PhysicalKey.Enter);
+            Check(editor.LineQuery == invalid && Input().GetSelection() == beforeJump, "无效行号保留原选区与输入 " + invalid);
+        }
+        await Key(PhysicalKey.Escape);
+        Check(!editor.SearchPanelOpen && Input().HasTextFocus && Input().GetSelection() == beforeJump, "Esc 取消跳行保留选区与编辑焦点");
+        await Key(PhysicalKey.F10, KeyModifiers.Shift);
+        await click("cmd-editorGoToLine", 0);
+        Check(editor.LineInput.Current?.IsFocused == true, "右键跳转聚焦行号输入框");
+        Root.Input.DispatchTextInput("8");
+        await capture("line-jump");
+        await click("goToLine", 0);
+        Check(Input().GetPosition() is { LineNumber: 8, Column: 1 } && Input().HasTextFocus && !editor.Dirty, "右键跳转到行并恢复编辑焦点");
+        await Key(PhysicalKey.KeyG, KeyModifiers.Control);
+        await Key(PhysicalKey.KeyH, KeyModifiers.Control);
+        Check(editor.LineQuery == null && editor.Replacing && editor.Replace.Current?.IsFocused == true, "Ctrl+H 从行号输入切换到替换");
         await Key(PhysicalKey.Escape);
         await Key(PhysicalKey.F10, KeyModifiers.Shift);
         Check(MenuVisible, "Shift+F10 打开编辑菜单");
@@ -406,6 +431,15 @@ public sealed partial class MainPage
         await FileRow(name);
         await capture("wrap");
         Check(Input().WordWrap && Input().ShowLineNumbers && editor!.Buffer!.LineCount == 3, "长行折行与行号");
+        Input().FocusEditor();
+        await Key(PhysicalKey.KeyG, KeyModifiers.Control);
+        Root.Input.DispatchTextInput("4");
+        await Key(PhysicalKey.Enter);
+        Check(editor!.LineQuery == "4", "超过文档行数不跳转");
+        await capture("line-range");
+        Root.Input.DispatchTextInput("2");
+        await Key(PhysicalKey.Enter);
+        Check(Input().GetPosition() is { LineNumber: 2, Column: 1 } && !editor.Dirty, "小窗口按实际行号跳转，忽略自动折行");
         await click("editorDiff", 0);
         Check(editor == null && InWork && picked?.Path == name, "打开工作区差异");
         HostWindow.Resize(new Size(1440, 900));
@@ -416,8 +450,10 @@ public sealed partial class MainPage
         var buffer = editor!.Buffer!;
         var view = Input();
         view.FocusEditor();
-        view.SetPosition(new(99998, 1), "test");
-        view.RevealLineInCenter(99998);
+        await Key(PhysicalKey.KeyG, KeyModifiers.Control);
+        Root.Input.DispatchTextInput("99998");
+        await Key(PhysicalKey.Enter);
+        Check(view.GetPosition() is { LineNumber: 99998, Column: 1 } && !editor.SearchPanelOpen && !editor.Dirty, "Ctrl+G 跳至十万行文档末尾附近");
         await Task.Delay(400);
         Check(buffer.LineCount == 100001 && view.GetLineTokenSpans(99998, true).Select(t => t.Foreground).Distinct().Count() > 1, "十万行代码末尾保留语法高亮");
         await capture("long");
