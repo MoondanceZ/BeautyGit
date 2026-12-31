@@ -102,18 +102,43 @@ public sealed class WorkingDocument
 
     public static string Normalize(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
+    // Encode the editor's LF text straight into the final byte buffer. In particular,
+    // saving a Windows file shouldn't need a second, multi-megabyte UTF-16 string.
+    byte[] Encode(string value)
+    {
+        var text = value.AsSpan();
+        var size = encoding.GetByteCount(text);
+        if (newline == "\r\n")
+            size += text.Count('\n') * encoding.GetByteCount("\r");
+        if (text.Contains('\0') || size > MaxBytes - bom)
+            throw new InvalidOperationException("仅支持保存 4 MiB 以内且不含空字符的文本。");
+
+        var bytes = new byte[size + bom];
+        original.AsSpan(0, bom).CopyTo(bytes);
+        var destination = bytes.AsSpan(bom);
+        if (newline != "\n")
+        {
+            Span<byte> separator = stackalloc byte[8]; // CRLF in UTF-32
+            separator = separator[..encoding.GetBytes(newline, separator)];
+            int end;
+            while ((end = text.IndexOf('\n')) >= 0)
+            {
+                destination = destination[encoding.GetBytes(text[..end], destination)..];
+                separator.CopyTo(destination);
+                destination = destination[separator.Length..];
+                text = text[(end + 1)..];
+            }
+        }
+        encoding.GetBytes(text, destination);
+        return bytes;
+    }
+
     public void Save(string value)
     {
         value = Normalize(value);
         if (value == Text)
             return;
-        var content = value.Replace("\n", newline);
-        var size = encoding.GetByteCount(content);
-        if (value.Contains('\0') || size > MaxBytes - bom)
-            throw new InvalidOperationException("仅支持保存 4 MiB 以内且不含空字符的文本。");
-        var bytes = new byte[size + bom];
-        original.AsSpan(0, bom).CopyTo(bytes);
-        encoding.GetBytes(content, bytes.AsSpan(bom));
+        var bytes = Encode(value);
         var path = checkedPath();
         if (!File.Exists(path))
             throw new FileChangedException();

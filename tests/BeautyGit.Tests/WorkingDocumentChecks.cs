@@ -64,12 +64,27 @@ static class WorkingDocumentChecks
         File.WriteAllText(path, "中文\n", Encoding.Unicode);
         repo.OpenDocument(name).Save("修改\n");
         check(File.ReadAllText(path) == "修改\n" && File.ReadAllBytes(path)[0] == 255, "UTF-16 and LF retained");
+        foreach (var encoding in new Encoding[] { new UTF8Encoding(false), Encoding.Unicode, Encoding.BigEndianUnicode, Encoding.UTF32, new UTF32Encoding(true, true) })
+        {
+            foreach (var separator in new[] { "\r", "\r\n" })
+            {
+                File.WriteAllText(path, "源" + separator, encoding);
+                var windows = repo.OpenDocument(name);
+                const string edited = "\n中🦋\n\nend\n";
+                windows.Save(edited);
+                var expected = encoding.GetPreamble().Concat(encoding.GetBytes(edited.Replace("\n", separator)));
+                check(windows.Text == edited && File.ReadAllBytes(path).SequenceEqual(expected), $"preserve {encoding.WebName} and {windows.LineEnding} including empty lines");
+            }
+        }
         const int limit = 4 * 1024 * 1024;
         var body = new string('a', limit - 8);
         File.WriteAllText(path, body + "\r\n中", new UTF8Encoding(true));
         var large = repo.OpenDocument(name);
         check(large.Text == body + "\n中" && new FileInfo(path).Length == limit, "open exactly 4 MiB including BOM and CRLF");
-        large.Save(body + "\n文");
+        var replacement = body + "\n文";
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        large.Save(replacement);
+        check(GC.GetAllocatedBytesForCurrentThread() - allocated < 2 * limit, "saving CRLF avoids a second full-sized text copy");
         check(File.ReadAllText(path) == body + "\r\n文" && new FileInfo(path).Length == limit, "save exactly 4 MiB preserving encoding");
         try
         {

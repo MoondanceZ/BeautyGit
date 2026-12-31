@@ -9,6 +9,8 @@
     <_ExplicitVersion Condition="'$(Version)' != ''">true</_ExplicitVersion>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Limit retained heap space after bursts of large editor and diff allocations. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
     <ProjectReference Include="../BeautyGit.Core/BeautyGit.Core.csproj" />
     <PackageReference Include="AwAUI.Desktop.App" Version="0.3.32" />
     <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.11" />

@@ -181,6 +181,21 @@ public sealed partial class MainPage
         await Task.Delay(400);
         Check(buffer.LineCount == 100001 && view.GetLineTokenSpans(99998, true).Select(t => t.Foreground).Distinct().Count() > 1, "十万行代码末尾保留语法高亮");
         await capture("long");
+        await Key(PhysicalKey.KeyF, KeyModifiers.Control);
+        Root!.Input.DispatchTextInput("missingMarker");
+        Check(editor.NoMatches, "长文档查找提示无匹配");
+        Type("missing");
+        Type("Marker");
+        Check(editor.FindRefresh != null, "查找栏打开时连续编辑延后扫描全文");
+        await Task.Delay(460);
+        Check(editor.FindRefresh == null && !editor.NoMatches, "停止输入后重新检查匹配");
+        await Key(PhysicalKey.Escape);
+        await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
+        if (editor.Dirty)
+            await Key(PhysicalKey.KeyZ, KeyModifiers.Control);
+        Check(!editor.Dirty && editor.Text == code, "关闭查找并撤销长文档输入");
+        view.SetPosition(new(99998, 1), "test");
+        view.FocusEditor();
         var client = Root!.Input.TextInputMethod!.Client!;
         client.SetComposition("zhongwen", new(8, 0));
         await Task.Delay(120);

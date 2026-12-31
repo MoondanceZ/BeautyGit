@@ -30,6 +30,8 @@ public sealed partial class MainPage
         public void Close()
         {
             Delay?.Cancel();
+            FindRefresh?.Dispose();
+            FindRefresh = null;
             Document = null;
             cachedText = null;
             if (View is { IsMounted: true })
@@ -58,6 +60,8 @@ public sealed partial class MainPage
         }
 
         public string Query = "";
+        public IDisposable? FindRefresh;
+        public bool NoMatches;
         public int MatchAt = -1;
         public bool Finding,
             Conflict,
@@ -230,6 +234,7 @@ public sealed partial class MainPage
                 at = text.LastIndexOf(file.Query, StringComparison.OrdinalIgnoreCase);
         }
         file.MatchAt = at;
+        file.NoMatches = at < 0;
         if (at >= 0 && file.View is { } input)
         {
             var start = file.Buffer!.GetPositionAt(at);
@@ -241,9 +246,17 @@ public sealed partial class MainPage
         Invalidate();
     }
 
+    static void RefreshSearch(LocalEditor file)
+    {
+        file.FindRefresh?.Dispose();
+        file.FindRefresh = null;
+        file.NoMatches = file.Finding && file.Query.Length > 0 && !file.Text.Contains(file.Query, StringComparison.OrdinalIgnoreCase);
+    }
+
     void ToggleFind(LocalEditor file, bool open)
     {
         file.Finding = open;
+        RefreshSearch(file);
         Invalidate();
         Root!.RequestAfterLayout(() =>
         {
@@ -294,9 +307,10 @@ public sealed partial class MainPage
                     {
                         file.Query = e.Value;
                         file.MatchAt = -1;
+                        RefreshSearch(file);
                     }),
             },
-            file.Query.Length > 0 && !file.Text.Contains(file.Query, StringComparison.OrdinalIgnoreCase) ? T("无匹配", "tiny muted") : null,
+            file.NoMatches ? T("无匹配", "tiny muted") : null,
             Tool(L.ArrowUp, "上一个", () => FindInDocument(file, -1)),
             Tool(L.ArrowDown, "下一个", () => FindInDocument(file, 1)),
             Tool(L.X, "关闭查找", () => ToggleFind(file, false))
@@ -308,6 +322,19 @@ public sealed partial class MainPage
             return;
         file.OnChange(change);
         file.MatchAt = -1;
+        // Keeping Find open must not flatten and scan the whole document per keystroke.
+        if (file.Finding && file.Query.Length > 0)
+        {
+            file.FindRefresh?.Dispose();
+            file.NoMatches = false;
+            file.FindRefresh = Root?.Clock?.Schedule(TimeSpan.FromMilliseconds(300), () =>
+            {
+                RefreshSearch(file);
+                Invalidate();
+            });
+            if (file.FindRefresh == null)
+                RefreshSearch(file);
+        }
         if (!file.Conflict)
             file.Error = null;
         if (!file.Dirty)
