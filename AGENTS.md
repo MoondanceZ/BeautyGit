@@ -29,7 +29,7 @@
 
 1. 用本次验证通过的发布存档运行 `./scripts/Build-BeautyGitMsi.ps1 -BinaryPath '<本次存档中的 BeautyGit.exe 完整路径>'`，在 `artifacts/` 生成新 MSI。即使版本号相同也要重新打包，不为本机安装创建或推送标签。
 2. 沿用用户选定的非 C 盘安装目录，依次检查 `HKLM\Software\BeautyGit` 和 `HKCU\Software\BeautyGit` 下的 `InstallFolder`。无有效记录时使用本机已选定的 `D:\BeautyGit`，不得自动回退到 C 盘。
-3. 正常关闭仍在运行的旧安装版或便携版 BeautyGit 实例（其他项目、编辑器和后台测试进程保持原样）。使用 `msiexec.exe /i "<本次生成的 MSI 路径>" INSTALLFOLDER="<安装目录>" /qn /norestart /L*v ".work\BeautyGit-install.log"` 安装或升级，等待完成并检查退出码。
+3. 正常关闭仍在运行的旧安装版或便携版 BeautyGit 实例（其他项目、编辑器和后台测试进程保持原样）。使用 `msiexec.exe /i "<本次生成的 MSI 路径>" INSTALLFOLDER="<安装目录>" /passive /norestart /L*v ".work\BeautyGit-install.log"` 安装或升级（非管理员会话下 `/qn` 会因无法弹出 UAC 而返回 1603，`/passive` 可自动触发提权且无需人工点击向导），等待完成并检查退出码。
 4. 比对安装目录与本次发布存档中 `BeautyGit.exe` 的 SHA-256，确认一致后**仅从安装目录启动**（`<安装目录>\BeautyGit.exe`），最终只保留一个安装版主窗口，**不启动便携版**。交付时说明 MSI 路径、实际安装目录、版本与窗口响应。安装或校验失败时检查安装日志并修复重试，仍受阻时明确说明原因，保留新 MSI。
 
 ## 开发约定
