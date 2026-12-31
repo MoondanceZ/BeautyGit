@@ -693,9 +693,26 @@ public sealed partial class MainPage
         {
             var bare = Path.Combine(output, "local.git");
             await Git("init", "--bare", bare);
-            const string tag = "preview/2026.12";
+            // Keep the local push in flight long enough to exercise the modal and its log.
+            var hooks = Directory.CreateDirectory(Path.Combine(output, "nohooks"));
+            var hook = Path.Combine(hooks.FullName, "pre-push");
+            File.WriteAllText(hook, "#!/bin/sh\nsleep 2\n");
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            async Task<Element> PushStatus()
+            {
+                for (var i = 0; i < 150 && busy != ""; i++)
+                {
+                    var live = walk(Root!.RootElement).FirstOrDefault(x => x.HasClass("liveToggle") && x.TextContent.Contains("git push"));
+                    if (live != null)
+                        return live;
+                    await Task.Delay(30);
+                }
+                throw new Exception("Missing active tag push");
+            }
             foreach (var compact in new[] { false, true })
             {
+                var tag = compact ? "preview/customer-service/2026.12/long-tag-for-a-small-window" : "preview/2026.12";
                 size = compact ? "compact" : "normal";
                 HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
                 await Task.Delay(200);
@@ -713,8 +730,24 @@ public sealed partial class MainPage
                 await Check("tagOverview", () => ShowTagInfo(tag));
                 PushTagDialog(tag);
                 await InspectDialog("tagPush");
+                var original = Find("applyDialog").BoundingRect;
                 Tap("applyDialog");
-                await Idle();
+                var live = await PushStatus();
+                using (var snap = Root!.CaptureSnapshot()!)
+                    AwAUI.Imaging.PngCodec.Save(snap, Path.Combine(output, size + "-tag-progress.png"));
+                if (
+                    !Find("modalFooter").IsInclusiveAncestorOf(live)
+                    || live.BoundingRect.Right > Find("cancelDialog").BoundingRect.Left
+                    || Find("pendingAction").BoundingRect != original
+                )
+                    throw new Exception("Push progress must stay inside the modal without moving its actions");
+                Click(live);
+                await Task.Delay(120);
+                if (!walk(Root.RootElement).Any(x => x.HasClass("liveLines") && x.TextContent.Contains("git push")))
+                    throw new Exception("Cannot inspect live tag push");
+                await Key(PhysicalKey.Escape);
+                if (expandedTrace != null)
+                    throw new Exception("Escape should close the tag push log");
                 void CheckRecent(string command)
                 {
                     var recent = walk(Root!.RootElement).Single(x => x.HasClass("recentCommand"));
@@ -745,6 +778,18 @@ public sealed partial class MainPage
                 if ((await Git("--git-dir=" + bare, "tag", "--list", tag)).Length > 0 || (await Git("tag", "--list", tag)).Length > 0)
                     throw new Exception("Expected temporary tags to be removed");
             }
+            CreateTagFromHead();
+            await Idle();
+            Click(walk(Find("modalBody")).OfType<InputElement>().First());
+            Root!.Input.DispatchTextInput("preview/create-and-push");
+            await Idle();
+            Tap("pushTagAll");
+            await Idle();
+            Tap("applyDialog");
+            var status = await PushStatus();
+            if (dialog != null || !walk(Root.RootElement).Single(x => x.HasClass("foot")).IsInclusiveAncestorOf(status))
+                throw new Exception("After the create dialog closes, push progress should return to the page footer");
+            await Idle();
             PreviewRebase(topic, false);
             await Idle();
             if (!prefs.Sync.AutoStash)

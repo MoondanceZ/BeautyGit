@@ -581,15 +581,20 @@ public sealed partial class MainPage : Component
 
     static Node ProgressCaption(string text) => Box("line footerProgress", Icon(L.LoaderCircle, 14, "actionRing accent"), T(text, "tiny accent progressText"));
 
+    // Keep the active command inside the modal focus scope. The page footer
+    // stays behind the veil, even when a slow command starts reporting progress.
+    bool ShowDialogProgress => showProgress && dialog != null && !InPreferences && !askDiscard && title != "比较分支";
+
     Node Footer()
     {
         var updating = UpdateFooter();
         var status =
-            showProgress ? TaskStatus(foregroundTrace, busy)
+            ShowDialogProgress ? null
+            : showProgress ? TaskStatus(foregroundTrace, busy)
             : openingTab != null && !tabs.Contains(openingTab, Projects.Paths) ? TaskStatus(openingTrace, "正在打开仓库")
             : TransferStatus() ?? RecentCommandStatus() ?? (notice.Length > 0 ? T(notice, "tiny accent") : null);
         return Box(
-            (status == null ? "foot" : "foot withStatus") + (updating == null ? "" : " withUpdate") + (showProgress && dialog != null ? " busyFoot" : ""),
+            (status == null ? "foot" : "foot withStatus") + (updating == null ? "" : " withUpdate"),
             Icon(home ? L.Folder : Graphic("branch"), 14),
             home ? T($"{prefs.Projects.Count} 个项目    ·    {prefs.Recent.Count} 个仓库", "tiny") : Hint(data!.Branch, T(data.Branch, "tiny statusRef")),
             !home && data?.Upstream is { } upstream ? Box("line", Box("vline"), Icon(L.Cloud, 14), Hint(upstream, T(upstream, "tiny statusRef"))) : null,
@@ -723,7 +728,13 @@ public sealed partial class MainPage : Component
                 Tool(L.X, "关闭", RequestDismiss, "modalClose")
             ),
             Box("modalBody", dialog!()),
-            Box("line modalFooter", dialogFooter?.Invoke(), Gap(), Btn(primary == null ? "关闭" : "取消", RequestDismiss, null, "outline cancelDialog"), primary)
+            Box(
+                "line modalFooter",
+                dialogFooter?.Invoke(),
+                ShowDialogProgress && foregroundTrace is { Revision: > 0 } ? Box("line grow dialogProgress", TaskStatus(foregroundTrace, "执行日志", inDialog: true)) : Gap(),
+                Btn(primary == null ? "关闭" : "取消", RequestDismiss, null, "outline cancelDialog"),
+                primary
+            )
         );
         panel.Ref = dialogFrame;
         panel.Role = destructive ? Role.AlertDialog : Role.Dialog;

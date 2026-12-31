@@ -1,6 +1,8 @@
 .openCommandLog,.logFilter,.logSort {cursor:pointer}
 .openCommandLog:hover,.logSort:hover {color:var(--green)}
-.foot.busyFoot {position:relative;z-index:11;background-color:white}
+.dialogProgress {overflow:hidden}
+.dialogProgress .liveToggle,.dialogProgress .footerProgress,.dialogProgress .progressText {min-width:0;flex-shrink:1}
+.dialogProgress .progressText {text-overflow:ellipsis}
 .foot .footerStatus,.foot .liveToggle,.foot .footerProgress,.foot .openTransfers,.foot .progressText {flex-shrink:1;min-width:0}
 .foot .progressText {max-width:42vw;text-overflow:ellipsis}
 .liveToggle {height:24px;gap:7px;cursor:pointer;color:var(--green);border-radius:5px}

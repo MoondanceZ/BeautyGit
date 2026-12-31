@@ -87,13 +87,16 @@ public sealed partial class MainPage
         return $"{current.Command} · {current.Progress}";
     }
 
-    Node TaskStatus(ExecutionTrace? trace, string fallback)
+    Node TaskStatus(ExecutionTrace? trace, string fallback, bool inDialog = false)
     {
         if (trace == null || trace.Closed || trace.Revision == 0)
             return ProgressCaption(fallback);
         var current = trace.Current;
         var caption = CommandCaption(current, fallback);
-        var button = Hit("line liveToggle", () => Update(() => expandedTrace = expandedTrace == trace ? null : trace), ProgressCaption(caption), Icon(L.Terminal, 13));
+        void Toggle() => Update(() => expandedTrace = expandedTrace == trace ? null : trace);
+        var button = inDialog
+            ? Hit("line liveToggle", Toggle, Icon(L.Terminal, 14), T(caption, "tiny progressText"))
+            : Hit("line liveToggle", Toggle, ProgressCaption(caption), Icon(L.Terminal, 13));
         button.AriaLabel = caption + "，查看执行日志";
         return Hint(trace.Details is { Length: > 0 } command ? command : "查看执行日志", button);
     }
