@@ -173,12 +173,14 @@
 .blameBanner .blameJumpBtn,.blameBanner .openBlameTreeBtn {height:26px;padding:0 8px;font-size:12px;flex-shrink:0}
 .blameList {border:1px solid var(--line);border-radius:7px;background-color:#fff}
 .embeddedBlameList {border:none;border-radius:0}
-.blameChoice {padding:0;min-height:24px;align-items:stretch;gap:0;cursor:pointer}
-.blameChoice:hover {background-color:#f7fafb}
+.blameRow {padding:0;min-height:24px;align-items:stretch;gap:0}
+.blameRow:hover {background-color:#f7fafb}
 .blameBlockTop {border-top:1px solid #eceff4}
 .blameSame,.blameSame:hover {background-color:#edf6f4}
-.blameGutter {width:244px;flex-shrink:0;padding:0 8px 0 0;gap:6px;border-right:1px solid var(--line);align-items:center;background-color:#fafbfc}
-.blameSameGutter {background-color:#e2f2ef}
+.blameGutter {width:244px;flex-shrink:0;padding:0 8px 0 0;gap:6px;border-right:1px solid var(--line);align-items:center;background-color:#fafbfc;cursor:pointer}
+.blameGutter:hover {background-color:#eef4f6}
+.blameSameGutter,.blameSameGutter:hover {background-color:#e2f2ef}
+.blameCodeArea {align-items:stretch;gap:0;cursor:text}
 .blameAge {width:3px;align-self:stretch;flex-shrink:0}
 .blameAge0 {background-color:#dfe4ec}
 .blameAge1 {background-color:#bfe3dd}

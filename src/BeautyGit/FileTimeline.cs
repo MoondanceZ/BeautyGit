@@ -101,7 +101,8 @@ public sealed partial class MainPage
         int limit,
         Action loadMore,
         string? activeCommit,
-        Action<string?> setActiveCommit,
+        Action<string?> setHoveredCommit,
+        Action<string?> setPinnedCommit,
         Action<string> jumpToCommit,
         string listKey,
         bool embedded = false,
@@ -130,8 +131,16 @@ public sealed partial class MainPage
             previousId = line.Id;
             var same = activeCommit == line.Id;
             var age = BlameAgeBucket(line, minTime, maxTime);
-            var gutter = Box(
-                "line blameGutter" + (groupStart ? " blameGroupStart" : "") + (same ? " blameSameGutter" : ""),
+            var commitId = line.Id;
+            var gutter = Hit(
+                "line blameChoice blameGutter" + (groupStart ? " blameGroupStart" : "") + (same ? " blameSameGutter" : ""),
+                () =>
+                {
+                    if (embedded)
+                        setPinnedCommit(commitId);
+                    else
+                        jumpToCommit(commitId);
+                },
                 Box("blameAge blameAge" + age),
                 groupStart
                     ? Box(
@@ -141,29 +150,8 @@ public sealed partial class MainPage
                     )
                     : Box("grow")
             );
-            var code = SourceLine(line.Content, syntax, "blameCode grow");
-            var row = Hit(
-                "line blameChoice blameRow" + (groupStart && rendered.Count > 0 ? " blameBlockTop" : "") + (same ? " blameSame" : ""),
-                () =>
-                {
-                    if (embedded)
-                        setActiveCommit(activeCommit == line.Id ? null : line.Id);
-                    else
-                        jumpToCommit(line.Id);
-                },
-                Hint(BlameTooltip(line), gutter),
-                T(line.Number.ToString(), "blameNumber mono" + (same ? " strong" : " muted")),
-                code
-            );
-            row.Key = line.Number.ToString();
-            row.AriaLabel = line.Id;
-            var commitId = line.Id;
-            row.OnPointerEnter = _ =>
-            {
-                if (!embedded && activeCommit != commitId)
-                    setActiveCommit(commitId);
-            };
-            row.OnClick = e =>
+            gutter.AriaLabel = commitId;
+            gutter.OnClick = e =>
             {
                 e.StopPropagation();
                 if (embedded)
@@ -171,10 +159,21 @@ public sealed partial class MainPage
                     if (e.ClickCount >= 2)
                         jumpToCommit(commitId);
                     else
-                        setActiveCommit(commitId);
+                        setPinnedCommit(commitId);
                 }
                 else
                     jumpToCommit(commitId);
+            };
+            var code = SourceLine(line.Content, syntax, "blameCode grow");
+            var codeWrap = Box("line grow blameCodeArea", T(line.Number.ToString(), "blameNumber mono" + (same ? " strong" : " muted")), code);
+            codeWrap.OnPointerDown = _ => setPinnedCommit(commitId);
+            var row = Box("line blameRow" + (groupStart && rendered.Count > 0 ? " blameBlockTop" : "") + (same ? " blameSame" : ""), Hint(BlameTooltip(line), gutter), codeWrap);
+            row.Key = line.Number.ToString();
+            row.AriaLabel = commitId;
+            row.OnPointerEnter = _ =>
+            {
+                if (!embedded)
+                    setHoveredCommit(commitId);
             };
             rendered.Add(row);
         }
@@ -207,9 +206,11 @@ public sealed partial class MainPage
             var lines = await repo!.BlameAt(head, path, lifetime.Token);
             var filter = "";
             var limit = 160;
-            string? activeCommit = lines.FirstOrDefault()?.Id;
+            string? hoveredCommit = lines.FirstOrDefault()?.Id;
+            string? pinnedCommit = null;
             Node Content()
             {
+                var activeCommit = pinnedCommit ?? hoveredCommit;
                 var visible = string.IsNullOrWhiteSpace(filter)
                     ? lines
                     : lines.Where(l => Match(l.Content, filter) || Match(l.Author, filter) || Match(l.Id, filter) || Match(l.Summary, filter)).ToArray();
@@ -230,7 +231,7 @@ public sealed partial class MainPage
                             "blameQuery"
                         ),
                         Gap(),
-                        T("悬停高亮同次提交 · 单击定位到提交", "tiny muted")
+                        T("单击代码选中提交并可复制 · 单击左侧归属栏定位到提交", "tiny muted")
                     ),
                     BlameCanvas(
                         lines,
@@ -239,7 +240,16 @@ public sealed partial class MainPage
                         limit,
                         () => Update(() => limit += 160),
                         activeCommit,
-                        id => Update(() => activeCommit = id),
+                        id =>
+                        {
+                            if (pinnedCommit == null && hoveredCommit != id)
+                                Update(() => hoveredCommit = id);
+                        },
+                        id =>
+                        {
+                            if (pinnedCommit != id)
+                                Update(() => pinnedCommit = id);
+                        },
                         OpenFileCommit,
                         filter,
                         openInTree: () => OpenBlameInFileTree(head, path, lines, activeCommit)

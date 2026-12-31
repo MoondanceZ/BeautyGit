@@ -437,7 +437,12 @@ public sealed partial class MainPage
             treeBlameLimit,
             () => Update(() => treeBlameLimit += 200),
             treeBlameActive,
-            id => Update(() => treeBlameActive = id),
+            _ => { },
+            id =>
+            {
+                if (treeBlameActive != id)
+                    Update(() => treeBlameActive = id);
+            },
             OpenFileCommit,
             r.Id + ":" + path,
             embedded: true

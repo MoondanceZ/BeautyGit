@@ -102,6 +102,9 @@ public sealed partial class MainPage
             "Blame dialog uses wide fileLogDialog layout with blame gutter, expand and open-in-tree button"
         );
         await capture("blame-modal");
+        await click("blameCode", 0);
+        await Task.Delay(200);
+        Check(dialog != null && title.StartsWith("逐行追溯"), "Clicking code inside blame modal keeps modal open");
         var normalW = ByClass("fileLogDialog").First().BoundingRect.Width;
         await click("modalExpand", 0);
         await Task.Delay(240);
