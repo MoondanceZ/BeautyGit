@@ -165,4 +165,4 @@
 .blameFilter .find {width:270px;height:32px}
 .blameChoice {padding:3px 5px;min-height:29px}
 .blameNumber {width:45px;text-align:right;margin-right:9px}
-.fileLogAuthor {width:95px}
+.fileLogAuthor {width:128px;gap:6px}

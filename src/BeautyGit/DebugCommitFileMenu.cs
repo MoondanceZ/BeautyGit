@@ -92,7 +92,7 @@ public sealed partial class MainPage
         // Open Blame from review file menu
         await click("cmd-commitFileBlame", 0);
         await Idle();
-        Check(title.StartsWith("逐行追溯") && ByClass("blameChoice").Length > 0, "Blame dialog opens from commit file menu");
+        Check(title.StartsWith("逐行追溯") && ByClass("fileLogDialog").Length == 1 && ByClass("blameChoice").Length > 0, "Blame dialog uses wide fileLogDialog layout");
         await SendKey(PhysicalKey.Escape);
         Check(dialog == null, "Esc closes blame dialog");
 
@@ -110,7 +110,10 @@ public sealed partial class MainPage
 
         await click("cmd-treeFolderHistory", 0);
         await Idle();
-        Check(title == "目录内容变更历史" && ByClass("historyChoice").Length > 0, "Directory history dialog opens");
+        Check(
+            title == "目录内容变更历史" && ByClass("fileLogDialog").Length == 1 && ByClass("historyChoice").Length > 0,
+            "Directory history dialog uses wide fileLogDialog layout"
+        );
         await capture("tree-folder-history");
         await SendKey(PhysicalKey.Escape);
         Check(dialog == null, "Esc closes directory history dialog");

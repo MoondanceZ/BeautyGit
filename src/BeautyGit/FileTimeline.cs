@@ -52,7 +52,7 @@ public sealed partial class MainPage
                     () => OpenFileCommit(r.Id),
                     T(r.Short, "mono accent"),
                     T(r.Subject, "grow small wrap"),
-                    T(r.Author, "small muted fileLogAuthor"),
+                    Box("line fileLogAuthor", prefs.Avatars ? Avatar(r, 20) : null, T(r.Author, "small muted grow")),
                     T(r.When.ToString("yyyy-MM-dd HH:mm"), "tiny muted")
                 );
                 row.AriaLabel = r.Id;
