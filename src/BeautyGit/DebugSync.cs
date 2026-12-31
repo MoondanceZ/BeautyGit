@@ -19,7 +19,11 @@ public sealed partial class MainPage
         }
         async Task WaitForTransfer()
         {
-            for (var i = 0; i < 700 && (transfers.Any(t => t.Running) || dialog == null && ActiveSnapshot?.NetworkChanged == true); i++)
+            for (
+                var i = 0;
+                i < 700 && (transfers.Any(t => t.Running) || dialog == null && (ActiveSnapshot?.NetworkChanged == true || tabRead != null || historySearch != null));
+                i++
+            )
                 await Task.Delay(40);
             Check(!transfers.Any(t => t.Running), "后台同步已结束");
             await Task.Delay(150);
@@ -112,6 +116,9 @@ public sealed partial class MainPage
         Check(dialog == null && await Git("--git-dir", bare, "rev-parse", "main") == leaseTip, "取消安全强推保留远程提交");
 
         HostWindow!.Resize(new Size(1080, 660));
+        await LocateBranch("origin/main", lifetime.Token, remote: true);
+        await Idle();
+        Check(ViewedCommit == leaseTip, "强推前选中将被替换的远程提交");
         PushCurrent();
         await Tap("pushForce");
         Check(accept == "安全强推", "勾选安全强推后显示对应的执行按钮");
@@ -119,6 +126,13 @@ public sealed partial class MainPage
         Check(
             dialog == null && LastPush().Contains("--force-with-lease") && await Git("--git-dir", bare, "rev-parse", "main") == data!.Head,
             "安全强推一次点击即更新远程分支，无二次确认"
+        );
+        Check(data!.RemoteByName("origin/main")?.Tip == data.Head && data.Ahead == 0 && data.Behind == 0, "强推后远程跟踪分支和同步计数已更新");
+        Check(
+            !HistoryRows.Any(row => row.Id == leaseTip)
+                && HistoryRows.Single(row => row.Id == data.Head).Labels.Any(label => label.Reference == "refs/remotes/origin/main")
+                && ViewedCommit == data.Head,
+            "强推后无需手动刷新即可移除旧远程提交并定位新的分支头"
         );
 
         await StageFile("readme.md", "Aurora");

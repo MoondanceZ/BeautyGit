@@ -473,28 +473,17 @@ public sealed partial class MainPage : Component
             && fresh.Pending == null
             && !fresh.Changes.Any(c => c.Conflict)
             && !restoringView;
-        if (preserve)
-        {
-            RememberTab();
-            if (tabViews.TryGetValue(source.Root, out var view))
-                view.Content = null;
-        }
-        data = fresh;
         if (active != null && snapshots.Count > 0 && snapshots[0] == active)
-            active.AcceptSnapshot(data, version, metadata);
+            active.AcceptSnapshot(fresh, version, metadata);
         statusUnavailable = false;
-        if (amend && (data.Head != amendHead || data.Merging || data.Rebase != null))
+        if (amend && (fresh.Head != amendHead || fresh.Merging || fresh.Rebase != null))
             ClearAmend();
         if (preserve)
         {
-            UpdateSummary(source, data);
-            restoringView = tabRead != null;
-            await RestoreTab(active!, page, token);
-            token.ThrowIfCancellationRequested();
-            if (InWork && picked == null)
-                await PreviewChange(token: token);
+            await RestoreAfterRefresh(active!, fresh, token);
             return;
         }
+        data = fresh;
         ResetHistory();
         ResetStorage(true);
         if (page == "work" && merge == null)
@@ -508,6 +497,20 @@ public sealed partial class MainPage : Component
         UpdateSummary(source, data, true);
         if (page == "history" && data.History.Length > 0)
             await Inspect(0, token);
+    }
+
+    async Task RestoreAfterRefresh(TabSnapshot tab, Snapshot fresh, CancellationToken token)
+    {
+        RememberTab();
+        if (tabViews.TryGetValue(tab.Source.Root, out var view))
+            view.Content = null;
+        data = fresh;
+        UpdateSummary(tab.Source, fresh);
+        restoringView = tabRead != null;
+        await RestoreTab(tab, page, token);
+        token.ThrowIfCancellationRequested();
+        if (InWork && picked == null)
+            await PreviewChange(token: token);
     }
 
     async Task Pick()

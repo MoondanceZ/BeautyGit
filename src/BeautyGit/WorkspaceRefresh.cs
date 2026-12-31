@@ -311,7 +311,17 @@ public sealed partial class MainPage
                             SearchAll();
                     }
                     else if (full != null)
-                        data = full with { History = ReconcileHistory(full, out _) };
+                    {
+                        var rows = ReconcileHistory(full, out var refreshed);
+                        // A push can remove the selected commit or rewrite a paged graph
+                        // without moving HEAD. Rebuild from the new snapshot as F5 does.
+                        if (networkChanged && !refreshed && full.Rebase == null && full.Pending == null && !full.Merging && !files.Any(c => c.Conflict))
+                        {
+                            RunTabRead(token => RestoreAfterRefresh(tab, full, token));
+                            continue;
+                        }
+                        data = full with { History = rows };
+                    }
                     else if (changed)
                         data = prior with { Changes = files, StagedVersion = staged };
                     if (full != null)
