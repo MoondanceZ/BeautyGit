@@ -56,12 +56,12 @@ public sealed partial class MainPage
         await capture("changes-parallel");
         await Jump("fullMode", 1);
         await Jump("nextChange", 2);
-        Check(mainDiff.ActiveScroll.Element!.Children[ElementAt(2)].HasClass("deletedAbove"), "Deletion gap");
+        Check(mainDiff.Layout!.Rows[mainDiff.ChangeRows[2]].Left?.Kind == '-', "Missing deleted line");
         await capture("changes-deletion");
         await Jump("prevChange", 1);
         await Jump("prevChange", 0);
         await Jump("prevChange", last);
-        Check(mainDiff.ActiveScroll.Element!.Children[ElementAt(last)].HasClass("deletedBelow"), "End deletion");
+        Check(mainDiff.Layout!.Rows[mainDiff.ChangeRows[last]].Left?.Kind == '-', "Missing final deletion");
         await Jump("inlineMode", last);
         await Jump("nextChange", 0);
         await Jump("prevChange", last);
@@ -83,7 +83,7 @@ public sealed partial class MainPage
         Check(mainDiff.Current == 13 && !mainDiff.JumpPending, "Lost rapid navigation");
         await Jump("prevChange", 12);
         await Press("deltaRow", 1);
-        Check(mainDiff.Current == -1 && mainDiff.Full == null && mainDiff.Patch!.Changes.Length == 1, "New file retained old target");
+        Check(mainDiff.Current == -1 && mainDiff.Full != null && mainDiff.Patch!.Changes.Length == 1, "New file must keep full mode and reset the target");
         await Press("prevChange");
         Check(mainDiff.Current == 0, "Single change");
         await Press("deltaRow", 2);

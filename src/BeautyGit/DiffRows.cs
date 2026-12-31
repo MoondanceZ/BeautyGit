@@ -24,6 +24,7 @@ public sealed partial class MainPage
         public readonly Dictionary<int, Replacement> Replacements = [];
         public readonly bool Split;
         public readonly FullFile? File;
+        public readonly bool PlainFile;
         public readonly string Path;
         public readonly FontPreferences Fonts;
         public readonly int NumberWidth,
@@ -153,21 +154,29 @@ public sealed partial class MainPage
             Fonts = fonts;
             File = full;
             Split = parallel && File == null;
+            PlainFile = File != null && patch.Hunks.Length == 0;
+            void Add(CodeRow row)
+            {
+                if (row.Change == Changes.Count)
+                    Changes.Add(Rows.Count);
+                Rows.Add(row);
+                TrackCandidate(leftCandidates, row.Left?.Text ?? row.File);
+                TrackCandidate(rightCandidates, row.Right?.Text);
+            }
             if (File != null)
             {
-                foreach (var text in File.Lines)
-                {
-                    Rows.Add(new(-1, File: text));
-                    TrackCandidate(leftCandidates, text);
-                }
-                if (Rows.Count > 0)
-                    foreach (var change in patch.Changes)
-                        Changes.Add(FileRow(change, version.Deleted, Rows.Count));
+                if (PlainFile)
+                    foreach (var text in File.Lines)
+                        Add(new(-1, File: text));
+                else
+                    foreach (var line in patch.FullLines(File.Lines, version.Deleted))
+                        Add(new(-1, line));
             }
-            else
-                for (var i = 0; i < patch.Hunks.Length; i++)
+            for (var i = 0; i < patch.Hunks.Length; i++)
+            {
+                var hunk = patch.Hunks[i];
+                if (File == null)
                 {
-                    var hunk = patch.Hunks[i];
                     var header = Rows.Count;
                     Rows.Add(new(i));
                     if (collapsed?.Contains(i) == true)
@@ -176,33 +185,21 @@ public sealed partial class MainPage
                             Changes.Add(header);
                         continue;
                     }
-                    void Add(CodeRow row)
-                    {
-                        if (row.Change == Changes.Count)
-                            Changes.Add(Rows.Count);
-                        Rows.Add(row);
-                    }
-                    if (Split || patch.Added > 0 && patch.Deleted > 0)
-                        foreach (var pair in hunk.SideBySide())
-                        {
-                            if (pair is { Left.Kind: '-', Right.Kind: '+' })
-                                Replacements[pair.Left.Number] = Replacements[pair.Right.Number] = new(pair.Left, pair.Right);
-                            if (Split)
-                            {
-                                Add(new(i, pair.Left, pair.Right));
-                                TrackCandidate(leftCandidates, pair.Left?.Text);
-                                TrackCandidate(rightCandidates, pair.Right?.Text);
-                            }
-                        }
-                    if (!Split)
-                        foreach (var line in hunk.Lines)
-                        {
-                            Add(new(i, line));
-                            TrackCandidate(leftCandidates, line.Text);
-                        }
                 }
+                if (Split || patch.Added > 0 && patch.Deleted > 0)
+                    foreach (var pair in hunk.SideBySide())
+                    {
+                        if (pair is { Left.Kind: '-', Right.Kind: '+' })
+                            Replacements[pair.Left.Number] = Replacements[pair.Right.Number] = new(pair.Left, pair.Right);
+                        if (Split)
+                            Add(new(i, pair.Left, pair.Right));
+                    }
+                if (!Split && File == null)
+                    foreach (var line in hunk.Lines)
+                        Add(new(i, line));
+            }
             Top = new double[Rows.Count + 1];
-            var last = File?.Lines.Length ?? patch.Hunks.SelectMany(h => h.Lines.TakeLast(3)).Select(l => Math.Max(l.After ?? 0, l.Before ?? 0)).DefaultIfEmpty(0).Max();
+            var last = File != null ? Rows.Count : patch.Hunks.SelectMany(h => h.Lines.TakeLast(3)).Select(l => Math.Max(l.After ?? 0, l.Before ?? 0)).DefaultIfEmpty(0).Max();
             var digits = Digits = last.ToString().Length;
             NumberWidth = Math.Max(fonts.CodeSize * 5 / 2 + 9, (int)Math.Ceiling(fonts.CodeSize * .66 * digits) + 13);
             var height = Math.Round(
@@ -311,6 +308,12 @@ public sealed partial class MainPage
         if (state.Layout == null || state.Layout.File != full || state.Layout.Split != (sideBySide && full == null) || state.Layout.Fonts != prefs.Fonts)
             state.Layout = new(state, sideBySide, prefs.Fonts);
         var layout = state.Layout;
+        if (full is { RevealFirst: true })
+        {
+            full.RevealFirst = false;
+            if (layout.Changes.Count > 0)
+                state.FindJump = layout.Changes[0];
+        }
         layout.EnsureMeasured(CodeTextWidth);
         var rows = layout.Rows;
         var scroll = state.ActiveScroll;
@@ -336,7 +339,7 @@ public sealed partial class MainPage
         const int TextTailPadding = 20;
         var leftClip = layout.Split
             ? Math.Max(1, leftWidth - 1 - gutter - signWidth - padRight)
-            : Math.Max(1, totalWidth - (full != null ? fileGutter + 10 + padRight : gutter * 2 + signWidth + padRight));
+            : Math.Max(1, totalWidth - (layout.PlainFile ? fileGutter + 10 + padRight : gutter * 2 + signWidth + padRight));
         var rightClip = layout.Split ? Math.Max(1, rightWidth - gutter - signWidth - padRight) : 0;
         var leftOverflow = Math.Max(0, (layout.LeftTextWidth ?? 0) + TextTailPadding - leftClip);
         var rightOverflow = layout.Split ? Math.Max(0, (layout.RightTextWidth ?? 0) + TextTailPadding - rightClip) : 0;
@@ -415,10 +418,6 @@ public sealed partial class MainPage
         layout.End = end;
         state.ChangeRows.Clear();
         state.ChangeRows.AddRange(layout.Changes);
-        var current = state.Current < 0 || state.Current >= layout.Changes.Count ? -1 : layout.Changes[state.Current];
-        var target = state.Current < 0 ? default : diff.Changes[state.Current];
-        var deleted = state.Version!.Deleted;
-        var length = deleted ? target.Deleted : target.Added;
         var (before, after) = layout.SyntaxAt(start);
         var canStage = file != null && full == null && (stagedSide ? file.Index : file.Tree) == 'M' && (layout.SupportsPartial ??= state.Original?.SupportsPartial == true);
         var partial = canStage && !state.IgnoreSpace;
@@ -428,16 +427,7 @@ public sealed partial class MainPage
             Div view;
             if (row.File is { } text)
             {
-                var active = current >= 0 && i >= current && i < current + Math.Max(1, length);
-                var style =
-                    !active ? ""
-                    : length == 0 ? (target.After > rows.Count ? " deletedBelow" : " deletedAbove")
-                    : deleted ? " minusCell"
-                    : " selectedFileLine";
-                view = Box(
-                    "codePair" + (active ? " currentChange" : "") + style,
-                    Box("codeCell fileLine", T((i + 1).ToString(), "lineNo"), Box("codeClip", MarkedLine(state, text, after, i, 0)))
-                );
+                view = Box("codePair", Box("codeCell fileLine", T((i + 1).ToString(), "lineNo"), Box("codeClip", MarkedLine(state, text, after, i, 0))));
             }
             else if (row.Header)
             {

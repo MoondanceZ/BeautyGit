@@ -61,7 +61,7 @@ public sealed partial class MainPage
                     throw new InvalidOperationException($"Missing control {cls}[{index}] in {title}");
                 Root!.Input.DispatchClick(target);
                 await Task.Delay(120);
-                while (busy != "" || tabRead != null || branchLookup != null || singleRequest != null || previewRead != null)
+                while (busy != "" || tabRead != null || branchLookup != null || singleRequest != null || previewRead != null || mainDiff.Full?.Request != null)
                     await Task.Delay(50);
                 if (error != null)
                     throw new Exception(error);
@@ -240,13 +240,15 @@ public sealed partial class MainPage
                     if (!ok)
                         throw new Exception(message);
                 }
-                async Task SwitchMode(string mode)
+                async Task SelectView(string mode, int index = 0)
                 {
-                    await Click(mode);
+                    await Click(mode, index);
                     var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                     Root!.RequestAfterLayout(() => frame.TrySetResult());
                     Invalidate();
                     await frame.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                    for (var i = 0; i < 100 && mainDiff.Full?.Request != null; i++)
+                        await Task.Delay(50);
                 }
                 if (page != "history")
                     await Click("nav");
@@ -261,7 +263,9 @@ public sealed partial class MainPage
                 await Capture("full-file");
                 Check(mainDiff.Full?.Lines is [.., "// end of committed file"] && Find("fullMode").Classes.Contains("modeOn"), "Full view did not read the selected revision");
                 // The full-file view mounts only the lines around the viewport.
-                for (var i = 0; i < 3 && mainDiff.Layout?.End != 805; i++)
+                var rowCount = 805 + mainDiff.Patch!.Deleted;
+                Check(mainDiff.Layout!.Rows.All(row => !row.Header) && mainDiff.Layout.Rows.Count == rowCount, "Full diff must retain deletions and all context");
+                for (var i = 0; i < 3 && mainDiff.Layout?.End != rowCount; i++)
                 {
                     var el = Find("fullFileBody");
                     var scroll = el.ScrollController ?? el.GetScrollContainer()!;
@@ -269,46 +273,42 @@ public sealed partial class MainPage
                     await Task.Delay(400);
                 }
                 var body = Find("fullFileBody");
-                var lastLine = Walk(body).Last(e => e.HasClass("fileLine"));
+                var lastLine = Walk(body).Last(e => e.HasClass("codeCell") && !e.HasClass("minusCell"));
                 Check(
-                    mainDiff.Layout is { Rows.Count: 805, End: 805 }
-                        && lastLine.TextContent.EndsWith("// end of committed file")
-                        && lastLine.BoundingRect.Top < body.BoundingRect.Bottom,
+                    mainDiff.Layout!.End == rowCount && lastLine.TextContent.EndsWith("// end of committed file") && lastLine.BoundingRect.Top < body.BoundingRect.Bottom,
                     "Last lines were truncated"
                 );
-                await SwitchMode("inlineMode");
+                await SelectView("inlineMode");
                 Check(
                     mainDiff.Full == null && Math.Abs(mainDiff.Scroll.OffsetY - y) < 1 && mainDiff.Collapsed.Contains(1),
                     $"Lost original diff state at {y}, now {mainDiff.Scroll.OffsetY}"
                 );
-                await SwitchMode("parallelMode");
-                await SwitchMode("fullMode");
-                await SwitchMode("fullMode");
+                await SelectView("parallelMode");
+                await SelectView("fullMode");
+                await SelectView("fullMode");
                 Check(sideBySide && Find("parallelMode").Classes.Contains("modeOn"), "Did not return to parallel mode");
-                await Click("deltaRow", 1);
+                await SelectView("deltaRow", 1);
+                Check(Find("parallelMode").HasClass("modeOn"), "Parallel view lost across files");
                 await Click("fullMode");
                 await Capture("deleted");
                 Check(mainDiff.Version!.Deleted && mainDiff.Full?.Lines is ["// before deletion"], "Missing deleted contents");
                 HostWindow!.Resize(new Size(1080, 660));
                 await Capture("compact-deleted");
                 Check(Find("deletedOrigin").BoundingRect.Right <= Find("diffHeading").BoundingRect.Right, "Clipped deletion label");
-                await Click("deltaRow", 2);
-                await Click("fullMode");
+                await SelectView("deltaRow", 2);
                 Check(mainDiff.Full?.Message == "二进制文件", "Binary file not identified");
-                await Click("deltaRow", 3);
-                await Click("fullMode");
-                Check(mainDiff.Full?.Message == "空文件", "Empty file not identified");
-                await Click("deltaRow", 0);
-                Check(mainDiff.Full == null, "Previous file remained visible");
+                await SelectView("deltaRow", 3);
+                Check(mainDiff.Full?.Message == "空文件", $"Empty file not identified: {mainDiff.Version?.Path} {mainDiff.Full?.Message}");
+                await SelectView("deltaRow", 0);
+                Check(mainDiff.Full?.Lines.Length == 805 && Find("fullMode").HasClass("modeOn"), "Full mode lost across files");
+                await Click("inlineMode");
                 await Capture("compact-diff");
                 await Click("fullMode");
                 await Capture("compact-full");
                 await Click("nav", 1);
-                await Click("changeItem");
-                await Click("fullMode");
+                await SelectView("changeItem");
                 Check(mainDiff.Full?.Lines is [.., "// working copy"], "Wrong working copy");
-                await Click("changeItem", 1);
-                await Click("fullMode");
+                await SelectView("changeItem", 1);
                 await Capture("staged");
                 Check(mainDiff.Full?.Lines is [.., "// in index"], "Wrong staged snapshot");
                 if (!RailVisible)

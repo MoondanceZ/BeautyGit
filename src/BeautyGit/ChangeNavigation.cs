@@ -2,9 +2,6 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    // A pure deletion points at the gap before the next line (or after the last one).
-    static int FileRow(DiffChange change, bool deleted, int count) => Math.Clamp((deleted ? change.Before : change.After) - 1, 0, count - 1);
-
     Node ChangeNavigation(DiffState state)
     {
         var count = state.Patch!.Changes.Length;
@@ -78,12 +75,7 @@ public sealed partial class MainPage
         if (state.Layout != null)
             state.Layout.TargetRow = -1;
         state.Current = index;
-        if (state.Full is { } full)
-        {
-            var row = FileRow(target, state.Version!.Deleted, full.Lines.Length);
-            full.Limit = Math.Max(full.Limit, row + 100);
-        }
-        else
+        if (state.Full == null)
         {
             if (state.Collapsed.Remove(target.Hunk))
                 state.Layout = null;

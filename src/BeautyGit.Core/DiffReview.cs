@@ -2,6 +2,38 @@ namespace BeautyGit.Core;
 
 public sealed partial record PatchView
 {
+    // Fill the gaps between edits from the snapshot. The snapshot is the new
+    // version except for a deleted file, where only the old version exists.
+    public IEnumerable<DiffLine> FullLines(string[] snapshot, bool deleted)
+    {
+        var cursor = 1;
+        var offset = 0;
+        for (var index = 0; index < Changes.Length; index++)
+        {
+            var change = Changes[index];
+            var lines = Hunks[change.Hunk].Lines;
+            var start = deleted ? change.Before : change.After;
+            for (; cursor < start && cursor <= snapshot.Length; cursor++)
+                yield return Context(cursor);
+            // Preserve the original change and line IDs for navigation and word highlights.
+            for (var i = change.LineIndex; i < lines.Length; i++)
+            {
+                var line = lines[i];
+                if (line.Kind == '\\')
+                    continue;
+                if (line.ChangeIndex != index)
+                    break;
+                yield return line;
+            }
+            cursor = start + (deleted ? change.Deleted : change.Added);
+            offset += change.Deleted - change.Added;
+        }
+        for (; cursor <= snapshot.Length; cursor++)
+            yield return Context(cursor);
+
+        DiffLine Context(int line) => new(' ', snapshot[line - 1], deleted ? line : line + offset, deleted ? line - offset : line);
+    }
+
     // This is only a projection for display. Its line numbers refer to the two
     // original files. Never use the filtered rows to construct an index patch.
     public PatchView WithoutWhitespace()

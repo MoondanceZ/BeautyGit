@@ -150,7 +150,7 @@ public sealed partial class MainPage
             tagLimit = view.Refs.Limit;
             searchFolders.UnionWith(view.Folders);
             workRail = view.Work.Rail;
-            sideBySide = view.Work.Parallel;
+            legacyParallel = view.Work.Parallel;
             stashFilter = view.Stash.Search;
             stashLimit = view.Stash.Limit;
             if (!interrupted)
@@ -256,39 +256,10 @@ public sealed partial class MainPage
             var pos = view.Diff;
             if (diff.Version is not { } version || version != pos.File)
                 return;
-            if (pos.Full && diff.Full == null)
-                _ = RestoreFullFile(tab, diff, version, pos);
-            else if ((diff.Full != null) == pos.Full)
+            if ((diff.Full != null) == pos.Full)
                 JumpToOffset(diff.ActiveScroll, pos.Y);
         }
         Root!.LayoutCompleted += AfterLayout;
-    }
-
-    async Task RestoreFullFile(TabSnapshot tab, DiffState diff, FileVersion version, TabPosition.Preview pos)
-    {
-        // Read only the version resolved by the current repository, never a
-        // path supplied directly by the settings file.
-        var parsed = diff.Patch;
-        try
-        {
-            var result = await tab.Source.ReadFile(version, lifetime.Token);
-            if (!IsMounted || home || tab != ActiveSnapshot || diff != mainDiff || parsed != diff.Patch || diff.Full != null || diff.Scroll.Element == null)
-                return;
-            diff.Full = new(result, pos.DiffY) { Limit = Math.Clamp(pos.FullLimit, 400, 20000), ResumeY = pos.Y };
-            Invalidate();
-        }
-        catch (Exception ex)
-            when (ex
-                    is OperationCanceledException
-                        or IOException
-                        or UnauthorizedAccessException
-                        or InvalidOperationException
-                        or TimeoutException
-                        or System.ComponentModel.Win32Exception
-            )
-        {
-            // The file may have been replaced after status was read. Keep its diff.
-        }
     }
 
     async Task RestoreHistory(TabPosition view, TabContent? cache, CancellationToken token)

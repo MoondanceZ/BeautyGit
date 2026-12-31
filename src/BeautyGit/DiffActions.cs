@@ -109,13 +109,19 @@ public sealed partial class MainPage
                     state.ActiveScroll.Element?.Focus(new FocusOptions { PreventScroll = true });
             });
         }
+        var version = state.Version!;
+        void RevealFileLine()
+        {
+            var row = layout.PlainFile ? line - 1 : layout.Rows.FindIndex(row => (version.Deleted ? row.Left?.Before : row.Left?.After) == line);
+            if (row >= 0)
+                Reveal(row);
+        }
         if (state.Full != null)
         {
-            Reveal(line - 1);
+            RevealFileLine();
             return;
         }
 
-        var version = state.Version!;
         var patch = state.Patch!;
         // Use source line numbers, not visual rows (headers and paired edits change the index).
         int? Number(DiffLine? item) => version.Deleted ? item?.Before : item?.After;
@@ -150,7 +156,7 @@ public sealed partial class MainPage
                     return;
                 state.Full = full;
                 layout = state.Layout = new(state, sideBySide, prefs.Fonts);
-                Reveal(line - 1);
+                RevealFileLine();
             }
         );
     }

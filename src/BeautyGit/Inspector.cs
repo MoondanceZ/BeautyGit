@@ -164,7 +164,7 @@ public sealed partial class MainPage
 
     Node CopyButton(string text, string label) => Tool(L.Copy, label, () => Run(label, () => CopyToClipboard(text)));
 
-    void SelectDelta(Revision r, FileDelta f, bool showDiff = false)
+    void SelectDelta(Revision r, FileDelta f)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         ReadDiff(
@@ -173,11 +173,6 @@ public sealed partial class MainPage
             {
                 var text = result.Source;
                 performance.Record("历史文件差异", started);
-                if (showDiff && mainDiff.Full != null)
-                {
-                    mainDiff.Full = null;
-                    mainDiff.ResetFind();
-                }
                 Review(details!).Reveal(f.Path);
                 revealFile = true;
                 mainDiff.Prepared = result;
@@ -190,7 +185,7 @@ public sealed partial class MainPage
         );
     }
 
-    void InspectTab(int tab, Revision r, CommitDetail detail, bool showDiff = false)
+    void InspectTab(int tab, Revision r, CommitDetail detail)
     {
         CancelPreview();
         if (tab != 2)
@@ -205,7 +200,7 @@ public sealed partial class MainPage
             var file = detailPath == null ? detail.Files.FirstOrDefault() : detail.Files.FirstOrDefault(f => f.Path == detailPath);
             if (file != null)
             {
-                SelectDelta(r, file, showDiff);
+                SelectDelta(r, file);
                 return;
             }
             // Keep an unchanged file selected. The list still exposes every changed file.
@@ -506,7 +501,7 @@ public sealed partial class MainPage
                         () =>
                         {
                             expanded = true;
-                            InspectTab(1, r, d, true);
+                            InspectTab(1, r, d);
                         },
                         L.FileCode,
                         "flat viewDiff"

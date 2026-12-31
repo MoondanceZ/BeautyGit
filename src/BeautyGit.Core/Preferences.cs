@@ -32,6 +32,8 @@ public sealed class Preferences
     public int? InspectorHeight { get; set; }
     public double? CommitMessageRatio { get; set; }
     public double? DiffSplitRatio { get; set; }
+    public bool FullFileDiff { get; set; }
+    public bool? ParallelDiff { get; set; }
     List<CommitTemplate>? templates;
 
     // Read full lists from legacy profiles. New profiles only persist edits and custom templates.

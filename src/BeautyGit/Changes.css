@@ -121,8 +121,6 @@
 .currentChange .lineNo {background-color:var(--tint);color:var(--green);font-weight:600}
 .currentChange .lineNo:first-child {border-left:3px solid var(--accent)}
 .selectedFileLine {background-color:var(--tint)}
-.deletedAbove {border-top:2px solid #d55262}
-.deletedBelow {border-bottom:2px solid #d55262}
 .sign {width:23px;text-align:center;user-select:none;flex-shrink:0}
 .leftCell {border-right:1px solid #d9dfe5}
 .plusCell {background-color:#eaf8f1}

@@ -2,7 +2,8 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    bool sideBySide,
+    bool sideBySide => prefs.ParallelDiff ?? legacyParallel;
+    bool legacyParallel,
         focusDiff;
 
     sealed class DiffState
@@ -28,6 +29,7 @@ public sealed partial class MainPage
         public readonly List<CodeMatch> Hits = [];
         public ScrollController Scroll = new() { ScrollAnchoring = false };
         public FullFile? Full;
+        public bool PreferFull;
         public ScrollController ActiveScroll => Full?.Scroll ?? Scroll;
         public TabPosition.Preview? Resume;
         public int Width;
@@ -36,6 +38,13 @@ public sealed partial class MainPage
         public readonly List<int> ChangeRows = [];
         public int Limit = 400;
         public readonly HashSet<int> Collapsed = [];
+
+        public void CloseFull()
+        {
+            if (Full?.Request is { } request)
+                _ = request.CancelAsync();
+            Full = null;
+        }
 
         public void ResetFind()
         {
@@ -51,6 +60,8 @@ public sealed partial class MainPage
     {
         public readonly ScrollController Scroll = new() { ScrollAnchoring = false };
         public bool Navigated;
+        public CancellationTokenSource? Request;
+        public bool RevealFirst;
         public readonly double DiffOffset = diffOffset;
         public double? ResumeY;
         public readonly string? Message = preview.Message;
@@ -67,6 +78,45 @@ public sealed partial class MainPage
     }
 
     DiffState mainDiff = new();
+
+    // A file switch may already have a preview read in flight. Keep this read
+    // independent and publish only while this exact full view is still selected.
+    async Task OpenFullFile(DiffState state, TabPosition.Preview? resume = null)
+    {
+        var repository = state.Repository!;
+        var version = state.Version!;
+        var offset = resume?.DiffY ?? state.Scroll.OffsetY;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        var ct = request.Token;
+        var pending = state.Full = new(new("", "正在读取完整文件…"), offset) { Request = request };
+        state.ResetFind();
+        FilePreview result;
+        try
+        {
+            result = await Task.Run(() => repository.ReadFile(version, ct), ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            result = new("", ex.Message);
+        }
+        if (!IsMounted || state.Full != pending)
+            return;
+        if (result.Message == "空文件" && state.Patch!.Deleted > 0)
+            result = new("");
+        state.Full = new(result, offset)
+        {
+            ResumeY = resume?.Y,
+            Limit = Math.Clamp(resume?.FullLimit ?? 400, 400, 20000),
+            RevealFirst = resume == null && state.Current < 0,
+        };
+        if (repo == repository && resume == null && state.Current >= 0 && result.Message == null)
+            RevealChange(state, state.Current);
+        Invalidate();
+    }
 
     Node DiffFileName(string path, string caption)
     {
@@ -122,7 +172,7 @@ public sealed partial class MainPage
         {
             // Use real line numbers as the reading anchor. Whitespace-only hunks may disappear.
             var old = state.Layout;
-            var scroll = state.Scroll;
+            var scroll = state.ActiveScroll;
             int? line = null;
             var before = false;
             double offset = 0;
@@ -168,11 +218,13 @@ public sealed partial class MainPage
         state ??= mainDiff;
         var path = version.Path;
         var collapsedHunks = state.Collapsed;
-        if (state.Repository != repo || state.Version != version || state.Source != source || state.Patch == null)
+        var changed = state.Repository != repo || state.Version != version || state.Source != source || state.Patch == null;
+        var bookmark = state.Resume?.File == version ? state.Resume : null;
+        if (changed)
         {
             state.Repository = repo;
             state.Version = version;
-            state.Full = null;
+            state.CloseFull();
             state.Current = -1;
             state.JumpPending = false;
             state.Scroll = new() { ScrollAnchoring = false };
@@ -201,28 +253,43 @@ public sealed partial class MainPage
         }
         if (TryImageDiffView(version, state, file, history, workToolbar) is { } imageView)
             return imageView;
-        var diff = state.Patch;
+        if (changed || state.PreferFull != prefs.FullFileDiff)
+        {
+            state.PreferFull = prefs.FullFileDiff;
+            if (state.PreferFull || prefs.ParallelDiff == null && bookmark?.Full == true)
+                _ = OpenFullFile(state, bookmark?.Full == true ? bookmark : null);
+            else if (state.Full != null)
+            {
+                state.ResetFind();
+                state.CloseFull();
+            }
+        }
+        var diff = state.Patch!;
         var full = state.Full;
         state.ChangeRows.Clear();
         void ShowDiff(bool side) =>
-            Update(() =>
-            {
-                CancelPreview();
-                var switched = sideBySide != side;
-                if (switched || state.Full != null)
-                    state.ResetFind();
-                sideBySide = side;
-                var previous = state.Full;
-                state.Full = null;
-                if (state.Current >= 0 && (switched || previous?.Navigated == true))
-                    RevealChange(state, state.Current);
-                else if (previous != null)
-                    Root!.RequestAfterLayout(() =>
-                    {
-                        if (IsMounted && ReferenceEquals(state.Patch, diff) && state.Full == null)
-                            state.Scroll.JumpTo(0, previous.DiffOffset);
-                    });
-            });
+            Update(
+                () =>
+                {
+                    CancelPreview();
+                    var switched = sideBySide != side;
+                    if (switched || state.Full != null)
+                        state.ResetFind();
+                    prefs.ParallelDiff = side;
+                    state.PreferFull = prefs.FullFileDiff = false;
+                    var previous = state.Full;
+                    state.CloseFull();
+                    if (state.Current >= 0 && (switched || previous?.Navigated == true))
+                        RevealChange(state, state.Current);
+                    else if (previous != null)
+                        Root!.RequestAfterLayout(() =>
+                        {
+                            if (IsMounted && ReferenceEquals(state.Patch, diff) && state.Full == null)
+                                state.Scroll.JumpTo(0, previous.DiffOffset);
+                        });
+                },
+                true
+            );
         void ShowFile()
         {
             if (state.Full != null)
@@ -230,20 +297,11 @@ public sealed partial class MainPage
                 ShowDiff(sideBySide);
                 return;
             }
-            var repository = repo!;
-            var offset = state.Scroll.OffsetY;
-            ReadView(
-                (source, ct) => source.ReadFile(version, ct),
-                result =>
-                {
-                    if (repo != repository || !ReferenceEquals(state.Patch, diff))
-                        return;
-                    state.ResetFind();
-                    state.Full = new(result, offset);
-                    if (state.Current >= 0 && result.Message == null)
-                        RevealChange(state, state.Current);
-                }
-            );
+            state.PreferFull = prefs.FullFileDiff = true;
+            prefs.ParallelDiff = sideBySide;
+            _ = OpenFullFile(state);
+            Save();
+            Invalidate();
         }
         var location = version.Tree switch
         {
@@ -281,7 +339,7 @@ public sealed partial class MainPage
         }
         var navigation = canJump ? ChangeNavigation(state) : null;
         var spaces =
-            full == null && hasDiff
+            hasDiff && full?.Message == null
                 ? Mode(
                     "whitespaceMode",
                     state.IgnoreSpace ? IgnoreSpaceIcon : SpaceIcon,

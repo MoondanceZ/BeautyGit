@@ -27,6 +27,17 @@ static class ChangeChecks
         test(pairs[1].Left?.Text == "item 2" && pairs[1].Right?.Text == "two" && pairs[2].Left == null && pairs[2].Right?.Text == "three", "asymmetric replacement aligns sides");
         test(pairs[3].Left?.Before == 3 && pairs[3].Right?.After == 4 && pairs[3].Left?.Text == pairs[3].Right?.Text, "context resumes at independent old/new line numbers");
         test(patch.Hunks[1].Lines.Last().Kind == '\\', "missing final newline tracked");
+        var full = patch.FullLines(updated.Split('\n'), false).ToArray();
+        test(
+            full.Where(l => l.Before != null).Select(l => l.Text).SequenceEqual(original.Split('\n'))
+                && full.Where(l => l.After != null).Select(l => l.Text).SequenceEqual(updated.Split('\n'))
+                && full[16] is { Kind: ' ', Before: 15, After: 16 }
+                && full[^2] is { Kind: '-', Before: 32, ChangeIndex: 1 }
+                && full[^1] is { Kind: '+', After: 33, ChangeIndex: 1 },
+            "full diff reconstructs both versions across distant hunks without newline markers"
+        );
+        test(PatchView.Parse("@@ -1 +0,0 @@\n-gone\n").FullLines(["gone"], true).Single() is { Kind: '-', Before: 1, After: null }, "deleted file appears only once");
+        test(PatchView.Parse("@@ -0,0 +1 @@\n+new\n").FullLines(["new"], false).Single() is { Kind: '+', Before: null, After: 1 }, "new file appears only once");
         var end = patch.Hunks[1].SideBySide().ToArray();
         test(
             end[^2].Left?.Text == "item 32" && end[^2].Right?.Text == "end" && end[^1].Left?.Kind == '\\' && end[^1].Right?.Kind == '\\',
@@ -46,6 +57,10 @@ static class ChangeChecks
             "context separates multiple changes in one hunk with independent line offsets"
         );
         var removed = PatchView.Parse("@@ -1 +0,0 @@\n-first\n@@ -6 +4,0 @@\n-last\n");
+        test(
+            removed.FullLines(["a", "b", "c", "d"], false).ToArray() is [{ Kind: '-' }, { Before: 2, After: 1 }, .., { Before: 5, After: 4 }, { Kind: '-', Before: 6 }],
+            "full diff includes deletions at both edges"
+        );
         test(
             removed.Changes is [{ Before: 1, After: 1, Added: 0 }, { Before: 6, After: 5, Added: 0 }],
             "zero-context deletions target the next surviving line or the end of the file"
