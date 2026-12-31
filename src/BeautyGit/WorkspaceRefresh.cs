@@ -259,6 +259,8 @@ public sealed partial class MainPage
                     else
                         tab.AcceptChanges(status!, result.Version);
                     var changed = prior.StagedVersion != staged || !prior.Changes.SequenceEqual(files);
+                    if (ExplorerVisible && (changed || full != null && prior.Head != full.Head))
+                        ReloadExplorer();
                     var headChanged =
                         full != null
                         && (

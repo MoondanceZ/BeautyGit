@@ -109,6 +109,8 @@ public sealed partial class MainPage
             return data!.Changes;
         }
         tab?.AcceptChanges(status, version);
+        if (ExplorerVisible)
+            ReloadExplorer();
         data = data with { Changes = status.Changes, StagedVersion = status.StagedVersion };
         UpdateSummary(source, data);
         ReconcileSelection(status.Changes);

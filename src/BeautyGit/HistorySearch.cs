@@ -18,7 +18,7 @@ public sealed partial class MainPage
 
     void FilterHistory(string text)
     {
-        if (ProtectPreferences(() => FilterHistory(text)))
+        if (LeaveDocument(() => FilterHistory(text)) || ProtectPreferences(() => FilterHistory(text)))
             return;
         if (InPreferences)
             Dismiss();

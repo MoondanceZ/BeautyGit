@@ -168,7 +168,13 @@ public sealed partial class MainPage
         {
             "E" when ctrl => () => OpenRepoFolder(path),
             "W" when ctrl => () => CloseTab(path),
-            "F5" when e.Modifiers == KeyModifiers.None => () => RefreshTab(path),
+            "F5" when e.Modifiers == KeyModifiers.None => () =>
+            {
+                if (IsActiveTab(path))
+                    RefreshCurrent();
+                else
+                    RefreshTab(path);
+            },
             _ => null,
         };
         if (action == null)
@@ -235,6 +241,8 @@ public sealed partial class MainPage
         {
             // Other tabs may have been pinned, reordered or closed during the read.
             tabs.RemoveAll(p => closing.Contains(p) && !pinnedTabs.Contains(p));
+            foreach (var closed in closing)
+                explorers.Remove(closed);
             TrimSnapshots();
             Save();
             Invalidate();
@@ -244,7 +252,7 @@ public sealed partial class MainPage
             KeepRemaining();
             return;
         }
-        if (ProtectPreferences(() => CloseTab(path, scope)))
+        if (LeaveDocument(() => CloseTab(path, scope)) || ProtectPreferences(() => CloseTab(path, scope)))
             return;
 
         async Task SwitchAndClose(CancellationToken token)

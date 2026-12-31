@@ -41,6 +41,8 @@ public sealed partial class MainPage
 
     void PreferencesPage(int section)
     {
+        if (LeaveDocument(() => PreferencesPage(section)))
+            return;
         var focusTemplates = section == 3;
         if (section == 5)
             section = 0;
@@ -98,6 +100,7 @@ public sealed partial class MainPage
             id switch
             {
                 0 => form.Accent != prefs.Accent
+                    || form.EditorSave != prefs.EditorSave
                     || form.Fonts != prefs.Fonts
                     || form.ShowReviewMarks != prefs.ShowReviewMarks
                     || form.CommitTimeFormat != prefs.CommitTimeFormat

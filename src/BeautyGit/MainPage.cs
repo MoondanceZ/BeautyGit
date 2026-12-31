@@ -59,7 +59,9 @@ public sealed partial class MainPage : Component
         + "\n"
         + Resource("BeautyGit.Review.css")
         + "\n"
-        + Resource("BeautyGit.ImagePreview.css");
+        + Resource("BeautyGit.ImagePreview.css")
+        + "\n"
+        + Resource("BeautyGit.LocalEditor.css");
     protected override string? GlobalStyleSheet => Sheet;
 
     public MainPage()
@@ -373,7 +375,7 @@ public sealed partial class MainPage : Component
 
     void Home(ProjectGroup? group = null, bool other = false)
     {
-        if (ProtectPreferences(() => Home(group, other)))
+        if (LeaveDocument(() => Home(group, other)) || ProtectPreferences(() => Home(group, other)))
             return;
         if (InPreferences)
             Dismiss();
@@ -396,7 +398,7 @@ public sealed partial class MainPage : Component
 
     async Task Open(string path, string? restorePage = null, CancellationToken token = default)
     {
-        if (ProtectPreferences(() => SelectTab(path)))
+        if (LeaveDocument(() => SelectTab(path)) || ProtectPreferences(() => SelectTab(path)))
             return;
         if (InPreferences)
             Dismiss();
@@ -438,6 +440,8 @@ public sealed partial class MainPage : Component
         if (restorePage == null && projects.For(next.Root) is { } group)
             group.Folded = false;
         ActivateSnapshot(tab);
+        if (ExplorerVisible)
+            ReloadExplorer();
         revealTab = next.Root;
         restoringView = tabRead != null;
         await RestoreTab(tab, restorePage, token);
@@ -453,6 +457,12 @@ public sealed partial class MainPage : Component
 
     void RefreshCurrent()
     {
+        if (editor != null)
+        {
+            ReloadExplorer();
+            ReloadDocument(editor);
+            return;
+        }
         if (home)
             RunTabRead(Refresh);
         else
@@ -474,6 +484,8 @@ public sealed partial class MainPage : Component
             metadata = active?.Watch.MetadataVersion ?? 0;
         var fresh = await Task.Run(() => source.Load(token), token);
         token.ThrowIfCancellationRequested();
+        if (ExplorerVisible)
+            ReloadExplorer();
         var preserve =
             active != null
             && data?.Branch == fresh.Branch

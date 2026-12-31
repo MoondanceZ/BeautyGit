@@ -16,6 +16,7 @@ public sealed partial class MainPage
         window.NonClientHitTest = HitTestWindowChrome;
         window.StateChanged += OnWindowStateChanged;
         window.ClosingRequested += OnWindowClosing;
+        window.Deactivated += OnEditorWindowBlur;
     }
 
     void UnbindWindowChrome()
@@ -26,10 +27,13 @@ public sealed partial class MainPage
             window.NonClientHitTest = null;
         window.StateChanged -= OnWindowStateChanged;
         window.ClosingRequested -= OnWindowClosing;
+        window.Deactivated -= OnEditorWindowBlur;
     }
 
     void OnWindowClosing(AwAUI.UI.WindowClosingEventArgs e)
     {
+        if (editor is { Dirty: true } && (dialog != null || LeaveDocument(() => HostWindow?.Close())))
+            e.Cancel = true;
         if (e.Reason is AwAUI.UI.WindowCloseReason.UserClosing or AwAUI.UI.WindowCloseReason.Programmatic && InPreferences)
             e.Cancel |= busy == "保存设置" || ProtectPreferences(() => HostWindow?.Close());
     }

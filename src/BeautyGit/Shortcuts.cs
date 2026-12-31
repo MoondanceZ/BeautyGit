@@ -110,6 +110,16 @@ public sealed partial class MainPage
         e.StopPropagation();
         if (tabRead != null)
             return true;
+        if (id is "history" or "work" or "stash" or "recent" && LeaveDocument(() => InvokeShortcut(id)))
+            return true;
+        InvokeShortcut(id);
+        return true;
+    }
+
+    void InvokeShortcut(string id)
+    {
+        if (repo == null || home)
+            return;
         switch (id)
         {
             case "history":
@@ -149,6 +159,5 @@ public sealed partial class MainPage
                     PriorDrafts();
                 break;
         }
-        return true;
     }
 }

@@ -30,6 +30,7 @@ var dir = Directory.CreateTempSubdirectory("BeautyGit.Tests-");
 try
 {
     SourceHighlightChecks.Run(Test);
+    await WorkingDocumentChecks.Run(dir, Test);
     await ReleaseChecks.Run(Test);
     ChangeListingChecks.Run(Test);
     ReviewChecks.Run(Test);

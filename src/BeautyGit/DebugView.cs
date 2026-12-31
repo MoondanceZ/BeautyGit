@@ -67,6 +67,17 @@ public sealed partial class MainPage
                     throw new Exception(error);
             }
             if (
+                Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_EDITOR") == "1"
+                && repo == null
+                && prefs.Recent.Count == 0
+                && Projects.Paths.Equals(Path.GetDirectoryName(Path.GetFullPath(output)), Path.GetFullPath(".work/editor-ui"))
+                && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))
+            )
+            {
+                await CheckLocalEditor(output, Click, Capture, Walk);
+                return;
+            }
+            if (
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_RAIL") == "1"
                 && repo == null
                 && prefs.Recent.Count == 0
@@ -2115,6 +2126,8 @@ public sealed partial class MainPage
         finally
         {
             // Unattended capture teardown must also work after an assertion with a dirty form.
+            editor?.Delay?.Cancel();
+            editor = null;
             preferencesGuard = null;
             preferencesPrompt = null;
             HostWindow!.Close();

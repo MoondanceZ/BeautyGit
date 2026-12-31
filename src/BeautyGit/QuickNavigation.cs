@@ -99,7 +99,7 @@ public sealed partial class MainPage
             DropdownKey(e);
             return;
         }
-        if (CustomKey(e) || QuickKey(e))
+        if (EditorKey(e) || CustomKey(e) || QuickKey(e))
             return;
         // When a zoom button unmounts there may no longer be a focused control.
         if (dialog == null && e.Key == "Escape" && (InFocusedHistory || InWork && focusDiff))

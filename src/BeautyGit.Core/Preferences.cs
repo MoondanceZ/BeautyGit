@@ -63,6 +63,7 @@ public sealed class Preferences
     public bool Compact { get; set; }
     public bool ShowReviewMarks { get; set; }
     public CommitTimeFormat CommitTimeFormat { get; set; } = CommitTimeFormat.Relative;
+    public FileSaveMode EditorSave { get; set; } = FileSaveMode.Delayed;
     public Dictionary<string, string> Shortcuts { get; set; } = [];
     public bool Avatars { get; set; } = true;
 
@@ -124,6 +125,7 @@ public sealed class Preferences
         Fonts = draft.Fonts.Normalize();
         ShowReviewMarks = draft.ShowReviewMarks;
         CommitTimeFormat = draft.CommitTimeFormat;
+        EditorSave = draft.EditorSave;
         DetailAvatars = draft.DetailAvatars;
         AvatarSource = draft.AvatarSource;
         AvatarStyle = draft.AvatarStyle;
@@ -162,6 +164,8 @@ public sealed class Preferences
             p.AvatarStyle = AvatarStyle.Initials;
         if (!Enum.IsDefined(p.CommitTimeFormat))
             p.CommitTimeFormat = CommitTimeFormat.Relative;
+        if (!Enum.IsDefined(p.EditorSave))
+            p.EditorSave = FileSaveMode.Delayed;
         p.AvatarCacheDays = Math.Clamp(p.AvatarCacheDays, 1, 365);
         p.Fonts = p.Fonts?.Normalize() ?? new();
         p.Sync = p.Sync?.Normalize() ?? new();

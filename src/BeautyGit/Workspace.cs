@@ -79,7 +79,7 @@ public sealed partial class MainPage
         var current = repo!;
         var target = await current.LocateCommit(id, data!.History, historyOffset, lifetime.Token);
         RevealCommit(target, lifetime.Token);
-        if (dialog != null && !InPreferences)
+        if (dialog != null && !InPreferences && editor?.Prompt != true)
             Dismiss();
     }
 
@@ -87,6 +87,8 @@ public sealed partial class MainPage
     {
         ct.ThrowIfCancellationRequested();
         var tip = target.Items[target.Index];
+        if (LeaveDocument(() => NavigateCommit(tip.Id)))
+            return;
         if (
             ProtectPreferences(
                 tag != null ? () => NavigateTag(tag)
@@ -239,6 +241,8 @@ public sealed partial class MainPage
 
     Node RepositoryView()
     {
+        if (editor != null)
+            return Box("body", RepositorySidebar(), Splitter(Panel.Branches), DocumentPane(editor));
         if (InFocusedHistory)
             return HistoryFile(HistoryRows[selected]);
         var sidebar = page != "work" || !focusDiff;

@@ -196,6 +196,7 @@ public sealed partial class MainPage
         void Set(FontPreferences value) => change(() => form.Fonts = value);
         Node Spacing(CodeSpacing value, string text) => Strategy("spacing" + value, text, fonts.Spacing == value, () => Set(fonts with { Spacing = value }));
         Node TimeChoice(CommitTimeFormat value, string text) => Strategy("time" + value, text, form.CommitTimeFormat == value, () => change(() => form.CommitTimeFormat = value));
+        Node SaveChoice(FileSaveMode mode, string text) => Strategy("editorSave" + mode, text, form.EditorSave == mode, () => change(() => form.EditorSave = mode));
         Node ToggleRow(string label, string tag, string css, bool active, Action toggle, Node? preview = null)
         {
             var row = Hit(
@@ -280,6 +281,24 @@ public sealed partial class MainPage
                     ),
                     ToggleRow("在「文件变更」中显示已审阅标记和进度", "代码审阅", "showReviewMarks", form.ShowReviewMarks, () => form.ShowReviewMarks = !form.ShowReviewMarks)
                 )
+            ),
+            Box(
+                "column appearanceSection",
+                T("文件树编辑器", "strong"),
+                Box(
+                    "column displayCard",
+                    Box(
+                        "line displayRow",
+                        T("自动保存", "small medium grow"),
+                        Box(
+                            "line opMethods saveChoices",
+                            SaveChoice(FileSaveMode.Manual, "关闭"),
+                            SaveChoice(FileSaveMode.Delayed, "延迟 1 秒"),
+                            SaveChoice(FileSaveMode.OnBlur, "失去焦点时")
+                        )
+                    )
+                ),
+                T("仅保存到本地文件，不会自动暂存或提交。随时可按 Ctrl + S 保存。", "tiny muted wrap")
             ),
             AvatarSection(form, change, cacheDays, setCacheDays, clearAvatars)
         );

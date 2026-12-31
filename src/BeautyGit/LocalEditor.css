@@ -1,0 +1,39 @@
+.explorerTabs {margin:12px 0 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);gap:4px}
+.explorerTab {height:39px;gap:6px;justify-content:center;cursor:pointer;border-bottom:2px solid transparent}
+.explorerTab:hover {background-color:var(--hover)}
+.explorerTab.activeExplorer {color:var(--green);border-color:var(--accent)}
+.explorerFilter {gap:1px;margin-bottom:8px}
+.explorerFilter .find {margin-bottom:0;width:auto;gap:5px;padding:0 6px}
+.explorerFilter .tool {width:26px;height:28px}
+.explorerItem {height:31px;padding-right:6px;gap:6px;border-radius:5px;cursor:pointer}
+.explorerItem:hover {background-color:var(--hover)}
+.explorerItem.chosen {background-color:var(--tint)}
+.explorerItem .deltaKind {flex-shrink:0}
+.untrackedKind {background-color:#fff4df;color:#a56408}
+.editorDot {width:7px;height:7px;border-radius:50%;background-color:var(--pending)}
+.editorBar,.editorSearch,.editorInfo {padding:5px 10px;border-bottom:1px solid var(--line);gap:6px}
+.editorBar {height:44px}
+.frame .editorPath {max-width:165px;flex-shrink:1}
+.frame .editorFilename {flex-shrink:1;min-width:48px}
+.editorBar .labeledTool {padding:0 7px}
+.editorInfo {border-bottom:none;border-top:1px solid var(--line);gap:14px}
+.editorSearch {padding-left:16px;background-color:var(--hover)}
+.editorWarning {padding:7px 14px;background-color:#fff5f3}
+.documentPane {overflow:hidden}
+.documentScroll {padding:10px 14px 10px 0}
+.documentPane .editorText,.documentPane .lineIndex,.documentPane .lineMeasure {
+    font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row);
+    white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip
+}
+.documentPane .editorText {padding:0 0 0 54px;caret-color:var(--green);color:var(--ink)}
+.editorGutter {pointer-events:none;user-select:none}
+.editorGutter .numberRow {align-items:flex-start;gap:0}
+.editorGutter .lineMeasure {opacity:0;overflow:visible}
+.editorGutter .lineIndex {width:54px;flex-shrink:0;text-align:right;padding-right:14px;color:#939dab}
+.saveChoices {width:288px}
+@media (max-width:1250px) {
+    .editorBar {padding:4px;gap:2px}
+    .explorerTabs {margin:7px 0}
+    .explorerTab {height:34px}
+    .editorInfo {gap:7px}
+}

@@ -156,10 +156,10 @@ public sealed partial class MainPage
     Node RepositorySidebar()
     {
         var s = data!;
-        PrepareGraph(s.History);
+        var files = ExplorerVisible;
         void Navigate(string id)
         {
-            if (ProtectPreferences(() => Navigate(id)))
+            if (LeaveDocument(() => Navigate(id)) || ProtectPreferences(() => Navigate(id)))
                 return;
             if (InPreferences)
                 Dismiss();
@@ -180,14 +180,19 @@ public sealed partial class MainPage
         }
         Node Nav(string label, string id, SvgDocument icon, int n = 0) =>
             Hit(
-                "nav" + (!InPreferences && page == id ? " navHere" : ""),
+                "nav" + (!InPreferences && editor == null && page == id ? " navHere" : ""),
                 () => Navigate(id),
-                !InPreferences && page == id ? Box("navMarker") : null,
+                !InPreferences && editor == null && page == id ? Box("navMarker") : null,
                 Icon(icon, 17),
-                T(label, !InPreferences && page == id ? "strong" : "medium"),
+                T(label, !InPreferences && editor == null && page == id ? "strong" : "medium"),
                 Gap(),
                 n > 0 ? CountBadge(n, id == "work") : null
             );
+        var nav = Box("navBlock", Nav("提交历史", "history", L.Clock), Nav("工作区", "work", WorkspaceIcon, s.Changes.Length), Nav("储藏", "stash", StashIcon, s.Stashes.Length));
+        var tabs = Box("line explorerTabs", ExplorerTab(false), ExplorerTab(true));
+        if (files)
+            return FileSidebar(nav, tabs);
+        PrepareGraph(s.History);
         Div HeaderRow(string label, SvgDocument icon, bool expanded, Action click, Node? action = null, int count = 0, string css = "") =>
             Box(
                 "line navGroup",
@@ -352,12 +357,6 @@ public sealed partial class MainPage
         TrackPanel("refs", tree);
         var search = Search("筛选分支、标签等", refQuery, v => Update(() => FilterRefs(v)), "refQuery");
         search.Class += " refSearch";
-        return Box(
-            "sidebar",
-            Box("navBlock", Nav("提交历史", "history", L.Clock), Nav("工作区", "work", WorkspaceIcon, s.Changes.Length), Nav("储藏", "stash", StashIcon, s.Stashes.Length)),
-            Box("divider"),
-            search,
-            tree
-        );
+        return Box("sidebar", nav, tabs, search, tree);
     }
 }

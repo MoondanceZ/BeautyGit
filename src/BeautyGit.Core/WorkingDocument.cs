@@ -1,0 +1,132 @@
+using System.Text;
+
+namespace BeautyGit.Core;
+
+public enum FileSaveMode
+{
+    Delayed,
+    OnBlur,
+    Manual,
+}
+
+public sealed class FileChangedException() : IOException("磁盘上的文件已被修改或删除。编辑内容已保留，请复制需要的内容后重新加载。");
+
+public sealed partial class Repository
+{
+    public async Task<string[]> WorkingFiles(bool includeIgnored, CancellationToken ct = default)
+    {
+        string[] options = includeIgnored ? [] : ["--exclude-standard"];
+        var result = await Run(["ls-files", "--cached", "--others", "--deduplicate", "-z", .. options], ct: ct, log: false);
+        return result.Require().Split('\0', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    public WorkingDocument OpenDocument(string path) => new(path, () => CheckedFile(path));
+}
+
+// The editable buffer always uses LF. Only the original, complete file may be saved.
+public sealed class WorkingDocument
+{
+    const int MaxBytes = 1024 * 1024;
+    readonly Func<string> checkedPath;
+    readonly Encoding encoding;
+    readonly int bom;
+    readonly string newline;
+    byte[] original;
+
+    public string Path { get; }
+    public string Text { get; private set; }
+    public string EncodingLabel => encoding.WebName.ToUpperInvariant() + (bom > 0 ? " BOM" : "");
+    public string LineEnding =>
+        newline == "\r\n" ? "CRLF"
+        : newline == "\r" ? "CR"
+        : "LF";
+
+    internal WorkingDocument(string path, Func<string> resolve)
+    {
+        Path = path;
+        checkedPath = resolve;
+        using var file = File.OpenRead(resolve());
+        if (file.Length > MaxBytes)
+            throw new InvalidOperationException("文件超过 1 MiB，请使用外部编辑器打开。");
+        original = new byte[file.Length];
+        file.ReadExactly(original);
+        (encoding, bom) = Detect(original);
+        string source;
+        try
+        {
+            source = encoding.GetString(original, bom, original.Length - bom);
+        }
+        catch (DecoderFallbackException)
+        {
+            throw new InvalidOperationException("无法确定文件编码，请使用外部编辑器打开。");
+        }
+        if (source.Contains('\0'))
+            throw new InvalidOperationException("二进制文件不支持文本编辑。");
+        newline =
+            source.Contains("\r\n") ? "\r\n"
+            : source.Contains('\r') ? "\r"
+            : "\n";
+        Text = Normalize(source);
+        if (Text.Replace("\n", newline) != source)
+            throw new InvalidOperationException("文件包含混合换行符，请使用外部编辑器打开，以免改变原格式。");
+    }
+
+    static (Encoding, int) Detect(ReadOnlySpan<byte> bytes)
+    {
+        Encoding[] formats =
+        [
+            new UTF32Encoding(false, true, true),
+            new UTF32Encoding(true, true, true),
+            new UnicodeEncoding(false, true, true),
+            new UnicodeEncoding(true, true, true),
+            new UTF8Encoding(true, true),
+        ];
+        foreach (var format in formats)
+            if (bytes.StartsWith(format.Preamble))
+                return (format, format.Preamble.Length);
+        return (new UTF8Encoding(false, true), 0);
+    }
+
+    public static string Normalize(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+
+    public void Save(string value)
+    {
+        value = Normalize(value);
+        if (value == Text)
+            return;
+        var content = value.Replace("\n", newline);
+        if (value.Contains('\0') || encoding.GetByteCount(content) + bom > MaxBytes)
+            throw new InvalidOperationException("仅支持保存 1 MiB 以内且不含空字符的文本。");
+        byte[] bytes = [.. original.AsSpan(0, bom), .. encoding.GetBytes(content)];
+        var path = checkedPath();
+        if (!File.Exists(path))
+            throw new FileChangedException();
+        // Compare bytes while holding the same write lock used for the update. Never
+        // truncate on open, recreate a deleted file, or trust just the timestamp.
+        using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+        if (file.Length != original.Length)
+            throw new FileChangedException();
+        var current = new byte[original.Length];
+        file.ReadExactly(current);
+        if (!current.AsSpan().SequenceEqual(original))
+            throw new FileChangedException();
+        void Write(byte[] buffer)
+        {
+            file.Position = 0;
+            file.Write(buffer);
+            file.SetLength(buffer.Length);
+            file.Flush();
+        }
+        try
+        {
+            Write(bytes);
+        }
+        catch (IOException)
+        {
+            Write(original);
+            throw;
+        }
+        original = bytes;
+        Text = value;
+    }
+}
