@@ -18,7 +18,7 @@
     --ink:#1b2c42; --body-text:#30445c; --strong-text:#223951; --mute:#687c94;
     --line:#e3e9ef; --stroke:#d5e0eb; --hover:#edf3f8; --soft:#f7fafd; --side:#f6f9fc;
 }
-.frame.themeDark {
+.frame.night {
     color-scheme:dark; scrollbar-color:#41536a transparent;
     --surface:#182233; --side:#192638; --ink:#eef5ff; --body-text:#d1deed; --strong-text:#e4ecf7; --copy-text:#d4e2f3;
     --mute:#a5b8cd; --subtle:#b3c3d8; --muted-text:#95aac2; --disabled:#687c94; --muted-title:#a5b8cd;
@@ -41,16 +41,34 @@
 .themeLight .repoTab,.themeDark .repoTab {border-radius:8px;height:36px;border-bottom:none}
 .themeLight .repoTab.current,.themeDark .repoTab.current {background-color:var(--surface);box-shadow:0 1px 5px #14264514}
 .themeLight .repoTab.current .tabCaption,.themeDark .repoTab.current .tabCaption {font-weight:600}
-.frame.themeLight,.frame.themeDark {
+.frame.themeLight,.frame.night {
     --primary:var(--green); --primary-hover:color-mix(in srgb,var(--green) 90%,var(--ink));
 }
-.themeDark .rev.activeRev {background-color:var(--tint)}
-.themeDark .veil {background-color:rgba(3,9,18,.57)}
-.themeDark .dropVeil {background-color:rgba(16,28,44,.82)}
-.themeDark .hue0 {color:#43d6bb;background-color:#183d3d}
-.themeDark .hue1 {color:#ada1ff;background-color:#302e51}
-.themeDark .hue2 {color:#ffaa64;background-color:#423227}
-.themeDark .hue3 {color:#b0c2dc;background-color:#2a3c50}
-.themeDark .hue4 {color:#7cb9ff;background-color:#213b59}
-.themeDark .hue5 {color:#f892bb;background-color:#442b40}
-.themeDark .hue6 {color:#b7d674;background-color:#2d402c}
+.night .rev.activeRev {background-color:var(--tint)}
+.night .veil {background-color:rgba(3,9,18,.57)}
+.night .dropVeil {background-color:rgba(16,28,44,.82)}
+.night .hue0 {color:#43d6bb;background-color:#183d3d}
+.night .hue1 {color:#ada1ff;background-color:#302e51}
+.night .hue2 {color:#ffaa64;background-color:#423227}
+.night .hue3 {color:#b0c2dc;background-color:#2a3c50}
+.night .hue4 {color:#7cb9ff;background-color:#213b59}
+.night .hue5 {color:#f892bb;background-color:#442b40}
+.night .hue6 {color:#b7d674;background-color:#2d402c}
+
+/* Pure black mirrors white's flat chrome, underline and neutral primary button. */
+.frame.themeBlack {
+    scrollbar-color:#484848 transparent;
+    --surface:#000; --primary:#f3f3f3; --primary-hover:#d9d9d9;
+    --ink:#f7f7f7; --body-text:#dadada; --strong-text:#ededed; --copy-text:#dbdbdb;
+    --mute:#ababab; --subtle:#bcbcbc; --muted-text:#9b9b9b; --disabled:#717171; --muted-title:#b3b3b3;
+    --line:#252525; --stroke:#393939; --hover:#161616; --soft:#0c0c0c; --inset:#171717; --low:#262626;
+    --tint:color-mix(in srgb,var(--accent) 14%,black); --code-ink:#dedede;
+    --added-bg:#08281c; --added-hover:#103a2a; --removed-bg:#320f1a; --removed-hover:#451824;
+    --blue-bg:#0e2035; --purple-bg:#251c38; --warn-bg:#312109; --warn-soft:#1d160d;
+    --thumb:#484848; --thumb-hover:#686868; --thumb-active:#929292;
+}
+.themeBlack .veil {background-color:rgba(0,0,0,.62)}
+.themeBlack .dropVeil {background-color:rgba(0,0,0,.83)}
+.themeBlack .modal,.themeBlack .compareSheet,.themeBlack .branchPopup,.themeBlack .updateCard,
+.themeBlack .dropdownPanel,.themeBlack .toast {background-color:#111}
+.themeBlack .modal,.themeBlack .compareSheet {border:1px solid var(--stroke)}

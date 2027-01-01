@@ -215,7 +215,7 @@
     .aboutHero {padding:12px 14px;gap:11px}
 }
 
-/* Ratio-based miniatures keep all four choices visible beside the repository tree. */
+/* Keep the theme previews on one row beside the repository tree. */
 .themeCards {gap:11px}
 .themeCard {height:95px;border:1px solid var(--stroke);border-radius:9px;overflow:hidden;cursor:pointer;padding:5px;gap:4px}
 .themeCard:hover {background-color:var(--hover)}
@@ -240,7 +240,11 @@
 .mini2 .miniSide {background-color:#223148}
 .mini1 .miniTab,.mini2 .miniTab {height:6px;border-bottom:none}
 .mini2 .miniTab {background-color:#566986}
+.mini3 {background-color:#000;--preview:#484848;--trim:#2c2c2c}
+.mini3 .miniTab {background-color:#000}
 @media (max-width:1200px) {
     .themeCards {gap:7px}
     .themeCard .themeLabel {gap:4px;padding:0 2px}
+    .themeCard .themeLabel text {font-size:12px}
+    .themeCard4.selectedTheme .themeLabel svg:first-child {display:none}
 }

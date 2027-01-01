@@ -13,7 +13,7 @@ public sealed class Preferences
     public string Theme
     {
         get;
-        set => field = value is "浅色" or "深色" or "跟随系统" ? value : "纯白";
+        set => field = value is "浅色" or "深色" or "纯黑" or "跟随系统" ? value : "纯白";
     } = "纯白";
     public const string DefaultAccent = "#00A18B";
     public string Accent { get; set; } = DefaultAccent;

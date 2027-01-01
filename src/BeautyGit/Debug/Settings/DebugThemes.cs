@@ -47,17 +47,28 @@ public sealed partial class MainPage
             await Task.Delay(250);
         }
 
+        bool Black() => Find("frame").ComputedStyle!.BackgroundColor.Value.Equals(Color.Parse("#000000"));
         bool Dark() => Find("frame").ComputedStyle!.BackgroundColor.Value.Equals(Color.Parse("#182233"));
         Check(!home && data != null && page == "history", "Opened repository history");
         var accent = prefs.Accent;
         if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_THEMES") == "restart")
         {
             await capture("restart");
-            Check(prefs.Theme == "深色" && Dark(), "Restored dark theme on restart");
+            Check(prefs.Theme == "纯黑" && Black(), "Restored pure black on restart");
+            OnSystemTheme(false);
+            await Task.Delay(250);
+            Check(Black(), "Pure black does not follow OS changes");
             await Tap("themeMenu");
-            await Tap("quickTheme3");
+            await Tap("quickTheme2");
+            Check(Dark() && Disk().Theme == "深色", "Slate and black are separate themes");
+            await Tap("themeMenu");
+            await Tap("quickTheme4");
             var platform = HostWindow!.Platform.Get<IAppearancePreference>();
             Check(platform != null && platform.PrefersDark == Dark() && Disk().Theme == "跟随系统", "Follows platform appearance");
+            Settings();
+            await capture("system");
+            Check(Find("themeCard4").HasClass("selectedTheme"), "System card selected");
+            await click("cancelPrefs", 0);
             foreach (var dark in new[] { true, false })
             {
                 OnSystemTheme(dark);
@@ -94,7 +105,8 @@ public sealed partial class MainPage
         Check(Dark() && Disk().Theme == "浅色" && prefs.Theme == "浅色", "Preview is isolated from saved settings");
         var cards = walk(Find("themeCards")).Where(e => e.HasClass("themeCard")).ToList();
         Check(
-            cards.Count == 4 && cards.All(c => c.BoundingRect.Height == cards[0].BoundingRect.Height && c.BoundingRect.Right <= Find("prefsPage").BoundingRect.Right + 1),
+            cards.Count == Themes.Length
+                && cards.All(c => c.BoundingRect.Height == cards[0].BoundingRect.Height && c.BoundingRect.Right <= Find("prefsPage").BoundingRect.Right + 1),
             "All theme cards fit"
         );
         await Tap("uiFont");
@@ -128,6 +140,27 @@ public sealed partial class MainPage
         await Tap("themeMenu");
         await Tap("quickTheme2");
         await capture("editor-dark");
+        await Tap("themeMenu");
+        await Tap("quickTheme3");
+        await capture("black-editor");
+        Check(Black() && AwA.Arc.ArcThemeManager.ContrastMode == AwA.Arc.ArcContrastMode.High, "Pure black editor palette");
+        await Tap("themeMenu");
+        await Tap("quickTheme2");
+        Check(Dark() && AwA.Arc.ArcThemeManager.ContrastMode == AwA.Arc.ArcContrastMode.Standard, "Restored slate editor palette");
+        await click("nav", 0);
+        Settings();
+        await Task.Delay(350);
+        await Tap("themeCard3");
+        await capture("black-settings");
+        Check(Black() && Disk().Theme == "深色", "Preview pure black independently");
+        await click("savePrefs", 0);
+        await click("cancelPrefs", 0);
+        if (toast != null)
+            await click("closeToast", 0);
+        Check(Black() && Disk().Theme == "纯黑" && Disk().Accent == accent, "Save pure black without changing accent");
+        await capture("black-history");
+        await click("nav", 1);
+        await capture("black-work");
         await click("nav", 0);
     }
 }

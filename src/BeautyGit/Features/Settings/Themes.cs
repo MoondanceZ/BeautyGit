@@ -7,6 +7,12 @@ public sealed partial class MainPage
         ("纯白", L.Sun),
         ("浅色", L.Cloud),
         ("深色", L.Moon),
+        (
+            "纯黑",
+            SvgDocument.Parse(
+                """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>"""
+            )
+        ),
         ("跟随系统", BranchIcon("M5 4h14a2 2 0 0 1 2 2v10H3V6a2 2 0 0 1 2-2M12 16v4m-4 0h8")),
     ];
     static readonly string[] NightColors = ["#43D6BB", "#ADA1FF", "#FFAA64", "#B0C2DC", "#7CB9FF", "#F892BB", "#B7D674"];
@@ -25,6 +31,11 @@ public sealed partial class MainPage
         public string Style { get; private set; } = "";
         public string Accent { get; private set; } = Preferences.DefaultAccent;
         public bool Dark { get; private set; }
+        public bool Black => previousMode == "纯黑";
+        public string Surface =>
+            Black ? "#000000"
+            : Dark ? "#182233"
+            : "#ffffff";
 
         public string LineColor(int hue) => hue == 0 ? Accent : (Dark ? NightColors : Colors)[hue];
 
@@ -54,7 +65,7 @@ public sealed partial class MainPage
         public void Resolve(Preferences settings, AwAUI.UI.Window? window)
         {
             var mode = settings.Theme;
-            var dark = mode == "深色" || mode == "跟随系统" && systemDark;
+            var dark = mode is "深色" or "纯黑" || mode == "跟随系统" && systemDark;
             if (previousMode == mode && previousAccent == settings.Accent && Dark == dark)
                 return;
 
@@ -62,7 +73,8 @@ public sealed partial class MainPage
             previousAccent = settings.Accent;
             Dark = dark;
             Frame =
-                dark ? "frame themeDark"
+                Black ? "frame night themeBlack"
+                : dark ? "frame night themeDark"
                 : mode == "纯白" ? "frame themeWhite"
                 : "frame themeLight";
             var custom = ValidAccent(settings.Accent) ? settings.Accent : Preferences.DefaultAccent;
@@ -155,7 +167,7 @@ public sealed partial class MainPage
                     var tile = Hit(
                         "column grow themeCard themeCard" + i + (selected ? " selectedTheme" : ""),
                         () => change(() => form.Theme = item.Name),
-                        i == 3 ? Box("line miniPair", Preview(1), Preview(2)) : Preview(i),
+                        item.Name == "跟随系统" ? Box("line miniPair", Preview(1), Preview(2)) : Preview(i),
                         Box("line themeLabel", Icon(item.Icon, 15), T(item.Name, "small medium grow"), selected ? Icon(L.Check, 15, "accent") : null)
                     );
                     tile.AriaLabel = item.Name + (selected ? "，已选中" : "");

@@ -72,8 +72,24 @@ public sealed partial class MainPage
             if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && HostWindow!.TryGetPlatformHandle()?.Handle is nint hwnd && hwnd != 0)
             {
                 // DWM expects COLORREF (BGR).
-                if (DwmSetWindowAttribute(hwnd, DwmCaptionColor, palette.Dark ? 0x332218 : 0xffffff, sizeof(int)) == 0)
-                    DwmSetWindowAttribute(hwnd, DwmTextColor, palette.Dark ? 0xfff5ee : 0x211b17, sizeof(int));
+                if (
+                    DwmSetWindowAttribute(
+                        hwnd,
+                        DwmCaptionColor,
+                        palette.Black ? 0
+                            : palette.Dark ? 0x332218
+                            : 0xffffff,
+                        sizeof(int)
+                    ) == 0
+                )
+                    DwmSetWindowAttribute(
+                        hwnd,
+                        DwmTextColor,
+                        palette.Black ? 0xffffff
+                            : palette.Dark ? 0xfff5ee
+                            : 0x211b17,
+                        sizeof(int)
+                    );
             }
         }
 

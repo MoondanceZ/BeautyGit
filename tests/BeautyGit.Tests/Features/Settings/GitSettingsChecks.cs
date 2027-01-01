@@ -78,7 +78,7 @@ static class GitSettingsChecks
         edit.Template = edit.Templates.Count - 1;
         edit.Avatars = false;
         test(edit.Theme == "纯白" && new Preferences { Theme = "unknown" }.Theme == "纯白", "legacy and invalid themes fall back to pure white");
-        foreach (var mode in new[] { "纯白", "浅色", "深色", "跟随系统" })
+        foreach (var mode in new[] { "纯白", "浅色", "深色", "纯黑", "跟随系统" })
             test(
                 new Preferences { Theme = mode }
                     .SettingsDraft()

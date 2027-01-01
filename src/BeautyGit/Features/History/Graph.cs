@@ -10,12 +10,12 @@ public sealed partial class MainPage
 
     // Look up the drawing before allocating path strings. Repeated rows can
     // share artwork even when they belong to different commits or tabs.
-    readonly record struct GraphKey(GraphRow Row, int Pitch, int Primary, string Accent, bool Dark, bool Active)
+    readonly record struct GraphKey(GraphRow Row, int Pitch, int Primary, string Accent, string Surface, bool Active)
     {
         public bool Equals(GraphKey other) =>
             Pitch == other.Pitch
             && Primary == other.Primary
-            && Dark == other.Dark
+            && Surface == other.Surface
             && Active == other.Active
             && Accent == other.Accent
             && (
@@ -28,7 +28,7 @@ public sealed partial class MainPage
             var hash = new HashCode();
             hash.Add(Pitch);
             hash.Add(Primary);
-            hash.Add(Dark);
+            hash.Add(Surface);
             hash.Add(Active);
             hash.Add(Accent);
             hash.Add(Row.Lane);
@@ -98,7 +98,7 @@ public sealed partial class MainPage
         var r = graph[index];
         int X(int lane) => 8 + lane * pitch;
         var width = X(r.LaneCount - 1) + 8;
-        var key = new GraphKey(r, pitch, primaryLine, palette.Accent, palette.Dark, active);
+        var key = new GraphKey(r, pitch, primaryLine, palette.Accent, palette.Surface, active);
         if (graphArt.TryGetValue(key, out var image))
             return new Svg(image) { Width = width, Height = RowHeight };
         string Ink(int i) => palette.LineColor(LineHue(i));
@@ -115,7 +115,7 @@ public sealed partial class MainPage
                 Line($"M{x} 0V16", edge.Color);
             Line(x == y ? $"M{x} 16V32" : $"M{x} 16C{x} 25 {y} 23 {y} 32", edge.Color);
         }
-        var surface = key.Dark ? "#182233" : "#ffffff";
+        var surface = key.Surface;
         if (active)
             svg.Append(
                 $"""<circle cx="{center}" cy="16" r="6" stroke="{Ink(r.Color)}" stroke-width="2" fill="{surface}"/><circle cx="{center}" cy="16" r="3" fill="{Ink(r.Color)}"/>"""
