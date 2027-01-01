@@ -13,6 +13,7 @@ public sealed partial class MainPage
     )
     {
         Preferences Disk() => Preferences.Load(SettingsPath);
+        string Example() => find("commitExampleMessage").TextContent;
         string Prompt() => Root!.FocusManager.GetTabOrder(find("promptEditor")).OfType<InputElement>().Single().Value;
         async Task ScrollTemplates(bool bottom)
         {
@@ -34,6 +35,7 @@ public sealed partial class MainPage
             await Task.Delay(350);
             await click("prefsTab2", 0);
             check(Prompt() == Strings.PromptConventional, "Pinned output leaves the template in Traditional Chinese");
+            check(Example().Contains("raise the result limit") && find("commitExampleLabel").TextContent == "提交範例", "English example in Traditional Chinese UI");
             await tap("commitLanguage");
             await tap("commitLanguageAuto");
             await click("prefsTab0", 0);
@@ -99,18 +101,22 @@ public sealed partial class MainPage
             await click("templateSelect", 0);
             await click("choice", 1);
             check(Prompt() == Strings.PromptSingleLine, "Select localized single-line preset");
+            check(Example() == Strings.ExampleSingleLineCommit && find("exampleLanguage").TextContent == "English", "Custom language has a labeled fallback example");
             await click("promptPreview", 0);
             await capture("ai-custom");
             check(find("promptDisplay").TextContent.Contains("in 日本語") && Disk().FollowUiLanguage, "Custom language preview leaves disk untouched");
             await ScrollTemplates(false);
             await tap("commitLanguage");
             await tap("commitLanguageAuto");
+            check(find("commitLanguage").TextContent.Contains("English") && Prompt() == Strings.PromptSingleLine, "Automatic language restores the prompt editor");
             await ScrollTemplates(true);
             await click("promptPreview", 0);
+            await capture("ai-auto");
             check(find("promptDisplay").TextContent.Contains("in English"), "Returning to automatic refreshes preview");
             await click("promptPreview", 0);
             await click("copyTemplate", 0);
             check(Prompt() == Strings.PromptSingleLine, "Copy uses current translation");
+            check(Example() == Strings.ExampleGenericCommit && find("commitExampleLabel").TextContent == Strings.GenericCommitExample, "Custom copy has a generic example");
             await click("removeTemplate", 0);
             check(Prompt() == Strings.PromptConventional, "Removing a copy returns to the localized default");
         }
@@ -172,6 +178,7 @@ public sealed partial class MainPage
         );
         await click("prefsTab2", 0);
         check(Prompt() == Strings.PromptConventional && Disk().CommitLanguage == "繁體中文", "Traditional Chinese preset and output");
+        check(Example() == Strings.ExampleConventionalCommit && Example().Contains("搜尋"), "Example follows interface language");
         await ScrollTemplates(true);
         await capture("ai-hant");
         await ScrollTemplates(false);

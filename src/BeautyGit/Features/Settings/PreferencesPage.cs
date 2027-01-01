@@ -131,6 +131,13 @@ public sealed partial class MainPage
                 _ => false,
             };
         bool HasChanges() => Enumerable.Range(0, icons.Length).Any(Changed);
+        void RevealTemplate() =>
+            Root?.RequestAfterLayout(() =>
+            {
+                var scroller = aiCommitScroll.Current?.ScrollController ?? aiCommitScroll.Current?.GetScrollContainer();
+                if (scroller != null && scroller.MaxOffset.Y > 0)
+                    scroller.JumpTo(0, scroller.MaxOffset.Y);
+            });
         void Insert(string variable)
         {
             var text = draft.Current.DisplayPrompt;
@@ -468,6 +475,7 @@ public sealed partial class MainPage
                                     {
                                         CloseDropdown();
                                         Edit(() => draft.Select(i));
+                                        RevealTemplate();
                                     },
                                     T(t.DisplayName, "grow"),
                                     i == draft.Default ? T(Strings.Default, "small muted") : null
@@ -520,6 +528,7 @@ public sealed partial class MainPage
                 )
             );
 
+            var sample = current.Example(form.CommitLanguage);
             var templateSection = Box(
                 "column appearanceSection aiTemplateSection",
                 Box(
@@ -537,7 +546,13 @@ public sealed partial class MainPage
                     )
                 ),
                 Box("line aiTemplateControls", selector, Box("grow templateName", nameInput), defaultToggle),
-                promptCard
+                promptCard,
+                Box(
+                    "line commitExample",
+                    T(sample.Generic ? Strings.GenericCommitExample : Strings.CommitExample, "small medium accent commitExampleLabel"),
+                    T(sample.Message, "small grow wrap selectable commitExampleMessage"),
+                    sample.Language == form.CommitLanguage ? null : T(sample.Language, "tiny muted exampleLanguage")
+                )
             );
 
             var page = Box("column scroll grow aiCommitPage", serviceSection, templateSection);
@@ -640,11 +655,6 @@ public sealed partial class MainPage
         if (section == 1)
             DetectGit(git);
         if (focusTemplates)
-            Root?.RequestAfterLayout(() =>
-            {
-                var scroller = aiCommitScroll.Current?.ScrollController ?? aiCommitScroll.Current?.GetScrollContainer();
-                if (scroller != null && scroller.MaxOffset.Y > 0)
-                    scroller.JumpTo(0, scroller.MaxOffset.Y);
-            });
+            RevealTemplate();
     }
 }

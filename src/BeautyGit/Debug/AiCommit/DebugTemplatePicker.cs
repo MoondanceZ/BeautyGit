@@ -59,6 +59,21 @@ public sealed partial class MainPage
                 && Math.Abs(button.Height - name.Height) < 1,
             "选择框、名称框和默认开关在同一行对齐"
         );
+        void CheckExample(string expected, string label)
+        {
+            var sample = Find("commitExample");
+            var message = Find("commitExampleMessage");
+            Check(
+                message.TextContent == expected
+                    && Find("promptCard").BoundingRect.Bottom <= sample.BoundingRect.Top
+                    && Find("promptCardFoot").BoundingRect.Bottom <= sample.BoundingRect.Top
+                    && message.BoundingRect.Right <= sample.BoundingRect.Right + 1
+                    && message.BoundingRect.Bottom <= sample.BoundingRect.Bottom + 1
+                    && sample.BoundingRect.Bottom < Find("savePrefs").BoundingRect.Top,
+                label
+            );
+        }
+        CheckExample(prefs.Templates[prefs.Template].Example(prefs.CommitLanguage).Message, "提交示例位于提示词和变量栏下方");
         var before = Name().Value;
         await Tap(button.Center);
         var hover = Controls("choice")[1].BoundingRect.Center;
@@ -101,17 +116,22 @@ public sealed partial class MainPage
         await Tap(button.Center);
         await Tap(rows[2].Center);
         Check(Closed() && Name().Value == prefs.Templates[2].DisplayName, "点击下拉底部选项切换模板");
-        await Tap(button.Center);
-        await Tap(rows[1].Center);
+        CheckExample(prefs.Templates[2].Example(prefs.CommitLanguage).Message, "详细示例完整显示");
+        Check(Find("commitExampleMessage").BoundingRect.Height >= 75, "标题、空行和两项正文分行显示");
+        await capture(compact ? "compact-detailed-example" : "detailed-example");
+        await Tap(Find("templateSelect").BoundingRect.Center);
+        await Tap(Controls("choice")[1].BoundingRect.Center);
         Check(Closed() && Name().Value == prefs.Templates[1].DisplayName, "点击选项切换名称并收起");
+        CheckExample(prefs.Templates[1].Example(prefs.CommitLanguage).Message, "单行模板同步更新示例");
         if (!compact)
             await capture("selected");
-        await Tap(button.Center);
+        await Tap(Find("templateSelect").BoundingRect.Center);
         await Tap(Find("promptPreview").BoundingRect.Center);
         // A preview with real staged files must finish reading the compact diff first.
         for (var i = 0; i < 100 && Controls("promptDisplay").Length == 0; i++)
             await Task.Delay(50);
         Check(Closed() && Controls("promptDisplay").Length == 1, "点击列表外的预览按钮直接生效");
+        CheckExample(prefs.Templates[1].Example(prefs.CommitLanguage).Message, "预览提示词时保留相同的提交示例");
         await Tap(Find("promptPreview").BoundingRect.Center);
     }
 }

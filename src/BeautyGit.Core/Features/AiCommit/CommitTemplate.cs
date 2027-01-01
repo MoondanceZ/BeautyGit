@@ -31,6 +31,28 @@ public sealed record CommitTemplate(string Name, string Prompt)
                 _ => Prompt,
             };
 
+    // Illustrate the same search-limit change as the local prompt preview.
+    // Custom prompts have no predictable output format, so label their sample separately.
+    public (string Message, string Language, bool Generic) Example(string language)
+    {
+        var locale = language switch
+        {
+            "简体中文" or "簡體中文" => UiLocale.Simplified,
+            "繁體中文" or "繁体中文" => UiLocale.Traditional,
+            _ => UiLocale.Resolve(UiLocale.SystemDefault, language),
+        };
+        using var scope = UiLocale.Pin(locale);
+        var preset = BuiltInCommitTemplates.Find(Id);
+        var message = (preset?.Prompt == Prompt ? Id : null) switch
+        {
+            "conventional" => Strings.ExampleConventionalCommit,
+            "chinese-single" => Strings.ExampleSingleLineCommit,
+            "detailed" => Strings.ExampleDetailedCommit,
+            _ => null,
+        };
+        return (message ?? Strings.ExampleGenericCommit, UiLocale.NativeName(locale), message == null);
+    }
+
     // Editing and undoing a localized default must not freeze that language in the profile.
     public CommitTemplate WithPrompt(string value) =>
         this with

@@ -24,6 +24,16 @@ static class TemplateLanguageChecks
             {
                 UiLocale.Use(mode);
                 check(prefs.CommitLanguage == language && prefs.Templates[prefs.Template].DisplayName == name, "Keep selected preset and localize output " + mode);
+                var examples = prefs.Templates.Select(t => t.Example(prefs.CommitLanguage)).ToArray();
+                check(
+                    examples.All(e => !e.Generic && e.Language == language && e.Message.Contains("25") && !e.Message.Contains("{{"))
+                        && examples[0].Message.StartsWith("feat(search): ")
+                        && !examples[1].Message.Contains('\n')
+                        && !examples[1].Message.Contains("feat(")
+                        && examples[2].Message.Contains("\n\n- ")
+                        && examples[2].Message.Contains("src/search.ts"),
+                    "Each preset shows a formatted local commit example " + mode
+                );
                 foreach (var t in prefs.Templates)
                 {
                     var text = t.DisplayPrompt;
@@ -79,10 +89,20 @@ static class TemplateLanguageChecks
                 "Preserve only edited fields, custom copies and default ID across language changes"
             );
             check(saved.Templates[1].Expand("main", ["a"], "+a", saved.CommitLanguage).Contains("用简体中文撰寫"), "Single line honors explicit output language");
+            var example = saved.Templates[1].Example(saved.CommitLanguage);
+            check(
+                !example.Generic && example.Message.Contains("搜索") && example.Language == "简体中文" && UiLocale.Current == UiLocale.Traditional,
+                "Renamed preset respects fixed output language without changing UI language"
+            );
+            check(saved.Templates[0].Example(saved.CommitLanguage).Generic && copy.Example("English").Generic, "Custom and edited prompts use generic examples");
+            check(
+                saved.Templates[1].Example("日本語").Language == "English" && saved.Templates[1].Example("zh-TW").Message.Contains("搜尋"),
+                "Example language fallback and Traditional Chinese region"
+            );
             var reset = new TemplateDraft(saved);
             reset.Select(0);
             reset.ResetOrRemove();
-            check(reset.Current.DisplayPrompt == Strings.PromptConventional, "Reset restores current translation");
+            check(reset.Current.DisplayPrompt == Strings.PromptConventional && !reset.Current.Example("English").Generic, "Reset restores current translation and example");
             File.WriteAllText(path, """{"Language":"日本語"}""");
             var manual = Preferences.Load(path);
             check(!manual.FollowUiLanguage && manual.CommitLanguage == "日本語", "Legacy custom output language retained");
