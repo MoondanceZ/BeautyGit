@@ -74,7 +74,7 @@ public sealed partial class MainPage
         var focus = menuTarget == target || menuTarget == null && locatedReference == reference && page == "history";
         var hue = branchHues.GetValueOrDefault(reference, 3);
         var symbol = Box("line localIcon", Icon(current ? CurrentIcon : Graphic("branch"), 15));
-        symbol.Style = "color:" + (current ? "var(--accent)" : Colors[hue]) + ";";
+        symbol.Style = "color:" + (current ? "var(--accent)" : palette.LineColor(hue)) + ";";
         void Locate() => NavigateBranch(name, remote != null);
         var caption = BranchLabel(branch.Name, width - (pinned ? 18 : 0), prefs.Fonts.UiSize - 1, current ? 600 : 400, true);
         var row = Hit(

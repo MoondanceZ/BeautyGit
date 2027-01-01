@@ -1,4 +1,4 @@
-.prefsSurface {flex-direction:column;align-items:center;padding-top:26px;background-color:#fff;overflow:hidden}
+.prefsSurface {flex-direction:column;align-items:center;padding-top:26px;background-color:var(--surface);overflow:hidden}
 .prefsPage {width:92%;max-width:997px;height:96%;flex-direction:row}
 .prefsNav,.prefsContent,.templates,.templateChoices,.promptDisplay {flex-direction:column}
 .prefsNav {width:191px;gap:6px;padding-right:24px;border-right:1px solid var(--line)}
@@ -22,7 +22,7 @@
 .fontField {gap:6px}
 .fontField .dropdownControl {font-size:var(--ui-small);padding:0 10px}
 .fontChoices {max-height:204px;font-size:var(--ui-small)}
-.sizeStepper {height:35px;gap:0;padding:0 2px;border:1px solid #d8dce2;border-radius:7px}
+.sizeStepper {height:35px;gap:0;padding:0 2px;border:1px solid var(--stroke);border-radius:7px}
 .sizeStepper .tool {width:28px;height:29px}
 .sizeStepper .sizeLimit {cursor:default;opacity:.35}
 .sizeStepper .sizeLimit:hover {background-color:transparent}
@@ -36,8 +36,8 @@
 .sampleAuthor {gap:6px;flex-shrink:0}
 .sampleTime {flex-shrink:0}
 .frame .sampleTitle {font-size:var(--ui-size)}
-.sampleCode {padding:8px 14px;gap:0;background-color:#f8fafc;border-top:1px solid var(--line);color:#193358}
-.frame .sampleNumber {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row);color:#8995a9;text-align:right;width:16px;margin-right:8px}
+.sampleCode {padding:8px 14px;gap:0;background-color:var(--soft);border-top:1px solid var(--line);color:var(--code-ink)}
+.frame .sampleNumber {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row);color:var(--muted-text);text-align:right;width:16px;margin-right:8px}
 .displayCard {border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .displayRow {padding:9px 14px;gap:10px;min-height:42px;border-top:1px solid var(--line)}
 .displayRow:first-child {border-top:none}
@@ -49,14 +49,14 @@
 .timeChoices {width:176px;flex-shrink:0}
 .timeChoices .opMethod {height:26px}
 .avatarSettings {gap:11px}
-.avatarCollapsed {padding:10px 12px;border:1px solid var(--line);border-radius:8px;background-color:#fafbfc;gap:8px}
+.avatarCollapsed {padding:10px 12px;border:1px solid var(--line);border-radius:8px;background-color:var(--soft);gap:8px}
 .avatarFields {gap:18px}
 .avatarField {gap:6px}
 .avatarField .dropdownControl {height:35px}
 .dropdownPanel.avatarStyles {max-height:266px}
-.avatarCacheBar {padding:8px 12px;border:1px solid var(--line);border-radius:8px;background-color:#fafbfc;gap:10px}
+.avatarCacheBar {padding:8px 12px;border:1px solid var(--line);border-radius:8px;background-color:var(--soft);gap:10px}
 .avatarCacheBar .clearAvatars {height:31px;padding:0 10px;font-size:var(--ui-small)}
-.cacheDays {width:120px;height:33px;gap:0;padding:0 2px;border:1px solid #d8dce2;border-radius:7px;background-color:#fff}
+.cacheDays {width:120px;height:33px;gap:0;padding:0 2px;border:1px solid var(--stroke);border-radius:7px;background-color:var(--surface)}
 .cacheDays:focus-within {border-color:var(--accent)}
 .cacheDays .edit,.cacheDays .edit:focus {height:29px;text-align:center;padding:0;border:none;outline:none;box-shadow:none}
 .syncSettings {gap:14px}
@@ -88,14 +88,14 @@
 .shellGuide {gap:12px}
 .shellGuideActions {gap:8px;flex-wrap:wrap;padding-bottom:4px}
 .modelPicker {flex:1;min-width:0;height:35px;flex-direction:column}
-.modelPicker > div {width:100%;height:35px;border:1px solid #d8dce2;border-radius:7px;background-color:white}
+.modelPicker > div {width:100%;height:35px;border:1px solid var(--stroke);border-radius:7px;background-color:var(--surface)}
 .modelPicker > div:focus-within {border-color:var(--accent);outline:none;box-shadow:none}
-.modelPicker input,.modelPicker input:focus {flex:1;min-width:0;height:32px;color:#232a34;font-size:var(--ui-small);padding:0 10px;border:none;outline:none;box-shadow:none}
+.modelPicker input,.modelPicker input:focus {flex:1;min-width:0;height:32px;color:var(--strong-text);font-size:var(--ui-small);padding:0 10px;border:none;outline:none;box-shadow:none}
 .modelPicker .aw-autocomplete-box-button {width:32px;height:31px;padding:0;color:var(--mute);cursor:pointer}
 .modelPicker .aw-autocomplete-box-button span {width:12px;height:8px}
-.aw-autocomplete-box-popup {border:1px solid #e7e9ed;border-radius:8px;background-color:white;box-shadow:0 4px 20px #1b294721}
-.aw-autocomplete-box-item {margin:2px 0;font-size:var(--ui-small);border-radius:7px;color:#232a34}
-.aw-autocomplete-box-item:hover {background-color:#f5f7f9}
+.aw-autocomplete-box-popup {border:1px solid var(--line);border-radius:8px;background-color:var(--surface);box-shadow:0 4px 20px #1b294721}
+.aw-autocomplete-box-item {margin:2px 0;font-size:var(--ui-small);border-radius:7px;color:var(--strong-text)}
+.aw-autocomplete-box-item:hover {background-color:var(--hover)}
 .modelRow .btn {min-width:126px}
 .prefCheck {cursor:pointer}
 .aiCommitPage {gap:16px}
@@ -119,26 +119,26 @@
 .templateChoices {max-height:255px}
 .templateName {min-width:150px}
 .templateName .edit {width:100%;height:35px;flex:none}
-.defaultCheck {height:35px;padding:0 11px;border:1px solid var(--line);border-radius:7px;background-color:#fff;gap:6px;flex-shrink:0}
+.defaultCheck {height:35px;padding:0 11px;border:1px solid var(--line);border-radius:7px;background-color:var(--surface);gap:6px;flex-shrink:0}
 .defaultCheck:hover {background-color:var(--hover)}
 .defaultCheck.isDefault {border-color:color-mix(in srgb,var(--accent) 42%,transparent);background-color:var(--tint);color:var(--green)}
-.promptCard {border:1px solid #d8dce2;border-radius:9px;overflow:hidden;background-color:#fff}
+.promptCard {border:1px solid var(--stroke);border-radius:9px;overflow:hidden;background-color:var(--surface)}
 .promptCard:focus-within {border-color:var(--accent)}
-.promptCardTop {padding:5px 12px;background-color:#f8fafc;border-bottom:1px solid var(--line);gap:8px}
+.promptCardTop {padding:5px 12px;background-color:var(--soft);border-bottom:1px solid var(--line);gap:8px}
 .promptCardTop .promptPreview {height:28px;padding:0 8px;font-size:var(--ui-small)}
 .promptCard .promptEditor,.promptCard .promptDisplay {width:100%;height:168px;min-height:140px;max-height:220px;border:none;border-radius:0}
 .promptCard .promptEditor:focus-within {border-color:transparent;outline:none;box-shadow:none}
 .promptEditor .editorText,.promptCard .promptDisplay {white-space:pre-wrap;padding:12px 14px;font-family:Consolas,"Microsoft YaHei UI";font-size:13.5px;line-height:22px}
-.promptDisplay {background-color:#fafbfc;user-select:text}
-.promptCardFoot {padding:7px 12px;background-color:#f8fafc;border-top:1px solid var(--line);gap:8px}
+.promptDisplay {background-color:var(--soft);user-select:text}
+.promptCardFoot {padding:7px 12px;background-color:var(--soft);border-top:1px solid var(--line);gap:8px}
 .varChips,.varChipList {gap:6px}
-.variable {height:26px;padding:0 8px;background-color:#fff;border:1px solid var(--line);border-radius:5px;font-family:Consolas;font-size:12px;color:var(--green)}
+.variable {height:26px;padding:0 8px;background-color:var(--surface);border:1px solid var(--line);border-radius:5px;font-family:Consolas;font-size:12px;color:var(--green)}
 .variable:hover {border-color:var(--accent);background-color:var(--tint)}
 .promptCardHint {flex-shrink:0}
 .aboutPage {gap:16px}
 .top .updateBadge {width:auto;min-width:77px;height:27px;padding:0 9px;gap:5px;color:var(--green);background-color:var(--tint);margin-right:4px}
-.top .updateBadge:hover,.top .updateBadge.updateOpen {background-color:color-mix(in srgb,var(--accent) 18%,white)}
-.updateCard {position:absolute;top:47px;gap:6px;padding:12px 16px 16px;border:1px solid #dfe3e8;border-radius:10px;background-color:white;box-shadow:0 6px 23px #192a4421}
+.top .updateBadge:hover,.top .updateBadge.updateOpen {background-color:color-mix(in srgb,var(--accent) 18%,var(--surface))}
+.updateCard {position:absolute;top:47px;gap:6px;padding:12px 16px 16px;border:1px solid var(--stroke);border-radius:10px;background-color:var(--surface);box-shadow:0 6px 23px #192a4421}
 .updatePointer {position:absolute;top:-10px;right:30px;pointer-events:none}
 .updateCard .closeUpdate {width:25px;height:25px}
 .updateCard .btn {height:31px;padding:0 10px;gap:5px}
@@ -147,7 +147,7 @@
 .updateActions,.updateCard .updateTrack,.updateCard .aboutDownloads {margin-top:9px}
 .updateCard .aboutDownloads {gap:6px}
 .updateCard .btn:focus-visible,.updateCard .releaseNotes:focus-visible,.updateCard .tool:focus-visible,.top .updateBadge:focus-visible {outline:1px solid var(--accent)}
-.aboutHero {padding:16px 18px;border:1px solid var(--line);border-radius:10px;background-color:#fafbfc;gap:14px}
+.aboutHero {padding:16px 18px;border:1px solid var(--line);border-radius:10px;background-color:var(--soft);gap:14px}
 .aboutHeroMain {gap:14px;align-items:center}
 .aboutIdentity {gap:3px}
 .aboutTitleRow {gap:8px}
@@ -174,7 +174,7 @@
 .aboutStackHead {gap:8px}
 .aboutLicense {padding:1px 7px;border-radius:99px;background-color:var(--hover);border:1px solid var(--line);color:var(--mute)}
 .aboutLicenseToggle {height:28px;font-size:var(--ui-tiny);color:var(--mute);flex-shrink:0}
-.aboutNoticeBox {padding:10px 14px;background-color:#f8fafc;border-top:1px solid var(--line);max-height:170px;overflow-y:auto}
+.aboutNoticeBox {padding:10px 14px;background-color:var(--soft);border-top:1px solid var(--line);max-height:170px;overflow-y:auto}
 @media (max-width:1250px){
     .prefsNav {width:158px;padding-right:15px}
     .prefsNav .prefTab {gap:8px}
@@ -213,4 +213,34 @@
     .gitBlock .explorerStyleChoices .opMethod {height:22px}
     .gitSettings .wrap,.syncSettings .wrap {line-height:19px}
     .aboutHero {padding:12px 14px;gap:11px}
+}
+
+/* Ratio-based miniatures keep all four choices visible beside the repository tree. */
+.themeCards {gap:11px}
+.themeCard {height:95px;border:1px solid var(--stroke);border-radius:9px;overflow:hidden;cursor:pointer;padding:5px;gap:4px}
+.themeCard:hover {background-color:var(--hover)}
+.themeCard.selectedTheme {border-color:var(--accent);background-color:var(--tint);color:var(--green)}
+.themeCard:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.themeCard .themeLabel {height:26px;padding:0 5px;gap:6px}
+.miniature,.miniPair {height:53px;border:1px solid #ccd4df66;border-radius:5px;overflow:hidden;gap:0}
+.miniature {background-color:#fff;--preview:#d8dfe7;--trim:#e9ecf2}
+.miniPair .miniature {flex:1;border:none;border-radius:0;height:100%}
+.miniTop {height:12px;padding:3px 0 0 7%;border-bottom:1px solid var(--trim)}
+.miniTab {width:34%;background-color:#fff;border-bottom:2px solid var(--accent);border-radius:2px}
+.miniBody {gap:0}
+.miniSide {width:25%;height:100%;border-right:1px solid var(--trim)}
+.miniRows {gap:5px;padding:0 10% 0 7%}
+.miniLine {height:4px;border-radius:2px;background-color:var(--preview)}
+.miniSelected {width:72%;background-color:var(--accent)}
+.miniShort {width:86%}
+.mini1 .miniTop {background-color:#dfeff5}
+.mini1 .miniSide {background-color:#f0f5fa}
+.mini2 {background-color:#182233;--preview:#455975;--trim:#30445f}
+.mini2 .miniTop {background-color:#203b4a}
+.mini2 .miniSide {background-color:#223148}
+.mini1 .miniTab,.mini2 .miniTab {height:6px;border-bottom:none}
+.mini2 .miniTab {background-color:#566986}
+@media (max-width:1200px) {
+    .themeCards {gap:7px}
+    .themeCard .themeLabel {gap:4px;padding:0 2px}
 }

@@ -1,5 +1,5 @@
 .modal.opDialog {width:556px}
-.commitCard {padding:11px 13px;border:1px solid var(--line);border-radius:8px;background-color:#fafbfc;gap:6px;user-select:text}
+.commitCard {padding:11px 13px;border:1px solid var(--line);border-radius:8px;background-color:var(--soft);gap:6px;user-select:text}
 .planRef .mono,.replayRow .mono,.pendingBanner .mono,.rebaseBar .mono,.targetInfo .mono {user-select:text}
 .pendingBanner {padding:11px 12px;border:1px solid var(--line);border-radius:8px;gap:7px;margin:10px}
 .pendingBanner .btn {height:30px;padding:0 9px}
@@ -11,12 +11,12 @@
 .modal.replayDialog {width:850px}
 .btn.destructive {background-color:#c63847;color:white}
 .btn.destructive:hover {background-color:#aa2133}
-.btn.blockedAction,.btn.blockedAction:hover {background-color:#edf0f2;color:#87909c;cursor:default}
+.btn.blockedAction,.btn.blockedAction:hover {background-color:var(--low);color:var(--muted-text);cursor:default}
 @keyframes actionTurn {from {transform:rotate(0deg)} to {transform:rotate(360deg)}}
 /* The absolute caption spans the button. Only the in-flow label needs padding. */
 .frame .btn.actionButton {position:relative;padding:0}
 .frame .btn.pendingAction {cursor:default}
-.frame .btn.primary.pendingAction {color:#fff;background-color:#313943}
+.frame .btn.primary.pendingAction {color:var(--surface);background-color:var(--primary-hover)}
 .frame .btn.destructive.pendingAction {color:#fff;background-color:#b93342}
 .frame .actionButton .buttonCaption {position:absolute;top:0;bottom:0;left:0;right:0;justify-content:center;gap:6px}
 .frame .actionSpinner,.frame .actionSizer {gap:6px;padding:0 13px}
@@ -63,7 +63,7 @@
 @media (max-height:750px){
     .modalBody .branchResults {max-height:250px}
 }
-.modalBody .conflictForecast {min-height:62px;background-color:#fff4f4;padding:8px 0 8px 12px;border-radius:7px}
+.modalBody .conflictForecast {min-height:62px;background-color:var(--removed-bg);padding:8px 0 8px 12px;border-radius:7px}
 .conflictForecast > text {flex-shrink:0}
 .conflictPaths {padding-right:12px}
 .remoteCards {max-height:380px;border-radius:9px;border:1px solid var(--line)}
@@ -75,7 +75,7 @@
 .pushAddress {padding-left:25px}
 .sharedAddress {height:35px;background-color:var(--hover);padding:0 10px;border-radius:7px}
 .modal .opForm .multi.autoGrow {height:auto;min-height:76px;max-height:146px}
-.modal .multi .emptyInput {color:#818c9b}
+.modal .multi .emptyInput {color:var(--muted-text)}
 .remoteCard {padding:10px 13px;gap:4px}
 .remoteCard+.remoteCard {border-top:1px solid var(--line)}
 .remoteCard .tool {width:25px;height:25px}
@@ -86,7 +86,7 @@
 .disabledMode {opacity:.38;cursor:default}
 .rewordBox {padding:2px 11px 12px 66px}
 .rewordBox .multi {height:85px}
-.compareSheet {width:94%;max-height:90%;border-radius:12px;overflow:hidden;background-color:white;box-shadow:0 8px 38px #1b294732}
+.compareSheet {width:94%;max-height:90%;border-radius:12px;overflow:hidden;background-color:var(--surface);box-shadow:0 8px 38px #1b294732}
 .compareSheet.emptySheet {width:850px}
 .compareSheet.expandedSheet {height:90%}
 .compareSheet .body,.compareSheet .scroll,.compareSheet .doc {flex:1 1 auto}
@@ -94,8 +94,8 @@
 .compareSheet .empty {min-height:140px}
 .compareTitle {height:57px;gap:10px;padding:0 16px 0 20px}
 .compareTitle .vline {margin:0 3px}
-.compareDirection {padding:9px 17px;gap:14px;background-color:#fafbfc;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.compareRef {min-height:35px;gap:10px;padding:6px 11px;background-color:white;border:1px solid #e1e6ea;border-radius:7px}
+.compareDirection {padding:9px 17px;gap:14px;background-color:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.compareRef {min-height:35px;gap:10px;padding:6px 11px;background-color:var(--surface);border:1px solid var(--stroke);border-radius:7px}
 .swapRefs {color:var(--green)}
 .compareFilesPane {width:27%;min-width:270px;border-right:1px solid var(--line);padding:9px 10px 12px;gap:8px}
 .compareFilesPane .deltaSummary {height:28px}
@@ -116,7 +116,7 @@
 .pairHeader,.manyCommits {color:var(--ink);padding:0 13px;gap:7px}
 .manyCommits {border-top:1px solid var(--line)}
 .pairHeader .strong {color:var(--green);margin-right:5px}
-.pairRef {gap:6px;border-radius:5px;padding:2px 8px;color:#424e65;background-color:var(--hover)}
+.pairRef {gap:6px;border-radius:5px;padding:2px 8px;color:var(--subtle);background-color:var(--hover)}
 .pairRef .mono,.storageActions .mono {font-size:13px}
 .pairHeader .btn {height:30px}
 .flipPair {color:var(--green)}
@@ -138,14 +138,14 @@
 .stashHead .btn,.storageActions .btn {height:32px}
 .storageTop {max-height:31%;padding:7px 0 6px}
 .stashRow {padding:8px 20px 8px 16px;border-left:3px solid transparent;gap:10px;cursor:pointer}
-.stashRow.activeStash {border-left-color:var(--accent);background-color:color-mix(in srgb,var(--accent) 8%,white)}
+.stashRow.activeStash {border-left-color:var(--accent);background-color:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .stashRef {width:87px;color:var(--mute)}
 .activeStash .stashRef {color:var(--green)}
 .stashSource {width:23%;gap:7px;color:var(--mute)}
 .storageActions {gap:7px;height:53px;padding:0 17px;border-bottom:1px solid var(--line);border-top:1px solid var(--line)}
 .storageActions .opMethods {width:162px;height:33px;padding:2px;margin-left:8px}
 .storageActions .opMethod {height:27px}
-.dropStored:hover {color:#be3842;background-color:#fff0f2}
+.dropStored:hover {color:var(--negative);background-color:var(--removed-bg)}
 @media (max-width:1250px) {
     .pairHeader,.storageActions {gap:4px;padding:0 8px}
     .pairHeader .pairRef {padding:2px 4px}
@@ -159,7 +159,7 @@
 }
 
 /* Working copy context actions */
-.workNames,.assumedList {gap:4px;background-color:#fafbfc;border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+.workNames,.assumedList {gap:4px;background-color:var(--soft);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
 .workName {min-height:24px}
 .workName .btn {height:28px}
 .fileLogDialog {width:875px;max-height:600px}
@@ -172,33 +172,33 @@
 .fileLogDialog.expandedDialog .modalBody {flex:1;min-height:0}
 .fileLogContext {padding:0 4px 11px;gap:9px;border-bottom:1px solid var(--line)}
 .logChoice {cursor:pointer}
-.logChoice+.logChoice {border-top:1px solid #f2f4f6}
+.logChoice+.logChoice {border-top:1px solid var(--line)}
 .logChoice .mono.accent,.blameChoice .mono.grow {user-select:text}
 .logChoice:hover {background-color:var(--tint)}
 .historyChoice {min-height:38px;padding:7px 6px;gap:12px}
 .blameFilter {padding:9px 2px}
 .blameFilter .find {width:270px;height:32px}
 .blameCanvas {min-height:0}
-.blameBanner {padding:6px 10px;gap:8px;background-color:#f6f9fb;border:1px solid var(--line);border-radius:7px;margin-bottom:6px;flex-shrink:0}
+.blameBanner {padding:6px 10px;gap:8px;background-color:var(--soft);border:1px solid var(--line);border-radius:7px;margin-bottom:6px;flex-shrink:0}
 .blameBanner .blameJumpBtn,.blameBanner .openBlameTreeBtn {height:26px;padding:0 8px;font-size:12px;flex-shrink:0}
-.blameList {border:1px solid var(--line);border-radius:7px;background-color:#fff}
+.blameList {border:1px solid var(--line);border-radius:7px;background-color:var(--surface)}
 .embeddedBlameList {border:none;border-radius:0}
 .blameRow {padding:0;min-height:24px;align-items:stretch;gap:0}
-.blameRow:hover {background-color:#f7fafb}
-.blameBlockTop {border-top:1px solid #eceff4}
-.blameSame,.blameSame:hover {background-color:#edf6f4}
-.blameGutter {width:244px;flex-shrink:0;padding:0 8px 0 0;gap:6px;border-right:1px solid var(--line);align-items:center;background-color:#fafbfc;cursor:pointer}
-.blameGutter:hover {background-color:#eef4f6}
-.blameSameGutter,.blameSameGutter:hover {background-color:#e2f2ef}
+.blameRow:hover {background-color:var(--soft)}
+.blameBlockTop {border-top:1px solid var(--line)}
+.blameSame,.blameSame:hover {background-color:var(--added-bg)}
+.blameGutter {width:244px;flex-shrink:0;padding:0 8px 0 0;gap:6px;border-right:1px solid var(--line);align-items:center;background-color:var(--soft);cursor:pointer}
+.blameGutter:hover {background-color:var(--inset)}
+.blameSameGutter,.blameSameGutter:hover {background-color:var(--added-hover)}
 .blameCodeArea {align-items:stretch;gap:0;cursor:text}
 .blameAge {width:3px;align-self:stretch;flex-shrink:0}
-.blameAge0 {background-color:#dfe4ec}
+.blameAge0 {background-color:var(--low)}
 .blameAge1 {background-color:#bfe3dd}
 .blameAge2 {background-color:#7fd0c3}
 .blameAge3 {background-color:#34b8a5}
 .blameAge4 {background-color:#00a18b}
 .blameMeta {gap:6px;overflow:hidden}
-.blameAuthorText {color:#525d6d;font-variant-numeric:tabular-nums}
+.blameAuthorText {color:var(--subtle);font-variant-numeric:tabular-nums}
 .blameNumber {width:42px;flex-shrink:0;text-align:right;padding:0 8px 0 4px;font-size:var(--code-size);line-height:var(--code-row);align-self:center}
 .blameCode {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row);padding:0 10px 0 4px;white-space:pre;align-self:center;user-select:text}
 .treeBlameBtn.modeOn {background-color:var(--tint);color:var(--green)}

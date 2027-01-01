@@ -137,8 +137,9 @@ internal sealed class ArcSearchMarks
             view.CloseFind();
             // Arc creates an independent palette for each editor surface.
             var palette = GetPalette(GetSurface(view));
-            Highlight(palette) = AwAUI.Color.FromRgba(162, 241, 205, 255);
-            Current(palette) = AwAUI.Color.FromRgba(122, 232, 187, 255);
+            var dark = ArcThemeManager.Appearance == ArcAppearance.Dark;
+            Highlight(palette) = dark ? AwAUI.Color.FromRgba(26, 75, 74, 255) : AwAUI.Color.FromRgba(162, 241, 205, 255);
+            Current(palette) = dark ? AwAUI.Color.FromRgba(27, 95, 86, 255) : AwAUI.Color.FromRgba(122, 232, 187, 255);
             Border(palette) = AwAUI.Color.FromRgba(225, 62, 72, 255);
             editor = view;
         }

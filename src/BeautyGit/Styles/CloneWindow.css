@@ -2,8 +2,8 @@
 .cloneForm {gap:12px;overflow-y:auto}
 .cloneRow {gap:10px}
 .cloneRow .cloneLabel {width:64px}
-.cloneRow .emptyInput {color:#818c9b}
-.cloneRow .tool {height:35px;width:36px;border:1px solid #d8dce2}
+.cloneRow .emptyInput {color:var(--muted-text)}
+.cloneRow .tool {height:35px;width:36px;border:1px solid var(--stroke)}
 .cloneHint {padding-left:74px;align-items:flex-start}
 .cloneHint svg {margin-top:4px}
 .cloneHint .wrap {max-height:44px}

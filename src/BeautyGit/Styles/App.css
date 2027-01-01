@@ -3,10 +3,7 @@
 .frame,.aw-autocomplete-box-popup {scrollbar-color:#c1c1c1 transparent;user-select:none}
 .selectable,.snippet,.empty > text.wrap {user-select:text}
 .frame {
-    --ink:#171b21; --mute:#6d7480; --line:#e7e9ed; --hover:#f5f7f9; --pending:#d89029;
-    --tint:color-mix(in srgb,var(--accent) 10%,white);
-    --green:color-mix(in srgb,var(--accent) 73%,black);
-    width:100%;height:100%;background-color:#fff;color:#313742;font-family:var(--ui-face);
+    width:100%;height:100%;background-color:var(--surface);color:var(--body-text);font-family:var(--ui-face);
     font-size:var(--ui-size);display:flex;flex-direction:column;position:relative;overflow:hidden;
 }
 .frame div { box-sizing:border-box;display:flex;min-width:0;min-height:0;flex-shrink:0; }
@@ -24,7 +21,7 @@
 .frame .headline {font-size:var(--ui-heading);line-height:27px}
 .frame .title {font-size:25px;line-height:38px}
 .accent,.greenText {color:var(--green)}
-.error {color:#c23d42}
+.error {color:var(--negative)}
 .frame .wrap {white-space:pre-wrap;overflow-wrap:anywhere}
 .tool,.clear,.windowBtn,.btn,.pick,.mark,.smallMark,.glyph,.empty,.veil,.graph {
     align-items:center;justify-content:center;
@@ -35,19 +32,20 @@
 .windowControls {flex-direction:row;align-self:stretch;align-items:stretch}
 .windowBtn {width:45px;color:var(--ink)}
 .btn,.pick {flex-direction:row;gap:7px;padding:0 13px;height:35px;border-radius:7px;font-size:var(--ui-small)}
-.outline,.pick {background-color:#fff;border:1px solid #d9dde3}
+.btn.outline,.pick {background-color:var(--surface);border:1px solid var(--stroke);outline:none}
+.btn.outline:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
 .flat {padding:0 8px}
-.btn.labeledTool {height:29px;padding:0 6px;gap:4px;font-size:12px;color:#526174}
+.btn.labeledTool {height:29px;padding:0 6px;gap:4px;font-size:12px;color:var(--subtle)}
 .btn.labeledTool:hover {color:var(--green);background-color:var(--tint)}
 .btn:hover,.tool:hover,.windowBtn:hover,.clear:hover,.repoLine:hover,.repoRow:hover,.choice:hover,.homeTab:hover,.rev:hover,.nav:hover,.branchRow:hover,.file:hover,.pick:hover {background-color:var(--hover)}
 .quit:hover {background-color:#d53b45;color:#fff}
-.primary {background-color:#181e25;color:white}
-.primary:hover {background-color:#343d46}
+.primary {background-color:var(--primary);color:var(--surface)}
+.primary:hover {background-color:var(--primary-hover)}
 .chosen,.on,.ref,.changeCount {color:var(--green);background-color:var(--tint)}
 .top {height:49px;padding-left:17px;gap:5px;border-bottom:1px solid var(--line)}
 .frame .brand {font-size:20px;font-weight:700;line-height:30px}
 .word {gap:6px}
-.vline {height:17px;width:1px;background-color:#dbe0e6;margin:0 10px}
+.vline {height:17px;width:1px;background-color:var(--stroke);margin:0 10px}
 .frame .tabBands,.frame .tabRail {flex-direction:row;align-items:center;height:48px;flex-shrink:1;overflow:hidden}
 .pinDivider {width:1px;height:18px;margin:0 5px;background-color:var(--line)}
 .repoTab.pinnedTab {gap:5px;padding:0 5px}
@@ -56,19 +54,19 @@
 .frame .tabs {flex-shrink:1;overflow-x:auto;height:48px;scrollbar-width:none}
 .tabStep {width:28px;height:28px}
 .tabStep:hover {color:var(--ink)}
-.tabStep.atEdge,.tabStep.atEdge:hover {cursor:default;color:#c6ccd4;background-color:transparent}
+.tabStep.atEdge,.tabStep.atEdge:hover {cursor:default;color:var(--disabled);background-color:transparent}
 .tab {padding:0 9px;height:48px;gap:10px;color:var(--mute);border-bottom:2px solid transparent}
 .repoTab {position:relative;cursor:pointer}
 .worktreeLogo {position:relative;width:19px;height:16px;overflow:visible}
 .pinnedTab .worktreeLogo,.compactTab .worktreeLogo {width:23px}
-.worktreeBadge {position:absolute;left:7px;top:6px;width:16px;height:16px;align-items:center;justify-content:center;background-color:var(--green);color:white;border:1px solid white;border-radius:50%;pointer-events:none}
+.worktreeBadge {position:absolute;left:7px;top:6px;width:16px;height:16px;align-items:center;justify-content:center;background-color:var(--green);color:var(--surface);border:1px solid var(--surface);border-radius:50%;pointer-events:none}
 .tabs .draggingTab,.tabs .draggingTab:hover {cursor:grabbing;background-color:var(--tint);color:var(--green)}
 .tabInsert {position:absolute;top:8px;bottom:8px;width:3px;border-radius:2px;background-color:var(--accent);pointer-events:none}
 .tabInsert.insertBefore {left:0}
 .tabInsert.insertAfter {right:0}
 .repoTab:hover,.repoTab.menuAnchor {background-color:var(--hover);color:var(--ink)}
 .repoTab .tabCaption {max-width:196px}
-.repoTab .tabClose:hover {background-color:#e6ebef;color:var(--ink)}
+.repoTab .tabClose:hover {background-color:var(--low);color:var(--ink)}
 .current {border-bottom-color:var(--accent);color:var(--ink)}
 .frame .drag {flex:1;min-width:48px;height:46px}
 .body {flex:1;flex-direction:row;overflow:hidden}
@@ -77,15 +75,15 @@
 .homeNav {height:57px;margin-top:29px;gap:26px;border-bottom:1px solid var(--line)}
 .homeTab {height:56px;font-weight:500;color:var(--mute);border-bottom:2px solid transparent}
 .under {color:var(--green);border-bottom-color:var(--accent)}
-.find {width:215px;height:35px;border:1px solid #dce0e5;border-radius:7px;padding:0 9px;color:var(--mute)}
-.searchInput,.edit {flex:1;background-color:white;font-size:var(--ui-small);color:#232a34;border-radius:7px;padding:0 10px;border:1px solid #d8dce2;min-width:0;height:35px}
+.find {width:215px;height:35px;border:1px solid var(--stroke);border-radius:7px;padding:0 9px;color:var(--mute)}
+.searchInput,.edit {flex:1;background-color:var(--surface);font-size:var(--ui-small);color:var(--strong-text);border-radius:7px;padding:0 10px;border:1px solid var(--stroke);min-width:0;height:35px}
 .searchInput {padding:0;border:none;background-color:transparent;height:31px}
 .edit {flex:none;width:100%}
 .line .edit {flex:1;width:auto}
 /* Use the existing border for focus. Scroll containers clip outside outlines. */
 .edit:focus,.searchInput:focus {outline:none}
 .edit:focus,.frame .find:focus-within {border-color:var(--accent)}
-.repoEditor .aliasHint {color:#8993a1}
+.repoEditor .aliasHint {color:var(--muted-text)}
 .repoEditor .choice.chosen {background-color:var(--tint)}
 .editorScroll {overflow-y:auto;scrollbar-width:thin}
 .editorScroll.edit {padding:0}
@@ -93,7 +91,7 @@
 .frame .editorContent {position:relative;min-height:100%}
 .frame .editorText {position:absolute;top:0;left:0;width:100%;height:100%;box-sizing:border-box;
     white-space:pre-wrap;line-height:21px;background-color:transparent;outline:none;border:none}
-.multi .editorText {padding:10px;color:#232a34;font-size:var(--ui-small)}
+.multi .editorText {padding:10px;color:var(--strong-text);font-size:var(--ui-small)}
 .frame .editorMeasure {position:relative;height:auto;flex-shrink:0;opacity:0;user-select:none;pointer-events:none;
     overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .editorText:focus {outline:none;border:none;box-shadow:none}
@@ -110,7 +108,7 @@
 .names {gap:4px;flex:1}
 .gold {color:#dca233}
 .dot,.node {width:7px;height:7px;border-radius:5px;background-color:var(--pending)}
-.cleanCheck {color:#138362}
+.cleanCheck {color:var(--positive)}
 .empty {gap:15px;flex:1;color:var(--mute)}
 .rail {width:var(--projects-width);padding:0 16px 14px;border-left:1px solid var(--line)}
 .railTitle {height:61px;gap:4px}
@@ -143,9 +141,9 @@
 .repoRow svg,.repoHeading .tiny {flex-shrink:0}
 .changeCount {background-color:var(--tint);color:var(--green)}
 .twig {height:50px;position:relative;padding-left:29px}
-.stem,.elbow {position:absolute;top:0;left:15px;border-left:1px solid #dce1e7}
+.stem,.elbow {position:absolute;top:0;left:15px;border-left:1px solid var(--stroke)}
 .stem {bottom:0}
-.elbow {height:16px;width:13px;border-bottom:1px solid #dce1e7;border-bottom-left-radius:8px}
+.elbow {height:16px;width:13px;border-bottom:1px solid var(--stroke);border-bottom-left-radius:8px}
 .repoRow {height:48px;padding:0 7px;border-radius:7px;flex:1;justify-content:center}
 .repoHeading {gap:6px}
 .repoName {font-size:var(--ui-small);min-width:0;flex-shrink:1}
@@ -175,9 +173,9 @@
 .sectionTitle {height:44px;padding:0 15px;border-bottom:1px solid var(--line)}
 .doc {padding:12px 16px;flex:1;user-select:text}
 .frame .code,.frame .snippet,.resultCell .editorText {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row)}
-.plus {background-color:#e8f8ef;color:#197347}
-.minus {background-color:#ffefef;color:#ac2e37}
-.hunk {color:#527cc3;background-color:#f3f7fc}
+.plus {background-color:var(--added-bg);color:var(--positive)}
+.minus {background-color:var(--removed-bg);color:var(--negative)}
+.hunk {color:var(--blue-ink);background-color:var(--blue-bg)}
 .workFiles {border-right:1px solid var(--line)}
 .file {padding:0 11px;height:34px}
 .composer {padding:13px;gap:10px;border-top:1px solid var(--line)}
@@ -185,31 +183,31 @@
 .conflictNav {gap:5px}
 .conflictNav .vline {margin:0 3px 0 6px}
 .conflictNav .prevConflict {margin-left:4px}
-.pendingConflicts {color:#c47008}
+.pendingConflicts {color:var(--warn-ink)}
 .conflictJump:hover,.conflictJump:focus-visible {color:var(--accent);background-color:var(--tint)}
 .conflictJump:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
-.conflictJump.disabled,.conflictJump.disabled:hover {color:#c6ccd4;background-color:transparent;cursor:default}
+.conflictJump.disabled,.conflictJump.disabled:hover {color:var(--disabled);background-color:transparent;cursor:default}
 .mergeLine {align-items:stretch;gap:0}
 .mergeSide,.mergeLabel,.snippet,.resultCell {flex:none;width:33.3333%;box-sizing:border-box}
 .mergeSide,.mergeLabel,.snippet {padding:8px 11px;border-right:1px solid var(--line);white-space:pre-wrap}
 .mergeLabel {font-weight:600;border-bottom:1px solid var(--line)}
 .frame .snippet {white-space:pre-wrap;overflow-wrap:anywhere}
 .pick {height:26px;padding:0 7px;gap:4px;font-size:12px}
-.local {background-color:#eef5ff;color:#346add}
-.incoming {background-color:#f4effe;color:#864dc8}
-.middle,.resultCell {background-color:#fffbf4}
-.middle.activeConflict {background-color:#fff0d6;color:#995600}
+.local {background-color:var(--blue-bg);color:var(--blue-ink)}
+.incoming {background-color:var(--purple-bg);color:var(--purple-ink)}
+.middle,.resultCell {background-color:var(--warn-soft)}
+.middle.activeConflict {background-color:var(--warn-bg);color:var(--warn-ink)}
 .frame .resultCell {position:relative;min-height:86px}
-.frame .resultCell .editorText {padding:7px 10px;border:1px solid #dce0e5;border-radius:6px}
+.frame .resultCell .editorText {padding:7px 10px;border:1px solid var(--stroke);border-radius:6px}
 .frame .resultCell .result:focus {border-color:var(--accent)}
 .veil {position:absolute;top:0;right:0;bottom:0;left:0;background-color:rgba(20,29,45,.22);z-index:10}
-.modal {background-color:#fff;border-radius:12px;padding:18px 22px 20px;box-shadow:0 8px 38px #1b294722;
+.modal {background-color:var(--surface);border-radius:12px;padding:18px 22px 20px;box-shadow:0 8px 38px #1b294722;
     width:510px;max-width:94%;max-height:90%;gap:16px}
 .modalHeader {gap:10px}
-.modalHeader .warningMark {width:29px;height:29px;align-items:center;justify-content:center;border-radius:8px;color:#ba3040;background-color:#ffedef}
+.modalHeader .warningMark {width:29px;height:29px;align-items:center;justify-content:center;border-radius:8px;color:var(--negative);background-color:var(--removed-bg)}
 .modalFooter {padding-top:14px;gap:9px}
 .modalFooter .cancelDialog {min-width:68px}
-.modal .emptyInput {color:#818c9b}
+.modal .emptyInput {color:var(--muted-text)}
 .modal .btn:focus-visible,.modal .tool:focus-visible,.modal .choice:focus-visible,.modal .opOption:focus-visible {
     outline:2px solid var(--accent);outline-offset:-2px}
 @media (max-height:750px){
@@ -233,12 +231,12 @@
 .projectRepos {gap:2px;padding-right:4px}
 .projectRepos .empty {min-height:120px}
 .projectRepos .choice {height:34px}
-.projectRepos .choice.chosen:hover {background-color:color-mix(in srgb,var(--accent) 16%,white)}
+.projectRepos .choice.chosen:hover {background-color:color-mix(in srgb,var(--accent) 16%,var(--surface))}
 .projectOwner {max-width:32%}
 .picker {max-height:220px;gap:4px}
-.dropdownControl {height:35px;padding:0 12px;cursor:pointer;border:1px solid #d8dce2;border-radius:7px;background-color:white}
+.dropdownControl {height:35px;padding:0 12px;cursor:pointer;border:1px solid var(--stroke);border-radius:7px;background-color:var(--surface)}
 .dropdownControl:hover,.dropdownControl:focus-within {border-color:var(--accent)}
-.dropdownPanel {background-color:white;border:1px solid var(--line);padding:5px;border-radius:8px;box-shadow:0 4px 20px #1b294721;gap:4px}
+.dropdownPanel {background-color:var(--surface);border:1px solid var(--line);padding:5px;border-radius:8px;box-shadow:0 4px 20px #1b294721;gap:4px}
 .dropdownPanel .choice,.picker .choice {height:auto;min-height:35px;padding:5px 10px}
 .dropdownPanel .choice:focus-visible {background-color:var(--tint);outline:1px solid var(--accent);outline-offset:-1px}
 .picker .choice svg {flex-shrink:0}
@@ -251,9 +249,9 @@
 .stackSummary.scroll {min-height:60px}
 .langName {width:98px;font-size:13px}
 .langCount {width:55px;text-align:right;font-size:12px}
-.meter {height:6px;border-radius:3px;background-color:#edf0f4}
+.meter {height:6px;border-radius:3px;background-color:var(--low)}
 .meterFill {height:6px;border-radius:3px}
-.repoRow .changeCount,.nav .changeCount {background-color:#fff4df;color:#925708}
+.repoRow .changeCount,.nav .changeCount {background-color:var(--warn-bg);color:var(--warn-ink)}
 .sidebar .flat {justify-content:flex-start;padding:0}
 .splitter {position:relative;z-index:2;width:8px;cursor:ew-resize}
 /* Start each resize handle at the divider, clear of the scrollbar to its left. */
@@ -275,7 +273,7 @@
 .SouthWest,.NorthEast {height:7px;width:7px;cursor:nesw-resize}
 .foot .cancelScan {height:24px;font-size:12px;color:var(--green)}
 .dropVeil {pointer-events:none;z-index:60;background-color:rgba(246,249,251,.79);border:2px solid var(--accent);border-radius:9px}
-.dropHint {flex-direction:column;align-items:center;gap:8px;background-color:white;padding:26px 42px;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 32px #1829411a}
+.dropHint {flex-direction:column;align-items:center;gap:8px;background-color:var(--surface);padding:26px 42px;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 32px #1829411a}
 .dropIcon {align-items:center;justify-content:center;width:44px;height:44px;background-color:var(--tint);color:var(--green);border-radius:12px;margin-bottom:5px}
 @media (max-width:1250px){
     .rail {padding-left:11px;padding-right:11px}
@@ -296,23 +294,23 @@
 
 .pickerForm .find {flex:1;width:auto}
 .branchMenuLayer {position:absolute;left:0;right:0;top:0;bottom:0;z-index:55;background-color:transparent}
-.branchPopup {position:absolute;border-radius:9px;border:1px solid #dfe3e8;padding:5px;background-color:white;box-shadow:0 6px 23px #192a4421;user-select:none}
+.branchPopup {position:absolute;border-radius:9px;border:1px solid var(--stroke);padding:5px;background-color:var(--surface);box-shadow:0 6px 23px #192a4421;user-select:none}
 .branchDivider {height:1px;margin:3px 6px;background-color:var(--line)}
 .branchAction {padding:0 9px;gap:9px;border-radius:5px;cursor:pointer}
-.branchAction svg {color:#617083}
+.branchAction svg {color:var(--subtle)}
 .branchAction:hover,.keyboardChoice {color:var(--green);background-color:var(--tint)}
 .branchAction:hover svg,.keyboardChoice svg {color:var(--green)}
 .menuNote {max-width:85px}
-.dangerItem,.dangerItem svg {color:#c23d42}
-.dangerItem:hover,.dangerItem.keyboardChoice {background-color:#fff0f1;color:#b62c3f}
-.dangerItem:hover svg {color:#b62c3f}
-.branchAction.unavailable,.branchAction.unavailable:hover,.branchAction.unavailable svg {color:#a9b1bc;background-color:transparent;cursor:default}
+.dangerItem,.dangerItem svg {color:var(--negative)}
+.dangerItem:hover,.dangerItem.keyboardChoice {background-color:var(--removed-bg);color:var(--negative)}
+.dangerItem:hover svg {color:var(--negative)}
+.branchAction.unavailable,.branchAction.unavailable:hover,.branchAction.unavailable svg {color:var(--disabled);background-color:transparent;cursor:default}
 
 .tabDirty {width:6px;height:6px;min-width:6px;border-radius:3px;background-color:var(--pending)}
 .tabDirty.tabConflict {background-color:#d73b47}
 .quickList {height:264px;gap:2px}
 .quickItem {height:50px;padding:3px 10px;border-radius:6px}
-.quickItem:hover {background-color:#f4f6f9}
+.quickItem:hover {background-color:var(--inset)}
 .quickItem.quickActive {background-color:var(--tint);color:var(--green)}
 .moduleSelection,.moduleOptions {gap:10px}
 .moduleChoices {gap:7px}

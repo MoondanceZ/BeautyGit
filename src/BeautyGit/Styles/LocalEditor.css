@@ -6,7 +6,7 @@
 .workspaceSearch .workspaceFields {margin-left:-8px;gap:2px}
 .workspaceFields .workspaceToggle {width:16px}
 .workspaceInputs {gap:6px;min-width:0}
-.replaceToggle {width:19px;min-height:30px;flex-shrink:0;align-items:center;justify-content:center;cursor:pointer;border-radius:4px;color:var(--muted)}
+.replaceToggle {width:19px;min-height:30px;flex-shrink:0;align-items:center;justify-content:center;cursor:pointer;border-radius:4px;color:var(--mute)}
 .replaceToggle:hover,.workspaceGroup:hover {background-color:var(--hover)}
 .workspaceInputs > .findShell {flex:none}
 .workspaceReplace {gap:4px}
@@ -26,7 +26,7 @@
 .explorerItem:hover {background-color:var(--hover)}
 .explorerItem.chosen {background-color:var(--tint)}
 .explorerItem .deltaKind {flex-shrink:0}
-.untrackedKind {background-color:#fff4df;color:#a56408}
+.untrackedKind {background-color:var(--warn-bg);color:var(--warn-ink)}
 .editorDot {width:7px;height:7px;border-radius:50%;background-color:var(--pending)}
 .editorBar,.editorInfo {padding:5px 10px;border-bottom:1px solid var(--line);gap:6px}
 .editorBar {height:44px}
@@ -40,18 +40,18 @@
 .editorSearchPanel.lineSearch {width:262px;gap:3px}
 .lineSearch .findShell {padding-right:8px;gap:6px}
 .lineSearch .tool {width:26px;height:26px}
-.editorSearchPanel .findCounter {min-width:92px;padding:0 4px;color:#465368}
-.editorSearchPanel .findCounter.error {color:#bd3947}
+.editorSearchPanel .findCounter {min-width:92px;padding:0 4px;color:var(--subtle)}
+.editorSearchPanel .findCounter.error {color:var(--negative)}
 .editorSearch .tool {width:24px;height:26px}
-.findShell {flex:1;min-width:0;height:30px;gap:1px;padding:0 3px 0 7px;background-color:white;border:1px solid #d8dce2;border-radius:5px}
+.findShell {flex:1;min-width:0;height:30px;gap:1px;padding:0 3px 0 7px;background-color:var(--surface);border:1px solid var(--stroke);border-radius:5px}
 .findShell:focus-within {border-color:var(--accent)}
 .findShell .searchInput {height:26px}
 .findOption {width:23px;height:22px;justify-content:center;align-items:center;cursor:pointer;border-radius:4px;border:1px solid transparent}
 .findOption:hover {background-color:var(--hover)}
 .findOption.findOptionOn {background-color:var(--tint);color:var(--green);border-color:var(--accent)}
 .findAb {font-size:var(--ui-small);border-bottom:1px solid currentColor}
-.findWarning {padding-left:27px;color:#bd3947}
-.editorWarning {padding:7px 14px;background-color:#fff5f3}
+.findWarning {padding-left:27px;color:var(--negative)}
+.editorWarning {padding:7px 14px;background-color:var(--removed-bg)}
 .documentPane {overflow:hidden}
 .saveChoices {width:288px}
 @media (max-width:1250px) {

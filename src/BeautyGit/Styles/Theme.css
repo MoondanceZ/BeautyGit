@@ -1,0 +1,56 @@
+/* White and light share a paper surface. Light adds cool navigation panels.
+   Popup hosts receive the same frame class and accent as their owner. */
+.frame {
+    color-scheme:light;
+    --primary:#181e25; --primary-hover:#343d46;
+    --surface:#fff; --ink:#171b21; --body-text:#313742; --strong-text:#232a34; --copy-text:#334357;
+    --mute:#6d7480; --subtle:#586576; --muted-text:#798698; --disabled:#abb4c0; --muted-title:#677282;
+    --line:#e7e9ed; --stroke:#d8dce2; --hover:#f5f7f9; --soft:#fafbfc; --inset:#f3f6f9; --low:#e9edf0;
+    --tint:color-mix(in srgb,var(--accent) 10%,var(--surface));
+    --green:color-mix(in srgb,var(--accent) 73%,black);
+    --pending:#d89029; --warn-ink:#99550a; --warn-bg:#fff4df; --warn-soft:#fffbf4;
+    --positive:#128060; --negative:#c43b4d; --code-ink:#193358;
+    --added-bg:#eaf8f1; --added-hover:#dff4ea; --removed-bg:#fff0f2; --removed-hover:#ffe7ea;
+    --blue-bg:#eaf2ff; --blue-ink:#346add; --purple-bg:#f2edff; --purple-ink:#7956ba;
+    --thumb:#c2c9d2; --thumb-hover:#9aa5b4; --thumb-active:#788596;
+}
+.frame.themeLight {
+    --ink:#1b2c42; --body-text:#30445c; --strong-text:#223951; --mute:#687c94;
+    --line:#e3e9ef; --stroke:#d5e0eb; --hover:#edf3f8; --soft:#f7fafd; --side:#f6f9fc;
+}
+.frame.themeDark {
+    color-scheme:dark; scrollbar-color:#41536a transparent;
+    --surface:#182233; --side:#192638; --ink:#eef5ff; --body-text:#d1deed; --strong-text:#e4ecf7; --copy-text:#d4e2f3;
+    --mute:#a5b8cd; --subtle:#b3c3d8; --muted-text:#95aac2; --disabled:#687c94; --muted-title:#a5b8cd;
+    --line:#2b394e; --stroke:#384a62; --hover:#24344b; --soft:#1d2a3d; --inset:#243348; --low:#304258;
+    --tint:color-mix(in srgb,var(--accent) 15%,var(--surface)); --green:var(--accent);
+    --pending:#f7b860; --warn-ink:#ffc17a; --warn-bg:#433524; --warn-soft:#302c29;
+    --positive:#68dbb0; --negative:#ff8897; --code-ink:#d3e5ff;
+    --added-bg:#153d39; --added-hover:#194a43; --removed-bg:#44293a; --removed-hover:#542e42;
+    --blue-bg:#203854; --blue-ink:#85bcff; --purple-bg:#352e50; --purple-ink:#c3acff;
+    --thumb:#41536a; --thumb-hover:#5b718c; --thumb-active:#8299b3;
+}
+
+.themeLight .top {background-color:#ecf5f8;background-image:linear-gradient(105deg,#e1f7f4,#edf3fb 55%,#f1f0fb)}
+.themeDark .top {background-color:#172739;background-image:linear-gradient(105deg,#153139,#18263a 55%,#23253f)}
+.themeLight .sidebar,.themeLight .rail,.themeLight .branchBtn,.themeLight .foot,.themeLight .listHead,
+.themeDark .sidebar,.themeDark .rail,.themeDark .branchBtn,.themeDark .foot,.themeDark .listHead {background-color:var(--side)}
+.themeLight .navHere,.themeDark .navHere {background-color:var(--tint)}
+.themeLight .refSearch.find,.themeLight .rail .find {background-color:var(--surface);border-color:var(--stroke)}
+.themeLight .refSearch.find:focus-within,.themeLight .rail .find:focus-within {border-color:var(--accent)}
+.themeLight .repoTab,.themeDark .repoTab {border-radius:8px;height:36px;border-bottom:none}
+.themeLight .repoTab.current,.themeDark .repoTab.current {background-color:var(--surface);box-shadow:0 1px 5px #14264514}
+.themeLight .repoTab.current .tabCaption,.themeDark .repoTab.current .tabCaption {font-weight:600}
+.frame.themeLight,.frame.themeDark {
+    --primary:var(--green); --primary-hover:color-mix(in srgb,var(--green) 90%,var(--ink));
+}
+.themeDark .rev.activeRev {background-color:var(--tint)}
+.themeDark .veil {background-color:rgba(3,9,18,.57)}
+.themeDark .dropVeil {background-color:rgba(16,28,44,.82)}
+.themeDark .hue0 {color:#43d6bb;background-color:#183d3d}
+.themeDark .hue1 {color:#ada1ff;background-color:#302e51}
+.themeDark .hue2 {color:#ffaa64;background-color:#423227}
+.themeDark .hue3 {color:#b0c2dc;background-color:#2a3c50}
+.themeDark .hue4 {color:#7cb9ff;background-color:#213b59}
+.themeDark .hue5 {color:#f892bb;background-color:#442b40}
+.themeDark .hue6 {color:#b7d674;background-color:#2d402c}

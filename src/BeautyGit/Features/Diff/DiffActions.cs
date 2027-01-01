@@ -289,12 +289,14 @@ public sealed partial class MainPage
     }
 
     static readonly Color AddedEdit = Color.Parse("#a7ead0"),
-        RemovedEdit = Color.Parse("#ffc2cc");
+        RemovedEdit = Color.Parse("#ffc2cc"),
+        NightAddedEdit = Color.Parse("#23564c"),
+        NightRemovedEdit = Color.Parse("#6a3345");
     static readonly Color FindHit = Color.Parse("#ffe79b"),
         FindCurrent = Color.Parse("#ffb761"),
         FindInk = Color.Parse("#342412");
 
-    static Text MarkedLine(DiffState state, string source, SourceHighlighter syntax, int row, int side, DiffLine? line = null)
+    Text MarkedLine(DiffState state, string source, SourceHighlighter syntax, int row, int side, DiffLine? line = null)
     {
         var edits = line is { Number: >= 0 } ? state.Layout!.Replacements.GetValueOrDefault(line.Number)?.Edits : null;
         var find = state.FindOpen && state.Hits.Count > 0 && state.Query.Length > 0;
@@ -346,7 +348,7 @@ public sealed partial class MainPage
                     continue;
                 }
                 if (a <= pos)
-                    background = deletion ? RemovedEdit : AddedEdit;
+                    background = palette.Dark ? (deletion ? NightRemovedEdit : NightAddedEdit) : (deletion ? RemovedEdit : AddedEdit);
                 next = Math.Min(next, a > pos ? a : b);
                 break;
             }

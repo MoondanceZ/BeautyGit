@@ -324,6 +324,8 @@ public sealed partial class MainPage
     Node DocumentInput(LocalEditor file)
     {
         var font = Family(prefs.Fonts.CodeFamily, true);
+        if ((ArcThemeManager.Appearance == ArcAppearance.Dark) != palette.Dark)
+            ArcThemeManager.Apply(theme => theme.Dark(palette.Dark));
         var input = new CodeEditor(file.Buffer!)
         {
             Key = file,

@@ -1,13 +1,13 @@
 .workToolbar {padding:0 10px;gap:5px}
 .workToolbar .find {flex:1;height:30px;background-color:var(--hover);border-color:var(--hover)}
-.workToolbar .find:focus-within {border-color:var(--accent);background-color:#fff}
+.workToolbar .find:focus-within {border-color:var(--accent);background-color:var(--surface)}
 .workToolbar .tool,.draftToolbar .tool {width:26px;height:26px}
 .workRows .changeItem,.workRows .dirEntry {height:33px;flex-shrink:0}
 .dirEntry {cursor:pointer;gap:6px;padding:0 7px;border-radius:5px}
 .dirEntry:hover,.priorItem:hover,.refLogRow:hover {background-color:var(--hover)}
-.commitScope {padding:3px 6px;border-radius:5px;background-color:#fff7e8;cursor:pointer;gap:4px}
-.commitScope:hover {background-color:#fff2d7}
-.scopeWarning {color:#875215}
+.commitScope {padding:3px 6px;border-radius:5px;background-color:var(--warn-bg);cursor:pointer;gap:4px}
+.commitScope:hover {background-color:var(--warn-bg)}
+.scopeWarning {color:var(--warn-ink)}
 .commitContents {gap:7px}
 .modalBody .commitContents {flex-shrink:1}
 .commitPaths {max-height:235px;min-height:64px}
@@ -50,16 +50,16 @@
 
 .reviewToolbar {gap:3px;height:30px}
 .reviewToolbar .find {flex:1;height:30px;gap:4px;padding:0 5px;background-color:var(--hover);border-color:var(--hover)}
-.reviewToolbar .find:focus-within {background-color:white;border-color:var(--accent)}
+.reviewToolbar .find:focus-within {background-color:var(--surface);border-color:var(--accent)}
 .reviewToolbar .find .reviewInput {height:28px;min-width:0;padding:0 2px;font-size:var(--ui-tiny)}
 .reviewToolbar .tool,.deltaSummary .openReview {height:25px;width:25px}
 .reviewSummary {height:29px;gap:5px;padding:0 3px}
 .reviewSummary .reviewStats {gap:6px}
-.reviewStats .addedText {color:#138362}
-.reviewStats .deletedText {color:#c54351}
+.reviewStats .addedText {color:var(--positive)}
+.reviewStats .deletedText {color:var(--negative)}
 .reviewSummary .clearReview {cursor:pointer;gap:3px}
 .reviewDir,.reviewFile {height:29px;gap:5px;padding-right:3px}
-.reviewMark {width:22px;height:23px;color:#adb6c3}
+.reviewMark {width:22px;height:23px;color:var(--disabled)}
 .reviewMark:hover,.reviewMark.marked {color:var(--green)}
 .reviewMark:focus,.reviewFile:focus,.reviewDir:focus,.reviewOptions:focus {outline:1px solid var(--accent);outline-offset:-1px}
 .reviewPane .deltaFiles {padding-right:10px}

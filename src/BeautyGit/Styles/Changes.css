@@ -11,20 +11,20 @@
 .changeToggle {height:28px;gap:5px}
 .frame .groupCaption {font-size:12px;line-height:19px;font-weight:600}
 .changeToggle .numberBadge {width:18px;height:18px;line-height:18px;font-size:11px}
-.changeHead .groupButton {width:25px;height:25px;border-radius:5px;color:#617083}
+.changeHead .groupButton {width:25px;height:25px;border-radius:5px;color:var(--subtle)}
 .changeHead .groupButton:hover {color:var(--green);background-color:var(--tint)}
-.changeHead .groupDiscard:hover,.changeItem .discardFile:hover {color:#c23543;background-color:#fff1f3}
+.changeHead .groupDiscard:hover,.changeItem .discardFile:hover {color:var(--negative);background-color:var(--removed-bg)}
 .changeItem,.compareHead,.modes,.modeBtn,.chunkHead,.codePair,.codeCell {flex-direction:row;align-items:center}
 .changeToggle,.changeItem,.modeBtn,.foldChunk,.amendBox {cursor:pointer}
 .changeItem {position:relative;height:35px;border-radius:6px;padding:0 6px 0 12px;gap:9px}
 .changeItem:hover {background-color:var(--hover)}
 .workFileLabel {gap:6px;overflow:hidden;align-items:center}
 .changeItem .workFileName {flex:0 1 auto;min-width:0}
-.changeItem .workFileDir {flex:1;min-width:0;color:#8a929e}
-.frame .changeItem.pickedFile .workFileDir,.frame .changeItem.chosen .workFileDir {color:color-mix(in srgb,var(--green) 65%,white)}
+.changeItem .workFileDir {flex:1;min-width:0;color:var(--muted-text)}
+.frame .changeItem.pickedFile .workFileDir,.frame .changeItem.chosen .workFileDir {color:color-mix(in srgb,var(--green) 65%,var(--surface))}
 .changeActions {gap:1px}
 .changeActions .discardFile {width:26px;height:26px}
-.changeItem .stageFile:hover {color:var(--green);background-color:color-mix(in srgb,var(--accent) 20%,white)}
+.changeItem .stageFile:hover {color:var(--green);background-color:color-mix(in srgb,var(--accent) 20%,var(--surface))}
 .changeActions .tool {display:none}
 .changeItem:hover .changeActions .tool,.changeItem:focus-visible .changeActions .tool,
 .changeActions:focus-within:has(.tool:focus-visible) .tool {display:flex}
@@ -38,13 +38,13 @@
 .draftTool {border-radius:5px;height:26px;padding:0 8px;gap:5px;font-size:12px;color:var(--mute);cursor:pointer}
 .draftTool:hover {background-color:var(--hover);color:var(--ink)}
 .draftTool.aiDraft {color:var(--green);background-color:var(--tint);font-weight:500}
-.draftTool.aiDraft:hover {background-color:color-mix(in srgb,var(--accent) 16%,white)}
-.draftTool.mutedTool,.draftTool.mutedTool:hover {color:#86919d;background-color:var(--hover);cursor:default}
-.messageEditor {border:1px solid #d9dee5;border-radius:8px;background-color:white}
+.draftTool.aiDraft:hover {background-color:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.draftTool.mutedTool,.draftTool.mutedTool:hover {color:var(--muted-text);background-color:var(--hover);cursor:default}
+.messageEditor {border:1px solid var(--stroke);border-radius:8px;background-color:var(--surface)}
 .messageEditor:focus-within {border-color:var(--accent);box-shadow:0 0 0 2px var(--tint)}
 .draftScroll {height:102px}
 .draftScroll .editorText {min-height:0;padding:8px 10px;color:var(--ink);font-size:var(--ui-small);caret-color:var(--green)}
-.draftScroll .draftHint {color:#8793a2}
+.draftScroll .draftHint {color:var(--muted-text)}
 .draftOptions,.amendBox {font-size:var(--ui-tiny);gap:6px;height:22px}
 .amendBox:hover {color:var(--green)}
 .currentRef {max-width:110px}
@@ -54,9 +54,9 @@
 .pushBtn {width:43%}
 .frame .draftActions .actionSpinner {gap:5px;padding:0}
 .frame .draftActions .pushBtn.pendingAction {color:var(--green);border-color:var(--accent);background-color:var(--tint)}
-.submitBtn.unavailable,.submitBtn.unavailable:hover {background-color:#e9edf0;color:#838d9b;cursor:default}
-.pushBtn.unavailable,.pushBtn.unavailable:hover {background-color:white;border-color:var(--line);color:#919aa8;cursor:default}
-.inactive {background-color:#e6e9eb;color:#77808c}
+.submitBtn.unavailable,.submitBtn.unavailable:hover {background-color:var(--low);color:var(--muted-text);cursor:default}
+.pushBtn.unavailable,.pushBtn.unavailable:hover {background-color:var(--surface);border-color:var(--line);color:var(--muted-text);cursor:default}
+.inactive {background-color:var(--low);color:var(--muted-text)}
 @media (max-width:1250px) {
     .composer {padding:8px 10px 10px;gap:6px}
     .draftScroll {height:82px}
@@ -74,17 +74,17 @@
 .diffHeading .mono,.diffHeading svg {flex-shrink:0}
 .deletedOrigin {flex-shrink:0}
 .diffControls {gap:6px;height:30px}
-.controlDivider {width:1px;height:16px;background-color:#dbe0e6}
+.controlDivider {width:1px;height:16px;background-color:var(--stroke)}
 .changeNav {gap:1px}
-.changePosition {margin-right:5px;color:#586576}
+.changePosition {margin-right:5px;color:var(--subtle)}
 .changeNav .changeJump {width:26px;height:28px}
 .modes {gap:2px}
-.modeBtn {width:30px;height:28px;justify-content:center;border-radius:5px;color:#586576}
+.modeBtn {width:30px;height:28px;justify-content:center;border-radius:5px;color:var(--subtle)}
 .changeNav .changeJump:hover,.modeBtn:hover {color:var(--ink);background-color:var(--hover)}
 .modeBtn.modeOn {background-color:var(--tint);color:var(--green)}
 .frame .diffControls .modeBtn:focus-visible,.frame .changeNav .changeJump:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
-.opMethod.modeOn {background-color:white;color:var(--ink);font-weight:600;box-shadow:0 1px 4px #1721321c}
-.chunkHead {height:30px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:0 10px 0 16px;color:#657489;background-color:#fafbfc}
+.opMethod.modeOn {background-color:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 4px #1721321c}
+.chunkHead {height:30px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:0 10px 0 16px;color:var(--subtle);background-color:var(--soft)}
 .stageChunk {height:28px;font-size:12px}
 .diffBody,.splitStage {position:relative;overflow:hidden}
 .codeScroll {overflow-x:hidden;overflow-y:auto}
@@ -93,41 +93,41 @@
 .codePair,.codeCell {align-items:stretch}
 .codePair {width:100%}
 .codeCell {position:relative}
-.codePair:hover,.doc .code:hover {background-color:#f4f7fa}
-.codePair:hover .plusCell {background-color:#dff4ea}
-.codePair:hover .minusCell {background-color:#ffe7ea}
-.codePair:hover .lineNo {color:#455970}
-.codePair.selectedFileLine:hover {background-color:color-mix(in srgb,var(--accent) 16%,white)}
-.frame .codeCell {flex:1;min-width:0;min-height:var(--code-row);padding-right:6px;color:#193358;overflow:hidden}
+.codePair:hover,.doc .code:hover {background-color:var(--inset)}
+.codePair:hover .plusCell {background-color:var(--added-hover)}
+.codePair:hover .minusCell {background-color:var(--removed-hover)}
+.codePair:hover .lineNo {color:var(--subtle)}
+.codePair.selectedFileLine:hover {background-color:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.frame .codeCell {flex:1;min-width:0;min-height:var(--code-row);padding-right:6px;color:var(--code-ink);overflow:hidden}
 .frame .codeCell.leftCell {flex:none;width:var(--diff-left-width)}
 .frame .codeCell.rightCell {flex:1;min-width:0}
 .frame .codeClip {flex:1;min-width:0;overflow:hidden;align-items:stretch;user-select:text}
 .frame .sourceLine,.frame .lineNo,.frame .sign {font-family:var(--code-face);font-size:var(--code-size);line-height:var(--code-row)}
 .frame .sourceLine {flex:none;white-space:pre;overflow:visible;text-overflow:clip;margin-left:var(--diff-scroll-left)}
 .frame .rightCell .sourceLine {margin-left:var(--diff-scroll-right)}
-.diffScrollRow {height:14px;flex-direction:row;align-items:stretch;border-top:1px solid var(--line);background-color:#f8f9fb;overflow:hidden;user-select:none}
+.diffScrollRow {height:14px;flex-direction:row;align-items:stretch;border-top:1px solid var(--line);background-color:var(--soft);overflow:hidden;user-select:none}
 .diffHTrack {position:relative;height:100%;overflow:hidden}
-.diffHTrack.leftHScroll {flex:none;width:var(--diff-left-width);border-right:1px solid #d9dfe5}
+.diffHTrack.leftHScroll {flex:none;width:var(--diff-left-width);border-right:1px solid var(--stroke)}
 .diffHTrack.rightHScroll,.diffHTrack.singleHScroll {flex:1;min-width:0}
-.diffHThumb {position:absolute;top:3px;height:7px;border-radius:4px;background-color:#c2c9d2;cursor:pointer}
-.diffHThumb:hover {background-color:#9aa5b4}
-.diffHThumb.dragging {background-color:#788596}
-.diffHCorner {height:100%;flex-shrink:0;background-color:#f8f9fb;border-left:1px solid var(--line)}
+.diffHThumb {position:absolute;top:3px;height:7px;border-radius:4px;background-color:var(--thumb);cursor:pointer}
+.diffHThumb:hover {background-color:var(--thumb-hover)}
+.diffHThumb.dragging {background-color:var(--thumb-active)}
+.diffHCorner {height:100%;flex-shrink:0;background-color:var(--soft);border-left:1px solid var(--line)}
 .splitDiffSplit {position:absolute;top:0;bottom:0;width:8px;margin-left:-4px;z-index:3;cursor:ew-resize}
 .splitDiffSplit .splitLine {left:3px}
-.lineNo {width:var(--number-width);text-align:right;padding-right:9px;color:#8792a0;border-right:1px solid rgba(80,98,123,.09);user-select:none;flex-shrink:0}
+.lineNo {width:var(--number-width);text-align:right;padding-right:9px;color:var(--muted-text);border-right:1px solid rgba(80,98,123,.09);user-select:none;flex-shrink:0}
 .fileLine {gap:10px}
 .fileLine .lineNo {width:var(--file-number-width)}
 .currentChange .lineNo {background-color:var(--tint);color:var(--green);font-weight:600}
 .currentChange .lineNo:first-child {border-left:3px solid var(--accent)}
 .selectedFileLine {background-color:var(--tint)}
 .sign {width:23px;text-align:center;user-select:none;flex-shrink:0}
-.leftCell {border-right:1px solid #d9dfe5}
-.plusCell {background-color:#eaf8f1}
-.minusCell {background-color:#fff0f2}
-.plusCell .sign {color:#00845d;font-weight:700}
-.minusCell .sign {color:#ca344d;font-weight:700}
-.blankCell {background-color:#f9fafb}
+.leftCell {border-right:1px solid var(--stroke)}
+.plusCell {background-color:var(--added-bg)}
+.minusCell {background-color:var(--removed-bg)}
+.plusCell .sign {color:var(--positive);font-weight:700}
+.minusCell .sign {color:var(--negative);font-weight:700}
+.blankCell {background-color:var(--soft)}
 .noteCell {color:var(--mute)}
 .browserPane .changeItem {gap:4px}
 .inspector .compareHead {height:41px;padding:0 8px;gap:6px}
@@ -147,7 +147,7 @@
 
 .rebaseBar {padding-right:14px;gap:10px}
 .rebaseBar .branchBtn {cursor:default}
-.planRefs {border:1px solid var(--line);border-radius:8px;background-color:#fbfcfd}
+.planRefs {border:1px solid var(--line);border-radius:8px;background-color:var(--soft)}
 .planRef {min-height:42px;padding:8px 12px;gap:9px}
 .planRef+.planRef {border-top:1px solid var(--line)}
 .planRef svg {color:var(--green)}
@@ -158,8 +158,8 @@
 .replayMode {padding:2px 7px;border-radius:5px;cursor:pointer}
 .replayMode:hover {background-color:var(--hover)}
 .replayMode.chosen text {color:var(--green)}
-.dropMode {background-color:#fff1f1}
-.dropMode text {color:#c23d42}
+.dropMode {background-color:var(--removed-bg)}
+.dropMode text {color:var(--negative)}
 
 .diffTools {height:36px;gap:6px;padding:0 8px 0 12px;border-bottom:1px solid var(--line)}
 .diffTools .codeFindInput {min-width:38px;height:30px;border:0;padding:0 4px;font-size:var(--ui-small)}

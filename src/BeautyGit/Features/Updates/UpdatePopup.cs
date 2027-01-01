@@ -3,9 +3,12 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     static readonly SvgDocument UpdateIcon = BranchIcon("M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 17V7m-4 4 4-4 4 4");
-    static readonly SvgDocument UpdatePointer = SvgDocument.Parse(
-        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><path d="M0 10 9 1l9 9" fill="white" stroke="#dfe3e8" stroke-linejoin="round"/></svg>"""
-    );
+    static readonly SvgDocument UpdatePointer = Pointer("#fff", "#dfe3e8");
+    static readonly SvgDocument DarkUpdatePointer = Pointer("#182233", "#384a62");
+
+    static SvgDocument Pointer(string fill, string line) =>
+        SvgDocument.Parse($"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><path d="M0 10 9 1l9 9" fill="{fill}" stroke="{line}" stroke-linejoin="round"/></svg>""");
+
     readonly Ref<Element> updateBadge = new();
 
     void CloseUpdatePopup()
@@ -63,7 +66,7 @@ public sealed partial class MainPage
             : "发现新版本";
         var card = Box(
             "column updateCard",
-            Icon(UpdatePointer, 18, "updatePointer"),
+            Icon(palette.Dark ? DarkUpdatePointer : UpdatePointer, 18, "updatePointer"),
             Box("line", T(title, "strong"), T(release.Tag, "tiny aboutVersion"), Gap(), Tool(L.X, "关闭", CloseUpdatePopup, "closeUpdate")),
             T($"当前版本 {AppVersion}", "small muted")
         );

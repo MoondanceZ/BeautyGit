@@ -10,7 +10,11 @@ public sealed record UpdateReminder(string Tag, DateTimeOffset Until)
 
 public sealed class Preferences
 {
-    public string Theme { get; set; } = "纯白";
+    public string Theme
+    {
+        get;
+        set => field = value is "浅色" or "深色" or "跟随系统" ? value : "纯白";
+    } = "纯白";
     public const string DefaultAccent = "#00A18B";
     public string Accent { get; set; } = DefaultAccent;
     public List<string> Recent { get; set; } = [];
@@ -122,6 +126,7 @@ public sealed class Preferences
     void ApplySettings(Preferences draft)
     {
         Shortcuts = new(draft.Shortcuts);
+        Theme = draft.Theme;
         Accent = draft.Accent;
         AutoCheckUpdates = draft.AutoCheckUpdates;
         Avatars = draft.Avatars;

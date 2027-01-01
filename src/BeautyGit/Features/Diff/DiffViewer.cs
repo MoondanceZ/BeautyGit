@@ -146,7 +146,20 @@ public sealed partial class MainPage
         """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3V21" stroke="currentColor" stroke-width="1.7"/></svg>"""
     );
 
-    static readonly Dictionary<SourceKind, Color> TokenColors = new()
+    Dictionary<SourceKind, Color> TokenColors => palette.Dark ? NightTokens : DayTokens;
+
+    static readonly Dictionary<SourceKind, Color> NightTokens = new()
+    {
+        [SourceKind.Comment] = Color.Parse("#9ab4bd"),
+        [SourceKind.Literal] = Color.Parse("#77dfc2"),
+        [SourceKind.Keyword] = Color.Parse("#d5acff"),
+        [SourceKind.Number] = Color.Parse("#ffb477"),
+        [SourceKind.Name] = Color.Parse("#8bc3ff"),
+        [SourceKind.Tag] = Color.Parse("#ff96b6"),
+        [SourceKind.Property] = Color.Parse("#f2ce8c"),
+    };
+
+    static readonly Dictionary<SourceKind, Color> DayTokens = new()
     {
         [SourceKind.Comment] = Color.Parse("#697d82"),
         [SourceKind.Literal] = Color.Parse("#007766"),
@@ -157,7 +170,7 @@ public sealed partial class MainPage
         [SourceKind.Property] = Color.Parse("#875916"),
     };
 
-    static Text SourceLine(string source, SourceHighlighter? syntax = null, string css = "sourceLine")
+    Text SourceLine(string source, SourceHighlighter? syntax = null, string css = "sourceLine")
     {
         var value = source.Replace("\t", "    ");
         var line = T(value.Length == 0 ? " " : value, css);

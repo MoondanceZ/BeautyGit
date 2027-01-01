@@ -13,7 +13,9 @@ public sealed partial class MainPage
         [DllImport("dwmapi.dll", ExactSpelling = true)]
         static extern int DwmSetWindowAttribute(nint hwnd, int attribute, in int color, int size);
 
-        readonly string theme;
+        readonly WindowColors palette = new();
+        readonly Preferences settings;
+        readonly string fontsStyle;
         string source = "",
             parent = Program.StartPath!,
             folder = "",
@@ -30,21 +32,19 @@ public sealed partial class MainPage
         {
             var profile = StartupProfile.Take();
             var fonts = profile.Settings.Fonts;
-            theme = $"--accent:{ThemeAccent(profile.Settings)};" + FontStyle(fonts, UiFaces.Contains(fonts.UiFamily) ? fonts.UiFamily : "", "");
+            settings = profile.Settings;
+            fontsStyle = FontStyle(fonts, UiFaces.Contains(fonts.UiFamily) ? fonts.UiFamily : "", "");
             problem = profile.Error;
         }
 
-        protected override string GlobalStyleSheet => Resource("BeautyGit.App.css") + "\n" + Resource("BeautyGit.Operations.css") + "\n" + Resource("BeautyGit.CloneWindow.css");
+        protected override string GlobalStyleSheet =>
+            Resource("BeautyGit.App.css") + "\n" + Resource("BeautyGit.Operations.css") + "\n" + Resource("BeautyGit.CloneWindow.css") + "\n" + Resource("BeautyGit.Theme.css");
 
         protected override void OnMount()
         {
             HostWindow!.Host!.EnableSynchronizationContext();
-            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && HostWindow.TryGetPlatformHandle()?.Handle is nint hwnd && hwnd != 0)
-            {
-                // Match the white client area while retaining native window controls.
-                if (DwmSetWindowAttribute(hwnd, DwmCaptionColor, 0xffffff, sizeof(int)) == 0)
-                    DwmSetWindowAttribute(hwnd, DwmTextColor, 0x211b17, sizeof(int));
-            }
+            palette.Attach(HostWindow, OnSystemTheme);
+            ApplyTheme();
             HostWindow.ClosingRequested += Closing;
             Root!.Input.PreviewKeyDown += KeyDown;
 #if DEBUG
@@ -58,8 +58,28 @@ public sealed partial class MainPage
 #endif
         }
 
+        void OnSystemTheme(bool dark)
+        {
+            if (!palette.SystemChanged(dark) || !IsMounted)
+                return;
+            ApplyTheme();
+            Invalidate();
+        }
+
+        void ApplyTheme()
+        {
+            palette.Resolve(settings, HostWindow);
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && HostWindow!.TryGetPlatformHandle()?.Handle is nint hwnd && hwnd != 0)
+            {
+                // DWM expects COLORREF (BGR).
+                if (DwmSetWindowAttribute(hwnd, DwmCaptionColor, palette.Dark ? 0x332218 : 0xffffff, sizeof(int)) == 0)
+                    DwmSetWindowAttribute(hwnd, DwmTextColor, palette.Dark ? 0xfff5ee : 0x211b17, sizeof(int));
+            }
+        }
+
         protected override void OnUnmount()
         {
+            palette.Detach(OnSystemTheme);
             if (HostWindow is { } window)
                 window.ClosingRequested -= Closing;
             Root!.Input.PreviewKeyDown -= KeyDown;
@@ -210,8 +230,8 @@ public sealed partial class MainPage
                     : ready ? Btn("克隆", () => _ = StartClone(), L.Download, "primary cloneStart")
                     : Box("btn blockedAction", Icon(L.Download, 16), T("克隆"))
             );
-            var root = Box("frame cloneWindow", content, actions);
-            root.Style = theme;
+            var root = Box(palette.Frame + " cloneWindow", content, actions);
+            root.Style = palette.Style + fontsStyle;
             return root;
         }
 

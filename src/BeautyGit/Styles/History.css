@@ -9,7 +9,7 @@
 .repositoryNavigation .branchBtn {height:54px;border-bottom:1px solid var(--line)}
 .refSearch.find {height:31px;width:100%;margin-bottom:8px;background-color:var(--hover);border-color:var(--hover)}
 .refSearch .searchInput {height:29px;font-size:var(--ui-tiny)}
-.refSearch.find:focus-within {border-color:var(--accent);background-color:#fff}
+.refSearch.find:focus-within {border-color:var(--accent);background-color:var(--surface)}
 .sidebar,.navBlock,.refTree,.tagList,.inspector,.messagePane,.changePane,.browserPane,.messageBody,.deltaFiles {flex-direction:column}
 .sidebar {gap:0;padding:14px 12px;overflow:hidden}
 .navBlock {gap:3px}
@@ -52,10 +52,10 @@
 .branchBlock .localIcon {width:15px}
 .branchBlock .branchFolder {gap:5px}
 .branchBlock .worktreeMarker {flex-shrink:0;pointer-events:none}
-.folderInk {color:#72849b}
+.folderInk {color:var(--muted-text)}
 .branchStem,.branchElbow {position:absolute;pointer-events:none}
-.branchStem {top:0;border-left:1px solid #dce2e9}
-.branchElbow {top:50%;width:5px;border-bottom:1px solid #dce2e9}
+.branchStem {top:0;border-left:1px solid var(--stroke)}
+.branchElbow {top:50%;width:5px;border-bottom:1px solid var(--stroke)}
 .worktreeGroup {flex-shrink:0}
 .navGroup .line.moduleTools {gap:0;flex-shrink:0}
 .navGroup .moduleTools .tool {width:24px;height:26px}
@@ -70,8 +70,8 @@
 .branchStem.treeLast {bottom:50%}
 .rev {height:32px;padding:0 14px 0 6px;gap:4px;border-left:3px solid transparent}
 .rev.listHead,.detailHeader {height:35px;padding:0 14px 0 16px;font-size:var(--ui-tiny);border-bottom:1px solid var(--line)}
-.rev.listHead {border-left:0;cursor:default;color:#677282}
-.rev.activeRev {border-left-color:var(--accent);background-color:color-mix(in srgb,var(--accent) 7%,white)}
+.rev.listHead {border-left:0;cursor:default;color:var(--muted-title)}
+.rev.activeRev {border-left-color:var(--accent);background-color:color-mix(in srgb,var(--accent) 7%,var(--surface))}
 .author {width:125px;gap:7px}
 .date {width:104px;gap:5px}
 .date.fullDate {width:152px}
@@ -84,14 +84,14 @@
 .authorPhoto {overflow:hidden}
 .subject {gap:5px;overflow:hidden}
 .prefix {max-width:36%}
-.richMessage .messageCode {font-family:var(--code-face);font-size:var(--ui-small);color:#29435e;background-color:#eaf0f5;border-radius:4px;padding:1px 4px}
+.richMessage .messageCode {font-family:var(--code-face);font-size:var(--ui-small);color:var(--copy-text);background-color:var(--inset);border-radius:4px;padding:1px 4px}
 .richMessage .codeMarker {font-size:0;line-height:0;color:transparent}
 .frame .refPill.headBadge {background-color:var(--tint);border-color:var(--accent);color:var(--green)}
 .refPill.headBadge text {color:var(--green)}
 .rev .author,.rev .date {margin-right:6px}
 .frame .refPill text {line-height:19px;text-overflow:clip;flex-shrink:0}
 .refPill {overflow:hidden;gap:4px;padding:0 5px;height:22px;border:1px solid transparent;border-radius:5px;
-    font-size:var(--ui-tiny);background-color:#f0f3f6;color:#566273}
+    font-size:var(--ui-tiny);background-color:var(--inset);color:var(--subtle)}
 
 /* Text lines must never be compressed vertically to fit the scroll viewport. */
 .frame .wrap,.doc text,.messageBody text {flex-shrink:0}
@@ -124,16 +124,16 @@
 .changePane {padding:10px 0 9px}
 .changePane .deltaSummary,.changePane .deltaRow {margin:0 13px}
 .deltaSummary {height:29px;gap:9px;padding:0 6px}
-.addedText {color:#138362}
-.deletedText {color:#d14654}
+.addedText {color:var(--positive)}
+.deletedText {color:var(--negative)}
 .deltaRow,.treeEntry {height:29px;gap:8px;padding:0 6px;border-radius:5px}
 .deltaRow .fileBase {min-width:0;flex-shrink:1}
-.deltaKind {width:18px;height:18px;align-items:center;justify-content:center;line-height:18px;font-size:11px;font-weight:600;border-radius:4px;background-color:#f2edff;color:#7956ba}
-.kindM {background-color:#eaf2ff;color:#3a71cc}
-.kindA {background-color:#e2f5ef;color:#128465}
-.kindD {background-color:#ffedf0;color:#c64c57}
+.deltaKind {width:18px;height:18px;align-items:center;justify-content:center;line-height:18px;font-size:11px;font-weight:600;border-radius:4px;background-color:var(--purple-bg);color:var(--purple-ink)}
+.kindM {background-color:var(--blue-bg);color:var(--blue-ink)}
+.kindA {background-color:var(--added-bg);color:var(--positive)}
+.kindD {background-color:var(--removed-bg);color:var(--negative)}
 .deltaMeter {gap:2px}
-.meterBit {width:6px;height:12px;background-color:#e8ebee;border-radius:1px}
+.meterBit {width:6px;height:12px;background-color:var(--low);border-radius:1px}
 .meterBit.ins {background-color:#42bb94}
 .meterBit.del {background-color:#f28489}
 .compactMeter .deltaMeter {gap:1px}

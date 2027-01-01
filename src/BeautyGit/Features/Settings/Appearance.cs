@@ -111,7 +111,7 @@ public sealed partial class MainPage
                 fontStyle = FontStyle(prefs.Fonts);
                 styledFonts = prefs.Fonts;
             }
-            return $"--accent:{AccentColor};" + fontStyle;
+            return palette.Style + fontStyle;
         }
     }
 
@@ -178,7 +178,6 @@ public sealed partial class MainPage
         var fonts = form.Fonts;
         string[] presets = [Preferences.DefaultAccent, .. Colors.Skip(1)];
         var custom = !presets.Contains(form.Accent, StringComparer.OrdinalIgnoreCase);
-        var liveAccent = System.Text.RegularExpressions.Regex.IsMatch(form.Accent, @"^#[0-9a-fA-F]{6}$") ? form.Accent : AccentColor;
         Node Swatch(string color, int index)
         {
             var active = string.Equals(form.Accent, color, StringComparison.OrdinalIgnoreCase);
@@ -191,7 +190,7 @@ public sealed partial class MainPage
                 },
                 Icon(active ? L.Check : L.Circle, 17)
             );
-            tile.Style = "color:" + color;
+            tile.Style = "color:" + (palette.Dark ? NightColors[index] : color);
             tile.AriaLabel = (index == 0 ? "默认主题色 " : "主题色 ") + color + (active ? "，已选中" : "");
             return Hint(tile.AriaLabel, tile);
         }
@@ -229,7 +228,7 @@ public sealed partial class MainPage
                 Box("line", T("2", "sampleNumber"), SourceLine("return items.slice(0, pageSize);"))
             )
         );
-        sample.Style = $"--accent:{liveAccent};--tint:color-mix(in srgb,{liveAccent} 10%,white);--green:color-mix(in srgb,{liveAccent} 73%,black);" + FontStyle(fonts);
+        sample.Style = FontStyle(fonts);
 
         var timeHint =
             form.CommitTimeFormat == CommitTimeFormat.Relative
@@ -238,6 +237,7 @@ public sealed partial class MainPage
 
         return Box(
             "column scroll grow appearance",
+            ThemeCards(form, change),
             sample,
             Box(
                 "column appearanceSection firstSection",

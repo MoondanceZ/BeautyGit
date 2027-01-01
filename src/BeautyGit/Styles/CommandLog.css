@@ -8,10 +8,10 @@
 .liveToggle {height:24px;gap:7px;cursor:pointer;color:var(--green);border-radius:5px}
 .liveToggle:hover,.liveToggle:focus-visible {background-color:var(--tint)}
 .livePanel {position:absolute;bottom:39px;left:16px;width:610px;max-width:94%;padding:10px 12px 12px;gap:8px;
-    background-color:white;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 26px #1b294722;z-index:15}
+    background-color:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 26px #1b294722;z-index:15}
 .liveHeading {gap:9px}
-.liveLines {background-color:#f5f7fa;border-radius:6px;max-height:210px;padding:8px 10px;gap:4px;user-select:text}
-.frame .liveLine {font-family:var(--code-face);font-size:12px;line-height:18px;color:#334357}
+.liveLines {background-color:var(--inset);border-radius:6px;max-height:210px;padding:8px 10px;gap:4px;user-select:text}
+.frame .liveLine {font-family:var(--code-face);font-size:12px;line-height:18px;color:var(--copy-text)}
 .modal.syncDialog {width:576px;gap:16px}
 .syncDialog .modalFooter {padding-top:0}
 .syncList {max-height:420px;border:1px solid var(--line);border-radius:9px}
@@ -24,14 +24,14 @@
 .syncHeading .syncToggle:hover {color:var(--green)}
 .syncHint {margin-left:27px;user-select:text}
 .transferRow .liveLines {margin-top:5px;max-height:184px}
-.frame .syncMessage {margin-bottom:4px;line-height:19px;color:#596477}
+.frame .syncMessage {margin-bottom:4px;line-height:19px;color:var(--subtle)}
 @media (max-height:750px){
     .syncList {max-height:340px}
 }
 .modal.commandDialog {width:860px;gap:16px}
 .logList .empty {min-height:120px}
 .logLine .perfCell {width:96px;text-align:right}
-.logLine .perfSlow {color:#99550a;font-weight:600}
+.logLine .perfSlow {color:var(--warn-ink);font-weight:600}
 .logLine.perfRow {height:40px;padding:0 20px 0 14px}
 .logTitleIcon {width:30px;height:30px;border-radius:8px;align-items:center;justify-content:center;color:var(--green);background-color:var(--tint)}
 .logContent {gap:14px}
@@ -39,12 +39,12 @@
 .logFilters {padding:3px;border-radius:8px;background-color:var(--hover);gap:3px}
 .logFilter {height:29px;padding:0 12px;gap:7px;border-radius:6px;color:var(--mute)}
 .logFilter:hover {color:var(--ink)}
-.logFilterActive {background-color:white;box-shadow:0 1px 4px #1b29471a;color:var(--green);font-weight:600}
+.logFilterActive {background-color:var(--surface);box-shadow:0 1px 4px #1b29471a;color:var(--green);font-weight:600}
 .logTable {border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .logLine {gap:12px}
 .logHeading {height:36px;background-color:var(--hover);border-bottom:1px solid var(--line);color:var(--mute);padding:0 20px 0 14px;font-size:12px}
 .logEntry {padding:8px 12px 9px 14px;border-bottom:1px solid var(--line);user-select:text}
-.logEntry:hover {background-color:#fafbfc}
+.logEntry:hover {background-color:var(--soft)}
 .logTime {width:82px;gap:4px}
 .logCommand {gap:6px;max-width:301px}
 .logCommand .mono {font-size:14px;font-weight:600}
@@ -53,7 +53,7 @@
 .logStatus {width:65px;text-align:center;justify-content:center;gap:5px}
 .logEntry .logStatus {height:23px;border-radius:12px}
 .logOk {color:var(--green);background-color:var(--tint)}
-.logNotice {color:#99550a;background-color:#fff3de}
-.logError {color:#b62e3d;background-color:#ffecee}
+.logNotice {color:var(--warn-ink);background-color:var(--warn-bg)}
+.logError {color:var(--negative);background-color:var(--removed-bg)}
 .logAction,.logLine .tool {width:28px;height:28px}
-.frame .logOptions {margin:0 40px 0 94px;font-size:12px;line-height:19px;color:#596477}
+.frame .logOptions {margin:0 40px 0 94px;font-size:12px;line-height:19px;color:var(--subtle)}

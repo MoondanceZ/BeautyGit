@@ -77,6 +77,15 @@ static class GitSettingsChecks
         edit.Templates.Add(new("team", "{{diff}}"));
         edit.Template = edit.Templates.Count - 1;
         edit.Avatars = false;
+        test(edit.Theme == "纯白" && new Preferences { Theme = "unknown" }.Theme == "纯白", "legacy and invalid themes fall back to pure white");
+        foreach (var mode in new[] { "纯白", "浅色", "深色", "跟随系统" })
+            test(
+                new Preferences { Theme = mode }
+                    .SettingsDraft()
+                    .Theme == mode,
+                "theme retained in draft: " + mode
+            );
+        edit.Theme = "跟随系统";
         edit.Accent = "#234ABC";
         edit.ShowReviewMarks = true;
         edit.Fonts = new("Microsoft YaHei", 16, "Cascadia Mono", 18, CodeSpacing.Relaxed);
@@ -104,6 +113,7 @@ static class GitSettingsChecks
         {
             writeFailed = true;
         }
+        test(loaded.Theme == "纯白" && Preferences.Load(profile).Theme == "纯白", "failed saves do not publish the preview theme");
         test(loaded.Fonts == new FontPreferences() && Preferences.Load(profile).Fonts == loaded.Fonts, "a failed save leaves the original typography in place");
         test(
             writeFailed && loaded.RepositoryPull(first) == null && loaded.Avatars && Preferences.Load(profile).Avatars,
@@ -112,6 +122,7 @@ static class GitSettingsChecks
         test(!loaded.ShowReviewMarks && !Preferences.Load(profile).ShowReviewMarks, "unsaved review marks stay hidden");
         loaded.SaveSettings(edit, session, profile);
         var saved = Preferences.Load(profile);
+        test(loaded.Theme == "跟随系统" && saved.SettingsDraft().Theme == "跟随系统" && saved.Accent == edit.Accent, "theme and custom accent round trip independently");
         test(!loaded.AutoCheckUpdates && !saved.SettingsDraft().AutoCheckUpdates, "disabling automatic release checks survives restart");
         test(
             saved.UpdateReminder is { } reminder && reminder.Hides("v1.2.3", now.AddHours(23)) && !reminder.Hides("v1.2.4", now) && !reminder.Hides("v1.2.3", now.AddHours(24)),

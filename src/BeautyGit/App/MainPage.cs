@@ -61,7 +61,9 @@ public sealed partial class MainPage : Component
         + "\n"
         + Resource("BeautyGit.ImagePreview.css")
         + "\n"
-        + Resource("BeautyGit.LocalEditor.css");
+        + Resource("BeautyGit.LocalEditor.css")
+        + "\n"
+        + Resource("BeautyGit.Theme.css");
     protected override string? GlobalStyleSheet => Sheet;
 
     public MainPage()
@@ -78,6 +80,7 @@ public sealed partial class MainPage : Component
     protected override void OnMount()
     {
         HostWindow!.Host!.EnableSynchronizationContext();
+        palette.Attach(HostWindow, OnSystemTheme);
         BindWindowChrome();
         Root!.LayoutCompleted += CheckPanelWidth;
         Root!.LayoutCompleted += UpdateFindViewport;
@@ -112,6 +115,7 @@ public sealed partial class MainPage : Component
     protected override void OnUnmount()
     {
         editor?.Close();
+        palette.Detach(OnSystemTheme);
         UnbindWindowChrome();
         StopSingleInstance();
         Root!.LayoutCompleted -= CheckPanelWidth;
@@ -290,6 +294,7 @@ public sealed partial class MainPage : Component
         if (ProtectPreferences(() => Show(heading, view, caption, apply, enabled, footer, returnTo, hasEdits, next)))
             return;
         preferencesGuard = null;
+        themeDraft = null;
         showUpdates = null;
         updates.Popup = false;
         // A shortcut can cover the hovered control without a pointer move.
@@ -331,6 +336,7 @@ public sealed partial class MainPage : Component
         if (ProtectPreferences())
             return;
         preferencesGuard = null;
+        themeDraft = null;
         showUpdates = null;
         if (dialog != null && tabRead != null && openingTab == null)
             CancelTabNavigation();
@@ -600,6 +606,7 @@ public sealed partial class MainPage : Component
             UpdateBadge(),
             Tool(L.RefreshCw, "刷新", RefreshCurrent),
             home ? RailToggle() : null,
+            ThemeMenu(),
             Tool(L.Settings, "偏好设置", Settings),
             Box("vline"),
             Box("windowControls", minBtn, maxBtn, closeBtn)
@@ -639,10 +646,6 @@ public sealed partial class MainPage : Component
 
     bool InPreferences => dialog != null && title == PreferencesTitle;
 
-    static string ThemeAccent(Preferences settings) =>
-        System.Text.RegularExpressions.Regex.IsMatch(settings.Accent, @"^#[0-9A-Fa-f]{6}$") ? settings.Accent : Preferences.DefaultAccent;
-
-    string AccentColor => ThemeAccent(prefs);
     readonly Ref<Element> dialogFrame = new();
     readonly Ref<Element> pickerFrame = new();
 
@@ -804,13 +807,14 @@ public sealed partial class MainPage : Component
 
     protected override Node Build()
     {
+        palette.Resolve(AppearanceSettings, HostWindow);
         MeasurePanels();
         visibleDiff = null;
         // Keep the repository sidebar at the same depth when leaving settings.
         var restoringHome = restoringTabs && home;
         var showRail = !InPreferences && !restoringHome && RailVisible;
         var main = Box(
-            "frame",
+            palette.Frame,
             Header(),
             !home && merge == null && !InPreferences
                 ? data!.Rebase is { } rebase

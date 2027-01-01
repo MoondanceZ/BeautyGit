@@ -8,7 +8,7 @@ public sealed partial class MainPage
     Change? picked;
     bool stagedSide;
 
-    static Div Document(string text, bool diff = true, string? path = null)
+    Div Document(string text, bool diff = true, string? path = null)
     {
         var lines = text.Replace("\r\n", "\n").Split('\n', 601);
         var syntax = path == null ? null : new SourceHighlighter(path);

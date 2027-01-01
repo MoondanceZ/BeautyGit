@@ -11,6 +11,7 @@ public sealed partial class MainPage
         LocalBranch,
         Project,
         LfsRemote,
+        Theme,
         UiFont,
         CodeFont,
         AvatarSource,
@@ -109,6 +110,12 @@ public sealed partial class MainPage
             trailing,
             Icon(dropdown == kind ? L.ChevronUp : L.ChevronDown, 14, "muted")
         );
+        BindDropdownButton(button, kind);
+        return button;
+    }
+
+    void BindDropdownButton(Div button, Dropdown kind)
+    {
         button.Ref = DropdownAnchor(kind);
         button.OnKeyDown += e =>
         {
@@ -124,7 +131,6 @@ public sealed partial class MainPage
                     MoveChoice(key);
             });
         };
-        return button;
     }
 
     Div DropdownChoice(string value, bool selected, Action choose, Node? icon = null, string css = "") =>
@@ -149,21 +155,21 @@ public sealed partial class MainPage
         if (dropdown != kind || anchor.Current is not { } element)
             return field;
         var list = DropdownOptions(options());
-        list.Style = FormattableString.Invariant($"width:{element.BoundingRect.Width}px");
+        list.Style = kind == Dropdown.Theme ? "width:164px" : FormattableString.Invariant($"width:{element.BoundingRect.Width}px");
         field.Children.Add(
             new AwAUI.Controls.Popup
             {
-                Class = "frame dropdownHost",
+                Class = palette.Frame + " dropdownHost",
                 Style = FrameStyle + "width:auto;height:auto;background-color:transparent;overflow:visible;padding:0;border:none;box-shadow:none;",
                 Anchor = anchor,
                 IsOpen = true,
-                Align = AwAUI.Controls.Primitives.PopperAlign.Start,
+                Align = kind == Dropdown.Theme ? AwAUI.Controls.Primitives.PopperAlign.End : AwAUI.Controls.Primitives.PopperAlign.Start,
                 SideOffset = 6,
                 // Settings pickers keep focus on the anchor. Let the page consume Escape
                 // once there, without closing the preferences page as well.
                 AutoFocus = false,
                 DismissOnPointerDownOutside = false,
-                DismissOnEscape = kind is not (Dropdown.UiFont or Dropdown.CodeFont or Dropdown.AvatarSource or Dropdown.AvatarStyle or Dropdown.Template),
+                DismissOnEscape = kind is not (Dropdown.Theme or Dropdown.UiFont or Dropdown.CodeFont or Dropdown.AvatarSource or Dropdown.AvatarStyle or Dropdown.Template),
                 IsOpenChanged = open =>
                 {
                     if (!open && dropdown == kind)

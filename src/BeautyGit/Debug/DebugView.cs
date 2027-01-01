@@ -75,6 +75,15 @@ public sealed partial class MainPage
                     throw new Exception(error);
             }
             if (
+                Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_THEMES") is "switch" or "restart"
+                && Projects.Paths.Equals(Path.GetDirectoryName(Path.GetFullPath(output)), Path.GetFullPath(".work/theme-ui"))
+                && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))
+            )
+            {
+                await CheckThemes(output, Click, Capture, Walk);
+                return;
+            }
+            if (
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_EDITOR") == "1"
                 && repo == null
                 && prefs.Recent.Count == 0
@@ -1755,7 +1764,7 @@ public sealed partial class MainPage
             }
             if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_INPUTS") == "1" && !Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Preferences.DataPath))
             {
-                var accent = Color.Parse(AccentColor);
+                var accent = Color.Parse(palette.Accent);
                 async Task FocusInput(string cls, string name, int index = 0, FocusOrigin origin = FocusOrigin.Pointer)
                 {
                     var control = Walk(Root!.RootElement).Where(e => e.HasClass(cls)).ElementAt(index);

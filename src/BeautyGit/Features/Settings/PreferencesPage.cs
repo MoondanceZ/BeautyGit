@@ -99,7 +99,8 @@ public sealed partial class MainPage
         bool Changed(int id) =>
             id switch
             {
-                0 => form.Accent != prefs.Accent
+                0 => form.Theme != prefs.Theme
+                    || form.Accent != prefs.Accent
                     || form.EditorSave != prefs.EditorSave
                     || form.Fonts != prefs.Fonts
                     || form.ShowReviewMarks != prefs.ShowReviewMarks
@@ -157,7 +158,7 @@ public sealed partial class MainPage
                     if (failedSettings)
                         throw new IOException("无法读取原设置，已暂停写入。");
                     var pending = form.SettingsDraft();
-                    if (Changed(0) && !System.Text.RegularExpressions.Regex.IsMatch(form.Accent, @"^#[0-9a-fA-F]{6}$"))
+                    if (Changed(0) && !ValidAccent(form.Accent))
                         throw new ArgumentException("请输入 #RRGGBB 格式的颜色。");
                     pending.AvatarUrls = form.AvatarUrls.Trim();
                     if (form.AvatarSource == AvatarSource.Custom)
@@ -225,7 +226,7 @@ public sealed partial class MainPage
                     throw;
                 }
                 // Keep the current page and selection while adopting the normalized values.
-                form = prefs.SettingsDraft();
+                themeDraft = form = prefs.SettingsDraft();
                 git = git.AfterSave(form, refreshed);
                 interval = form.Sync.FetchMinutes.ToString();
                 cacheDays = form.AvatarCacheDays.ToString();
@@ -608,6 +609,7 @@ public sealed partial class MainPage
             };
         }
         Show(PreferencesTitle, Page);
+        themeDraft = form;
         showUpdates = () => Edit(() => section = 7);
         preferencesGuard = ConfirmLeave;
         if (section == 1)
