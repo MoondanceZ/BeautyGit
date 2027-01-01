@@ -81,6 +81,11 @@ public sealed partial class MainPage
             return;
         }
         await Open(client.Root);
+        if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_COMMIT_TABS") == "1")
+        {
+            await CheckCommitTabs(output, client, bare, capture, walk, Check);
+            return;
+        }
         async Task AddRemote(string name, bool uncheck = false)
         {
             RemoteEditor(null);
@@ -143,14 +148,16 @@ public sealed partial class MainPage
         Element Button(string name) => walk(Root!.RootElement).Single(e => e.HasClass(name));
         var pushButton = Button("pushBtn");
         var pushBounds = pushButton.BoundingRect;
-        // Keep the push queued so even a fast local remote exercises the handoff from Run.
+        // Holding all network slots must not block the local commit.
         var slots = networkSlots.CurrentCount;
         for (var i = 0; i < slots; i++)
             await networkSlots.WaitAsync();
         try
         {
             Root!.Input.DispatchClick(pushButton);
-            Check(Equals(busyButton, SubmitAction.CommitAndPush), "提交并推送点击后立即标记发起按钮");
+            Check(busy == "" && RunningTransfer(client.Root)?.Submitting == SubmitAction.CommitAndPush, "提交并推送只标记发起仓库");
+            for (var i = 0; i < 300 && RunningTransfer(client.Root)?.Submitting != null; i++)
+                await Task.Delay(40);
             await Idle();
             var pending = Button("pushBtn");
             Check(

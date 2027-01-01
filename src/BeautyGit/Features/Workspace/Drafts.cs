@@ -30,6 +30,8 @@ public sealed partial class MainPage
         draftMessage = text.Replace("\r\n", "\n");
         if (repo == null)
             return;
+        if (RunningTransfer(repo.Root) is { Submitting: not null } job)
+            job.DraftEdited = true;
         // An unchanged amend prefill belongs to HEAD, never to a new commit.
         pendingDrafts[repo.Root] = prefilledMessage == commit ? "" : commit;
         draftDelay?.Cancel();
@@ -40,6 +42,29 @@ public sealed partial class MainPage
         }
         draftDelay = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         _ = SaveDraftAfterPause(draftDelay);
+    }
+
+    void ClearSubmittedDraft(Transfer job)
+    {
+        if (Projects.Paths.Equals(repo?.Root, job.Path))
+        {
+            ClearAmend();
+            if (!job.DraftEdited)
+                draftMessage = "";
+        }
+        if (job.DraftEdited)
+            return;
+        // A tab switch may already have flushed this draft. Never flush the new tab's edits here.
+        pendingDrafts[job.Path] = "";
+        try
+        {
+            draftStore.Write(job.Path, CommitDraft.Empty);
+            pendingDrafts.Remove(job.Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            NotifyError("无法清除已提交的草稿。" + ex.Message, job.Path);
+        }
     }
 
     async Task SaveDraftAfterPause(CancellationTokenSource delay)

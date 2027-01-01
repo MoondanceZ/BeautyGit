@@ -43,8 +43,9 @@ public sealed partial class MainPage
     {
         if (!IsMounted)
             return;
+        // Background failures carry their own repository and must not attach to an unrelated dialog.
+        (Func<Node>, string)? retry = path == null && kind == ToastKind.Error && dialog != null && busy != "" ? (dialog, busy) : null;
         path ??= !home && tabs.Count > 1 ? repo?.Root : null;
-        (Func<Node>, string)? retry = kind == ToastKind.Error && dialog != null && busy != "" ? (dialog, busy) : null;
         var duration =
             undo != null
                 ? 6000

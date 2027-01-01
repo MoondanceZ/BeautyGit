@@ -4,11 +4,13 @@ public sealed partial class MainPage
 {
     sealed class Transfer(string path, string label, CancellationTokenSource stop)
     {
-        public readonly string Path = path,
-            Label = label;
+        public readonly string Path = path;
+        public string Label = label;
         public readonly CancellationTokenSource Stop = stop;
         public readonly DateTime Started = DateTime.Now;
-        public bool FromCommit { get; init; }
+        public SubmitAction? Submitting;
+        public bool FromCommit,
+            DraftEdited;
         public Task Completion = Task.CompletedTask;
         public ExecutionTrace? Trace;
         public string Status = "等待中";
@@ -24,28 +26,39 @@ public sealed partial class MainPage
     readonly List<Transfer> transfers = [];
     readonly SemaphoreSlim networkSlots = new(3);
 
-    bool Transferring(string path) => transfers.Any(t => t.Running && Projects.Paths.Equals(path, t.Path));
+    Transfer? RunningTransfer(string path) => transfers.FirstOrDefault(t => t.Running && Projects.Paths.Equals(path, t.Path));
+
+    bool Transferring(string path) => RunningTransfer(path) != null;
 
     void StartTransfer(string path, string label, Func<Transfer, CancellationToken, Task<string>> execute, bool batch = false, bool fetchOnly = false, bool fromCommit = false)
     {
         if (IsActiveTab(path) && !fetchOnly && AwaitingReferences())
             return;
+        var job = BeginTransfer(path, label, batch);
+        if (job == null)
+            return;
+        job.FromCommit = fromCommit;
+        job.Completion = RunTransfer(job, execute, batch, fetchOnly);
+    }
+
+    Transfer? BeginTransfer(string path, string label, bool batch = false)
+    {
         if (Transferring(path))
         {
             if (!batch)
                 Notify(ToastKind.Info, "此仓库正在同步", path: path);
-            return;
+            return null;
         }
         if (IsActiveTab(path) && remoteFetch != null)
             _ = remoteFetch.CancelAsync();
-        var job = new Transfer(path, label, CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token)) { FromCommit = fromCommit };
+        var job = new Transfer(path, label, CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token));
         transfers.RemoveAll(t => !t.Running && Projects.Paths.Equals(t.Path, path));
         transfers.Insert(0, job);
         // Keep completed results available even after their toast has gone.
         foreach (var old in transfers.Where(t => !t.Running).Skip(80).ToArray())
             transfers.Remove(old);
         Invalidate();
-        job.Completion = RunTransfer(job, execute, batch, fetchOnly);
+        return job;
     }
 
     async Task RunTransfer(Transfer job, Func<Transfer, CancellationToken, Task<string>> execute, bool batch, bool fetchOnly)
@@ -81,11 +94,14 @@ public sealed partial class MainPage
             };
             job.Retry = () => StartTransfer(path, job.Label, execute, fetchOnly: fetchOnly, fromCommit: job.FromCommit);
         }
-        finally
-        {
-            job.Running = false;
-            job.Stop.Dispose();
-        }
+        FinishTransfer(job, batch, fetchOnly);
+    }
+
+    void FinishTransfer(Transfer job, bool batch = false, bool fetchOnly = false)
+    {
+        var path = job.Path;
+        job.Running = false;
+        job.Stop.Dispose();
         if (!IsMounted || lifetime.IsCancellationRequested)
             return;
         var tab = snapshots.FirstOrDefault(t => Projects.Paths.Equals(t.Source.Root, path));
@@ -208,7 +224,7 @@ public sealed partial class MainPage
             var log = item.Trace is { Revision: > 0 } trace ? trace : null;
             var message = item.Failed && !item.Cancelled ? item.Status : item.Details;
             var action =
-                item.Running
+                item.Running && item.Submitting == null
                     ? Btn(
                         "取消",
                         () =>

@@ -35,14 +35,19 @@ public sealed partial class MainPage
 
     PushRejectionMode CurrentPushPolicy => prefs.Sync.RejectionFor(prefs.PullFor(repo?.Root));
 
-    Task SendPush(PushOptions options, bool committed = false, bool allowUpdate = true)
+    Task SendPush(PushOptions options)
     {
-        var mode = CurrentPushPolicy;
+        StartTransfer(repo!.Root, "推送", PreparePush(repo, data!, options, CurrentPushPolicy, prefs.Sync.AutoStash));
+        return Task.CompletedTask;
+    }
+
+    Func<Transfer, CancellationToken, Task<string>> PreparePush(Repository source, Snapshot state, PushOptions options, PushRejectionMode mode, bool stash, bool allowUpdate = true)
+    {
         var eligible =
             allowUpdate
-            && options.Local == data!.Branch
-            && data.Rebase == null
-            && data.LocalRefs.TryGetValue(options.Local, out var local)
+            && options.Local == state.Branch
+            && state.Rebase == null
+            && state.LocalRefs.TryGetValue(options.Local, out var local)
             && local.TracksRemote
             && local.Remote == options.Remote
             && local.RemoteBranch == "refs/heads/" + options.Destination
@@ -50,31 +55,23 @@ public sealed partial class MainPage
             && !options.IncludeTags
             && options.Lease == null
             && mode != PushRejectionMode.Stop;
-        var source = repo!;
-        var stash = prefs.Sync.AutoStash;
-        StartTransfer(
-            source.Root,
-            "推送",
-            async (job, ct) =>
+        return async (job, ct) =>
+        {
+            RejectedPush? pending = null;
+            if (eligible)
+                pending = await source.PushOrRequestUpdate(options, ct);
+            else
+                await source.Push(options, ct);
+            if (pending == null)
+                return job.FromCommit ? "提交并推送成功" : "推送成功";
+            if (mode == PushRejectionMode.Ask)
             {
-                RejectedPush? pending = null;
-                if (eligible)
-                    pending = await source.PushOrRequestUpdate(options, ct);
-                else
-                    await source.Push(options, ct);
-                if (pending == null)
-                    return committed ? "提交并推送成功" : "推送成功";
-                if (mode == PushRejectionMode.Ask)
-                {
-                    job.Warning = true;
-                    job.Review = () => AskPushUpdate(pending, committed);
-                    return "远程分支有新提交，请选择更新方式";
-                }
-                return await UpdatePush(source, job, pending, mode == PushRejectionMode.Merge ? PullMode.Merge : PullMode.Rebase, stash, ct);
-            },
-            fromCommit: committed
-        );
-        return Task.CompletedTask;
+                job.Warning = true;
+                job.Review = () => AskPushUpdate(pending, job.FromCommit);
+                return "远程分支有新提交，请选择更新方式";
+            }
+            return await UpdatePush(source, job, pending, mode == PushRejectionMode.Merge ? PullMode.Merge : PullMode.Rebase, stash, ct);
+        };
     }
 
     void AskPushUpdate(RejectedPush rejected, bool committed)

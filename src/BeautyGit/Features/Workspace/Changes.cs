@@ -329,90 +329,6 @@ public sealed partial class MainPage
             amendHead = data!.Head;
         });
 
-    enum SubmitAction
-    {
-        Commit,
-        CommitAndPush,
-    }
-
-    void Submit(bool push)
-    {
-        var action = push ? SubmitAction.CommitAndPush : SubmitAction.Commit;
-        var s = data!;
-        var replace = amend && !s.Merging && s.Head != null;
-        var destination = push ? s.CurrentPush() : null;
-        if (push && destination == null)
-        {
-            if (s.Remotes.Length == 0)
-                RemoteEditor(null);
-            else
-                Update(() => error = "无法确定推送目标。请先检出本地分支并设置远程上游，或单独提交后选择推送目标。");
-            return;
-        }
-        async Task ApplyCommit()
-        {
-            if (s.Changes.Any(c => c.Conflict))
-                throw new InvalidOperationException("请先处理全部冲突。");
-            if (!s.Changes.Any(c => c.Staged) && !s.Merging && !replace)
-                throw new InvalidOperationException("请先暂存需要提交的文件。");
-            if (string.IsNullOrWhiteSpace(commit))
-                throw new InvalidOperationException("请填写提交说明。");
-            if (replace || push)
-            {
-                var current = await repo!.Load();
-                if (current.Head != s.Head || current.Branch != s.Branch || push && current.CurrentPush() != destination)
-                    throw new InvalidOperationException("当前分支、提交或推送目标已变化，请刷新后重试。");
-            }
-            try
-            {
-                await repo!.CheckCommitSnapshot(s, lifetime.Token);
-            }
-            catch (InvalidOperationException)
-            {
-                if (replace)
-                    Dismiss();
-                checkWorkspace = true;
-                throw;
-            }
-            await repo!.Commit(commit, replace);
-            commit = "";
-            ClearAmend();
-            if (replace)
-            {
-                Dismiss();
-                // The confirmation dialog owned the spinner until the amend succeeded.
-                busyButton = action;
-            }
-            await Refresh();
-            if (destination == null)
-                Notify(ToastKind.Success, "已完成本地提交");
-            if (destination != null)
-            {
-                var options = destination with { LocalTip = data!.Head };
-                if (options != data.CurrentPush())
-                    throw new InvalidOperationException("本地提交已成功，推送目标已变化。请核对后手动推送。");
-                await SendPush(options with { CheckSubmodules = prefs.Sync.CheckSubmodules }, committed: true, allowUpdate: !replace);
-            }
-        }
-        if (replace)
-        {
-            var label = push ? "修补上次提交并推送" : "修补上次提交";
-            var hint =
-                "将改写当前分支的最后一次提交。"
-                + (destination == null ? "" : $"提交后将推送到 {destination.Remote}/{destination.Destination}。")
-                + (push && prefs.Sync.CheckSubmodules ? "推送前将检查子模块提交。" : "");
-            var scope = workList?.Source == s.Changes ? workList : new WorkList(this, s.Changes);
-            Show(
-                label,
-                () => Box("form", T(s.Branch, "strong"), T(hint, "wrap"), T(commit, "wrap muted small"), scope.HiddenStaged > 0 ? CommitContents(scope) : null),
-                label,
-                ApplyCommit
-            );
-        }
-        else
-            Run("提交中", ApplyCommit, action);
-    }
-
     static Node CommitContents(WorkList list)
     {
         var visible = list.Index.Files.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
@@ -451,23 +367,21 @@ public sealed partial class MainPage
     Node Composer(Snapshot s, WorkList list)
     {
         var count = list.StagedCount;
-        // The push continues in the background after Run has cleared the local commit state.
-        var transfer = transfers.FirstOrDefault(job => job.Running && job.FromCommit && IsActiveTab(job.Path));
-        var canCommit =
-            busyButton is not SubmitAction && transfer == null && (count > 0 || s.Merging || amend) && !s.Changes.Any(c => c.Conflict) && !string.IsNullOrWhiteSpace(commit);
+        var transfer = RunningTransfer(repo!.Root);
+        var canCommit = transfer == null && (count > 0 || s.Merging || amend) && !s.Changes.Any(c => c.Conflict) && !string.IsNullOrWhiteSpace(commit);
         Node CommitButton(SubmitAction action)
         {
             var push = action == SubmitAction.CommitAndPush;
             var css = "btn " + (push ? "pushBtn outline" : "submitBtn primary");
             var progress =
-                push && transfer != null
+                push && transfer?.FromCommit == true
                     ? transfer.Status switch
                     {
                         "等待中" => "等待中",
                         "正在取消" => "取消中",
                         _ => "推送中",
                     }
-                : Equals(busyButton, action) ? "提交中"
+                : transfer?.Submitting == action ? "提交中"
                 : null;
             if (progress != null)
             {

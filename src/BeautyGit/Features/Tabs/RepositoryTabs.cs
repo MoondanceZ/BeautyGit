@@ -116,14 +116,18 @@ public sealed partial class MainPage
         var state = active ? data : snapshots.Find(t => Projects.Paths.Equals(t.Source.Root, path))?.State;
         var conflict = state?.Changes.Any(c => c.Conflict) ?? summary?.Conflict == true;
         var changes = state?.Changes.Length ?? summary?.Changes ?? 0;
-        var icon = Projects.Paths.Equals(openingTab, path) ? Icon(L.LoaderCircle, 16, "actionRing openingTab accent") : Logo(tech.Icon, 16);
+        var task = RunningTransfer(path);
+        var icon =
+            Projects.Paths.Equals(openingTab, path) ? Icon(L.LoaderCircle, 16, "actionRing openingTab accent")
+            : task != null ? Icon(L.LoaderCircle, 16, "actionRing tabProgress accent")
+            : Logo(tech.Icon, 16);
         if (summary?.IsLinkedWorktree == true)
             icon = Box("worktreeLogo", icon, Box("worktreeBadge", Icon(L.Share2, 10)));
         var tab = Hit(
             "tab repoTab" + (pinned ? " pinnedTab" : "") + (active ? " current" : "") + (Projects.Paths.Equals(tabMenuPath, path) ? " menuAnchor" : ""),
             () => SelectTab(path),
             icon,
-            Hint(name + "\n" + path, T(name, "medium tabCaption")),
+            Hint(name + "\n" + path + (task == null ? "" : "\n" + task.Label + " · " + task.Status), T(name, "medium tabCaption")),
             changes > 0 ? Hint(conflict ? "有未解决的冲突" : $"{changes} 个文件有更改", Box("tabDirty" + (conflict ? " tabConflict" : ""))) : null,
             action
         );

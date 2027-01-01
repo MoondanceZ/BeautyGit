@@ -98,7 +98,7 @@ public sealed partial class MainPage
         var disk = new CommitDraftStore(SettingsPath);
         async Task WaitIdle()
         {
-            while (busy != "" || tabRead != null || singleRequest != null)
+            while (busy != "" || tabRead != null || singleRequest != null || Transferring(a) || ActiveSnapshot?.NetworkChanged == true)
                 await Task.Delay(30);
             await Task.Delay(120);
         }
@@ -155,12 +155,11 @@ public sealed partial class MainPage
             await Refresh();
             await repo.Unstage(data.Changes.Single());
             Submit(false);
-            Check(Equals(busyButton, SubmitAction.Commit), "Local commit marks the submit button immediately");
+            Check(busy == "" && RunningTransfer(a)?.Submitting == SubmitAction.Commit, "Local commit marks only the submitting repository");
             await WaitIdle();
-            if (error == null)
+            if (toast is not { Kind: ToastKind.Error } || toast.Repository != a)
                 throw new Exception("Expected git commit failure after external unstage");
-            error = null;
-            Check(busyButton == null && disk.Read(a).Message == commit && commit.StartsWith(titleA), "Rejected commit restores the button and preserves the draft");
+            Check(!Transferring(a) && disk.Read(a).Message == commit && commit.StartsWith(titleA), "Rejected commit restores the button and preserves the draft");
             await repo.Stage(data.Changes.Single());
             await Refresh();
             Submit(false);
