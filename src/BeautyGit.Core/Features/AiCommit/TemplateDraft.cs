@@ -26,7 +26,7 @@ public sealed class TemplateDraft(Preferences prefs)
         var unique = name;
         for (var i = 2; items.Any(t => t.Name.Equals(unique, StringComparison.OrdinalIgnoreCase) || t.DisplayName.Equals(unique, StringComparison.OrdinalIgnoreCase)); i++)
             unique = name[..Math.Min(name.Length, 24)] + " " + i;
-        items.Add(new(unique, duplicate ? Current.Prompt : "根据暂存差异，用{{language}}生成简明的提交说明。\n\n{{diff}}"));
+        items.Add(new(unique, duplicate ? Current.DisplayPrompt : Strings.PromptNewTemplate));
         Selected = items.Count - 1;
     }
 
@@ -47,14 +47,15 @@ public sealed class TemplateDraft(Preferences prefs)
 
     public void SaveTo(Preferences config)
     {
+        var storedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < items.Count; i++)
         {
             var t = items[i];
             var problem =
-                t.Name.Trim().Length is 0 or > 30 ? Strings.Use1To30CharactersForThe
-                : !names.Add(t.Name.Trim()) ? Strings.ATemplateNamedAlreadyExists(t.Name)
-                : string.IsNullOrWhiteSpace(t.Prompt) ? Strings.EnterAPromptFor(t.Name)
+                t.DisplayName.Trim().Length is 0 or > 30 ? Strings.Use1To30CharactersForThe
+                : !names.Add(t.DisplayName.Trim()) || !storedNames.Add(t.Name.Trim()) ? Strings.ATemplateNamedAlreadyExists(t.DisplayName)
+                : string.IsNullOrWhiteSpace(t.DisplayPrompt) ? Strings.EnterAPromptFor(t.DisplayName)
                 : null;
             if (problem != null)
             {

@@ -214,13 +214,13 @@ public static class CommitPatchPlanner
     public static string? ClassifyNoise(string path, bool binary, int churn, long byteSize, bool allowSoftSkip = true)
     {
         if (binary)
-            return "二进制文件";
+            return Strings.BinaryFile;
         if (byteSize > OversizedBlobBytes)
-            return $"超大文件 ({byteSize / 1_048_576.0:F1} MB)";
+            return Strings.PromptLargeFile(byteSize / 1_048_576.0);
         var normalized = path.Replace('\\', '/');
         var name = Path.GetFileName(normalized);
         if (LockFiles.Contains(name))
-            return "锁文件";
+            return Strings.PromptLockFile;
         if (
             name.EndsWith(".min.js", StringComparison.OrdinalIgnoreCase)
             || name.EndsWith(".min.mjs", StringComparison.OrdinalIgnoreCase)
@@ -230,12 +230,12 @@ public static class CommitPatchPlanner
             || name.EndsWith(".map", StringComparison.OrdinalIgnoreCase)
             || name.EndsWith(".tsbuildinfo", StringComparison.OrdinalIgnoreCase)
         )
-            return "构建产物";
+            return Strings.PromptBuildOutput;
 
         var segments = normalized.Split('/');
         for (var i = 0; i < segments.Length - 1; i++)
             if (AlwaysNoiseDirs.Contains(segments[i]))
-                return "依赖或构建产物";
+                return Strings.PromptDependency;
 
         if (!allowSoftSkip)
             return null;
@@ -244,17 +244,17 @@ public static class CommitPatchPlanner
         for (var i = 0; i < segments.Length - 1; i++)
         {
             if (SoftNoiseDirs.Contains(segments[i]) && largeSoft)
-                return "构建或三方产物";
+                return Strings.PromptVendorOutput;
             if (
                 segments[i].Equals("wwwroot", StringComparison.OrdinalIgnoreCase)
                 && i + 1 < segments.Length - 1
                 && segments[i + 1].Equals("lib", StringComparison.OrdinalIgnoreCase)
                 && largeSoft
             )
-                return "三方静态库";
+                return Strings.PromptVendorLibrary;
         }
         if ((name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".snap", StringComparison.OrdinalIgnoreCase)) && largeSoft)
-            return "资源或快照文件";
+            return Strings.PromptResource;
 
         var largeGen = churn > 120 || byteSize > 24_000;
         if (
@@ -272,7 +272,7 @@ public static class CommitPatchPlanner
                 || name.EndsWith(".pb.h", StringComparison.OrdinalIgnoreCase)
             )
         )
-            return "自动生成文件";
+            return Strings.PromptGeneratedFile;
 
         return null;
     }
@@ -296,7 +296,7 @@ public static class CommitPatchPlanner
         var normalized = path.Replace('\\', '/');
         var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length <= 1)
-            return "根目录";
+            return "";
         if (parts.Length == 2)
             return parts[0];
         return parts[0] + "/" + parts[1];
@@ -413,7 +413,7 @@ public static class CommitPatchPlanner
         var totalAdded = metas.Sum(m => m.Added);
         var totalDeleted = metas.Sum(m => m.Deleted);
         var sb = new StringBuilder();
-        sb.Append($"变更概览（共 {metas.Length} 个文件，+{totalAdded} / -{totalDeleted} 行，按改动量排序）：");
+        sb.Append(Strings.PromptChangeSummary(metas.Length, totalAdded, totalDeleted));
 
         // Sort overview by core first, then largest churn first so the AI sees the main changes immediately.
         var ordered = metas
@@ -430,8 +430,8 @@ public static class CommitPatchPlanner
         {
             var (m, skip, _) = ordered[i];
             var path = m.Status == 'R' && m.File.From != null ? $"{m.File.From} -> {m.File.Path}" : m.File.Path;
-            var stat = m.Binary ? "二进制" : $"+{m.Added} / -{m.Deleted}";
-            var suffix = skip != null ? $"，{skip}，已省略正文" : "";
+            var stat = m.Binary ? Strings.Binary : $"+{m.Added} / -{m.Deleted}";
+            var suffix = skip != null ? Strings.PromptOmittedFile(skip) : "";
             var row = $"\n- {m.Status} {path} ({stat}{suffix})";
             if (sb.Length + row.Length + (i < ordered.Length - 1 ? tailReserve : 0) > maxChars)
                 break;
@@ -447,11 +447,11 @@ public static class CommitPatchPlanner
                 .GroupBy(x => TopDirectory(x.Meta.File.Path), StringComparer.OrdinalIgnoreCase)
                 .OrderByDescending(g => g.Count())
                 .Take(6)
-                .Select(g => $"{g.Key} ({g.Count()})");
-            sb.Append($"\n- ... 其余 {rest} 个文件分布在：").Append(string.Join("、", groups));
+                .Select(g => $"{(g.Key.Length == 0 ? Strings.PromptRoot : g.Key)} ({g.Count()})");
+            sb.Append(Strings.PromptRemainingFiles(rest)).Append(string.Join(Strings.ListSeparator, groups));
         }
 
-        return sb.Length <= maxChars ? sb.ToString() : TrimLines(sb.ToString(), maxChars, "\n... [文件清单已截断]");
+        return sb.Length <= maxChars ? sb.ToString() : TrimLines(sb.ToString(), maxChars, Strings.PromptFileListTruncated);
     }
 
     internal static CommitPatchPlan BuildCompactPlan(
@@ -495,7 +495,7 @@ public static class CommitPatchPlanner
 
         var noiseFiles = skipReasons.Count(r => r != null);
         var totalCore = metas.Length - noiseFiles;
-        var sectionHeader = "\n\n主要改动文件差异：\n";
+        var sectionHeader = Strings.PromptMainChanges;
         var bodyBudget = Math.Max(0, effectiveBudget - overview.Length - sectionHeader.Length - 32);
 
         var included = new Dictionary<int, (string Diff, bool Truncated)>();
@@ -555,7 +555,7 @@ public static class CommitPatchPlanner
                     chunk = item.Text;
                     if (item.ReadCapped && item.OmittedLines > 0)
                     {
-                        var note = $"\n... [该文件差异较长，已省略其余约 {item.OmittedLines} 行]";
+                        var note = Strings.PromptOmittedDiffLines(item.OmittedLines);
                         if (chunk.Length + note.Length <= quota)
                             chunk += note;
                     }
@@ -618,7 +618,7 @@ public static class CommitPatchPlanner
         string compactDiff;
         if (body.Length == 0)
         {
-            compactDiff = overview.Length <= effectiveBudget ? overview : TrimLines(overview, effectiveBudget, "\n... [已截断]");
+            compactDiff = overview.Length <= effectiveBudget ? overview : TrimLines(overview, effectiveBudget, Strings.PromptTruncated);
         }
         else
         {
@@ -626,7 +626,7 @@ public static class CommitPatchPlanner
             full.Append(overview);
             full.Append(sectionHeader);
             full.Append(body);
-            compactDiff = full.Length <= effectiveBudget ? full.ToString() : TrimLines(full.ToString(), effectiveBudget, "\n... [已按预算截断]");
+            compactDiff = full.Length <= effectiveBudget ? full.ToString() : TrimLines(full.ToString(), effectiveBudget, Strings.PromptBudgetTruncated);
         }
 
         return new CommitPatchPlan(
@@ -675,11 +675,11 @@ public static class CommitPatchPlanner
         var lines = diff.Split('\n');
         var firstHunk = Array.FindIndex(lines, l => l.StartsWith("@@ ", StringComparison.Ordinal));
         if (firstHunk < 0)
-            return TrimLines(diff, quota, "\n... [差异已截断]");
+            return TrimLines(diff, quota, Strings.PromptDiffTruncated);
 
         var header = string.Join('\n', lines[..firstHunk]);
         if (header.Length + 60 >= quota)
-            return TrimLines(diff, quota, "\n... [差异已截断]");
+            return TrimLines(diff, quota, Strings.PromptDiffTruncated);
 
         var hunks = new List<string[]>();
         var start = firstHunk;
@@ -702,22 +702,22 @@ public static class CommitPatchPlanner
             sb.Append('\n').Append(hunk[0]);
             var innerBudget = quota - sb.Length;
             if (hunk.Length <= 1 || innerBudget < 80)
-                return TrimLines(sb.ToString(), quota, "\n... [差异已截断]");
+                return TrimLines(sb.ToString(), quota, Strings.PromptDiffTruncated);
 
             var bodyLines = hunk[1..];
             if (status == 'D')
             {
-                var marker = "\n... [已删除文件，其余行已省略]";
+                var marker = Strings.PromptDeletedFile;
                 var head = TakeTopLines(bodyLines, Math.Max(0, innerBudget - marker.Length), out var taken);
                 if (head.Length > 0)
                     sb.Append('\n').Append(head);
                 var omitted = bodyLines.Length - taken;
                 if (omitted > 0)
-                    sb.Append($"\n... [已删除文件，其余约 {omitted} 行已省略]");
-                return sb.Length <= quota ? sb.ToString() : TrimLines(sb.ToString(), quota, "\n... [已截断]");
+                    sb.Append(Strings.PromptDeletedFileLines(omitted));
+                return sb.Length <= quota ? sb.ToString() : TrimLines(sb.ToString(), quota, Strings.PromptTruncated);
             }
 
-            const string markerTemplate = "\n... [该文件较长，中间省略约 99999 行] ...\n";
+            var markerTemplate = Strings.PromptOmittedMiddle(99999) + "\n";
             var usable = Math.Max(0, innerBudget - markerTemplate.Length);
             var headBudget = (int)(usable * 0.75);
             var tailBudget = usable - headBudget;
@@ -730,10 +730,10 @@ public static class CommitPatchPlanner
             if (top.Length > 0)
                 sb.Append('\n').Append(top);
             if (skipped > 0)
-                sb.Append($"\n... [该文件较长，中间省略约 {skipped} 行] ...");
+                sb.Append(Strings.PromptOmittedMiddle(skipped));
             if (tail.Length > 0)
                 sb.Append('\n').Append(tail);
-            return sb.Length <= quota ? sb.ToString() : TrimLines(sb.ToString(), quota, "\n... [已截断]");
+            return sb.Length <= quota ? sb.ToString() : TrimLines(sb.ToString(), quota, Strings.PromptTruncated);
         }
 
         var hunkTexts = hunks.Select(h => string.Join('\n', h)).ToArray();
@@ -747,7 +747,7 @@ public static class CommitPatchPlanner
         {
             var hText = hunkTexts[i];
             var hQuota = hunkQuotas[i];
-            var piece = hText.Length <= hQuota ? hText : TrimLines(hText, hQuota, "\n... [块内其余行已省略]");
+            var piece = hText.Length <= hQuota ? hText : TrimLines(hText, hQuota, Strings.PromptOmittedHunkLines);
             if (sb.Length + 1 + piece.Length > quota - footerReserve)
                 break;
             sb.Append('\n').Append(piece);
@@ -755,11 +755,11 @@ public static class CommitPatchPlanner
         var omittedHunks = hunks.Count - keptHunks;
         if (omittedHunks > 0)
         {
-            var tailNote = $"\n... [其余 {omittedHunks} 处改动块已省略]";
+            var tailNote = Strings.PromptOmittedHunks(omittedHunks);
             if (sb.Length + tailNote.Length <= quota)
                 sb.Append(tailNote);
         }
-        return sb.Length <= quota ? sb.ToString() : TrimLines(sb.ToString(), quota, "\n... [已截断]");
+        return sb.Length <= quota ? sb.ToString() : TrimLines(sb.ToString(), quota, Strings.PromptTruncated);
     }
 
     static string TakeTopLines(string[] lines, int budget, out int count)
@@ -827,7 +827,7 @@ public static class CommitPatchPlanner
         var keep = maxChars;
         if (keep > 0 && char.IsHighSurrogate(line[keep - 1]))
             keep--;
-        return string.Concat(line[..keep], " ... [行过长已截断]");
+        return string.Concat(line[..keep], Strings.PromptTruncatedLine);
     }
 
     internal static void CaptureLine(ReadOnlySpan<char> line, CapturedDiff target, bool compactMetadata, ref int totalCapturedChars)
@@ -957,7 +957,7 @@ public sealed partial class Repository
     {
         await VerifyFiles(files, ct);
         if (files.Any(c => !c.Staged))
-            throw new InvalidOperationException("只允许使用所选文件的已暂存修改。");
+            throw new InvalidOperationException(Strings.OnlySelectedStagedChanges);
         diffBudget = Math.Max(diffBudget, CommitPatchPlanner.MinDiffBudget);
 
         // 1. Collect lightweight numstat and raw metadata across all selected staged files.

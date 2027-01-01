@@ -9,7 +9,7 @@ internal sealed record TemplateOverride(
 
 internal sealed record TemplateSettings(string DefaultId, Dictionary<string, TemplateOverride> Overrides, List<CommitTemplate> Custom)
 {
-    static bool SamePrompt(string left, string right) => left == right || left.ReplaceLineEndings("\n") == right.ReplaceLineEndings("\n");
+    internal static bool SamePrompt(string left, string right) => left == right || left.ReplaceLineEndings("\n") == right.ReplaceLineEndings("\n");
 
     public static TemplateSettings Capture(List<CommitTemplate> items, int selected)
     {

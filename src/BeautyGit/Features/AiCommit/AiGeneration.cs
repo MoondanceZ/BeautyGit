@@ -53,13 +53,13 @@ public sealed partial class MainPage
         var initial = data;
         var config = prefs.SettingsDraft();
         var key = apiKey;
-        var template = config.Templates[config.Template];
+        var prompt = new CommitPrompt(config.Templates[config.Template], initial.Branch, config.CommitLanguage);
         if (AwaitingReferences())
             return;
         StartGeneration(source, async (job, ct) =>
         {
             await source.CheckCommitSnapshot(initial, ct);
-            var plan = await Prepare(files, ct);
+            var plan = await prompt.Prepare(source, files, ct);
             var flagged = plan.SuspectFiles();
             if (flagged.Length == 0)
             {
@@ -91,7 +91,7 @@ public sealed partial class MainPage
                             return Task.CompletedTask;
                         StartGeneration(source, async (next, token) =>
                         {
-                            var selected = include ? plan : await Prepare(clean, token);
+                            var selected = include ? plan : await prompt.Prepare(source, clean, token);
                             if (!include && selected.SuspectFiles().Length > 0)
                                 throw new InvalidOperationException(Strings.SensitiveDataStillDetectedSelectFilesIndividually);
                             await Send(next, selected, token);
@@ -103,14 +103,10 @@ public sealed partial class MainPage
             }
         });
 
-        Task<CommitPatchPlan> Prepare(Change[] selected, CancellationToken token) =>
-            source.PrepareCommitPatch(selected, template.DiffBudget(initial.Branch, selected.Select(c => c.Path), config.Language), token);
-
         async Task Send(Transfer job, CommitPatchPlan plan, CancellationToken token)
         {
             await source.CheckCommitSnapshot(initial, token);
-            var prompt = template.Expand(initial.Branch, plan.Files.Select(c => c.Path), plan.CompactDiff, config.Language);
-            var result = await generator.Generate(config, prompt, key, token);
+            var result = await generator.Generate(config, prompt.Expand(plan), key, token);
             token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(result))
                 throw new InvalidOperationException(Strings.NoUsableCommitMessageGenerated);

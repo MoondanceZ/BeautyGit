@@ -2,7 +2,8 @@ namespace BeautyGit.Core;
 
 internal static class BuiltInCommitTemplates
 {
-    // IDs are saved in user profiles and must survive renames and reordering.
+    // Frozen legacy profile values, including the old Chinese-only single-line template.
+    // Do not translate these sentinels. Current names and prompts come from Strings.
     static readonly CommitTemplate[] Presets =
     [
         new(

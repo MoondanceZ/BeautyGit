@@ -33,6 +33,7 @@ public sealed class CatalogGenerator : IIncrementalGenerator
                     if (!SyntaxFacts.IsValidIdentifier(key) || string.IsNullOrEmpty(value))
                         throw new FormatException($"Invalid English entry: {key}");
                     var signature = Parameters(value);
+                    var variables = TemplateVariables(value);
                     var count = signature.Length == 0 ? 0 : System.Text.CompositeFormat.Parse(value).MinimumArgumentCount;
                     string Literal(string language)
                     {
@@ -43,6 +44,8 @@ public sealed class CatalogGenerator : IIncrementalGenerator
                         }
                         if (!signature.SequenceEqual(Parameters(translation)) || count > 0 && System.Text.CompositeFormat.Parse(translation).MinimumArgumentCount != count)
                             throw new FormatException($"{language}: invalid placeholders for {key}");
+                        if (!variables.SequenceEqual(TemplateVariables(translation)))
+                            throw new FormatException($"{language}: invalid template variables for {key}");
                         return SymbolDisplay.FormatLiteral(translation, true);
                     }
                     var text = $"UiLocale.Text({Literal("en")}, {Literal("zh-Hans")}, {Literal("zh-Hant")})";
@@ -70,6 +73,10 @@ public sealed class CatalogGenerator : IIncrementalGenerator
         using var document = JsonDocument.Parse(json);
         return document.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? "", StringComparer.Ordinal);
     }
+
+    // Double-brace tokens are substituted by the commit template, not by string.Format.
+    static string[] TemplateVariables(string value) =>
+        value.Contains("{{", StringComparison.Ordinal) ? Regex.Matches(value, @"\{\{[^{}]+\}\}").Select(m => m.Value).Order(StringComparer.Ordinal).ToArray() : [];
 
     // Preserve format specifiers and allow argument reordering.
     static string[] Parameters(string value) => Regex.Matches(value, @"\{\d+[^{}]*\}").Select(m => m.Value).Order(StringComparer.Ordinal).ToArray();

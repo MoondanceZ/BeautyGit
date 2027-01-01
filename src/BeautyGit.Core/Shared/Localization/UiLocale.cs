@@ -2,13 +2,21 @@ using System.Globalization;
 
 namespace BeautyGit.Core;
 
-/// <summary>Display language is independent of Git's process environment, data formats and AI output language.</summary>
+/// <summary>Display language is independent of Git's process environment and data formats.</summary>
 public static class UiLocale
 {
     public const string SystemDefault = "system",
         English = "en",
         Simplified = "zh-Hans",
         Traditional = "zh-Hant";
+
+    public static string NativeName(string language) =>
+        language switch
+        {
+            Simplified => "简体中文",
+            Traditional => "繁體中文",
+            _ => "English",
+        };
 
     public static string Normalize(string? value) =>
         value switch
@@ -51,12 +59,27 @@ public static class UiLocale
     }
 
     static volatile string active = Resolve(SystemDefault, CultureInfo.CurrentUICulture.Name);
-    public static string Current => active;
+    static readonly AsyncLocal<string?> pinned = new();
+    public static string Current => pinned.Value ?? active;
+
+    // A background prompt can span Git commands and a sensitive-file review.
+    // A simultaneous language preview must not mix languages within that request.
+    internal static IDisposable Pin(string language)
+    {
+        var scope = new LanguageScope(pinned.Value);
+        pinned.Value = language;
+        return scope;
+    }
+
+    sealed class LanguageScope(string? previous) : IDisposable
+    {
+        public void Dispose() => pinned.Value = previous;
+    }
 
     public static void Use(string? preference) => active = Resolve(preference, CultureInfo.CurrentUICulture.Name);
 
     internal static string Text(string english, string simplified, string traditional) =>
-        active switch
+        Current switch
         {
             Simplified => simplified,
             Traditional => traditional,

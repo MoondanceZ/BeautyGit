@@ -47,14 +47,7 @@ public sealed partial class MainPage
         "Courier New",
     ];
 
-    static string LanguageName(string mode) =>
-        mode switch
-        {
-            UiLocale.Simplified => "简体中文",
-            UiLocale.Traditional => "繁體中文",
-            UiLocale.English => "English",
-            _ => Strings.SystemLanguage(LanguageName(UiLocale.Current)),
-        };
+    static string LanguageName(string mode) => mode == UiLocale.SystemDefault ? Strings.SystemLanguage(UiLocale.NativeName(UiLocale.Current)) : UiLocale.NativeName(mode);
 
     Node LanguagePicker(Preferences form, Action<Action> change)
     {

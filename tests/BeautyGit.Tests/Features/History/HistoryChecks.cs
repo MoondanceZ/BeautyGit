@@ -91,7 +91,7 @@ static class HistoryChecks
         test(config.Templates.Count == 3 && draft.Default == 3 && draft.Items.Count == 5, "template edits stay local until saved");
         draft.ResetOrRemove();
         draft.SaveTo(config);
-        test(config.Template == 3 && config.Templates.Count == 4 && draft.Current.Prompt == config.Templates[0].Prompt, "duplicate and default template");
+        test(config.Template == 3 && config.Templates.Count == 4 && draft.Current.Prompt == config.Templates[0].DisplayPrompt, "duplicate and default template");
         draft.ResetOrRemove();
         draft.Current = new("改名", "modified");
         draft.ResetOrRemove();

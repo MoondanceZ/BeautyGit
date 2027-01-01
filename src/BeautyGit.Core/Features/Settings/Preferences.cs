@@ -70,7 +70,20 @@ public sealed class Preferences
     public string Agy { get; set; } = "agy";
     public string CodexModel { get; set; } = "";
     public string AgyModel { get; set; } = "";
-    public string Language { get; set; } = "简体中文";
+
+    // Old profiles always saved 简体中文, even if the user never touched the field.
+    // An explicit flag lets users pin that same language after upgrading.
+    public string Language { get; set; } = "";
+    bool? followUiLanguage;
+    public bool FollowUiLanguage
+    {
+        get => followUiLanguage ?? (string.IsNullOrWhiteSpace(Language) || Language == "简体中文");
+        set => followUiLanguage = value;
+    }
+
+    [JsonIgnore]
+    public string CommitLanguage => FollowUiLanguage ? UiLocale.NativeName(UiLocale.Current) : Language.Trim();
+
     public bool Compact { get; set; }
     public bool ShowReviewMarks { get; set; }
     public CommitTimeFormat CommitTimeFormat { get; set; } = CommitTimeFormat.Relative;
@@ -153,6 +166,7 @@ public sealed class Preferences
         RepositoryPullModes = new(draft.RepositoryPullModes, BeautyGit.Core.Projects.Paths);
         Provider = draft.Provider;
         Language = draft.Language;
+        FollowUiLanguage = draft.FollowUiLanguage;
         ApiBase = draft.ApiBase;
         Model = draft.Model;
         Codex = draft.Codex;
@@ -171,6 +185,7 @@ public sealed class Preferences
         if (!File.Exists(path))
             return new();
         var p = JsonSerializer.Deserialize(File.ReadAllText(path), ProfileJson.Default.Preferences) ?? new();
+        p.Language ??= "";
         p.AvatarUrls ??= "";
         p.Shortcuts ??= [];
         if (!Enum.IsDefined(p.AvatarSource))

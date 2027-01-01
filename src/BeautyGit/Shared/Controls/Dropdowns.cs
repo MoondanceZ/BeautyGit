@@ -13,6 +13,7 @@ public sealed partial class MainPage
         LfsRemote,
         Theme,
         UiLanguage,
+        CommitLanguage,
         UiFont,
         CodeFont,
         AvatarSource,
@@ -175,6 +176,7 @@ public sealed partial class MainPage
                         is not (
                             Dropdown.Theme
                             or Dropdown.UiLanguage
+                            or Dropdown.CommitLanguage
                             or Dropdown.UiFont
                             or Dropdown.CodeFont
                             or Dropdown.AvatarSource

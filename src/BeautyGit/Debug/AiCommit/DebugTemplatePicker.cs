@@ -100,14 +100,17 @@ public sealed partial class MainPage
         Check(Closed(), "Esc 只收起下拉列表");
         await Tap(button.Center);
         await Tap(rows[2].Center);
-        Check(Closed() && Name().Value == prefs.Templates[2].Name, "点击下拉底部选项切换模板");
+        Check(Closed() && Name().Value == prefs.Templates[2].DisplayName, "点击下拉底部选项切换模板");
         await Tap(button.Center);
         await Tap(rows[1].Center);
-        Check(Closed() && Name().Value == prefs.Templates[1].Name, "点击选项切换名称并收起");
+        Check(Closed() && Name().Value == prefs.Templates[1].DisplayName, "点击选项切换名称并收起");
         if (!compact)
             await capture("selected");
         await Tap(button.Center);
         await Tap(Find("promptPreview").BoundingRect.Center);
+        // A preview with real staged files must finish reading the compact diff first.
+        for (var i = 0; i < 100 && Controls("promptDisplay").Length == 0; i++)
+            await Task.Delay(50);
         Check(Closed() && Controls("promptDisplay").Length == 1, "点击列表外的预览按钮直接生效");
         await Tap(Find("promptPreview").BoundingRect.Center);
     }

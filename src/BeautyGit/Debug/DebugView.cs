@@ -1848,7 +1848,7 @@ public sealed partial class MainPage
                 await Click("defaultCheck");
                 await Click("savePrefs");
                 var saved = Preferences.Load(SettingsPath);
-                if (saved.Template != 3 || saved.Templates.Count != 4 || saved.Templates[3].Prompt == saved.Templates[0].Prompt)
+                if (saved.Template != 3 || saved.Templates.Count != 4 || saved.Templates[3].Prompt == saved.Templates[0].DisplayPrompt)
                     throw new Exception("Template creation, variable insertion or save failed");
                 PreferencesPage(3);
                 HostWindow!.Resize(new Size(1080, 660));

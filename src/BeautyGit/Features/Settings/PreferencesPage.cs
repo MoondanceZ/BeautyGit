@@ -95,7 +95,13 @@ public sealed partial class MainPage
             });
         bool ServiceChanged(int id) => paths[id] != savedServices.Paths[id] || models[id] != savedServices.Models[id];
         bool ServicesChanged() =>
-            form.Provider != prefs.Provider || form.Language != prefs.Language || key != apiKey || ServiceChanged(0) || ServiceChanged(1) || ServiceChanged(2);
+            form.Provider != prefs.Provider
+            || form.FollowUiLanguage != prefs.FollowUiLanguage
+            || form.Language != prefs.Language
+            || key != apiKey
+            || ServiceChanged(0)
+            || ServiceChanged(1)
+            || ServiceChanged(2);
         bool TemplatesChanged() => draft.Default != prefs.Template || !draft.Items.SequenceEqual(prefs.Templates);
         bool Changed(int id) =>
             id switch
@@ -127,10 +133,10 @@ public sealed partial class MainPage
         bool HasChanges() => Enumerable.Range(0, icons.Length).Any(Changed);
         void Insert(string variable)
         {
-            var text = draft.Current.Prompt;
+            var text = draft.Current.DisplayPrompt;
             var a = start < 0 ? text.Length : Math.Clamp(start, 0, text.Length);
             var b = Math.Clamp(end, a, text.Length);
-            Edit(() => draft.Current = draft.Current with { Prompt = text[..a] + variable + text[b..] });
+            Edit(() => draft.Current = draft.Current.WithPrompt(text[..a] + variable + text[b..]));
             start = end = a + variable.Length;
         }
         void PreviewPrompt() => Run(Strings.PreviewPrompt, async () =>
@@ -140,10 +146,18 @@ public sealed partial class MainPage
                     promptPreview = null;
                     return;
                 }
-                var files = data?.Changes.Where(c => c.Staged).Select(c => c.Path).ToArray() ?? [];
+                if (string.IsNullOrWhiteSpace(form.CommitLanguage))
+                    throw new ArgumentException(Strings.EnterAnOutputLanguage);
+                var files = data?.Changes.Where(c => c.Staged).ToArray() ?? [];
                 example = home || files.Length == 0;
-                var diff = example ? "diff --git a/src/search.ts b/src/search.ts\n@@ -3 +3 @@\n-const limit = 10\n+const limit = 25" : await repo!.StagedPatch();
-                promptPreview = draft.Current.Expand(example ? "main" : data!.Branch, example ? ["src/search.ts"] : files, diff, form.Language);
+                if (example)
+                {
+                    const string diff = "diff --git a/src/search.ts b/src/search.ts\n@@ -3 +3 @@\n-const limit = 10\n+const limit = 25";
+                    promptPreview = draft.Current.Expand("main", ["src/search.ts"], diff, form.CommitLanguage);
+                    return;
+                }
+                var prompt = new CommitPrompt(draft.Current, data!.Branch, form.CommitLanguage);
+                promptPreview = prompt.Expand(await prompt.Prepare(repo!, files, lifetime.Token));
             });
         void SaveAll(Action? saved = null) =>
             Run(
@@ -182,7 +196,7 @@ public sealed partial class MainPage
                         tab = 2;
                         if (ServicesChanged())
                         {
-                            if (string.IsNullOrWhiteSpace(form.Language))
+                            if (string.IsNullOrWhiteSpace(form.CommitLanguage))
                                 throw new ArgumentException(Strings.EnterAnOutputLanguage);
                             for (var i = 0; i < paths.Length; i++)
                             {
@@ -369,7 +383,7 @@ public sealed partial class MainPage
                     }),
                 "service" + id
             );
-            var languageInput = Txt(Strings.SimplifiedChinese, form.Language, v => Change(() => form.Language = v), "language");
+            var languageField = CommitLanguageField(form, Edit);
 
             var serviceFields =
                 id == 0
@@ -384,11 +398,7 @@ public sealed partial class MainPage
                                 Txt(Strings.EnterAPIKey, key, v => ChangeSource(() => key = v), "key", secret: true)
                             )
                         ),
-                        Box(
-                            "line aiFieldRow",
-                            Box("column field aiFieldWide", T(Strings.Model, "medium small"), modelRow),
-                            Box("column field aiFieldLang", T(Strings.OutputLanguage, "medium small"), languageInput)
-                        ),
+                        Box("line aiFieldRow", Box("column field aiFieldWide", T(Strings.Model, "medium small"), modelRow), languageField),
                     }
                     : new Node[]
                     {
@@ -399,7 +409,7 @@ public sealed partial class MainPage
                                 Box("line aiLabelRow", T(Strings.LocalCommand, "medium small"), T(Strings.Executable(CommitGenerator.Providers[id]), "tiny muted")),
                                 addressInput
                             ),
-                            Box("column field aiFieldLang", T(Strings.OutputLanguage, "medium small"), languageInput)
+                            languageField
                         ),
                         Box("column field", T(Strings.Model, "medium small"), modelRow),
                     };
@@ -432,9 +442,9 @@ public sealed partial class MainPage
                 {
                     Class = "editorText",
                     Key = "prompt" + editVersion,
-                    Value = current.Prompt,
+                    Value = current.DisplayPrompt,
                     Placeholder = Strings.DescribeTheFormatAndConventionsForCommits,
-                    OnInput = e => SetText(draft.Current with { Prompt = e.Value }),
+                    OnInput = e => SetText(draft.Current.WithPrompt(e.Value)),
                     OnSelectionChange = e =>
                     {
                         start = e.SelectionStart;
@@ -466,7 +476,7 @@ public sealed partial class MainPage
                     ),
                 "grow templatePicker"
             );
-            var nameInput = Txt(Strings.EnterTemplateName, current.DisplayName, v => SetText(draft.Current with { Name = v }), "tplName" + editVersion);
+            var nameInput = Txt(Strings.EnterTemplateName, current.DisplayName, v => SetText(draft.Current.WithName(v)), "tplName" + editVersion);
             if (nameInput is Input tplInput)
                 tplInput.AriaLabel = Strings.TemplateName;
             var defaultToggle = Hit(

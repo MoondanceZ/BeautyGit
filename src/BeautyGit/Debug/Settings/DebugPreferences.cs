@@ -623,7 +623,7 @@ public sealed partial class MainPage
         ScrollAiCommitTo(true);
         await Task.Delay(120);
         await Tap("newTemplate");
-        Type(prefs.Templates[0].Name, 0, "templateName");
+        Type(prefs.Templates[0].DisplayName, 0, "templateName");
         await Tap("defaultCheck");
         await Rejected("模板名称重复", 2);
         Type("团队模板", 0, "templateName");
