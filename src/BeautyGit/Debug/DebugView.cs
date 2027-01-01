@@ -227,6 +227,15 @@ public sealed partial class MainPage
                 return;
             }
             if (
+                Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_HISTORY_BRANCH_MENU") == "1"
+                && repo != null
+                && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))
+            )
+            {
+                await CheckHistoryBranchMenu(Capture, Walk);
+                return;
+            }
+            if (
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_COMMIT_FILE_MENU") == "1"
                 && repo != null
                 && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))
@@ -1523,13 +1532,16 @@ public sealed partial class MainPage
                     Check(Names("remoteBranch").First() == "origin/master" && !Names("remoteBranch").Contains(nested), "Initial remote order or collapsed folders");
                     Tap("refPill", Array.IndexOf(Names("refPill"), name), PointerButtons.Right);
                     await Idle();
-                    Check(menuTarget?.Remote?.FullName == name && selected == 0, "Remote graph badge must open its own menu without moving selection");
+                    Check(commitMenu?.Id == data.RemoteByName(name)?.Tip && Names("cmd-remote-" + name).Length == 1 && menuTarget == null, "Remote badge opens its commit menu");
                     await Capture("badge-menu");
                     CloseBranchMenu();
                     await Idle();
                     Tap("refPill", Array.IndexOf(Names("refPill"), "MoondanceZ/customerservice"), PointerButtons.Right);
                     await Idle();
-                    Check(menuTarget is { Remote: null, Name: "MoondanceZ/customerservice" } && selected == 0, "Local graph badge opens local menu");
+                    Check(
+                        commitMenu?.Id == data.LocalRefs["MoondanceZ/customerservice"].Tip && Names("cmd-local-MoondanceZ/customerservice").Length == 1 && menuTarget == null,
+                        "Local badge opens its commit menu"
+                    );
                     CloseBranchMenu();
                     await Idle();
                     await HitRef("remoteRoot", "origin");

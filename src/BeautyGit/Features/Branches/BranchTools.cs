@@ -24,16 +24,17 @@ public sealed partial class MainPage
         Action? command = null;
         if (e.HasPrimaryModifier && e.Key.Equals("c", StringComparison.OrdinalIgnoreCase))
             command = () => CopyBranch(branch);
-        if (data!.Rebase == null && !target.IsRoot && target.Remote is { } remote)
+        var ready = data is { Rebase: null, Pending: null } && !target.IsRoot;
+        if (ready && target.Remote is { } remote)
         {
             if (e.Key is "Delete" or "Backspace")
                 command = () => DeleteRemote(remote);
         }
-        else if (data.Rebase == null && !target.IsRoot)
+        else if (ready && data!.LocalRefs.TryGetValue(branch, out var local))
         {
-            if (e.Key == "F2" && (branch == data.Branch || data.LocalRefs[branch].Worktree.Length == 0))
+            if (e.Key == "F2" && (branch == data.Branch || local.Worktree.Length == 0))
                 command = () => EditBranch(branch, "rename", Strings.RenameBranch);
-            if (e.Key is "Delete" or "Backspace" && branch != data.Branch && data.LocalRefs[branch].Worktree.Length == 0)
+            if (e.Key is "Delete" or "Backspace" && branch != data.Branch && local.Worktree.Length == 0)
                 command = () => ConfirmDeleteLocal(branch);
         }
         if (command == null)

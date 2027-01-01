@@ -49,6 +49,14 @@
 .frame .actionLabel {text-overflow:clip;line-height:20px}
 .branchAction {padding-top:3px;padding-bottom:3px}
 .branchAction svg,.branchAction .menuNote {flex-shrink:0}
+.frame .commitPopup .menuNote,.frame .historyBranchFlyout .menuNote {line-height:20px}
+.historyBranchTitle {min-height:31px;padding:4px 9px;gap:9px;color:var(--ink)}
+.historyBranchTitle svg {flex-shrink:0}
+.branchPopup .historyLocal {color:var(--green)}
+.branchPopup .historyRemote {color:var(--blue-ink)}
+.historyBranchFlyout .dangerItem:not(.unavailable) {background-color:var(--removed-bg)}
+.historyBranchFlyout .dangerItem:not(.unavailable):hover,.historyBranchFlyout .dangerItem.keyboardChoice {background-color:var(--removed-hover)}
+.historyBranchFlyout .dangerItem:not(.unavailable) svg,.historyBranchFlyout .dangerItem:not(.unavailable) .menuNote {color:var(--negative)}
 .branchBlock .localIcon {width:15px}
 .branchBlock .branchFolder {gap:5px}
 .branchBlock .worktreeMarker {flex-shrink:0;pointer-events:none}

@@ -5,7 +5,13 @@ public sealed partial class MainPage
     delegate void MenuItem(string key, SvgDocument icon, string label, Action apply, string? shortcut = null, bool enabled = true);
     delegate void Populate(MenuItem add, Action divider);
 
-    sealed record Entry(string Key, SvgDocument Icon, string Label, Action? Invoke, string? Shortcut, bool Enabled, Populate? Child);
+    sealed record Entry(string Key, SvgDocument Icon, string Label, Action? Invoke, string? Shortcut, bool Enabled, Populate? Child, BranchTarget? Branch = null)
+    {
+        public string IconClass =>
+            Branch == null ? ""
+            : Branch.Remote == null ? "historyLocal"
+            : "historyRemote";
+    }
 
     sealed class MenuItems
     {
@@ -21,7 +27,7 @@ public sealed partial class MainPage
                 All.Add(null);
         }
 
-        public void Sub(string key, SvgDocument icon, string label, Populate child) => All.Add(new(key, icon, label, null, null, true, child));
+        public void Sub(string key, SvgDocument icon, string label, Populate child, BranchTarget? branch = null) => All.Add(new(key, icon, label, null, null, true, child, branch));
     }
 
     sealed record Commands(Action Invoke, bool OpensChild);
@@ -35,8 +41,9 @@ public sealed partial class MainPage
     int menuIndex = -1,
         childIndex = -1,
         flyoutTop;
-    string? openChild,
-        hoveredItem;
+    Entry? expandedEntry;
+    string? openChild => expandedEntry?.Key;
+    string? hoveredItem;
     int hoverVersion;
 
     void StartMenu(Point point)
@@ -55,7 +62,8 @@ public sealed partial class MainPage
         workMenu = null;
         tabMenuPath = null;
         menuPoint = point;
-        openChild = hoveredItem = null;
+        expandedEntry = null;
+        hoveredItem = null;
         hoverVersion++;
         menuIndex = childIndex = -1;
         primaryMenu.Clear();
@@ -124,13 +132,8 @@ public sealed partial class MainPage
         }
         if (menuTarget is { } target)
             BranchShortcut(e, target);
-        if (openChild != null)
-        {
-            if (openChild.StartsWith("local-"))
-                BranchShortcut(e, new(openChild[6..]));
-            else if (openChild.StartsWith("remote-") && data!.RemoteByName(openChild[7..]) is { } remote)
-                BranchShortcut(e, new(remote.FullName, remote));
-        }
+        if (expandedEntry?.Branch is { } branch)
+            BranchShortcut(e, branch);
         if (commitMenu is { } targetCommit && HistoryShortcut(e, targetCommit))
             return;
         if (!MenuVisible)
@@ -140,7 +143,7 @@ public sealed partial class MainPage
         var child = openChild != null;
         if (child && e.Key is "Escape" or "ArrowLeft" or "Left")
         {
-            openChild = null;
+            expandedEntry = null;
             childIndex = -1;
             Invalidate();
             return;
@@ -175,14 +178,14 @@ public sealed partial class MainPage
             return;
         hoveredItem = item.Key;
         var id = ++hoverVersion;
-        var next = item.Child == null ? null : item.Key;
-        if (next == openChild)
+        var next = item.Child == null ? null : item;
+        if (next?.Key == openChild)
             return;
         await Task.Delay(145);
         if (!IsMounted || id != hoverVersion || !MenuVisible)
             return;
         flyoutTop = top;
-        openChild = next;
+        expandedEntry = next;
         childIndex = -1;
         Invalidate();
     }
@@ -215,7 +218,7 @@ public sealed partial class MainPage
             workMenu != null ? 238
                 : actionMenu != null ? 212
                 : menuTarget?.IsRoot == true ? 240
-                : commitMenu != null ? 310
+                : commitMenu != null ? 270
                 : 326,
             maximum
         );
@@ -224,11 +227,16 @@ public sealed partial class MainPage
             leftSpace = left - 11;
         MenuItems? children = null;
         var childWidth = 0;
-        if (childKey != null && items.All.FirstOrDefault(x => x?.Key == childKey)?.Child is { } fill)
+        var parent = childKey == null ? null : items.All.FirstOrDefault(x => x?.Key == childKey);
+        const int titleInsets = 62;
+        var titleWidth = parent?.Branch == null ? 0 : TextWidth(parent.Label, prefs.Fonts.UiSize - 1, 500);
+        if (parent?.Child is { } fill)
         {
             children = new();
             fill(children.Add, children.Divider);
-            childWidth = Width(children, 208, Math.Min(maximum, Math.Max(leftSpace, rightSpace)));
+            var minimum = parent.Branch == null ? 208 : Math.Max(245, titleWidth + titleInsets);
+            var available = Math.Min(maximum, Math.Max(leftSpace, rightSpace));
+            childWidth = Width(children, Math.Min(minimum, available), available);
         }
         var flip = childWidth > rightSpace;
         Div Panel(MenuItems menu, bool nested, int width, int px, int py)
@@ -239,9 +247,16 @@ public sealed partial class MainPage
                 nested ? "flyout"
                 : commitMenu != null ? "commitPopup"
                 : "refPopup";
-            var panel = Box("branchPopup column scroll " + kind);
+            var panel = Box("branchPopup column scroll " + kind + (nested && parent?.Branch != null ? " historyBranchFlyout" : ""));
             panel.Key = nested ? "child-" + childKey : kind;
             var height = 12;
+            if (nested && parent?.Branch is { } target)
+            {
+                var header = Box("line historyBranchTitle", Icon(parent.Icon, 15, parent.IconClass), T(target.Name, "small medium grow wrap actionLabel"));
+                panel.Children.Add(header);
+                panel.Children.Add(Box("branchDivider"));
+                height += 38 + ((titleWidth - 1) / (width - titleInsets)) * 20;
+            }
             foreach (var item in menu.All)
             {
                 if (item == null)
@@ -261,7 +276,7 @@ public sealed partial class MainPage
                     if (sub)
                     {
                         hoverVersion++;
-                        openChild = item.Key;
+                        expandedEntry = item;
                         menuIndex = i;
                         childIndex = -1;
                         flyoutTop = parentTop + y;
@@ -287,7 +302,7 @@ public sealed partial class MainPage
                 var row = Hit(
                     cls,
                     Go,
-                    Icon(item.Icon, 15),
+                    Icon(item.Icon, 15, item.IconClass),
                     T(item.Label, "small grow wrap actionLabel"),
                     sub ? Icon(flip && item.Key == childKey ? L.ChevronLeft : L.ChevronRight, 13, "muted")
                         : item.Shortcut != null ? T(item.Shortcut, "tiny menuNote")
@@ -339,8 +354,10 @@ public sealed partial class MainPage
                 panel.Children.Add(row);
                 height += rowHeight;
             }
+            // Each row and divider can round up by half a pixel at fractional display scales.
+            var rounding = commitMenu == null ? 0 : (menu.All.Count + 1) / 2;
             int x = Math.Clamp(px, 8, vw - width - 8),
-                top = Math.Clamp(py, 8, Math.Max(8, vh - height - 8));
+                top = Math.Clamp(py, 8, Math.Max(8, vh - height - 8 - rounding));
             if (!nested)
                 parentTop = top;
             panel.Style = $"left:{x}px;top:{top}px;width:{width}px;max-height:{vh - top - 8}px;";

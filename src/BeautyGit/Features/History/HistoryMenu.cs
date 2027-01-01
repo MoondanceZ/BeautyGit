@@ -11,6 +11,7 @@ public sealed partial class MainPage
     void AttachHistoryMenu(Div row, Revision revision)
     {
         row.AriaLabel = revision.Id;
+        void Open(Element source, float x) => OpenHistoryMenu(revision, new Point(x, source.BoundingRect.Bottom + 4));
         var key = row.OnKeyDown;
         row.OnPointerDown = e =>
         {
@@ -19,7 +20,7 @@ public sealed partial class MainPage
             e.PreventDefault();
             e.StopPropagation();
             e.CurrentTarget?.Focus();
-            OpenHistoryMenu(revision, e.Position);
+            Open(e.CurrentTarget!, e.Position.X);
         };
         row.OnKeyDown = e =>
         {
@@ -31,7 +32,7 @@ public sealed partial class MainPage
             {
                 e.PreventDefault();
                 e.StopPropagation();
-                OpenHistoryMenu(revision, e.CurrentTarget!.BoundingRect.Center);
+                Open(e.CurrentTarget!, e.CurrentTarget!.BoundingRect.Center.X);
             }
             else if (e.Key is "Enter" or " ")
             {
@@ -132,6 +133,47 @@ public sealed partial class MainPage
         }
     }
 
+    void HistoryBranchMenu(BranchTarget branch, MenuItem add, Action divider)
+    {
+        // Keep the sidebar's Git operations and availability checks. The parent menu
+        // already offers the commit actions, and the flyout title identifies the ref.
+        var commands = new MenuItems();
+        FillBranchMenu(branch, commands.Add, commands.Divider);
+        void Include(string key, string? caption = null)
+        {
+            if (commands.All.Find(entry => entry?.Key == key) is not { Invoke: { } invoke } item)
+                return;
+            if (key == "delete")
+                divider();
+            add(key, item.Icon, caption ?? item.Label, invoke, key == "switch" ? null : item.Shortcut, item.Enabled);
+        }
+
+        var s = data!;
+        var name = branch.Name;
+        if (branch.Remote is { } remote)
+            Include("switch", remote.TrackedLocal(s) == null ? Strings.HistoryMenuCheckOutAndTrack : null);
+        else
+            Include("switch", s.LocalRefs[name].Worktree.Length == 0 ? Strings.HistoryMenuCheckOutBranch : Strings.OpenWorktree.TrimEnd());
+        Include("worktree", Strings.HistoryMenuCheckOutWorktree);
+        Include("ff");
+        Include("fetch", Strings.FetchBranch);
+        Include("pull", branch.Remote == null ? Strings.PullBranch : Strings.HistoryMenuPullInto(s.Branch));
+        Include("push", Strings.PushBranch);
+        Include("track");
+        Include("untrack");
+        if (branch.Remote == null && name == s.Branch)
+            Include("rebase");
+        divider();
+        Include("compareUpstream");
+        Include("compareRef");
+        if (branch.Remote == null)
+            Include("pin", Pinned(name) ? Strings.HistoryMenuUnpinBranch : Strings.HistoryMenuPinBranch);
+        Include("describe", Strings.BranchToolsEditBranchDescription);
+        Include("rename", Strings.RenameBranch);
+        Include("copy");
+        Include("delete", Strings.DeleteBranch);
+    }
+
     void HistoryMenu(HistoryTarget target, MenuItems menu)
     {
         var r = target.Commit;
@@ -141,6 +183,11 @@ public sealed partial class MainPage
         var ready = idle && !s.Merging && !s.Changes.Any(c => c.Conflict) && s.Head != null;
         var attached = s.LocalRefs.ContainsKey(s.Branch);
         var name = target.Caption;
+        void Branch(BranchTarget branch, SvgDocument icon)
+        {
+            var key = (branch.Remote == null ? "local-" : "remote-") + branch.Name;
+            menu.Sub(key, icon, branch.Name, (add, divider) => HistoryBranchMenu(branch, add, divider), branch);
+        }
         foreach (
             var label in r.Labels.OrderBy(l =>
                 l.Current ? 0
@@ -153,9 +200,9 @@ public sealed partial class MainPage
             if (label.Tag && s.Tags.Contains(label.Name))
                 menu.Sub("tag-" + label.Name, L.Tag, label.Name, (add, divider) => TagActions(target, label.Name, add, divider));
             else if (label.Remote && s.RemoteByName(label.Name) is { } remote)
-                menu.Sub("remote-" + label.Name, L.Cloud, label.Name, (add, divider) => RemoteBranchMenu(remote, add, divider));
+                Branch(new(label.Name, remote), L.Cloud);
             else if (label.Reference.StartsWith("refs/heads/") && s.LocalRefs.ContainsKey(label.Name))
-                menu.Sub("local-" + label.Name, label.Current ? L.CircleCheck : Graphic("branch"), label.Name, (add, divider) => LocalBranchMenu(label.Name, add, divider));
+                Branch(new(label.Name), label.Current ? L.CircleCheck : Graphic("branch"));
         }
         if (idle)
         {
@@ -168,11 +215,11 @@ public sealed partial class MainPage
             menu.Divider();
             if (!head && attached)
             {
-                menu.Add("reset", L.RotateCcw, Strings.HistoryMenuResetTo(s.Branch, name), () => ResetDialog(target));
+                menu.Add("reset", L.RotateCcw, Strings.HistoryMenuResetToCommit(s.Branch), () => ResetDialog(target));
                 if (!inCurrent)
                 {
-                    menu.Add("rebase", RebaseIcon, Strings.RebaseOnto(s.Branch, name), () => RebaseRevision(target, false));
-                    menu.Add("merge", MergeIcon, Strings.MergeInto(name, s.Branch), () => PreviewMerge(name, revision: target));
+                    menu.Add("rebase", RebaseIcon, Strings.HistoryMenuRebaseOntoCommit(s.Branch), () => RebaseRevision(target, false));
+                    menu.Add("merge", MergeIcon, Strings.HistoryMenuMergeCommitInto(s.Branch), () => PreviewMerge(name, revision: target));
                 }
             }
             if (!head)
@@ -184,7 +231,7 @@ public sealed partial class MainPage
             {
                 menu.Divider();
                 if (!inCurrent)
-                    menu.Add("interactive", L.ArrowUpDown, Strings.InteractivelyRebaseOnto(s.Branch, name), () => RebaseRevision(target, true));
+                    menu.Add("interactive", L.ArrowUpDown, Strings.InteractiveRebase, () => RebaseRevision(target, true));
                 else if (r.Parents.Length < 2)
                     menu.Sub("interactive", L.ArrowUpDown, Strings.HistoryMenuInteractiveRebase, (add, divider) =>
                     {

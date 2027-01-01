@@ -141,10 +141,7 @@ public sealed partial class MainPage
             if (width > room)
                 pill.Style = $"max-width:{Math.Max(80, room)}px;overflow-x:auto;scrollbar-width:thin";
             pill.AriaLabel = value.Name;
-            if (value.Remote && data!.RemoteByName(value.Name) is { } remote)
-                AttachBranchMenu(pill, new(value.Name, remote));
-            else if (value.Reference.StartsWith("refs/heads/", StringComparison.Ordinal) && data!.LocalRefs.ContainsKey(value.Name))
-                AttachBranchMenu(pill, new(value.Name));
+            // The commit row owns selection and the context menu, including clicks on its refs.
             row.Children.Add(Hint(value.Display, pill));
             remaining -= width;
             shown++;
