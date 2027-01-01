@@ -615,11 +615,18 @@ public sealed partial class MainPage
             Element Tree(string branch) => All("worktreeRow").Single(row => row.AriaLabel!.StartsWith(branch + "\n", StringComparison.Ordinal));
             await Mouse(Tree(linked.Branch), PointerButtons.Right);
             await Mouse(Find("cmd-delete"));
-            Check(dialog == null && Directory.Exists(linked.Folder), "open worktree tabs are protected");
+            Check(
+                title == "删除工作树" && All("treeDeleteRemote").Length == 0 && All("applyDialog").Length == 0,
+                "open dirty tree requires confirmation and hides missing upstream"
+            );
+            await Key(PhysicalKey.Escape);
+            Check(dialog == null && Directory.Exists(linked.Folder) && tabs.Contains(linked.Folder, Projects.Paths), "cancel keeps the open worktree tab");
             await Mouse(Tree("team"), PointerButtons.Right);
             await Mouse(Find("cmd-delete"));
+            Check(All("treeForceChanges").Length == 0 && All("treeDeleteRemote").Length == 1 && All("applyDialog").Length == 1, "clean tracked checkout needs no force");
+            await capture("remove-clean");
             await Mouse(Find("applyDialog"));
-            Check(data.Worktrees.Length == 3 && data.LocalRefs["team"].Worktree.Length == 0, "removing a checkout keeps its branch");
+            Check(data.Worktrees.Length == 3 && data.LocalRefs["team"].Worktree.Length == 0 && data.RemoteByName("origin/team") != null, "default removal keeps both branches");
             var moved = Path.Combine(output, "moved-checkout");
             Directory.Move(data.Worktrees.Single(t => t.Branch == "feature/existing").Folder, moved);
             await Refresh();
@@ -631,6 +638,63 @@ public sealed partial class MainPage
             Check(title == "清理失效记录", "missing directory has a separate cleanup confirmation");
             await Mouse(Find("applyDialog"));
             Check(data.Worktrees.Length == 2 && Directory.Exists(moved) && data.LocalRefs.ContainsKey("feature/existing"), "cleanup only removes the selected missing record");
+            await Git("-C", linked.Folder, "commit", "--allow-empty", "-m", "unmerged");
+            await Git("push", "-u", "origin", linked.Branch + ":review/login");
+            await Refresh();
+            Invalidate();
+            await Idle();
+            async Task OpenRemoval()
+            {
+                await ScrollDown();
+                await Mouse(Tree(linked.Branch), PointerButtons.Right);
+                await Mouse(Find("cmd-delete"));
+                Check(title == "删除工作树" && All("treeForceBranch").Length == 0 && All("applyDialog").Length == 0, "no destructive options selected by default");
+                Check(Find("treeDeleteRemote").TextContent.Contains("origin/review/login"), "shows the actual tracked remote name");
+            }
+            foreach (var compact in new[] { false, true })
+            {
+                HostWindow.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
+                await Task.Delay(300);
+                await OpenRemoval();
+                await Mouse(Find("treeDeleteRemote"));
+                Find("treeForceChanges").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
+                await Key(PhysicalKey.Enter);
+                Check(All("applyDialog").Length == 1 && All("treeForceBranch").Length == 0, "remote-only cleanup works with keyboard consent for dirty files");
+                await Mouse(Find("treeDeleteLocal"));
+                Check(All("applyDialog").Length == 0 && All("treeForceBranch").Length == 1, "unmerged local branch requires separate consent");
+                await Mouse(Find("treeForceBranch"));
+                Check(
+                    Find("applyDialog").BoundingRect.Bottom <= Root!.RootElement.BoundingRect.Bottom
+                        && Find("treeForceChanges").BoundingRect.Bottom <= Find("modalBody").BoundingRect.Bottom + 1,
+                    "expanded removal dialog fits window"
+                );
+                await capture(compact ? "remove-compact" : "remove-normal");
+                await Mouse(Find("treeDeleteLocal"));
+                Check(All("treeForceBranch").Length == 0 && All("applyDialog").Length == 1, "deselecting local cleanup hides its force control");
+                await Mouse(Find("treeDeleteLocal"));
+                Check(All("applyDialog").Length == 0, "deselecting local cleanup clears force consent");
+                await Key(PhysicalKey.Escape);
+                Check(dialog == null && File.Exists(linkedExample) && tabs.Contains(linked.Folder, Projects.Paths), "escape cancels cleanup without closing the linked tab");
+            }
+            await OpenRemoval();
+            await Mouse(Find("treeDeleteLocal"));
+            await Mouse(Find("treeForceBranch"));
+            await Mouse(Find("treeDeleteRemote"));
+            await Mouse(Find("treeForceChanges"));
+            Root!.Input.DispatchClick(Find("applyDialog"));
+            await Wait(() => dialog == null && Transferring(source.Root));
+            Check(WriteBlocked(linked.Folder) && !WriteBlocked(first.Root), "worktree remains write-protected after eviction");
+            SelectTab(first.Root);
+            await Wait(() => IsActiveTab(first.Root) && tabRead == null);
+            await Wait(() => !Transferring(source.Root));
+            Check(IsActiveTab(first.Root) && !tabs.Contains(linked.Folder, Projects.Paths), "background removal does not switch back or close the independent repository");
+            SelectTab(source.Root);
+            await Idle();
+            Check(
+                IsActiveTab(source.Root) && !Directory.Exists(linked.Folder) && !tabs.Contains(linked.Folder, Projects.Paths) && data!.Worktrees.Length == 1,
+                "deleting an open tree closes only its own tab"
+            );
+            Check(!data.LocalRefs.ContainsKey(linked.Branch) && data.RemoteByName("origin/review/login") == null, "confirmed local and remote branches removed");
             return;
         }
         if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_REVIEW") == "1")

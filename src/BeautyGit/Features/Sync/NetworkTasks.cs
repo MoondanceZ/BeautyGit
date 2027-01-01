@@ -40,6 +40,8 @@ public sealed partial class MainPage
 
     bool WriteBlocked(string path)
     {
+        if (removingWorktrees.Contains(path))
+            return true;
         var common = CommonDirectory(path);
         return transfers.Any(t => t.Running && (Projects.Paths.Equals(t.Path, path) || common != null && Projects.Paths.Equals(common, t.CommonDirectory)));
     }

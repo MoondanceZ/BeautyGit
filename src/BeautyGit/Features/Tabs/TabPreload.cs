@@ -142,7 +142,7 @@ public sealed partial class MainPage
                 var loaded = snapshots.Select(t => t.Source.Root).ToHashSet(Projects.Paths);
                 var active = tabs.FindIndex(IsActiveTab);
                 var candidates = tabs.Select((path, i) => (path, i))
-                    .Where(x => !tried.Contains(x.path) && !loaded.Contains(x.path))
+                    .Where(x => !tried.Contains(x.path) && !loaded.Contains(x.path) && !removingWorktrees.Contains(x.path))
                     .OrderByDescending(x => x.path == pointedTab)
                     .ThenByDescending(x => prefs.LastOpened.GetValueOrDefault(x.path))
                     .ThenByDescending(x => pinnedTabs.Contains(x.path))

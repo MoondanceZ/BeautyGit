@@ -156,16 +156,14 @@ public sealed partial class MainPage
 
     void ChangeWorktree(WorktreeInfo tree, string operation)
     {
-        var remove = operation is "prune" or "remove";
-        if (remove && tabs.Contains(tree.Folder, Projects.Paths))
+        if (operation == "remove")
         {
-            Notify(ToastKind.Info, "请先关闭对应的工作树标签页。");
+            ConfirmRemoveWorktree(tree);
             return;
         }
         var (caption, hint) = operation switch
         {
             "prune" => ("清理失效记录", "只移除此工作树的 Git 记录，保留分支。如果目录已移动或设备暂时断开，请先取消并检查路径。"),
-            "remove" => ("删除工作树", "将删除此工作树的目录，保留分支。有更改、未跟踪或被忽略的文件时会停止。"),
             "lock" => ("锁定工作树", "锁定可防止 Git 清理此工作树，仍然可以编辑和提交。"),
             _ => ("解锁工作树", "解锁后可以移除或清理此工作树。"),
         };
@@ -173,7 +171,117 @@ public sealed partial class MainPage
             caption,
             () => Box("form", T(WorktreeLabel(tree), "strong wrap"), T(tree.Folder, "small wrap"), T(hint, "small muted wrap")),
             operation == "prune" ? "删除记录" : caption,
-            () => WithRefresh(() => repo!.ManageWorktree(tree, operation, lifetime.Token))
+            () =>
+                WithRefresh(async () =>
+                {
+                    await repo!.ManageWorktree(tree, operation, lifetime.Token);
+                    if (operation == "prune")
+                        ForgetWorktree(tree.Folder);
+                })
         );
+    }
+
+    readonly HashSet<string> removingWorktrees = new(Projects.Paths);
+
+    void ConfirmRemoveWorktree(WorktreeInfo tree) =>
+        QueryRepository(async token =>
+        {
+            var source = repo!;
+            var plan = await source.PrepareWorktreeRemoval(tree, token);
+            token.ThrowIfCancellationRequested();
+            var options = new WorktreeRemovalOptions();
+            bool NeedsForceBranch() => options.DeleteLocal && plan.Local is { Unique: > 0 };
+            bool Ready() => (plan.Changes == 0 || options.ForceChanges) && (!NeedsForceBranch() || options.ForceBranch);
+            Node? Checks() =>
+                plan.Local == null && plan.Changes == 0
+                    ? null
+                    : Box(
+                        "column opChecks",
+                        plan.Local == null
+                            ? null
+                            : Option(
+                                "treeDeleteLocal",
+                                "同时删除本地分支 " + tree.Branch,
+                                options.DeleteLocal,
+                                () => Update(() => options = options with { DeleteLocal = !options.DeleteLocal, ForceBranch = false }),
+                                true
+                            ),
+                        NeedsForceBranch()
+                            ? Option(
+                                "treeForceBranch",
+                                "强制删除未合并的本地分支",
+                                options.ForceBranch,
+                                () => Update(() => options = options with { ForceBranch = !options.ForceBranch }),
+                                true,
+                                $"当前分支未包含其中的 {plan.Local!.Unique} 个提交"
+                            )
+                            : null,
+                        plan.Remote == null
+                            ? null
+                            : Option(
+                                "treeDeleteRemote",
+                                "同时删除远程分支 " + plan.Remote.FullName,
+                                options.DeleteRemote,
+                                () => Update(() => options = options with { DeleteRemote = !options.DeleteRemote }),
+                                true,
+                                "影响他人，远程有更新则不删"
+                            ),
+                        plan.Changes == 0
+                            ? null
+                            : Option(
+                                "treeForceChanges",
+                                "强制删除未提交的更改",
+                                options.ForceChanges,
+                                () => Update(() => options = options with { ForceChanges = !options.ForceChanges }),
+                                true,
+                                $"共 {plan.Changes} 项，未跟踪文件也会删除"
+                            )
+                    );
+            Show(
+                "删除工作树",
+                () =>
+                    Box(
+                        "form opForm",
+                        Box("column opFields", T(WorktreeLabel(tree), "strong wrap"), T(tree.Folder, "small muted wrap")),
+                        T("将永久删除整个工作树目录及其所有文件，包括被 Git 忽略的文件。", "small error wrap"),
+                        Checks()
+                    ),
+                "删除工作树",
+                () => ChangeRepository("删除工作树", async () =>
+                    {
+                        if (Transferring(tree.Folder))
+                            throw new InvalidOperationException("此工作树正在执行任务，请稍后再试。");
+                        removingWorktrees.Add(tree.Folder);
+                        try
+                        {
+                            EvictSnapshot(tree.Folder);
+                            var result = await source.RemoveWorktree(plan, options, lifetime.Token);
+                            if (result.LocalDeleted && prefs.PinnedBranches.TryGetValue(source.Root, out var pinned))
+                                pinned.Remove(tree.Branch);
+                            ForgetWorktree(tree.Folder);
+                            if (result.Error != null)
+                                throw new InvalidOperationException(result.Error);
+                        }
+                        finally
+                        {
+                            removingWorktrees.Remove(tree.Folder);
+                        }
+                    }),
+                Ready
+            );
+        });
+
+    void ForgetWorktree(string folder)
+    {
+        projects.Forget(folder);
+        pinnedTabs.Remove(folder);
+        tabs.RemoveAll(path => Projects.Paths.Equals(path, folder));
+        if (explorers.Remove(folder, out var explorer))
+            explorer.Release();
+        summaries.Remove(folder);
+        EvictSnapshot(folder);
+        trails.Remove(folder);
+        Save();
+        Invalidate();
     }
 }

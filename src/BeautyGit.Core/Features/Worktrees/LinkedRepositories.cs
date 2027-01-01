@@ -134,8 +134,13 @@ public sealed partial class Repository
 
     public async Task ManageWorktree(WorktreeInfo expected, string action, CancellationToken token = default)
     {
+        if (action == "remove")
+        {
+            await RemoveCheckout(expected, null, token);
+            return;
+        }
         var current = (await Worktrees(token)).SingleOrDefault(w => Projects.Paths.Equals(w.Folder, expected.Folder));
-        if (current != expected || expected.Main || action is not ("lock" or "unlock" or "remove" or "prune"))
+        if (current != expected || expected.Main || action is not ("lock" or "unlock" or "prune"))
             throw new InvalidOperationException("工作树状态已变化或不支持此操作，请刷新后重试。");
         if (action == "prune")
         {
@@ -148,18 +153,6 @@ public sealed partial class Repository
         }
         if (current.Missing)
             throw new InvalidOperationException("工作树目录不可用，请检查路径或重新连接设备。");
-        if (action == "remove")
-        {
-            if (current.Locked || current.Current)
-                throw new InvalidOperationException("无法移除当前或已锁定的工作树。");
-            // Git may otherwise delete ignored build output or local configuration.
-            var linked = await Open(current.Folder, token);
-            if (
-                !Projects.Paths.Equals(linked.Root, current.Folder)
-                || (await linked.Run(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored", "--ignore-submodules=none"], ct: token)).Require().Length != 0
-            )
-                throw new InvalidOperationException("工作树包含更改、未跟踪或被忽略的文件。请先手动检查。");
-        }
         (await Run(["worktree", action, "--", current.Folder], ct: token)).Require();
     }
 }

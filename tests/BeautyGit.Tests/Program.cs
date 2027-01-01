@@ -57,6 +57,7 @@ try
     await HistoryChecks.Run(dir, Test);
     await ChangeChecks.Run(dir, Test);
     await WorkspaceFlowChecks.Run(dir, Test);
+    await WorktreeRemovalChecks.Run(dir, Test);
     await BranchChecks.Run(dir, Test);
     await RebaseChecks.Run(dir, Test);
     await RemoteChecks.Run(dir, Test);

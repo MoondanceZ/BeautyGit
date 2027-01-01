@@ -403,6 +403,8 @@ public sealed partial class MainPage : Component
 
     async Task Open(string path, string? restorePage = null, CancellationToken token = default)
     {
+        if (removingWorktrees.Contains(path))
+            throw new InvalidOperationException("正在删除此工作树，暂时无法打开。");
         if (LeaveDocument(() => SelectTab(path)) || ProtectPreferences(() => SelectTab(path)))
             return;
         if (InPreferences)
@@ -417,8 +419,11 @@ public sealed partial class MainPage : Component
         }
         var tab = await LoadTab(path, restorePage != null || prefs.Recent.Contains(path, Projects.Paths), token);
         var warm = snapshots.Contains(tab);
-        if (token.IsCancellationRequested && !snapshots.Contains(tab))
+        var removing = removingWorktrees.Contains(tab.Source.Root);
+        if ((token.IsCancellationRequested || removing) && !warm)
             tab.Watch.Dispose();
+        if (removing)
+            throw new InvalidOperationException("正在删除此工作树，暂时无法打开。");
         token.ThrowIfCancellationRequested();
         RememberTab();
         var next = tab.Source;
@@ -723,7 +728,7 @@ public sealed partial class MainPage : Component
             CommandLogTitle => "modal commandDialog",
             "仓库任务" => "modal syncDialog",
             "引用日志 · Reflog" => "modal refLogDialog",
-            "标签详情" or "推送标签" or "删除标签确认" => "modal opDialog",
+            "标签详情" or "推送标签" or "删除标签确认" or "删除工作树" => "modal opDialog",
             "管理项目" or "新建项目" => "modal projectDialog",
             "文件历史" or "行历史" or "目录内容变更历史" => "modal fileLogDialog",
             _ when title.StartsWith("逐行追溯", StringComparison.Ordinal) => "modal fileLogDialog",
