@@ -61,7 +61,15 @@ public sealed partial class MainPage
                     throw new InvalidOperationException($"Missing control {cls}[{index}] in {title}");
                 Root!.Input.DispatchClick(target);
                 await Task.Delay(120);
-                while (busy != "" || tabRead != null || branchLookup != null || singleRequest != null || previewRead != null || mainDiff.Full?.Request != null)
+                while (
+                    busy != ""
+                    || tabRead != null
+                    || repo != null && RunningTransfer(repo.Root) is { Cancellable: false }
+                    || branchLookup != null
+                    || singleRequest != null
+                    || previewRead != null
+                    || mainDiff.Full?.Request != null
+                )
                     await Task.Delay(50);
                 if (error != null)
                     throw new Exception(error);
@@ -495,7 +503,19 @@ public sealed partial class MainPage
                 async Task Idle()
                 {
                     await Task.Delay(200);
-                    for (var i = 0; i < 600 && (busy != "" || tabRead != null || branchLookup != null || readingHistory || singleRequest != null); i++)
+                    for (
+                        var i = 0;
+                        i < 600
+                            && (
+                                busy != ""
+                                || tabRead != null
+                                || repo != null && RunningTransfer(repo.Root) is { Cancellable: false }
+                                || branchLookup != null
+                                || readingHistory
+                                || singleRequest != null
+                            );
+                        i++
+                    )
                         await Task.Delay(40);
                     await Task.Delay(120);
                     if (error != null)

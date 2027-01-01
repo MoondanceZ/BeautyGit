@@ -2,9 +2,11 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    void ManageRemotes() => Run("读取远程仓库", async () =>
+    void ManageRemotes() =>
+        QueryRepository(async token =>
         {
             var list = await Task.WhenAll(data!.Remotes.Select(n => repo!.GetRemote(n)));
+            token.ThrowIfCancellationRequested();
             Node Address(string label, string value) =>
                 Box("line remoteAddress", T(label, "tiny"), Hint(value, T(value, "small grow selectable")), CopyButton(value, "复制" + label + "地址"));
             Node RemoteRow(RemoteConfig remote) =>
@@ -33,9 +35,11 @@ public sealed partial class MainPage
             ShowList();
         });
 
-    void RemoteEditor(string? remote, Action? back = null) => Run("读取远程配置", async () =>
+    void RemoteEditor(string? remote, Action? back = null) =>
+        QueryRepository(async token =>
         {
             var original = remote == null ? null : await repo!.GetRemote(remote);
+            token.ThrowIfCancellationRequested();
             var name = remote ?? (data!.Remotes.Contains("origin") ? "" : "origin");
             string url = original?.Url ?? "",
                 push = original?.PushUrl ?? "";
@@ -103,29 +107,44 @@ public sealed partial class MainPage
                 {
                     if (separate && string.IsNullOrWhiteSpace(push))
                         throw new InvalidOperationException("请填写推送地址。");
-                    try
-                    {
-                        await repo!.SaveRemote(original, name, url, separate ? push : "", lifetime.Token);
-                        onDismiss = null;
-                        Dismiss();
-                        showRemotes = true;
-                        FilterRefs("");
-                        if (fetch)
-                            FetchJob(repo.Root, name.Trim());
-                    }
-                    finally
-                    {
-                        await Refresh();
-                    }
+                    var source = repo!;
+                    var prune = prefs.Sync.Prune;
+                    onDismiss = null;
+                    await ChangeRepository(
+                        title,
+                        async () =>
+                        {
+                            await source.SaveRemote(original, name, url, separate ? push : "", lifetime.Token);
+                            if (fetch)
+                            {
+                                try
+                                {
+                                    await source.FetchRemote(name.Trim(), lifetime.Token, prune);
+                                }
+                                catch (Exception ex)
+                                {
+                                    throw new InvalidOperationException("远程配置已保存，获取未完成。" + ex.Message, ex);
+                                }
+                            }
+                        },
+                        ct =>
+                        {
+                            showRemotes = true;
+                            FilterRefs("");
+                            return Task.CompletedTask;
+                        }
+                    );
                 },
                 Valid,
                 returnTo: back
             );
         });
 
-    void RemoveRemote(string name, Action? back = null) => Run("检查远程配置", async () =>
+    void RemoveRemote(string name, Action? back = null) =>
+        QueryRepository(async token =>
         {
             var config = await repo!.GetRemote(name);
+            token.ThrowIfCancellationRequested();
             var count = data!.RemoteTrees.First(t => t.Name == name).Branches.Count;
             Show(
                 "移除远程仓库",

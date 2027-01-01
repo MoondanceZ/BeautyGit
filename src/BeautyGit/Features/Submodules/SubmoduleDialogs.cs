@@ -4,21 +4,24 @@ public sealed partial class MainPage
 {
     async Task ChangeModules(Func<Task> change, string message, string? reveal = null)
     {
-        await WithRefresh(async () =>
-        {
-            await change();
-            showModules = true;
-            if (reveal != null)
+        await ChangeRepository(
+            title,
+            change,
+            ct =>
             {
-                FilterRefs("");
-                var folders = BranchFolders();
-                for (var i = reveal.IndexOf('/'); i >= 0; i = reveal.IndexOf('/', i + 1))
-                    folders.Remove("/module/" + reveal[..i]);
-            }
-            Dismiss();
-        });
-        RevealGroup(moduleGroup);
-        Notify(ToastKind.Success, message);
+                showModules = true;
+                if (reveal != null)
+                {
+                    FilterRefs("");
+                    var folders = BranchFolders();
+                    for (var i = reveal.IndexOf('/'); i >= 0; i = reveal.IndexOf('/', i + 1))
+                        folders.Remove("/module/" + reveal[..i]);
+                }
+                RevealGroup(moduleGroup);
+                return Task.CompletedTask;
+            },
+            success: message
+        );
     }
 
     void AddModule()

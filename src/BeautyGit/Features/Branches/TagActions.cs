@@ -51,30 +51,24 @@ public sealed partial class MainPage
             async () =>
             {
                 var local = name.Trim();
-                await repo!.CreateTag(targetRef, local, annotated, annotated ? note : null, lifetime.Token);
-                showTags = true;
-                // The local tag already exists. Never recreate it if a remote push fails.
-                Dismiss();
-                await WithRefresh(async () =>
-                {
-                    if (!pushAll || remotes.Length == 0)
+                var source = repo!;
+                await ChangeRepository(
+                    pushAll ? "创建并推送标签" : "创建标签",
+                    async () =>
                     {
-                        Notify(ToastKind.Success, $"已创建标签 {local}");
-                        return;
-                    }
-                    var pushed = await repo.PushTagToRemotes(local, remotes, ct: lifetime.Token);
-                    CheckTagResult(pushed, $"本地标签 {local} 已创建", "推送");
-                    Notify(ToastKind.Success, $"已创建并推送标签 {local}");
-                });
-                if (commit != null && data != null)
-                {
-                    var index = Array.FindIndex(data.History, r => r.Id == commit.Id);
-                    if (index >= 0)
+                        await source.CreateTag(targetRef, local, annotated, annotated ? note : null, lifetime.Token);
+                        if (!pushAll || remotes.Length == 0)
+                            return;
+                        var pushed = await source.PushTagToRemotes(local, remotes, ct: lifetime.Token);
+                        CheckTagResult(pushed, $"本地标签 {local} 已创建", "推送");
+                    },
+                    async ct =>
                     {
-                        await Inspect(index);
-                        centerCommit = commit.Id;
+                        showTags = true;
+                        if (commit != null)
+                            await CenterRevision(commit.Id, ct);
                     }
-                }
+                );
             },
             () => !string.IsNullOrWhiteSpace(name),
             hasEdits: () => !string.IsNullOrWhiteSpace(note)
@@ -144,14 +138,19 @@ public sealed partial class MainPage
             async () =>
             {
                 var local = name.Trim();
-                Task Create() => repo!.CreateBranchAt("refs/tags/" + tag, local, checkout, lifetime.Token);
+                Task Create(Repository source) => source.CreateBranchAt("refs/tags/" + tag, local, checkout, lifetime.Token);
                 if (checkout)
-                    await ApplyCheckout(Create, prefs.Sync.AutoStashBranches);
+                    await ApplyCheckout(Create, prefs.Sync.AutoStashBranches, local);
                 else
-                    await WithRefresh(Create);
-                RevealBranch(local);
-                if (checkout)
-                    await LocateBranch(local, lifetime.Token);
+                    await ChangeRepository(
+                        "新建分支",
+                        () => Create(repo!),
+                        ct =>
+                        {
+                            RevealBranch(local);
+                            return Task.CompletedTask;
+                        }
+                    );
             },
             () => !string.IsNullOrWhiteSpace(name)
         );
@@ -181,12 +180,15 @@ public sealed partial class MainPage
                 () => Box("form opForm", TagHeading(tag, "本地标签"), Box("line", Icon(L.Cloud, 16, "muted"), T("推送到", "small muted"), T(label, "medium small grow wrap"))),
                 "推送",
                 () =>
-                    WithRefresh(async () =>
-                    {
-                        var result = await repo!.PushTagToRemotes(tag, targets, expectedCommit, lifetime.Token);
-                        CheckTagResult(result, $"标签 {tag}", "推送");
-                        Notify(ToastKind.Success, $"已推送标签 {tag} 至 {label}");
-                    })
+                    ChangeRepository(
+                        "推送标签",
+                        async () =>
+                        {
+                            var result = await repo!.PushTagToRemotes(tag, targets, expectedCommit, lifetime.Token);
+                            CheckTagResult(result, $"标签 {tag}", "推送");
+                        },
+                        success: $"已推送标签 {tag} 至 {label}"
+                    )
             );
         }
         if (remotes.Length == 1)
@@ -233,21 +235,16 @@ public sealed partial class MainPage
                         )
                 ),
             "删除",
-            async () =>
+            () =>
             {
-                await repo!.DeleteLocalTag(tag, expectedCommit, lifetime.Token);
-                // The local step has completed. Never retry it on a remote failure.
-                Dismiss();
-                await WithRefresh(async () =>
+                var source = repo!;
+                return ChangeRepository("删除标签", async () =>
                 {
+                    await source.DeleteLocalTag(tag, expectedCommit, lifetime.Token);
                     if (!deleteRemote || remotes.Length == 0)
-                    {
-                        Notify(ToastKind.Success, $"已删除本地标签 {tag}");
                         return;
-                    }
-                    var result = await repo.DeleteRemoteTag(tag, remotes, lifetime.Token);
+                    var result = await source.DeleteRemoteTag(tag, remotes, lifetime.Token);
                     CheckTagResult(result, $"本地标签 {tag} 已删除", "删除");
-                    Notify(ToastKind.Success, $"已删除本地及远程标签 {tag}");
                 });
             }
         );
@@ -273,8 +270,7 @@ public sealed partial class MainPage
             );
             if (file?.Path is not { Length: > 0 } path)
                 return;
-            await repo.ArchiveTag(tag, path, lifetime.Token);
-            Notify(ToastKind.Success, "已导出 " + Path.GetFileName(path));
+            ExportRepository(path, () => repo.ArchiveTag(tag, path, lifetime.Token));
         });
 
     async void NavigateTag(string tag)
@@ -305,9 +301,11 @@ public sealed partial class MainPage
         }
     }
 
-    void ShowTagInfo(string tag) => Run("读取标签", async () =>
+    void ShowTagInfo(string tag) =>
+        QueryRepository(async token =>
         {
-            var info = await repo!.ReadTagOverview(tag, lifetime.Token);
+            var info = await repo!.ReadTagOverview(tag, token);
+            token.ThrowIfCancellationRequested();
             Show("标签详情", () =>
                 Box(
                     "form opForm",
@@ -332,9 +330,11 @@ public sealed partial class MainPage
             );
         });
 
-    void CopyTagPart(string tag, string part) => Run("复制标签信息", async () =>
+    void CopyTagPart(string tag, string part) =>
+        QueryRepository(async token =>
         {
-            var meta = await repo!.ReadTag(tag, lifetime.Token);
+            var meta = await repo!.ReadTag(tag, token);
+            token.ThrowIfCancellationRequested();
             var text = part switch
             {
                 "sha" => meta.CommitId,

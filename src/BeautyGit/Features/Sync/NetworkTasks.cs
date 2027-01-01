@@ -6,6 +6,11 @@ public sealed partial class MainPage
     {
         public readonly string Path = path;
         public string Label = label;
+        public string? CommonDirectory;
+        public bool Cancellable = true,
+            Generating,
+            Quiet;
+        public Repository.DiscardUndo? Undo;
         public readonly CancellationTokenSource Stop = stop;
         public readonly DateTime Started = DateTime.Now;
         public SubmitAction? Submitting;
@@ -30,6 +35,15 @@ public sealed partial class MainPage
 
     bool Transferring(string path) => RunningTransfer(path) != null;
 
+    string? CommonDirectory(string path) =>
+        Projects.Paths.Equals(repo?.Root, path) ? repo!.CommonDirectory : snapshots.Find(t => Projects.Paths.Equals(t.Source.Root, path))?.Source.CommonDirectory;
+
+    bool WriteBlocked(string path)
+    {
+        var common = CommonDirectory(path);
+        return transfers.Any(t => t.Running && (Projects.Paths.Equals(t.Path, path) || common != null && Projects.Paths.Equals(common, t.CommonDirectory)));
+    }
+
     void StartTransfer(string path, string label, Func<Transfer, CancellationToken, Task<string>> execute, bool batch = false, bool fetchOnly = false, bool fromCommit = false)
     {
         if (IsActiveTab(path) && !fetchOnly && AwaitingReferences())
@@ -43,15 +57,13 @@ public sealed partial class MainPage
 
     Transfer? BeginTransfer(string path, string label, bool batch = false)
     {
-        if (Transferring(path))
+        if (WriteBlocked(path))
         {
             if (!batch)
-                Notify(ToastKind.Info, "此仓库正在同步", path: path);
+                Notify(ToastKind.Info, "此仓库或关联工作树正在执行任务", path: path);
             return null;
         }
-        if (IsActiveTab(path) && remoteFetch != null)
-            _ = remoteFetch.CancelAsync();
-        var job = new Transfer(path, label, CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token));
+        var job = new Transfer(path, label, CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token)) { CommonDirectory = CommonDirectory(path) };
         transfers.RemoveAll(t => !t.Running && Projects.Paths.Equals(t.Path, path));
         transfers.Insert(0, job);
         // Keep completed results available even after their toast has gone.
@@ -97,7 +109,7 @@ public sealed partial class MainPage
         FinishTransfer(job, batch, fetchOnly);
     }
 
-    void FinishTransfer(Transfer job, bool batch = false, bool fetchOnly = false)
+    void FinishTransfer(Transfer job, bool batch = false, bool fetchOnly = false, bool refreshed = false)
     {
         var path = job.Path;
         job.Running = false;
@@ -107,20 +119,20 @@ public sealed partial class MainPage
         var tab = snapshots.FirstOrDefault(t => Projects.Paths.Equals(t.Source.Root, path));
         // A fetch that moved no refs needs no new snapshot. Pull, push with
         // upstream changes and uncertain operations still get a full check.
-        if (tab != null && (!fetchOnly || !tab.Watch.CoversRepository))
+        if (!refreshed && tab != null && (!fetchOnly || !tab.Watch.CoversRepository))
             tab.MarkNetworkChange();
         if (IsActiveTab(path))
             checkWorkspace = checkWorkspace || tab == null || tab.NetworkChanged || tab.Watch.Version != tab.FileVersion;
         else if (tab == null && prefs.Recent.Contains(path, Projects.Paths))
             _ = Scan(path);
-        if (!batch)
+        if (!batch && (!job.Quiet || job.Failed || job.Warning))
         {
             if (job.Cancelled)
                 Notify(ToastKind.Info, job.Status, path: path);
             else if (job.Failed)
                 NotifyError(job.Status, path);
             else
-                Notify(job.Warning ? ToastKind.Warning : ToastKind.Success, job.Status, job.Details, path);
+                Notify(job.Warning ? ToastKind.Warning : ToastKind.Success, job.Status, job.Details, path, job.Undo);
         }
 
         if (job.Review != null && IsActiveTab(path) && dialog == null && busy == "" && tabRead == null && !MenuVisible)
@@ -149,10 +161,12 @@ public sealed partial class MainPage
         if (job == null)
         {
             if (transfers.Any(t => t.Review != null))
-                return Hit("line openTransfers", ShowTransfers, Icon(L.CircleAlert, 14, "scopeWarning"), T("推送待处理", "tiny scopeWarning"));
-            return remoteFetch is { IsCancellationRequested: false } ? TaskStatus(fetchTrace, "正在获取") : null;
+                return Hit("line openTransfers", ShowTransfers, Icon(L.CircleAlert, 14, "scopeWarning"), T("任务待处理", "tiny scopeWarning"));
+            return null;
         }
 
+        if ((job.Generating || !job.Cancellable) && IsActiveTab(job.Path))
+            return TaskStatus(job.Trace, job.Status);
         var count = transfers.Count(t => t.Running);
         var current = job.Trace?.Current ?? ("", "");
         var text = job.Stop.IsCancellationRequested ? job.Status : CommandCaption(current, job.Status);
@@ -162,8 +176,8 @@ public sealed partial class MainPage
             text = $"{count} 个仓库 · " + text;
 
         var button = Hit("line openTransfers", ShowTransfers, ProgressCaption(text));
-        button.AriaLabel = text + "，查看同步记录";
-        return Hint(job.Trace?.Details is { Length: > 0 } command ? command : "查看同步记录", button);
+        button.AriaLabel = text + "，查看仓库任务";
+        return Hint(job.Trace?.Details is { Length: > 0 } command ? command : "查看仓库任务", button);
     }
 
     Func<Node>? retryTransferDialog;
@@ -224,7 +238,7 @@ public sealed partial class MainPage
             var log = item.Trace is { Revision: > 0 } trace ? trace : null;
             var message = item.Failed && !item.Cancelled ? item.Status : item.Details;
             var action =
-                item.Running && item.Submitting == null
+                item.Running && item.Cancellable && item.Submitting == null
                     ? Btn(
                         "取消",
                         () =>
@@ -253,7 +267,7 @@ public sealed partial class MainPage
                 T(open ? "收起" : "详情"),
                 Icon(open ? L.ChevronUp : L.ChevronDown, 14)
             );
-            toggle.AriaLabel = (open ? "收起" : "查看") + name + "同步详情";
+            toggle.AriaLabel = (open ? "收起" : "查看") + name + "任务详情";
             return Box(
                 "column transferRow",
                 Box(
@@ -270,7 +284,7 @@ public sealed partial class MainPage
                 open ? TraceLines(log, message) : null
             );
         }
-        Show("同步记录", () => ListBox("column scroll syncList", transfers.Select(Row)), footer: () => T($"共 {transfers.Count} 个仓库 · 每个仓库仅显示最近一次同步", "tiny"));
+        Show("仓库任务", () => ListBox("column scroll syncList", transfers.Select(Row)), footer: () => T($"共 {transfers.Count} 个仓库 · 每个仓库仅显示最近一次操作", "tiny"));
     }
 
     void NetworkOperation(string label, string description, Func<Repository, CancellationToken, Task> action) =>
@@ -287,18 +301,23 @@ public sealed partial class MainPage
         return Task.CompletedTask;
     }
 
-    void FetchJob(string path, string? remote = null, bool batch = false)
+    Transfer? FetchJob(string path, string? remote = null, bool batch = false)
     {
         var prune = prefs.Sync.Prune;
         var current = IsActiveTab(path) ? repo : null;
+        if (WriteBlocked(path) && batch)
+            return null;
         StartTransfer(
             path,
             "获取",
-            async (_, ct) =>
+            async (job, ct) =>
             {
                 var source = current ?? await Repository.Open(path, ct);
                 if (!Projects.Paths.Equals(source.Root, path))
                     throw new InvalidOperationException("仓库路径已经变化。");
+                if (transfers.Any(t => t != job && t.Running && Projects.Paths.Equals(t.CommonDirectory, source.CommonDirectory)))
+                    throw new InvalidOperationException("关联工作树正在执行任务，请稍后重试。");
+                job.CommonDirectory = source.CommonDirectory;
                 if (!IsActiveTab(path) && current == null)
                     source.CommandLogged += RecordCommand;
                 await source.FetchRemote(remote, ct, prune);
@@ -307,15 +326,14 @@ public sealed partial class MainPage
             batch,
             fetchOnly: true
         );
+        return RunningTransfer(path);
     }
 
     void FetchProject(ProjectGroup group)
     {
-        var members = group.Members.Distinct(Projects.Paths).Where(p => !Transferring(p)).ToArray();
-        foreach (var path in members)
-            FetchJob(path, batch: true);
-        if (members.Length > 0)
-            _ = ReportBatch(group.Name, transfers.Take(members.Length).ToArray());
+        var jobs = group.Members.Distinct(Projects.Paths).Select(p => FetchJob(p, batch: true)).OfType<Transfer>().ToArray();
+        if (jobs.Length > 0)
+            _ = ReportBatch(group.Name, jobs);
     }
 
     async Task ReportBatch(string name, Transfer[] batch)

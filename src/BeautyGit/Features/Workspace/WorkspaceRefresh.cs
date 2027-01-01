@@ -191,7 +191,7 @@ public sealed partial class MainPage
                 if (
                     prefs.Sync.AutoFetch
                     && now >= nextRemoteFetch
-                    && remoteFetch == null
+                    && !WriteBlocked(source.Root)
                     && data is { Remotes.Length: > 0, Rebase: null, Pending: null, Merging: false }
                     && !data.Changes.Any(c => c.Conflict)
                     && !readingHistory

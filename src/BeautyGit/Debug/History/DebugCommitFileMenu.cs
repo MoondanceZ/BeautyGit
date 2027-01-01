@@ -16,7 +16,7 @@ public sealed partial class MainPage
             for (var i = 0; i < 80; i++)
             {
                 await Task.Delay(50);
-                if (busy == "")
+                if (busy == "" && tabRead == null && (repo == null || !Transferring(repo.Root)))
                     break;
             }
             await Task.Delay(260);

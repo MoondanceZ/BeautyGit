@@ -226,7 +226,7 @@ public sealed partial class MainPage
     void CopySelection(bool subjects = false)
     {
         var lines = string.Join(Environment.NewLine, SelectedRows().Select(r => subjects ? r.Subject : r.Id));
-        Run("复制提交", () => CopyToClipboard(lines));
+        RunReadOnly("复制提交", () => CopyToClipboard(lines));
     }
 
     void SelectionMenu(MenuItems menu)

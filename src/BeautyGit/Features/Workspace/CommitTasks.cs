@@ -10,7 +10,7 @@ public sealed partial class MainPage
 
     void Submit(bool push)
     {
-        if (repo is not { } source || data is not { } s || busy != "" || tabRead != null || AwaitingReferences() || Transferring(source.Root))
+        if (repo is not { } source || data is not { } s || busy != "" || tabRead != null || AwaitingReferences() || WriteBlocked(source.Root))
             return;
         var replace = amend && !s.Merging && s.Head != null;
         var destination = push ? s.CurrentPush() : null;

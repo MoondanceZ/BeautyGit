@@ -17,18 +17,25 @@ public sealed partial class MainPage
             {
                 if (!IsActiveTab(path))
                     throw new InvalidOperationException("请返回原仓库恢复。");
-                await backup.Restore(lifetime.Token);
-                discardBackups.Remove(path);
-                Dismiss();
-                await RefreshFiles();
-                Notify(ToastKind.Success, "已恢复上次丢弃的更改");
+                await ChangeRepository(
+                    "恢复更改",
+                    async () =>
+                    {
+                        await backup.Restore(lifetime.Token);
+                        discardBackups.Remove(path);
+                    },
+                    filesOnly: true,
+                    success: "已恢复上次丢弃的更改"
+                );
             }
         );
     }
 
-    void PriorDrafts() => Run("读取最近提交说明", async () =>
+    void PriorDrafts() =>
+        QueryRepository(async token =>
         {
-            var messages = await repo!.PriorMessages(lifetime.Token);
+            var messages = await repo!.PriorMessages(token);
+            token.ThrowIfCancellationRequested();
             var filter = "";
             string? chosen = null;
             void Pick(string message) => Update(() => chosen = message);
@@ -71,7 +78,8 @@ public sealed partial class MainPage
             );
         });
 
-    void ShowReflog() => Run("读取引用日志", async () =>
+    void ShowReflog() =>
+        QueryRepository(async token =>
         {
             var source = repo!;
             List<RefLogEntry> records = [];
@@ -80,12 +88,13 @@ public sealed partial class MainPage
             var filter = "";
             async Task Load()
             {
-                var page = await source.Reflog(records.Count, lifetime.Token);
+                var page = await source.Reflog(records.Count, token);
                 records.AddRange(page);
                 more = page.Length == 150;
                 Invalidate();
             }
             await Load();
+            token.ThrowIfCancellationRequested();
             void Recover(RefLogEntry item)
             {
                 var branch = "recover/" + item.Id[..8];
@@ -102,10 +111,8 @@ public sealed partial class MainPage
                     "创建分支",
                     async () =>
                     {
-                        await source.RecoverBranch(item.Id, branch, lifetime.Token);
-                        Dismiss();
-                        await Refresh();
-                        Notify(ToastKind.Success, "已创建 " + branch.Trim());
+                        onDismiss = null;
+                        await ChangeRepository("恢复分支", () => source.RecoverBranch(item.Id, branch, lifetime.Token), success: "已创建 " + branch.Trim());
                     },
                     () => !string.IsNullOrWhiteSpace(branch),
                     returnTo: List

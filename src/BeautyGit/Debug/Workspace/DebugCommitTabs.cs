@@ -135,6 +135,87 @@ public sealed partial class MainPage
                 IsActiveTab(b.Root) && commit == "B next" && await Git(a, "--git-dir", bare, "rev-parse", "main") == head && await Git(a, "rev-parse", "HEAD") == head,
                 "重试不重复提交、不切换仓库、不改动 B 的草稿"
             );
+            var c = await Repository.Init(Path.Combine(output, "Third"));
+            var linkedPath = Path.Combine(output, "Linked");
+            await a.CreateWorktree("linked", linkedPath, true);
+            var linked = await Repository.Open(linkedPath);
+            await Open(c.Root, "work");
+            await Open(linked.Root, "work");
+            await Open(b.Root, "work");
+            await Switch(c, true);
+            await Switch(linked, true);
+            await Switch(a, true);
+            foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
+                Root!.Input.DispatchKey(
+                    new RawKeyEvent(type, PhysicalKey.Tab, KeyModifiers.Control | KeyModifiers.Shift, false, 0, TimeSpan.FromMilliseconds(Environment.TickCount64)),
+                    "Tab"
+                );
+            await Wait(() => IsActiveTab(linked.Root) && tabRead == null, "反向循环到末尾");
+            ToggleTabPin(c.Root);
+            await Switch(c, true);
+            await Switch(a, true);
+            HostWindow!.Resize(new Size(1440, 900));
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var file = "background-stage.txt";
+            File.WriteAllText(a.WorkPath(file), "only A");
+            ChangeFiles("暂存文件", async source =>
+            {
+                await gate.Task;
+                await source.Stage(null);
+            });
+            var staged = RunningTransfer(a.Root)!;
+            check(staged.Running && busy == "", "暂存只锁定原仓库");
+            await Switch(linked);
+            check(WriteBlocked(linked.Root) && !WriteBlocked(b.Root), "关联工作树共享写保护，独立仓库仍可操作");
+            await Switch(b);
+            await capture("background-stage");
+            gate.SetResult();
+            await staged.Completion;
+            check(
+                IsActiveTab(b.Root) && commit == "B next" && await Git(a, "diff", "--cached", "--name-only") == file && await Git(b, "diff", "--cached", "--name-only") == "",
+                "后台暂存只写入 A，不抢 B 焦点"
+            );
+            await Switch(a);
+            var genGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            StartGeneration(a, async (job, ct) =>
+            {
+                await genGate.Task.WaitAsync(ct);
+                SaveGeneratedDraft(job, "A generated", ("已生成提交草稿", null));
+            });
+            var generating = ActiveGeneration!;
+            await Switch(b);
+            genGate.SetResult();
+            await generating.Completion;
+            check(commit == "B next" && draftStore.Read(a.Root).Message == "A generated", "后台生成写入 A 的草稿，保留 B");
+            await Switch(a);
+            check(commit == "A generated", "切回恢复 AI 草稿");
+            var editGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            StartGeneration(a, async (job, ct) =>
+            {
+                await editGate.Task.WaitAsync(ct);
+                SaveGeneratedDraft(job, "stale", ("已生成提交草稿", null));
+            });
+            var editing = ActiveGeneration!;
+            commit = "manual";
+            editGate.SetResult();
+            await editing.Completion;
+            check(commit == "manual" && editing.Warning, "生成期间保留后输入的内容");
+            var readGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            QueryRepository(async ct =>
+            {
+                try
+                {
+                    await readGate.Task.WaitAsync(ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    cancelled.SetResult();
+                    throw;
+                }
+            });
+            await Switch(b);
+            await Wait(() => cancelled.Task.IsCompleted && IsActiveTab(b.Root), "切换时取消旧仓库的查询");
         }
         finally
         {

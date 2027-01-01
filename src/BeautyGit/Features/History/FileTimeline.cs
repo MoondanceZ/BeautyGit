@@ -4,31 +4,34 @@ public sealed partial class MainPage
 {
     bool dialogExpanded;
 
-    void OpenFileCommit(string id) => Run("定位到提交", () => GoToCommit(id));
+    void OpenFileCommit(string id) => QueryRepository(token => GoToCommit(id, token));
 
     static Node FileContext(string path, string label, bool directory = false) =>
         Box("line fileLogContext", directory ? Icon(L.Folder, 14, "muted") : FileIcon(path), T(path, "small strong grow wrap"), T(label, "tiny muted"));
 
-    void EditorLineHistory(LocalEditor file, string path, int line) => Run("读取行历史", async () =>
+    void EditorLineHistory(LocalEditor file, string path, int line) =>
+        QueryRepository(async token =>
         {
             var head = data!.Head!;
-            var original = await repo!.CommittedLine(head, path, line, file.Document!.BlameInput(file.Text), lifetime.Token);
-            await ShowFileHistory(path, line: (head, line, original));
+            var original = await repo!.CommittedLine(head, path, line, file.Document!.BlameInput(file.Text), token);
+            token.ThrowIfCancellationRequested();
+            await ShowFileHistory(path, token, line: (head, line, original));
         });
 
-    void FileHistory(string path, bool directory = false) => Run(directory ? "读取目录历史" : "读取文件历史", () => ShowFileHistory(path, directory));
+    void FileHistory(string path, bool directory = false) => QueryRepository(token => ShowFileHistory(path, token, directory));
 
-    async Task ShowFileHistory(string path, bool directory = false, (string Head, int Number, int? Original)? line = null)
+    async Task ShowFileHistory(string path, CancellationToken token, bool directory = false, (string Head, int Number, int? Original)? line = null)
     {
         var repository = repo!;
         const int limit = Repository.HistoryPageSize;
-        Task<Revision[]> Read(int skip, int count) =>
+        Task<Revision[]> Read(int skip, int count, CancellationToken ct) =>
             line is { } target
                 ? target.Original is int original
-                    ? repository.LineHistory(target.Head, path, original, skip, count, lifetime.Token)
+                    ? repository.LineHistory(target.Head, path, original, skip, count, ct)
                     : Task.FromResult(Array.Empty<Revision>())
-                : repository.History(skip, path, count: count, ct: lifetime.Token, follow: !directory);
-        var first = await Read(0, limit + 1);
+                : repository.History(skip, path, count: count, ct: ct, follow: !directory);
+        var first = await Read(0, limit + 1, token);
+        token.ThrowIfCancellationRequested();
         var entries = first.Take(limit).ToList();
         bool more = first.Length > limit,
             reading = false;
@@ -39,7 +42,7 @@ public sealed partial class MainPage
             reading = true;
             try
             {
-                var rows = await Read(entries.Count - 1, limit + 2);
+                var rows = await Read(entries.Count - 1, limit + 2, lifetime.Token);
                 if (dialog != Content)
                     return;
                 if (rows.Length == 0 || rows[0].Id != entries[^1].Id)
@@ -227,10 +230,12 @@ public sealed partial class MainPage
         return Box("column grow blameCanvas", banner, visible.Length == 0 ? T(allLines.Length == 0 ? "空文件" : "没有匹配的行", "small muted") : list);
     }
 
-    void BlameView(string head, string path, string? label = null) => Run("读取逐行追溯", async () =>
+    void BlameView(string head, string path, string? label = null) =>
+        QueryRepository(async token =>
         {
             var tag = string.IsNullOrWhiteSpace(label) ? "HEAD" : label;
-            var lines = await repo!.BlameAt(head, path, lifetime.Token);
+            var lines = await repo!.BlameAt(head, path, token);
+            token.ThrowIfCancellationRequested();
             var filter = "";
             var limit = 160;
             string? hoveredCommit = lines.FirstOrDefault()?.Id;

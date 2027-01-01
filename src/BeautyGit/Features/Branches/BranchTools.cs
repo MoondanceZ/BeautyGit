@@ -16,7 +16,7 @@ public sealed partial class MainPage
             true
         );
 
-    void CopyBranch(string branch) => Run("复制分支名", () => CopyToClipboard(branch));
+    void CopyBranch(string branch) => RunReadOnly("复制分支名", () => CopyToClipboard(branch));
 
     void BranchShortcut(KeyEvent e, BranchTarget target)
     {
@@ -45,22 +45,26 @@ public sealed partial class MainPage
         command();
     }
 
-    void DescribeBranch(string branch, bool remote = false) => Run("读取分支描述", async () =>
+    void DescribeBranch(string branch, bool remote = false) =>
+        QueryRepository(async token =>
         {
             var text = await repo!.BranchDescription(branch, remote);
+            token.ThrowIfCancellationRequested();
             var original = text;
             Show(
                 "编辑分支描述",
                 () => Box("form", T(branch, "strong wrap"), Txt("输入分支描述", text, v => text = v, "description", true)),
                 "保存",
-                () => repo.SetBranchDescription(branch, text, remote),
+                () => WithRefresh(() => repo.SetBranchDescription(branch, text, remote)),
                 hasEdits: () => text != original
             );
         });
 
-    void ChooseReference(string branch, bool track, bool remote = false, bool isTag = false) => Run("读取引用", async () =>
+    void ChooseReference(string branch, bool track, bool remote = false, bool isTag = false) =>
+        QueryRepository(async token =>
         {
             var remotes = await repo!.RemoteBranches();
+            token.ThrowIfCancellationRequested();
             var references = remotes.Select(n => (Name: n, Ref: "refs/remotes/" + n, Icon: L.Cloud));
             if (!track)
                 references = data!
@@ -101,7 +105,6 @@ public sealed partial class MainPage
             );
             if (file?.Path is not { Length: > 0 } path)
                 return;
-            await repo!.ArchiveBranch(name, path, lifetime.Token, remote);
-            Notify(ToastKind.Success, "已导出 " + Path.GetFileName(path));
+            ExportRepository(path, () => repo!.ArchiveBranch(name, path, lifetime.Token, remote));
         });
 }

@@ -30,7 +30,7 @@ public sealed partial class MainPage
         draftMessage = text.Replace("\r\n", "\n");
         if (repo == null)
             return;
-        if (RunningTransfer(repo.Root) is { Submitting: not null } job)
+        if (RunningTransfer(repo.Root) is { } job && (job.Submitting != null || job.Generating))
             job.DraftEdited = true;
         // An unchanged amend prefill belongs to HEAD, never to a new commit.
         pendingDrafts[repo.Root] = prefilledMessage == commit ? "" : commit;

@@ -19,14 +19,16 @@ public sealed partial class Repository
     internal const string DiffAlgorithmFlag = "--diff-algorithm=histogram";
     string[] PreviewFlags => IgnoreCrAtEol ? ["--ignore-cr-at-eol"] : [];
     readonly string gitDirectory;
+    public string CommonDirectory { get; }
     internal bool IsLinkedWorktree => File.Exists(Path.Combine(gitDirectory, "commondir"));
     readonly bool preload;
 
-    private Repository(string root, string? metadata = null, bool preload = false)
+    private Repository(string root, string? metadata = null, bool preload = false, string? commonDirectory = null)
     {
         this.preload = preload;
         Root = root;
         gitDirectory = metadata ?? Path.Combine(root, ".git");
+        CommonDirectory = commonDirectory ?? gitDirectory;
     }
 
     public static async Task<Repository> Open(string path, CancellationToken ct = default)
@@ -34,8 +36,8 @@ public sealed partial class Repository
         var dir = Path.GetFullPath(path.Trim().Trim('"'));
         if (!Directory.Exists(dir))
             throw new DirectoryNotFoundException($"目录不存在：{dir}");
-        var paths = Lines((await new Repository(dir).Run(["rev-parse", "--show-toplevel", "--absolute-git-dir"], ct: ct)).Require());
-        return new Repository(Path.GetFullPath(paths[0]), Path.GetFullPath(paths[1]));
+        var paths = Lines((await new Repository(dir).Run(["rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir"], ct: ct)).Require());
+        return new Repository(Path.GetFullPath(paths[0]), Path.GetFullPath(paths[1]), commonDirectory: Path.GetFullPath(paths[2], dir));
     }
 
     public static async Task<Repository> Init(string path)
@@ -135,7 +137,7 @@ public sealed partial class Repository
 
     // Use a separate command context so speculative reads never prompt for
     // credentials, fetch missing objects or change how foreground commands run.
-    public Task<Snapshot> Preload(CancellationToken ct) => new Repository(Root, gitDirectory, preload: true).Load(ct);
+    public Task<Snapshot> Preload(CancellationToken ct) => new Repository(Root, gitDirectory, preload: true, commonDirectory: CommonDirectory).Load(ct);
 
     public Repository LocalReader(bool ignoreCrAtEol) => new(Root, gitDirectory, preload: true) { IgnoreCrAtEol = ignoreCrAtEol };
 
@@ -146,7 +148,7 @@ public sealed partial class Repository
     // Only for a watcher-confirmed change to heads, tags or remote refs. A
     // background read is local-only, including in a partial clone.
     public Task<Snapshot> ReloadReferences(Snapshot previous, CancellationToken ct = default, bool background = false) =>
-        (background ? new Repository(Root, gitDirectory, preload: true) : this).ReadSnapshot(previous, ct);
+        (background ? new Repository(Root, gitDirectory, preload: true, commonDirectory: CommonDirectory) : this).ReadSnapshot(previous, ct);
 
     async Task<Snapshot> ReadSnapshot(Snapshot? previous, CancellationToken ct)
     {

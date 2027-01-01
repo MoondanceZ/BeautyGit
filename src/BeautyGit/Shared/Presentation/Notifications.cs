@@ -219,6 +219,25 @@ public sealed partial class MainPage
                 "flat accent toastUndo"
             )
             : null;
+        if (
+            undo == null
+            && item.Repository is { Length: > 0 } target
+            && !IsActiveTab(target)
+            && tabs.Contains(target, Projects.Paths)
+            && dialog == null
+            && merge == null
+            && item.Kind is ToastKind.Warning or ToastKind.Error
+        )
+            undo = Btn(
+                "查看",
+                () =>
+                {
+                    if (dialog == null && merge == null && tabs.Contains(target, Projects.Paths))
+                        SelectTab(target);
+                },
+                null,
+                "flat accent toastRepo"
+            );
         var view = Box("line toast toast" + item.Kind + (item.Fading ? " fading" : ""), message, undo, close);
         view.Key = item;
         view.Ref = item.Element;

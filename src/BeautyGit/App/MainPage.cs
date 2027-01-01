@@ -203,23 +203,21 @@ public sealed partial class MainPage : Component
 
     object? busyButton;
 
-    async void Run(string message, Func<Task> action, object? button = null)
+    async void Run(string message, Func<Task> action, object? button = null, bool readOnly = false)
     {
         if (busy != "")
             return;
-        if (message != "选择仓库" && !InPreferences && AwaitingReferences())
+        if (!readOnly && message != "选择仓库" && !InPreferences && AwaitingReferences())
             return;
-        if (!home && repo != null && Transferring(repo.Root) && !InPreferences && (dialog == null || dialog != retryTransferDialog) && message != "选择仓库")
+        if (!home && repo != null && WriteBlocked(repo.Root) && !readOnly && !InPreferences && (dialog == null || dialog != retryTransferDialog) && message != "选择仓库")
         {
-            Notify(ToastKind.Info, "当前仓库正在同步，请稍后再操作");
+            Notify(ToastKind.Info, "当前仓库或关联工作树正在执行任务，请稍后再操作");
             return;
         }
         CancelPreview();
         CancelTabNavigation();
         if (dialog != null && toasts.Find(t => t.Retry == (dialog, message)) is { } failure)
             RemoveToast(failure);
-        if (remoteFetch != null)
-            _ = remoteFetch.CancelAsync();
         if (branchLookup != null)
             _ = branchLookup.CancelAsync();
         using var finished = new CancellationTokenSource();
@@ -334,6 +332,8 @@ public sealed partial class MainPage : Component
             return;
         preferencesGuard = null;
         showUpdates = null;
+        if (dialog != null && tabRead != null && openingTab == null)
+            CancelTabNavigation();
         var previous = onDismiss;
         retryTransferDialog = null;
         dropdown = Dropdown.None;
@@ -721,7 +721,7 @@ public sealed partial class MainPage : Component
         var css = title switch
         {
             CommandLogTitle => "modal commandDialog",
-            "同步记录" => "modal syncDialog",
+            "仓库任务" => "modal syncDialog",
             "引用日志 · Reflog" => "modal refLogDialog",
             "标签详情" or "推送标签" or "删除标签确认" => "modal opDialog",
             "管理项目" or "新建项目" => "modal projectDialog",
@@ -739,7 +739,7 @@ public sealed partial class MainPage : Component
             Box(
                 "line modalHeader",
                 title == CommandLogTitle ? Box("logTitleIcon", Icon(L.Terminal, 17))
-                    : title == "同步记录" ? Box("logTitleIcon", Icon(L.RefreshCw, 17))
+                    : title == "仓库任务" ? Box("logTitleIcon", Icon(L.RefreshCw, 17))
                     : title == "引用日志 · Reflog" ? Box("logTitleIcon", Icon(L.Clock, 17))
                     : title == "远程仓库" ? Box("logTitleIcon", Icon(L.Cloud, 17))
                     : destructive ? Box("warningMark", Icon(L.TriangleAlert, 17))
@@ -855,11 +855,6 @@ public sealed partial class MainPage : Component
                 Travel(e.Button == PointerButtons.X1 ? -1 : 1);
             }
         };
-        main.OnKeyUpCapture = e =>
-        {
-            if (e.Key == "Control" || !e.HasPrimaryModifier)
-                cycle = null;
-        };
         main.OnFocusIn = e => CloseOutsideDropdown(e.Target);
         main.OnClickCapture = e =>
         {
@@ -916,6 +911,13 @@ public sealed partial class MainPage : Component
                 e.PreventDefault();
                 e.StopPropagation();
                 Update(CloseDropdown);
+                return;
+            }
+            if (e.Key == "Escape" && busy == "" && dialog == null && ActiveGeneration is { } ai)
+            {
+                e.PreventDefault();
+                e.StopPropagation();
+                ai.Stop.Cancel();
                 return;
             }
             if (busy != "")

@@ -3,7 +3,6 @@ namespace BeautyGit;
 public sealed partial class MainPage
 {
     long nextRemoteFetch;
-    CancellationTokenSource? remoteFetch;
 
     void ResetFetchTimer() => nextRemoteFetch = Environment.TickCount64 + prefs.Sync.FetchMinutes * 60_000L;
 
@@ -35,52 +34,33 @@ public sealed partial class MainPage
         return fresh.History;
     }
 
-    async Task FetchWhileIdle(Repository source, CancellationToken session)
+    Task FetchWhileIdle(Repository source, CancellationToken session)
     {
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(session);
-        remoteFetch = request;
-        using var trace = fetchTrace = TraceTask();
-        Invalidate();
-        var ct = request.Token;
-        bool Ready() =>
-            !ct.IsCancellationRequested
-            && IsMounted
-            && source == repo
-            && !home
-            && busy == ""
-            && dialog == null
-            && !MenuVisible
-            && merge == null
-            && branchLookup == null
-            && prefs.Sync.AutoFetch;
-        try
-        {
-            await source.FetchInBackground(prefs.Sync.Prune, ct);
-            if (!Ready())
-                return;
-            var tab = ActiveSnapshot;
-            // The monitor also sees the filesystem events. It is the single
-            // publisher, so a fetch cannot race an independent status update.
-            if (tab != null && tab.Scope() != ReadScope.Workspace)
-                checkWorkspace = true;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or TimeoutException or System.ComponentModel.Win32Exception)
-        {
-            if (!Ready())
-                return;
-            notice = "";
-            Notify(ToastKind.Error, "定时获取失败，请手动获取以查看详情");
-        }
-        finally
-        {
-            if (remoteFetch == request)
+        // The idle session gates scheduling only. Once started, a fetch belongs to
+        // its repository and may outlive both the active view and the tab.
+        if (session.IsCancellationRequested || WriteBlocked(source.Root))
+            return Task.CompletedTask;
+        var prune = prefs.Sync.Prune;
+        StartTransfer(
+            source.Root,
+            "定时获取",
+            async (job, ct) =>
             {
-                remoteFetch = null;
-                fetchTrace = null;
-                if (IsMounted)
-                    Invalidate();
-            }
-        }
+                job.Quiet = true;
+                try
+                {
+                    await source.FetchInBackground(prune, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+                {
+                    if (IsActiveTab(source.Root))
+                        notice = "";
+                    throw new InvalidOperationException("定时获取失败，请手动获取以查看详情", ex);
+                }
+                return "定时获取完成";
+            },
+            fetchOnly: true
+        );
+        return RunningTransfer(source.Root)?.Completion ?? Task.CompletedTask;
     }
 }

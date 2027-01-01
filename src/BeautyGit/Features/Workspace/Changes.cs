@@ -94,7 +94,7 @@ public sealed partial class MainPage
         closedGroups.Remove(index ? "已暂存" : "未暂存");
     }
 
-    async Task<Change[]> RefreshFiles()
+    async Task<Change[]> RefreshFiles(CancellationToken token)
     {
         var source = repo!;
         var position = mainDiff.Scroll.OffsetY;
@@ -102,10 +102,11 @@ public sealed partial class MainPage
         var index = stagedSide;
         var tab = ActiveSnapshot;
         var version = tab?.Watch.Version ?? 0;
-        var status = await source.ReadWorkspace(lifetime.Token);
+        var status = await source.ReadWorkspace(token);
+        token.ThrowIfCancellationRequested();
         if (status.Head != data!.Head || (status.Branch ?? data.Rebase?.Branch ?? "HEAD") != data.Branch)
         {
-            await Refresh();
+            await Refresh(token);
             return data!.Changes;
         }
         tab?.AcceptChanges(status, version);
@@ -117,7 +118,8 @@ public sealed partial class MainPage
         statusUnavailable = false;
         if (InWork)
         {
-            await PreviewChange();
+            await PreviewChange(token: token);
+            token.ThrowIfCancellationRequested();
             if (position > 0 && picked != null && picked.Path == previous && index == stagedSide)
             {
                 var diff = mainDiff;
@@ -132,22 +134,14 @@ public sealed partial class MainPage
         return status.Changes;
     }
 
-    void Stage(Change? change, bool reverse) => Run(reverse ? "取消暂存" : "暂存更改", async () =>
-        {
-            if (reverse)
-                await repo!.Unstage(change);
-            else
-                await repo!.Stage(change);
-            await RefreshFiles();
-        });
+    void Stage(Change? change, bool reverse) => ChangeFiles(reverse ? "取消暂存" : "暂存更改", source => reverse ? source.Unstage(change) : source.Stage(change));
 
-    void StageChunk(Change change, int number) => Run(stagedSide ? "取消暂存此块" : "暂存此块", async () =>
-        {
-            var reverse = stagedSide;
-            await repo!.StageHunk(change, reverse, patch, number);
-            await RefreshFiles();
-            Notify(ToastKind.Success, reverse ? "已取消暂存此块" : "已暂存此块");
-        });
+    void StageChunk(Change change, int number)
+    {
+        var reverse = stagedSide;
+        var diff = patch;
+        ChangeFiles(reverse ? "取消暂存此块" : "暂存此块", source => source.StageHunk(change, reverse, diff, number));
+    }
 
     Node ChangeGroup(string title, WorkGroup group, int first, int end, bool index, bool conflict = false)
     {
@@ -314,7 +308,8 @@ public sealed partial class MainPage
         );
     }
 
-    void ToggleAmend() => Run("读取上次提交", async () =>
+    void ToggleAmend() =>
+        QueryRepository(async token =>
         {
             if (amend)
             {
@@ -323,7 +318,11 @@ public sealed partial class MainPage
             }
             if (string.IsNullOrWhiteSpace(commit))
             {
-                draftMessage = (await repo!.HeadMessage()).Replace("\r\n", "\n");
+                var message = await repo!.HeadMessage();
+                token.ThrowIfCancellationRequested();
+                if (!string.IsNullOrWhiteSpace(commit))
+                    return;
+                draftMessage = message.Replace("\r\n", "\n");
                 prefilledMessage = commit;
             }
             amendHead = data!.Head;
@@ -368,7 +367,8 @@ public sealed partial class MainPage
     {
         var count = list.StagedCount;
         var transfer = RunningTransfer(repo!.Root);
-        var canCommit = transfer == null && (count > 0 || s.Merging || amend) && !s.Changes.Any(c => c.Conflict) && !string.IsNullOrWhiteSpace(commit);
+        var blocked = WriteBlocked(repo.Root);
+        var canCommit = !blocked && (count > 0 || s.Merging || amend) && !s.Changes.Any(c => c.Conflict) && !string.IsNullOrWhiteSpace(commit);
         Node CommitButton(SubmitAction action)
         {
             var push = action == SubmitAction.CommitAndPush;
@@ -405,10 +405,10 @@ public sealed partial class MainPage
         }
         var template = Hit("line draftTool", () => PreferencesPage(3), Icon(L.SquarePen, 14), T("模板"));
         var ai =
-            aiRequest != null ? Hit("line draftTool aiDraft cancelAi", () => aiRequest?.Cancel(), Icon(L.X, 14), T("取消生成"))
-            : count > 0 ? Hit("line draftTool aiDraft", () => GenerateMessage(), Icon(L.Sparkles, 14), T("AI 生成"))
+            transfer is { Generating: true } ? Hit("line draftTool aiDraft cancelAi", () => ActiveGeneration?.Stop.Cancel(), Icon(L.X, 14), T("取消生成"))
+            : count > 0 && !blocked ? Hit("line draftTool aiDraft", () => GenerateMessage(), Icon(L.Sparkles, 14), T("AI 生成"))
             : Box("line draftTool aiDraft mutedTool", Icon(L.Sparkles, 14), T("AI 生成"));
-        ai.AriaDisabled = count == 0;
+        ai.AriaDisabled = transfer is not { Generating: true } && (count == 0 || blocked);
         var viewport = ScrollEditor(
             "draftScroll",
             new TextArea

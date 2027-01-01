@@ -154,23 +154,26 @@ public sealed partial class MainPage
             {
                 var name = Branch();
                 var path = Folder();
-                var excluded = true;
-                await WithRefresh(async () =>
-                {
-                    if (mode == TreeSource.Remote)
-                        await source.CheckoutRemote(remote!, name, lifetime.Token, path);
-                    else
-                        await source.CreateWorktree(name, path, mode == TreeSource.New, lifetime.Token);
-                    excluded = await source.TryExcludeWorktree(path, s.Worktrees, lifetime.Token);
-                    showWorktrees = true;
-                    FilterRefs("");
-                    Dismiss();
-                });
-                RevealGroup(worktreeGroup);
-                if (excluded)
-                    Notify(ToastKind.Success, "已创建工作树 " + name);
-                else
-                    Notify(ToastKind.Info, "工作树已创建，未能在本地忽略该目录，请检查 Git 忽略规则。");
+                await ChangeRepository(
+                    "新建工作树",
+                    async () =>
+                    {
+                        if (mode == TreeSource.Remote)
+                            await source.CheckoutRemote(remote!, name, lifetime.Token, path);
+                        else
+                            await source.CreateWorktree(name, path, mode == TreeSource.New, lifetime.Token);
+                        if (!await source.TryExcludeWorktree(path, s.Worktrees, lifetime.Token))
+                            Notify(ToastKind.Info, "工作树已创建，未能在本地忽略该目录，请检查 Git 忽略规则。", path: source.Root);
+                    },
+                    ct =>
+                    {
+                        showWorktrees = true;
+                        FilterRefs("");
+                        RevealGroup(worktreeGroup);
+                        return Task.CompletedTask;
+                    },
+                    success: "已创建工作树 " + name
+                );
             },
             () => Branch().Length > 0 && Folder().Length > 0 && Issue() == null
         );

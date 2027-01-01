@@ -113,13 +113,13 @@ public sealed partial class MainPage
         menu.Add("commitCopyFull", FullPathIcon, "复制完整路径", () => CopyCommitFilePath(file, true), "Ctrl+Shift+C");
     }
 
-    void CopyCommitFilePath(FileDelta file, bool full) => Run("复制路径", async () =>
+    void CopyCommitFilePath(FileDelta file, bool full) => RunReadOnly("复制路径", async () =>
         {
             await CopyToClipboard(full ? repo!.WorkPath(file.Path) : file.Path);
             Notify(ToastKind.Success, full ? "已复制完整路径" : "已复制相对路径");
         });
 
-    void OpenCommitWorkFile(string relativePath, bool defaultApp) => Run("打开文件", () =>
+    void OpenCommitWorkFile(string relativePath, bool defaultApp) => RunReadOnly("打开文件", () =>
         {
             var path = repo!.WorkPath(relativePath);
             if (!File.Exists(path))
@@ -136,7 +136,7 @@ public sealed partial class MainPage
             return Task.CompletedTask;
         });
 
-    void RevealCommitWorkFile(string relativePath) => Run("定位文件", () =>
+    void RevealCommitWorkFile(string relativePath) => RunReadOnly("定位文件", () =>
         {
             var path = repo!.WorkPath(relativePath);
             var exists = File.Exists(path) || Directory.Exists(path);
@@ -165,8 +165,7 @@ public sealed partial class MainPage
             );
             if (saved?.Path is not { Length: > 0 } path)
                 return;
-            await repo!.ExportCommitFilePatch(revision, file, path, lifetime.Token);
-            Notify(ToastKind.Success, "已导出 " + Path.GetFileName(path));
+            ExportRepository(path, () => repo!.ExportCommitFilePatch(revision, file, path, lifetime.Token));
         });
 
     void ExternalCommitFile(Revision revision, FileDelta file, string tool)
@@ -211,14 +210,12 @@ public sealed partial class MainPage
                     T(description, "small wrap")
                 ),
             "重置文件",
-            async () =>
-            {
-                await WithRefresh(() => repo!.RestoreFileFromCommit(revision, file, parentVersion, lifetime.Token));
-                Notify(
-                    ToastKind.Success,
-                    parentVersion ? $"已将 {Path.GetFileName(file.Path)} 重置到上一版本" : $"已将 {Path.GetFileName(file.Path)} 重置到 {revision.Short} 版本"
-                );
-            }
+            () =>
+                ChangeRepository(
+                    "重置文件",
+                    () => repo!.RestoreFileFromCommit(revision, file, parentVersion, lifetime.Token),
+                    success: parentVersion ? $"已将 {Path.GetFileName(file.Path)} 重置到上一版本" : $"已将 {Path.GetFileName(file.Path)} 重置到 {revision.Short} 版本"
+                )
         );
     }
 
@@ -319,7 +316,7 @@ public sealed partial class MainPage
         menu.Add("treeCopyFull", FullPathIcon, "复制完整路径", () => CopyRepoPath(path, true), "Ctrl+Shift+C");
     }
 
-    void CopyRepoPath(string relativePath, bool full) => Run("复制路径", async () =>
+    void CopyRepoPath(string relativePath, bool full) => RunReadOnly("复制路径", async () =>
         {
             await CopyToClipboard(full ? repo!.WorkPath(relativePath) : relativePath);
             Notify(ToastKind.Success, full ? "已复制完整路径" : "已复制相对路径");
@@ -339,7 +336,6 @@ public sealed partial class MainPage
             );
             if (saved?.Path is not { Length: > 0 } path)
                 return;
-            await repo!.ExportCommitFileAs(revision, relativePath, path, lifetime.Token);
-            Notify(ToastKind.Success, "已保存 " + Path.GetFileName(path));
+            ExportRepository(path, () => repo!.ExportCommitFileAs(revision, relativePath, path, lifetime.Token));
         });
 }

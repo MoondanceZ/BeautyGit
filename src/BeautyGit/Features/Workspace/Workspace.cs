@@ -105,11 +105,11 @@ public sealed partial class MainPage
         RevealCommit(target, ct, tag: tag);
     }
 
-    async Task GoToCommit(string id)
+    async Task GoToCommit(string id, CancellationToken token)
     {
         var current = repo!;
-        var target = await current.LocateCommit(id, data!.History, historyOffset, lifetime.Token);
-        RevealCommit(target, lifetime.Token);
+        var target = await current.LocateCommit(id, data!.History, historyOffset, token);
+        RevealCommit(target, token);
         if (dialog != null && !InPreferences && editor?.Prompt != true)
             Dismiss();
     }
@@ -168,19 +168,7 @@ public sealed partial class MainPage
         _ = WarmNeighbors(id);
     }
 
-    async Task Execute(string op, string value = "")
-    {
-        try
-        {
-            await repo!.Execute(op, value, lifetime.Token);
-        }
-        finally
-        {
-            await Refresh();
-            if (data!.Changes.Any(x => x.Conflict))
-                page = "work";
-        }
-    }
+    Task Execute(string op, string value = "") => WithRefresh(() => repo!.Execute(op, value, lifetime.Token));
 
     void ConfirmGit(string name, string hint, string op, string value = "") =>
         Show(name, () => Box("form", T(repo!.Name + "   /   " + data!.Branch, "strong"), T(hint, "wrap")), name, () => Execute(op, value));
@@ -206,7 +194,7 @@ public sealed partial class MainPage
             return;
         focusDiff = false;
         if (s.Branch == "HEAD")
-            Run("定位当前提交", () => GoToCommit(s.Head));
+            QueryRepository(token => GoToCommit(s.Head, token));
         else
             NavigateBranch(s.Branch);
     }

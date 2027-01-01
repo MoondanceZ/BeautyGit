@@ -60,7 +60,7 @@ public sealed partial class MainPage
         async Task Idle()
         {
             await Task.Delay(140);
-            for (var i = 0; i < 500 && busy != ""; i++)
+            for (var i = 0; i < 1000 && (busy != "" || tabRead != null || Transferring(source.Root)); i++)
                 await Task.Delay(40);
             await Task.Delay(190);
         }
@@ -107,29 +107,26 @@ public sealed partial class MainPage
             {
                 Tap("applyDialog");
                 await Task.Delay(75);
-                if (busy != "")
-                    Stable("Processing");
                 await Idle();
-                Trace($"Toast {Find("toastError")?.AriaLabel} {Find("toastError")?.BoundingRect}");
                 Check(
-                    error?.Contains("index.lock") == true
-                        && toast?.Details == error
+                    dialog == null
+                        && busy == ""
+                        && toast?.Repository == source.Root
+                        && toast.Details?.Contains("index.lock") == true
                         && Find("toastError")?.AriaLabel == "Git 无法锁定暂存区，请稍后重试。"
                         && Math.Abs(Find("toastError")!.BoundingRect.Top - Find("top")!.BoundingRect.Bottom - 7) < 1
                         && Find("toastError")!.BoundingRect.Bottom < rect.Top
                         && Find("alert") == null
                         && File.ReadAllText(file) == edited,
-                    "Show Git failure above the modal without losing the edit"
+                    "Background failure releases the dialog and names the original repository without losing the edit"
                 );
-                Stable("Error");
                 await capture(compact ? "compact-error" : "error");
-                if (!compact)
-                {
-                    Tap("closeToast");
-                    await Idle();
-                    Check(Find("toastError") == null && Find("applyDialog") != null, "Closing the toast leaves the dialog actionable");
-                }
+                Tap("closeToast");
+                await Idle();
+                Check(Find("toastError") == null && dialog == null, "Closing the failure does not repeat the discard");
             }
+            await OpenReview();
+            Stable("Retry");
         }
 
         await OpenReview();
@@ -144,7 +141,11 @@ public sealed partial class MainPage
         Tap("applyDialog");
         await Idle();
         Check(
-            dialog == null && error?.Contains("变化") == true && patch.Contains("new edit") && File.ReadAllText(file) == edited + "// new edit",
+            dialog == null
+                && toast?.Message.Contains("变化") == true
+                && toast.Repository == source.Root
+                && patch.Contains("new edit")
+                && File.ReadAllText(file) == edited + "// new edit",
             "Stale approval dismissed, latest diff visible with no overwritten content"
         );
         void CheckToast()
@@ -152,7 +153,7 @@ public sealed partial class MainPage
             Check(
                 Find("alert") == null
                     && Find("toast", 1) == null
-                    && Find("toastError")?.AriaLabel == error
+                    && Find("toastError")?.AriaLabel == toast?.Message
                     && Math.Abs(Find("toastError")!.BoundingRect.Top - Find("top")!.BoundingRect.Bottom - 7) < 1,
                 "One global error shows the exact reason without covering tabs"
             );
@@ -185,7 +186,7 @@ public sealed partial class MainPage
                 && summaries[source.Root].Changes == 0,
             "Retry restores index bytes, clears diff, file count and badge"
         );
-        Check(Find("toastInfo")?.AriaLabel == "已复制仓库路径", "Retry clears only the error from this dialog action");
+        Check(discardBackups.ContainsKey(source.Root), "Retry retains undo for the original repository");
         await capture("restored");
 
         File.WriteAllText(file, "// staged\r\n");
@@ -201,8 +202,13 @@ public sealed partial class MainPage
         await Idle();
         Check(dialog != null && title == "丢弃未暂存的更改", "Open discard from file menu");
         await Escape();
+        // Escape restores keyboard focus to the row. Move focus to the group
+        // before testing hover-only visibility, preserving keyboard access.
+        Find("groupStage")!.Focus();
         Hover("changeHead");
         await Idle();
+        await capture("row-actions");
+        Trace($"Row action bounds: {Find("discardFile")?.BoundingRect} / {Find("discardFile", 1)?.BoundingRect}");
         Check(Find("discardFile") is { BoundingRect.Width: 0 } && Find("discardFile", 1) == null, "Only the unstaged row has a hidden discard button");
         Check(Find("stageFile") is { BoundingRect.Width: 0 } && Find("groupStage") is { BoundingRect.Width: > 0 }, "Hide single-file staging but keep group staging visible");
         Check(

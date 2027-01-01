@@ -16,9 +16,10 @@ public sealed partial class MainPage
         Item("delete", L.Trash2, "移除远程仓库 " + remote, () => RemoveRemote(remote));
         Divider();
         Item("address", L.Globe, "查看远程地址", () =>
-            Run("读取远程地址", async () =>
+            QueryRepository(async token =>
             {
                 var address = await repo!.RemoteAddress(remote);
+                token.ThrowIfCancellationRequested();
                 Show("远程仓库", () => Box("form", T(remote, "strong wrap"), Box("line", T(address, "wrap grow"), CopyButton(address, "复制地址"))));
             })
         );
@@ -131,10 +132,7 @@ public sealed partial class MainPage
                     throw new InvalidOperationException("本地分支已存在，请更换名称。");
                 if (data.Merging || data.Changes.Any(c => c.Conflict))
                     throw new InvalidOperationException("请先完成或中止当前合并。");
-                await ApplyCheckout(() => repo!.CheckoutRemote(branch, local, lifetime.Token), prefs.Sync.AutoStashBranches);
-                RevealBranch(local);
-                if (page == "history")
-                    await LocateBranch(local, lifetime.Token);
+                await ApplyCheckout(source => source.CheckoutRemote(branch, local, lifetime.Token), prefs.Sync.AutoStashBranches, local);
             },
             () => !string.IsNullOrWhiteSpace(name)
         );

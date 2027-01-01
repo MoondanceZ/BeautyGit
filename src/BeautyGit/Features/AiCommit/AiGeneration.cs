@@ -6,6 +6,7 @@ public sealed partial class MainPage
     readonly CommitGenerator generator = new(Client);
     string apiKey = "";
     CancellationTokenSource? aiRequest;
+    Transfer? ActiveGeneration => !home && repo != null && RunningTransfer(repo.Root) is { Generating: true } active ? active : null;
 
     void RunAi(string message, Func<CancellationToken, Task> action) => Run(message, () => InvokeAi(action));
 
@@ -48,75 +49,137 @@ public sealed partial class MainPage
             Update(() => error = "请先暂存需要提交的文件。");
             return;
         }
+        var source = repo;
         var initial = data;
-        var template = prefs.Templates[prefs.Template];
-        var budget = template.DiffBudget(initial.Branch, files.Select(c => c.Path), prefs.Language);
-        RunAi("正在生成提交说明", async ct =>
+        var config = prefs.SettingsDraft();
+        var key = apiKey;
+        var template = config.Templates[config.Template];
+        if (AwaitingReferences())
+            return;
+        StartGeneration(source, async (job, ct) =>
         {
-            await repo.CheckCommitSnapshot(initial, ct);
-            var plan = await repo.PrepareCommitPatch(files, budget, ct);
+            await source.CheckCommitSnapshot(initial, ct);
+            var plan = await Prepare(files, ct);
             var flagged = plan.SuspectFiles();
             if (flagged.Length == 0)
             {
-                await SendDraft(initial, template, plan, ct);
+                await Send(job, plan, ct);
                 return;
             }
-            var include = false;
             var clean = plan.Files.Where(f => !flagged.Contains(f)).ToArray();
-            Show(
-                "检查 AI 提交内容",
-                () =>
-                    Box(
-                        "form",
-                        T("以下文件可能包含密钥、凭据或密码，默认排除其路径和差异。", "small wrap"),
-                        WorkNames(flagged),
-                        Option("includeSensitive", "我已核对，仍将这些文件发给所选服务", include, () => Update(() => include = !include), true),
-                        T($"将发送 {(include ? plan.Files : clean).Length} 个文件的暂存差异", "small muted")
-                    ),
-                "继续生成",
-                async () =>
-                {
-                    var send = include ? plan.Files : clean;
-                    if (send.Length == 0)
-                        return;
-                    Dismiss();
-                    await InvokeAi(async requestToken =>
+            job.Warning = true;
+            job.Status = "请核对 AI 提交内容";
+            job.Review = Review;
+
+            void Review()
+            {
+                var include = false;
+                Show(
+                    "检查 AI 提交内容",
+                    () =>
+                        Box(
+                            "form",
+                            T("以下文件可能包含密钥、凭据或密码，默认排除其路径和差异。", "small wrap"),
+                            WorkNames(flagged),
+                            Option("includeSensitive", "我已核对，仍将这些文件发给所选服务", include, () => Update(() => include = !include), true),
+                            T($"将发送 {(include ? plan.Files : clean).Length} 个文件的暂存差异", "small muted")
+                        ),
+                    "继续生成",
+                    () =>
                     {
-                        if (include)
+                        if (!IsActiveTab(source.Root) || !include && clean.Length == 0)
+                            return Task.CompletedTask;
+                        StartGeneration(source, async (next, token) =>
                         {
-                            await SendDraft(initial, template, plan, requestToken);
-                            return;
-                        }
-                        var cleanBudget = template.DiffBudget(initial.Branch, send.Select(c => c.Path), prefs.Language);
-                        var cleanPlan = await repo.PrepareCommitPatch(send, cleanBudget, requestToken);
-                        if (cleanPlan.SuspectFiles().Length > 0)
-                            throw new InvalidOperationException("仍含敏感内容，请单独选择文件。");
-                        await SendDraft(initial, template, cleanPlan, requestToken);
-                    });
-                },
-                () => include || clean.Length > 0
-            );
+                            var selected = include ? plan : await Prepare(clean, token);
+                            if (!include && selected.SuspectFiles().Length > 0)
+                                throw new InvalidOperationException("仍含敏感内容，请单独选择文件。");
+                            await Send(next, selected, token);
+                        });
+                        return Task.CompletedTask;
+                    },
+                    () => include || clean.Length > 0
+                );
+            }
         });
+
+        Task<CommitPatchPlan> Prepare(Change[] selected, CancellationToken token) =>
+            source.PrepareCommitPatch(selected, template.DiffBudget(initial.Branch, selected.Select(c => c.Path), config.Language), token);
+
+        async Task Send(Transfer job, CommitPatchPlan plan, CancellationToken token)
+        {
+            await source.CheckCommitSnapshot(initial, token);
+            var prompt = template.Expand(initial.Branch, plan.Files.Select(c => c.Path), plan.CompactDiff, config.Language);
+            var result = await generator.Generate(config, prompt, key, token);
+            token.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(result))
+                throw new InvalidOperationException("没有生成可用的提交说明。");
+            await source.CheckCommitSnapshot(initial, token);
+            token.ThrowIfCancellationRequested();
+            SaveGeneratedDraft(job, result, plan.ToastNote());
+        }
     }
 
-    async Task SendDraft(Snapshot initial, CommitTemplate template, CommitPatchPlan plan, CancellationToken ct)
+    void StartGeneration(Repository source, Func<Transfer, CancellationToken, Task> generate)
     {
-        await repo!.CheckCommitSnapshot(initial, ct);
-        var prompt = template.Expand(initial.Branch, plan.Files.Select(c => c.Path), plan.CompactDiff, prefs.Language);
-        var result = await generator.Generate(prefs, prompt, apiKey, ct);
-        ct.ThrowIfCancellationRequested();
-        await OfferDraft(initial, result, plan.ToastNote(), ct);
+        var job = BeginTransfer(source.Root, "AI 生成");
+        if (job == null)
+            return;
+        job.Generating = true;
+        job.Status = "正在生成提交说明";
+        job.Completion = Execute();
+        async Task Execute()
+        {
+            try
+            {
+                using var trace = job.Trace = TraceTask();
+                await generate(job, job.Stop.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                job.Cancelled = job.Stop.IsCancellationRequested;
+                job.Failed = true;
+                job.Status = job.Cancelled ? "已取消" : "AI 服务请求超时，请稍后重试。";
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                job.Failed = true;
+                job.Status = ex.Message;
+            }
+            FinishTransfer(job, refreshed: true);
+        }
     }
 
-    Task OfferDraft(Snapshot initial, string generated, CancellationToken ct) => OfferDraft(initial, generated, ("已生成提交草稿", null), ct);
-
-    async Task OfferDraft(Snapshot initial, string generated, (string Summary, string? Details) note, CancellationToken ct)
+    void SaveGeneratedDraft(Transfer job, string generated, (string Summary, string? Details) note)
     {
-        if (string.IsNullOrWhiteSpace(generated))
-            throw new InvalidOperationException("没有生成可用的提交说明。");
-        await repo!.CheckCommitSnapshot(initial, ct);
-        ct.ThrowIfCancellationRequested();
-        commit = generated;
-        Notify(ToastKind.Success, note.Summary, note.Details);
+        if (job.DraftEdited)
+        {
+            job.Warning = true;
+            job.Status = "草稿已编辑，保留手动输入的内容";
+            return;
+        }
+        if (Projects.Paths.Equals(repo?.Root, job.Path))
+            commit = generated;
+        else
+        {
+            pendingDrafts[job.Path] = generated;
+            draftStore.Write(job.Path, CommitDraft.FromMessage(generated));
+            pendingDrafts.Remove(job.Path);
+        }
+        (job.Status, job.Details) = note;
     }
+
+#if DEBUG
+    Task OfferDraft(Snapshot initial, string generated, CancellationToken ct)
+    {
+        var source = repo!;
+        StartGeneration(source, async (job, token) =>
+        {
+            await source.CheckCommitSnapshot(initial, token);
+            ct.ThrowIfCancellationRequested();
+            SaveGeneratedDraft(job, generated, ("已生成提交草稿", null));
+        });
+        return RunningTransfer(source.Root)?.Completion ?? Task.CompletedTask;
+    }
+#endif
 }

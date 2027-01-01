@@ -4,7 +4,6 @@ public sealed partial class MainPage
 {
     ExecutionTrace? foregroundTrace,
         openingTrace,
-        fetchTrace,
         expandedTrace;
     ExecutionTrace? recentCommand;
     string? recentCommandRoot;

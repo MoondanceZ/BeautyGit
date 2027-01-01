@@ -396,7 +396,7 @@ public sealed partial class MainPage
                 menu.Add("unstageLocal", L.Minus, "取消暂存", () => StageTarget(new([change], true)));
         }
         menu.Divider();
-        menu.Add("localName", L.Copy, "复制名称", () => Run("复制名称", () => CopyToClipboard(Path.GetFileName(path))));
+        menu.Add("localName", L.Copy, "复制名称", () => RunReadOnly("复制名称", () => CopyToClipboard(Path.GetFileName(path))));
         menu.Add("localPath", L.Copy, "复制相对路径", () => CopyFilePaths([file], false));
         menu.Add("localFull", FullPathIcon, "复制完整路径", () => CopyFilePaths([file], true));
     }

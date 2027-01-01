@@ -121,7 +121,7 @@ public sealed partial class MainPage
     Node DiffFileName(string path, string caption)
     {
         var name = Path.GetFileName(path);
-        void CopyName() => Run("复制文件名", () => CopyToClipboard(name, "已复制文件名"));
+        void CopyName() => RunReadOnly("复制文件名", () => CopyToClipboard(name, "已复制文件名"));
         var button = Hit("diffName", CopyName, T(caption, "small strong"));
         button.AriaLabel = "复制文件名 " + name;
         button.OnKeyDown += e =>

@@ -162,18 +162,23 @@ public sealed partial class MainPage
                 : CheckoutKeepHint
         );
 
-    async Task ApplyCheckout(Func<Task> checkout, bool stash)
+    Task ApplyCheckout(Func<Repository, Task> checkout, bool stash, string? reveal = null)
     {
-        try
-        {
-            await ApplyIntegration(() => stash ? repo!.CheckoutWithStash(data!, checkout, lifetime.Token) : checkout());
-        }
-        catch
-        {
-            if (data!.Changes.Any(c => c.Conflict))
-                Dismiss();
-            throw;
-        }
+        var source = repo!;
+        var state = data!;
+        Task RunCheckout() => checkout(source);
+        return ChangeRepository(
+            "切换分支",
+            () => stash ? source.CheckoutWithStash(state, RunCheckout, lifetime.Token) : RunCheckout(),
+            async ct =>
+            {
+                if (reveal == null)
+                    return;
+                RevealBranch(reveal);
+                if (data!.Branch == reveal && page == "history")
+                    await LocateBranch(reveal, ct);
+            }
+        );
     }
 
     void SwitchBranch(string name)
@@ -195,20 +200,17 @@ public sealed partial class MainPage
         if (dialog != null)
             Dismiss();
         var stash = prefs.Sync.AutoStashBranches;
-        async Task Switch()
-        {
-            await ApplyCheckout(() => repo!.Execute("switch", name, lifetime.Token), stash);
-            RevealBranch(name);
-            if (data!.Branch == name && page == "history")
-                await LocateBranch(name, lifetime.Token);
-        }
-        Run("正在切换分支", async () =>
+        Task Switch() => ApplyCheckout(source => source.Execute("switch", name, lifetime.Token), stash, name);
+        QueryRepository(async ct =>
         {
             if (data!.Merging || data.Changes.Any(c => c.Conflict))
                 throw new InvalidOperationException("请先完成或中止当前合并。");
-            if (await repo!.HasLocalChanges())
+            var changed = await repo!.HasLocalChanges();
+            ct.ThrowIfCancellationRequested();
+            if (changed)
             {
-                await Refresh();
+                await Refresh(ct);
+                ct.ThrowIfCancellationRequested();
                 Show(
                     "切换分支",
                     () =>
@@ -247,19 +249,27 @@ public sealed partial class MainPage
                     )
                 ),
             action == "rename" ? "重命名" : "创建",
-            async () =>
+            () =>
             {
-                await repo!.EditBranch(action, branch, value, remote);
-                if (action == "rename" && Pinned(branch))
-                {
-                    var pinned = prefs.PinnedBranches[repo.Root];
-                    pinned.Remove(branch);
-                    pinned.Add(value.Trim());
-                    Save();
-                }
-                if (action == "rename" || action == "new")
-                    RevealBranch(value.Trim());
-                await Refresh();
+                var source = repo!;
+                return ChangeRepository(
+                    label,
+                    async () =>
+                    {
+                        await source.EditBranch(action, branch, value, remote);
+                        if (action == "rename" && prefs.PinnedBranches.TryGetValue(source.Root, out var pinned) && pinned.Remove(branch))
+                        {
+                            pinned.Add(value.Trim());
+                            Save();
+                        }
+                    },
+                    ct =>
+                    {
+                        if (action == "rename" || action == "new")
+                            RevealBranch(value.Trim());
+                        return Task.CompletedTask;
+                    }
+                );
             },
             () => !string.IsNullOrWhiteSpace(value) && (action != "rename" || value.Trim() != branch)
         );

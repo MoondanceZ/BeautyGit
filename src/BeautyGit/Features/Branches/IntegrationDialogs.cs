@@ -2,15 +2,17 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    void PreviewMerge(string branch, bool remote = false, HistoryTarget? revision = null, bool isTag = false) => Run("读取合并信息", async () =>
+    void PreviewMerge(string branch, bool remote = false, HistoryTarget? revision = null, bool isTag = false) =>
+        QueryRepository(async token =>
         {
             var s = data!;
             if (s.Head == null)
                 throw new InvalidOperationException("请先检出本地分支。");
             var plan =
-                revision != null ? await repo!.PrepareMerge(revision, lifetime.Token)
-                : isTag ? await repo!.PrepareMergeTag(s.Branch, s.Head, branch, lifetime.Token)
-                : await repo!.PrepareMerge(s.Branch, s.Head, branch, remote, lifetime.Token);
+                revision != null ? await repo!.PrepareMerge(revision, token)
+                : isTag ? await repo!.PrepareMergeTag(s.Branch, s.Head, branch, token)
+                : await repo!.PrepareMerge(s.Branch, s.Head, branch, remote, token);
+            token.ThrowIfCancellationRequested();
             var mode = MergeMode.Default;
             var stash = prefs.Sync.AutoStashBranches;
             var message = isTag ? $"Merge tag '{branch}' into {s.Branch}" : $"Merge branch '{branch}' into {s.Branch}";
@@ -38,7 +40,21 @@ public sealed partial class MainPage
                         T($"传入 {plan.Incoming} 个提交", "strong small"),
                         T($"当前独有 {plan.LocalCount} 个", "small muted"),
                         Gap(),
-                        plan.Incoming == 0 ? null : DialogTask("检测冲突", async () => conflicts = await repo.CheckMerge(plan, lifetime.Token), L.Search, "flat accent testMerge")
+                        plan.Incoming == 0
+                            ? null
+                            : Btn(
+                                "检测冲突",
+                                () =>
+                                    QueryRepository(async ct =>
+                                    {
+                                        var result = await repo.CheckMerge(plan, ct);
+                                        ct.ThrowIfCancellationRequested();
+                                        if (dialog == Content)
+                                            Update(() => conflicts = result);
+                                    }),
+                                L.Search,
+                                "flat accent testMerge"
+                            )
                     ),
                     conflicts == null ? null
                         : conflicts.Length == 0 ? T("未发现提交间的文件冲突。", "small accent")
@@ -86,33 +102,14 @@ public sealed partial class MainPage
                 );
         });
 
-    async Task ApplyIntegration(Func<Task> action, bool review = false)
-    {
-        try
-        {
-            await action();
-        }
-        finally
-        {
-            await Refresh();
-            var s = data!;
-            if (s.Merging || s.Rebase != null || s.Changes.Any(c => c.Conflict) || review && s.Changes.Any(c => c.Staged))
-            {
-                focusDiff = false;
-                if (!InWork)
-                {
-                    page = "work";
-                    await PreviewChange();
-                }
-                closedGroups.Remove(s.Rebase != null ? "变基冲突" : "合并冲突");
-                closedGroups.Remove("已暂存");
-            }
-        }
-    }
+    Task ApplyIntegration(Func<Task> action, bool review = false) =>
+        ChangeRepository(title, action, ct => review && data!.Changes.Any(c => c.Staged) ? ReviewWorkspace(ct) : Task.CompletedTask);
 
-    void ConfirmDeleteLocal(string name) => Run("检查分支", async () =>
+    void ConfirmDeleteLocal(string name) =>
+        QueryRepository(async token =>
         {
-            var plan = await repo!.PrepareDelete(name, lifetime.Token);
+            var plan = await repo!.PrepareDelete(name, token);
+            token.ThrowIfCancellationRequested();
             var upstream = data!.LocalRefs[name].TracksRemote ? data.RemoteByName(data.LocalRefs[name].TrackingName) : null;
             bool force = false,
                 removeRemote = false;
@@ -151,23 +148,19 @@ public sealed partial class MainPage
                         )
                     ),
                 "删除本地分支",
-                async () =>
+                () =>
                 {
-                    await repo.DeleteLocal(plan, force, lifetime.Token);
-                    if (Pinned(name))
+                    var source = repo;
+                    return ChangeRepository("删除分支", async () =>
                     {
-                        prefs.PinnedBranches[repo.Root].Remove(name);
-                        Save();
-                    }
-                    // The local step has completed. Never retry it on a remote failure.
-                    Dismiss();
-                    await WithRefresh(async () =>
-                    {
+                        await source.DeleteLocal(plan, force, lifetime.Token);
+                        if (prefs.PinnedBranches.TryGetValue(source.Root, out var pinned) && pinned.Remove(name))
+                            Save();
                         if (!removeRemote || upstream == null)
                             return;
                         try
                         {
-                            await repo.DeleteRemoteBranch(upstream, lifetime.Token);
+                            await source.DeleteRemoteBranch(upstream, lifetime.Token);
                         }
                         catch (Exception ex)
                         {

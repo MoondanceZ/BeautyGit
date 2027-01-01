@@ -18,39 +18,38 @@ public sealed partial class MainPage
         );
     }
 
-    async Task UpdateHistory(Func<Task> task, string? reveal = null, bool review = false)
+    Task UpdateHistory(Func<Task> task, string? reveal = null, bool review = false) => ChangeRepository(dialog == null ? "继续操作" : title, task, async ct =>
+        {
+            var snapshot = data!;
+            if (review && snapshot.Changes.Any(c => c.Staged))
+            {
+                await ReviewWorkspace(ct);
+                return;
+            }
+            if (reveal != null)
+                RevealBranch(reveal);
+            if (page != "history" || snapshot.Head == null)
+                return;
+            var index = Array.FindIndex(snapshot.History, r => r.Id == snapshot.Head);
+            if (index >= 0)
+            {
+                if (selected != index)
+                    await Inspect(index, ct);
+                ct.ThrowIfCancellationRequested();
+                centerCommit = snapshot.Head;
+            }
+            else if (snapshot.LocalRefs.ContainsKey(snapshot.Branch))
+                await LocateBranch(snapshot.Branch, ct);
+        });
+
+    async Task CenterRevision(string id, CancellationToken ct)
     {
-        try
-        {
-            await task();
-        }
-        finally
-        {
-            await Refresh();
-        }
-        var snapshot = data!;
-        if (snapshot.Pending != null || snapshot.Changes.Any(c => c.Conflict) || review && snapshot.Changes.Any(c => c.Staged))
-        {
-            focusDiff = false;
-            page = "work";
-            closedGroups.Remove("已暂存");
-            closedGroups.Remove(ConflictGroup(snapshot));
-            await PreviewChange();
+        var index = Array.FindIndex(data!.History, r => r.Id == id);
+        if (index < 0)
             return;
-        }
-        if (reveal != null)
-            RevealBranch(reveal);
-        if (page != "history" || snapshot.Head == null)
-            return;
-        var index = Array.FindIndex(snapshot.History, r => r.Id == snapshot.Head);
-        if (index >= 0)
-        {
-            if (selected != index)
-                await Inspect(index);
-            centerCommit = snapshot.Head;
-        }
-        else if (snapshot.LocalRefs.ContainsKey(snapshot.Branch))
-            await LocateBranch(snapshot.Branch, lifetime.Token);
+        await Inspect(index, ct);
+        ct.ThrowIfCancellationRequested();
+        centerCommit = id;
     }
 
     void NewAt(HistoryTarget target, bool tag)
@@ -77,23 +76,19 @@ public sealed partial class MainPage
             async () =>
             {
                 var local = name.Trim();
-                Task Create() => repo!.CreateAt(target, local, false, checkout, null, lifetime.Token);
+                Task Create(Repository source) => source.CreateAt(target, local, false, checkout, null, lifetime.Token);
                 if (checkout)
-                    await ApplyCheckout(Create, prefs.Sync.AutoStashBranches);
+                    await ApplyCheckout(Create, prefs.Sync.AutoStashBranches, local);
                 else
-                    await WithRefresh(Create);
-                RevealBranch(local);
-                if (checkout)
-                    await LocateBranch(local, lifetime.Token);
-                else
-                {
-                    var index = Array.FindIndex(data!.History, r => r.Id == target.Id);
-                    if (index >= 0)
-                    {
-                        await Inspect(index);
-                        centerCommit = target.Id;
-                    }
-                }
+                    await ChangeRepository(
+                        "新建分支",
+                        () => Create(repo!),
+                        ct =>
+                        {
+                            RevealBranch(local);
+                            return CenterRevision(target.Id, ct);
+                        }
+                    );
             },
             () => !string.IsNullOrWhiteSpace(name)
         );
@@ -150,7 +145,8 @@ public sealed partial class MainPage
                         : null
                 ),
             "检出",
-            () => prefs.Sync.AutoStashBranches ? ApplyCheckout(() => repo!.DetachAt(target, lifetime.Token), true) : UpdateHistory(() => repo!.DetachAt(target, lifetime.Token))
+            () =>
+                prefs.Sync.AutoStashBranches ? ApplyCheckout(source => source.DetachAt(target, lifetime.Token), true) : UpdateHistory(() => repo!.DetachAt(target, lifetime.Token))
         );
 
     void ApplyDialog(HistoryTarget target, CommitAction action)
@@ -245,7 +241,7 @@ public sealed partial class MainPage
                 }
             );
             if (file?.Path is { Length: > 0 } path)
-                await repo.SaveCommit(revision, path, archive, lifetime.Token);
+                ExportRepository(path, () => repo.SaveCommit(revision, path, archive, lifetime.Token));
         });
 
     void TagActions(HistoryTarget target, string name, MenuItem add, Action divider) => PopulateTagMenu(name, target, add, divider, false);

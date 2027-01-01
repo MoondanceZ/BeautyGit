@@ -143,7 +143,7 @@ public sealed partial class MainPage
             : "\n右键查看操作";
         var path = item.Broken || item.Conflict ? item.Path : repo!.WorkPath(item.Path);
 
-        void Copy(string label, string value) => Run("复制" + label, () => CopyToClipboard(value));
+        void Copy(string label, string value) => RunReadOnly("复制" + label, () => CopyToClipboard(value));
         void CopyPath() => Copy("子模块路径", path);
         void Open()
         {

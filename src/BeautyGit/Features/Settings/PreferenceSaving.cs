@@ -27,8 +27,8 @@ public sealed partial class MainPage
         var explorerChanged = previousExplorer != nextExplorer;
         var syncExplorer = OperatingSystem.IsWindows() && (explorerChanged || (nextExplorer.Active && explorerStatus?.State != ExplorerMenuState.Active));
 
-        if ((pathChanged || globalChanged) && transfers.Any(t => t.Running) || localChanged && git.Source != null && Transferring(git.Source.Root))
-            throw new InvalidOperationException("请等网络任务完成后再修改 Git 配置。");
+        if ((pathChanged || globalChanged) && transfers.Any(t => t.Running) || localChanged && git.Source != null && WriteBlocked(git.Source.Root))
+            throw new InvalidOperationException("请等相关仓库任务完成后再修改 Git 配置。");
         if (globalChanged)
             defaults.Validate(git.OriginalGlobal!);
         bool wroteLocal = false,

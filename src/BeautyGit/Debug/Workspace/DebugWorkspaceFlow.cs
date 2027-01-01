@@ -24,7 +24,16 @@ public sealed partial class MainPage
                 throw new Exception($"Timeout {page} / {title} / {busy} / {error} / {toast?.Message}");
             await Task.Delay(140);
         }
-        Task Idle() => Wait(() => tabRead == null && busy == "" && previewRead == null && historySearch == null && branchLookup == null && singleRequest == null);
+        Task Idle() =>
+            Wait(() =>
+                tabRead == null
+                && busy == ""
+                && (repo == null || RunningTransfer(repo.Root) is not { Cancellable: false })
+                && previewRead == null
+                && historySearch == null
+                && branchLookup == null
+                && singleRequest == null
+            );
         async Task Key(PhysicalKey key, KeyModifiers mods = KeyModifiers.None)
         {
             foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
@@ -901,9 +910,9 @@ public sealed partial class MainPage
         await Key(PhysicalKey.Escape);
         Check(dialog == null && IsActiveTab(source.Root), "quick picker cancel");
         await Key(PhysicalKey.Tab, KeyModifiers.Control);
-        Check(IsActiveTab(first.Root), "Ctrl+Tab switches to previous repository");
+        Check(IsActiveTab(first.Root), "Ctrl+Tab follows visible tab order");
         await Key(PhysicalKey.Tab, KeyModifiers.Control | KeyModifiers.Shift);
-        Check(IsActiveTab(source.Root), "reverse MRU");
+        Check(IsActiveTab(source.Root), "reverse tab order");
         FilterHistory("first marker");
         await Idle();
         Check(HistoryRows.Length == 1 && All("commitRow").Length == 1, "full repository search");

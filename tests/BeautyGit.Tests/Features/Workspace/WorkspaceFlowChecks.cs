@@ -87,6 +87,7 @@ static class WorkspaceFlowChecks
         var tree = (await repo.Worktrees()).Single(w => !w.Main);
         test(tree.Branch == "feature/demo" && !tree.Current && (await repo.Worktrees()).Single(t => t.Main).Current, "worktree porcelain parses Unicode directory and identities");
         var secondary = await Repository.Open(folder);
+        test(Projects.Paths.Equals(repo.CommonDirectory, secondary.CommonDirectory), "linked worktrees share a Git directory for write coordination");
         test(
             (await RepoSummary.Read(folder, default)).IsLinkedWorktree && !(await RepoSummary.Read(repo.Root, default)).IsLinkedWorktree,
             "tab summaries distinguish linked and main worktrees"

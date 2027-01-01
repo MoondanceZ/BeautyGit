@@ -6,23 +6,28 @@ public sealed partial class MainPage
 
     void ChooseRebaseTarget() => PickBranch("选择变基目标", b => PreviewRebase(b.Name, false, b.Remote != null));
 
-    void PreviewRebase(string target, bool interactive, bool remote = false) => Run("读取变基提交", async () =>
+    void PreviewRebase(string target, bool interactive, bool remote = false) =>
+        QueryRepository(async token =>
         {
-            var plan = await repo!.PrepareRebase(target, lifetime.Token, remote);
-            await RebasePreview(plan, interactive);
+            var plan = await repo!.PrepareRebase(target, token, remote);
+            token.ThrowIfCancellationRequested();
+            await RebasePreview(plan, interactive, token);
         });
 
-    void RebaseRevision(HistoryTarget target, bool interactive, ReplayAction? action = null) => Run("读取变基提交", async () =>
+    void RebaseRevision(HistoryTarget target, bool interactive, ReplayAction? action = null) =>
+        QueryRepository(async token =>
         {
-            var plan = await repo!.PrepareRebase(target, action, lifetime.Token);
-            await RebasePreview(plan, interactive, action, target.Id);
+            var plan = await repo!.PrepareRebase(target, action, token);
+            token.ThrowIfCancellationRequested();
+            await RebasePreview(plan, interactive, token, action, target.Id);
         });
 
-    async Task RebasePreview(RebasePlan plan, bool interactive, ReplayAction? action = null, string? id = null)
+    async Task RebasePreview(RebasePlan plan, bool interactive, CancellationToken token, ReplayAction? action = null, string? id = null)
     {
         if (data!.Branch != plan.Branch || plan.Head != data.Head)
             throw new InvalidOperationException("当前分支已变化，请刷新后重新选择。");
-        var commits = interactive ? (await repo!.ReplayList(plan, lifetime.Token)).ToList() : null;
+        var commits = interactive ? (await repo!.ReplayList(plan, token)).ToList() : null;
+        token.ThrowIfCancellationRequested();
         if (action is { } preset)
         {
             var index = commits!.FindIndex(c => c.Id == id);
@@ -129,39 +134,21 @@ public sealed partial class MainPage
         return row;
     }
 
-    async Task ChangeRebase(Func<Task> change, bool abort = false)
-    {
-        try
+    Task ChangeRebase(Func<Task> change, bool abort = false) => ChangeRepository(abort ? "中止变基" : "变基", change, async ct =>
         {
-            await change();
-        }
-        finally
-        {
-            await Refresh();
-        }
-        Dismiss();
-        focusDiff = false;
-        if (data!.Rebase != null || data.Changes.Any(c => c.Conflict))
-        {
-            if (!InWork)
+            focusDiff = false;
+            if (data!.Branches.Contains(data.Branch))
             {
-                page = "work";
-                await PreviewChange();
+                RevealBranch(data.Branch);
+                await LocateBranch(data.Branch, ct);
             }
-            closedGroups.Remove("变基冲突");
-            return;
-        }
-        if (data.Branches.Contains(data.Branch))
-        {
-            RevealBranch(data.Branch);
-            await LocateBranch(data.Branch, lifetime.Token);
-        }
-        Notify(abort ? ToastKind.Info : ToastKind.Success, abort ? "已中止变基" : "变基完成");
-    }
+        });
 
-    void EditStoppedCommit(RebaseState state) => Run("读取提交说明", async () =>
+    void EditStoppedCommit(RebaseState state) =>
+        QueryRepository(async token =>
         {
             var message = await repo!.HeadMessage();
+            token.ThrowIfCancellationRequested();
             var original = message;
             var head = data!.Head!;
             Show(

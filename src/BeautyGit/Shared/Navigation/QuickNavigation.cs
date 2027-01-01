@@ -74,9 +74,6 @@ public sealed partial class MainPage
         }
     }
 
-    string[]? cycle;
-    int cycleAt;
-
     // Tab is normally consumed by the focus manager before routed keys arrive.
     void PreviewShortcuts(KeyEvent e)
     {
@@ -90,8 +87,6 @@ public sealed partial class MainPage
             }
             return;
         }
-        if (!e.HasPrimaryModifier || e.Key == "Control")
-            cycle = null;
         if (e.IsComposing || busy != "" || MenuVisible || tabPress != null || panelDrag != null)
             return;
         if (dropdown != Dropdown.None)
@@ -128,15 +123,13 @@ public sealed partial class MainPage
 
     void CycleTabs(bool backwards)
     {
-        if (cycle == null)
-        {
-            cycle = snapshots.Select(t => t.Source.Root).Concat(tabs).Distinct(Projects.Paths).Where(path => tabs.Contains(path, Projects.Paths)).ToArray();
-            cycleAt = Array.FindIndex(cycle, IsActiveTab);
-        }
-        if (cycle.Length == 0)
+        if (tabs.Count == 0)
             return;
-        cycleAt = cycleAt < 0 ? 0 : (cycleAt + cycle.Length + (backwards ? -1 : 1)) % cycle.Length;
-        SelectTab(cycle[cycleAt]);
+        // Follow the visible rail, including pinned and dragged tabs. A second
+        // keystroke can arrive before the preceding repository has loaded.
+        var index = openingTab == null ? tabs.FindIndex(IsActiveTab) : tabs.FindIndex(path => Projects.Paths.Equals(path, openingTab));
+        var next = index < 0 ? (backwards ? tabs.Count - 1 : 0) : (index + tabs.Count + (backwards ? -1 : 1)) % tabs.Count;
+        SelectTab(tabs[next]);
     }
 
     void QuickOpen()

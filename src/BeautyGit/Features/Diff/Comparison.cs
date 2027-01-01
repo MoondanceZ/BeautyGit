@@ -6,13 +6,12 @@ public sealed partial class MainPage
 
     void CompareRevision(HistoryTarget target, bool worktree = false) => CompareRefs(target.Head!, target.Branch, target.Id, target.Caption, worktree ? target : null);
 
-    void CompareRefs(string other, string label, string reference, string branch, HistoryTarget? worktree = null) => Run("正在比较版本", async () =>
+    void CompareRefs(string other, string label, string reference, string branch, HistoryTarget? worktree = null) =>
+        QueryRepository(async token =>
         {
             var repository = repo!;
-            var comparison =
-                worktree != null
-                    ? await repository.CompareWorkingTree(worktree, lifetime.Token)
-                    : await repository.CompareBranches(other, label, reference, branch, lifetime.Token);
+            var comparison = worktree != null ? await repository.CompareWorkingTree(worktree, token) : await repository.CompareBranches(other, label, reference, branch, token);
+            token.ThrowIfCancellationRequested();
             var heading =
                 worktree != null ? "与工作区比较"
                 : reference == comparison.Right.Id ? "比较提交"
@@ -77,9 +76,11 @@ public sealed partial class MainPage
             else
                 SelectFile(comparison.Changes.Files.FirstOrDefault(Matches), true);
         }
-        void Swap() => Run("交换比较方向", async () =>
+        void Swap() =>
+            QueryRepository(async token =>
             {
-                var next = await repository.CompareBranches(comparison.Right, comparison.Left, lifetime.Token);
+                var next = await repository.CompareBranches(comparison.Right, comparison.Left, token);
+                token.ThrowIfCancellationRequested();
                 if (dialog != Content)
                     return;
                 var previous = selectedFile?.Previous ?? selectedFile?.Path;
@@ -98,7 +99,11 @@ public sealed partial class MainPage
                     }
                 );
                 if (file?.Path is { Length: > 0 } path)
-                    await repository.SaveComparison(comparison, path, lifetime.Token);
+                {
+                    var snapshot = comparison;
+                    Dismiss();
+                    ExportRepository(path, () => repository.SaveComparison(snapshot, path, lifetime.Token));
+                }
             });
         Node Side(ComparedRef item, int count)
         {

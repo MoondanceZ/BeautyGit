@@ -258,7 +258,8 @@ public sealed partial class MainPage
         });
     }
 
-    void CopyRevision(Revision r, string part) => Run("复制提交信息", async () =>
+    void CopyRevision(Revision r, string part) =>
+        QueryRepository(async token =>
         {
             var value = part switch
             {
@@ -267,12 +268,13 @@ public sealed partial class MainPage
                 "short" => r.Short,
                 "subject" => r.Subject,
                 "author" => $"{r.Author} <{r.Mail}>",
-                "message" => (await repo!.ReadCommitText(r.Id, lifetime.Token)).Message,
-                "committer" => (await repo!.ReadCommitText(r.Id, lifetime.Token)).Committer,
-                "authorDate" => (await repo!.ReadCommitText(r.Id, lifetime.Token)).AuthorDate,
-                "commitDate" => (await repo!.ReadCommitText(r.Id, lifetime.Token)).CommitDate,
+                "message" => (await repo!.ReadCommitText(r.Id, token)).Message,
+                "committer" => (await repo!.ReadCommitText(r.Id, token)).Committer,
+                "authorDate" => (await repo!.ReadCommitText(r.Id, token)).AuthorDate,
+                "commitDate" => (await repo!.ReadCommitText(r.Id, token)).CommitDate,
                 _ => throw new ArgumentOutOfRangeException(nameof(part)),
             };
+            token.ThrowIfCancellationRequested();
             await CopyToClipboard(value);
         });
 }

@@ -47,7 +47,7 @@ public sealed partial class MainPage
                 if (!newestFirst)
                     Array.Reverse(matches);
             });
-        void Copy(string text, int count) => Run("复制日志", () => CopyToClipboard(text, $"已复制 {count} 条日志"));
+        void Copy(string text, int count) => RunReadOnly("复制日志", () => CopyToClipboard(text, $"已复制 {count} 条日志"));
         Node FilterButton(bool nonzeroOnly, string label, int count) =>
             Hit(
                 "line logFilter " + (nonzeroOnly ? "logNonzero" : "logAll") + (onlyNonzero == nonzeroOnly ? " logFilterActive" : ""),
@@ -149,7 +149,7 @@ public sealed partial class MainPage
                             : $"仅显示本次会话最近 {CommandLimit} 条记录，已省略部分命令参数。",
                         "small"
                     ),
-                    !showPerformance && transfers.Count > 0 ? Btn("同步记录", ShowTransfers, null, "flat accent transferHistory") : null,
+                    !showPerformance && transfers.Count > 0 ? Btn("仓库任务", ShowTransfers, null, "flat accent transferHistory") : null,
                     Btn(showPerformance ? "返回日志" : "性能统计", () => Update(() => showPerformance = !showPerformance), null, "flat accent perfToggle")
                 )
         );

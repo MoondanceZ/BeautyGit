@@ -20,7 +20,7 @@ public sealed partial class MainPage
         else if (codeFocused && layout.AllSelected && e.Modifiers == KeyModifiers.Control && e.PhysicalKey == PhysicalKey.KeyC)
         {
             if (layout.SelectedCode() is { } text)
-                Run("复制代码", () => CopyToClipboard(text));
+                RunReadOnly("复制代码", () => CopyToClipboard(text));
         }
         else if (codeFocused && layout.AllSelected && e.Key == "Escape")
             Update(() => layout.AllSelected = false);
@@ -428,12 +428,11 @@ public sealed partial class MainPage
     {
         var reverse = stagedSide;
         var label = reverse ? "取消暂存选中行" : "暂存选中行";
-        void ApplyLines() => Run(label, async () =>
+        void ApplyLines() => ChangeFiles(label, async source =>
             {
-                await repo!.StageLines(file, reverse, state.Source!, state.Selected.ToArray(), lifetime.Token);
+                await source.StageLines(file, reverse, state.Source!, state.Selected.ToArray(), lifetime.Token);
                 state.Selected.Clear();
                 state.Anchor = -1;
-                await RefreshFiles();
             });
         return Box(
             "line diffTools",

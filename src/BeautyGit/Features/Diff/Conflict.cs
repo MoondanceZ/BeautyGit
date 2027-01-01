@@ -186,12 +186,31 @@ public sealed partial class MainPage
                 Btn("其余采用右侧", () => Update(() => m.ChooseRest(false)), L.ChevronsLeft),
                 Gap(),
                 T("两边都忽略时保留共同版本", "small muted"),
-                Btn("应用并暂存", () => Run("写入合并结果", async () =>
+                Btn(
+                    "应用并暂存",
+                    () =>
+                    {
+                        if (WriteBlocked(repo!.Root) || AwaitingReferences())
+                            return;
+                        var mRoot = repo.Root;
+                        merge = null;
+                        _ = ChangeRepository("写入合并结果", async () =>
                         {
-                            await m.Apply();
-                            merge = null;
-                            await Refresh();
-                        }), L.Check, "primary applyResolution")
+                            try
+                            {
+                                await m.Apply();
+                            }
+                            catch
+                            {
+                                if (IsActiveTab(mRoot) && merge == null)
+                                    merge = m;
+                                throw;
+                            }
+                        });
+                    },
+                    L.Check,
+                    "primary applyResolution"
+                )
             )
         );
     }

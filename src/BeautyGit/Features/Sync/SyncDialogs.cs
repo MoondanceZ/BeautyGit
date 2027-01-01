@@ -295,15 +295,5 @@ public sealed partial class MainPage
         });
     }
 
-    async Task WithRefresh(Func<Task> action)
-    {
-        try
-        {
-            await action();
-        }
-        finally
-        {
-            await Refresh();
-        }
-    }
+    Task WithRefresh(Func<Task> action) => ChangeRepository(title, action);
 }

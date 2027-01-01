@@ -39,7 +39,7 @@ public sealed partial class MainPage
             if (file.Conflict && !e.Modifiers.HasFlag(KeyModifiers.Control) && !e.Modifiers.HasFlag(KeyModifiers.Shift))
             {
                 ClearFileSelection();
-                Run("读取冲突", () => PreviewChange(file));
+                QueryRepository(token => PreviewChange(file, token: token));
                 return;
             }
             if (workSelection.Count == 0 && !file.Conflict && picked != null && index == stagedSide)
@@ -91,7 +91,7 @@ public sealed partial class MainPage
             if (!target.Conflict)
                 run = () => StageTarget(target);
             else if (target.Single)
-                run = () => Run("读取冲突", () => PreviewChange(target.Files[0]));
+                run = () => QueryRepository(token => PreviewChange(target.Files[0], token: token));
         }
         else if (!target.Staged && !target.Conflict && !e.HasPrimaryModifier && key is "DELETE" or "BACKSPACE")
             run = () => ReviewFiles(target.Files, WorkAction.Discard);
@@ -107,17 +107,7 @@ public sealed partial class MainPage
         return true;
     }
 
-    void StageTarget(FileTarget target) => Run(target.Staged ? "取消暂存" : "暂存文件", async () =>
-        {
-            try
-            {
-                await repo!.StageFiles(target.Files, target.Staged, lifetime.Token);
-            }
-            finally
-            {
-                await RefreshFiles();
-            }
-        });
+    void StageTarget(FileTarget target) => ChangeFiles(target.Staged ? "取消暂存" : "暂存文件", source => source.StageFiles(target.Files, target.Staged, lifetime.Token));
 
     void BuildFileMenu(MenuItems menu, FileTarget target)
     {
@@ -155,7 +145,7 @@ public sealed partial class MainPage
         if (conflict)
         {
             if (single && exists && file.Index != 'D' && file.Tree != 'D')
-                menu.Add("resolve", MergeIcon, "打开冲突编辑器", () => Run("读取冲突", () => PreviewChange(file)), "Enter");
+                menu.Add("resolve", MergeIcon, "打开冲突编辑器", () => QueryRepository(token => PreviewChange(file, token: token)), "Enter");
             menu.Add("ours", L.ArrowLeft, SideCaption(true), () => ReviewFiles(files, WorkAction.Ours));
             menu.Add("theirs", L.ChevronsRight, SideCaption(false), () => ReviewFiles(files, WorkAction.Theirs));
             menu.Add("resolved", L.CircleCheck, Count("标记为已解决并暂存"), () => ReviewFiles(files, WorkAction.MarkResolved));
@@ -189,13 +179,13 @@ public sealed partial class MainPage
         menu.Add("copyFull", FullPathIcon, "复制完整路径", () => CopyFilePaths(files, true), "Ctrl+Shift+C");
     }
 
-    void CopyFilePaths(Change[] files, bool full) => Run("复制路径", async () =>
+    void CopyFilePaths(Change[] files, bool full) => RunReadOnly("复制路径", async () =>
         {
             var paths = string.Join(Environment.NewLine, files.Select(c => full ? repo!.WorkPath(c.Path) : c.Path));
             await CopyToClipboard(paths);
         });
 
-    void OpenWorkFile(Change file, bool reveal) => Run(reveal ? "定位文件" : "打开文件", () =>
+    void OpenWorkFile(Change file, bool reveal) => RunReadOnly(reveal ? "定位文件" : "打开文件", () =>
         {
             var path = repo!.WorkPath(file.Path);
             var exists = File.Exists(path) || Directory.Exists(path);
@@ -224,6 +214,6 @@ public sealed partial class MainPage
                 }
             );
             if (file?.Path is { Length: > 0 } path)
-                await repo!.ExportWorkPatch(target.Files, target.Staged, path, lifetime.Token);
+                ExportRepository(path, () => repo!.ExportWorkPatch(target.Files, target.Staged, path, lifetime.Token));
         });
 }

@@ -162,7 +162,7 @@ public sealed partial class MainPage
         return row;
     }
 
-    Node CopyButton(string text, string label) => Tool(L.Copy, label, () => Run(label, () => CopyToClipboard(text)));
+    Node CopyButton(string text, string label) => Tool(L.Copy, label, () => RunReadOnly(label, () => CopyToClipboard(text)));
 
     void SelectDelta(Revision r, FileDelta f)
     {
@@ -310,14 +310,17 @@ public sealed partial class MainPage
         );
     }
 
-    void OpenBlameInFileTree(string head, string path, BlameLine[] lines, string? activeCommit) => Run("在文件树中打开", async () =>
+    void OpenBlameInFileTree(string head, string path, BlameLine[] lines, string? activeCommit) =>
+        QueryRepository(async token =>
         {
             var current = repo!;
-            var files = await current.Files(head, lifetime.Token);
+            var files = await current.Files(head, token);
+            token.ThrowIfCancellationRequested();
             if (!files.Contains(path, StringComparer.Ordinal))
                 throw new InvalidOperationException("该提交的文件树中不包含此文件。");
-            var info = await ReadDetail(current, head, lifetime.Token);
-            await GoToCommit(head);
+            var info = await ReadDetail(current, head, token);
+            token.ThrowIfCancellationRequested();
+            await GoToCommit(head, token);
             details = info;
             treePaths = files;
             treeDir = path.Contains('/') ? path[..(path.LastIndexOf('/') + 1)] : "";
@@ -562,7 +565,7 @@ public sealed partial class MainPage
                                     PickCommit(hash, KeyModifiers.None, index);
                                 }
                                 else
-                                    Run("复制父提交哈希", () => CopyToClipboard(hash, "已复制父提交哈希"));
+                                    RunReadOnly("复制父提交哈希", () => CopyToClipboard(hash, "已复制父提交哈希"));
                             },
                             T(hash[..8], "accent mono")
                         )

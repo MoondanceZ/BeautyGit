@@ -419,7 +419,7 @@ public sealed partial class MainPage
                 ? Box(
                     "line editorWarning",
                     T(file.Error, "small wrap error grow"),
-                    file.Dirty ? Tool(L.Copy, "复制编辑内容", () => Run("复制编辑内容", () => CopyToClipboard(file.Text))) : null,
+                    file.Dirty ? Tool(L.Copy, "复制编辑内容", () => RunReadOnly("复制编辑内容", () => CopyToClipboard(file.Text))) : null,
                     Btn("重新加载", () => ReloadDocument(file), L.RefreshCw, "flat reloadDocument")
                 )
                 : null,

@@ -55,7 +55,7 @@ public sealed partial class MainPage
         }
         async Task Idle()
         {
-            for (var i = 0; i < 400 && busy != ""; i++)
+            for (var i = 0; i < 800 && (busy != "" || tabRead != null || Transferring(path)); i++)
                 await Task.Delay(30);
             if (busy != "" || error != null)
                 throw new Exception(title + " " + busy + " " + error);
@@ -706,7 +706,7 @@ public sealed partial class MainPage
         {
             var bare = Path.Combine(output, "local.git");
             await Git("init", "--bare", bare);
-            // Keep the local push in flight long enough to exercise the modal and its log.
+            // Keep the local push in flight long enough to inspect its footer log.
             var hooks = Directory.CreateDirectory(Path.Combine(output, "nohooks"));
             var hook = Path.Combine(hooks.FullName, "pre-push");
             File.WriteAllText(hook, "#!/bin/sh\nsleep 2\n");
@@ -714,7 +714,7 @@ public sealed partial class MainPage
                 File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserExecute);
             async Task<Element> PushStatus()
             {
-                for (var i = 0; i < 150 && busy != ""; i++)
+                for (var i = 0; i < 400 && Transferring(path); i++)
                 {
                     var live = walk(Root!.RootElement).FirstOrDefault(x => x.HasClass("liveToggle") && x.TextContent.Contains("git push"));
                     if (live != null)
@@ -743,17 +743,12 @@ public sealed partial class MainPage
                 await Check("tagOverview", () => ShowTagInfo(tag));
                 PushTagDialog(tag);
                 await InspectDialog("tagPush");
-                var original = Find("applyDialog").BoundingRect;
                 Tap("applyDialog");
                 var live = await PushStatus();
                 using (var snap = Root!.CaptureSnapshot()!)
                     AwAUI.Imaging.PngCodec.Save(snap, Path.Combine(output, size + "-tag-progress.png"));
-                if (
-                    !Find("modalFooter").IsInclusiveAncestorOf(live)
-                    || live.BoundingRect.Right > Find("cancelDialog").BoundingRect.Left
-                    || Find("pendingAction").BoundingRect != original
-                )
-                    throw new Exception("Push progress must stay inside the modal without moving its actions");
+                if (dialog != null || busy != "" || !walk(Root!.RootElement).Single(x => x.HasClass("foot")).IsInclusiveAncestorOf(live))
+                    throw new Exception("Tag push must release the window and display progress in the footer");
                 Click(live);
                 await Task.Delay(120);
                 if (!walk(Root.RootElement).Any(x => x.HasClass("liveLines") && x.TextContent.Contains("git push")))
@@ -809,7 +804,7 @@ public sealed partial class MainPage
                 Tap("rebaseStash");
             await Idle();
             Tap("applyDialog");
-            for (var i = 0; i < 400 && busy.Length > 0; i++)
+            for (var i = 0; i < 400 && Transferring(path); i++)
             {
                 await Task.Delay(30);
                 var live = walk(Root!.RootElement).FirstOrDefault(x => x.HasClass("liveToggle") && x.TextContent.Contains("变基第"));
@@ -819,8 +814,8 @@ public sealed partial class MainPage
                 AwAUI.Imaging.PngCodec.Save(snap, Path.Combine(output, "compact-rebase-progress.png"));
                 Click(live);
                 await Task.Delay(120);
-                if (busy != "" && !walk(Root.RootElement).Any(x => x.HasClass("liveLines") && x.TextContent.Contains("git rebase")))
-                    throw new Exception("Cannot inspect rebase commands while the form is busy");
+                if (Transferring(path) && !walk(Root.RootElement).Any(x => x.HasClass("liveLines") && x.TextContent.Contains("git rebase")))
+                    throw new Exception("Cannot inspect rebase commands during background rebase");
                 await Key(PhysicalKey.Escape);
                 break;
             }

@@ -72,31 +72,15 @@ public sealed partial class MainPage
             T(entry.Message, "wrap strong")
         );
 
-    async Task RestoreStash(Func<Task> action)
-    {
-        var success = false;
-        try
+    Task RestoreStash(Func<Task> action) => ChangeRepository(title, action, async ct =>
         {
-            await action();
-            success = true;
-        }
-        finally
-        {
-            await Refresh();
-            var conflicts = data!.Changes.Any(c => c.Conflict);
-            if (success || conflicts)
-            {
-                stashBrowser?.Cancel();
-                stashBrowser = null;
-                page = "work";
-                focusDiff = false;
-                closedGroups.Clear();
-                if (conflicts)
-                    Dismiss();
-                await PreviewChange();
-            }
-        }
-    }
+            stashBrowser?.Cancel();
+            stashBrowser = null;
+            page = "work";
+            focusDiff = false;
+            closedGroups.Clear();
+            await PreviewChange(token: ct);
+        });
 
     void ApplyStored(StashEntry entry, bool pop)
     {
@@ -156,7 +140,7 @@ public sealed partial class MainPage
                 }
             );
             if (file?.Path is { Length: > 0 } path)
-                await repo!.ExportStash(entry, path, lifetime.Token);
+                ExportRepository(path, () => repo!.ExportStash(entry, path, lifetime.Token));
         });
 
     void StashMenu(MenuItems menu, StashEntry entry)
@@ -168,7 +152,7 @@ public sealed partial class MainPage
         menu.Add("branchStored", NewBranchIcon, "从储藏创建分支", () => BranchStored(entry));
         menu.Divider();
         menu.Add("exportStored", L.Download, "导出补丁", () => ExportStored(entry));
-        menu.Add("copyStored", L.Copy, "复制储藏哈希", () => Run("复制哈希", () => CopyToClipboard(entry.Id)));
+        menu.Add("copyStored", L.Copy, "复制储藏哈希", () => RunReadOnly("复制哈希", () => CopyToClipboard(entry.Id)));
         menu.Divider();
         menu.Add("drop", L.Trash2, "删除储藏", () => RemoveStored(entry));
     }

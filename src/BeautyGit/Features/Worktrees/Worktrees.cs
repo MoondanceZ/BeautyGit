@@ -70,7 +70,7 @@ public sealed partial class MainPage
         hint += !tree.Current && !tree.Missing && !tree.Bare ? "\n双击打开 · 右键管理" : "\n右键查看操作";
 
         void Open() => OpenWorktree(tree.Folder);
-        void CopyPath() => Run("复制工作树路径", () => CopyToClipboard(tree.Folder));
+        void CopyPath() => RunReadOnly("复制工作树路径", () => CopyToClipboard(tree.Folder));
         void Menu(MenuItems items)
         {
             if (tree.Current && data!.Worktrees.FirstOrDefault(t => t.Main && !t.Missing && !t.Bare) is { } main)

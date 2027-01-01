@@ -156,21 +156,18 @@ public sealed partial class MainPage
             "储藏更改",
             Content,
             "储藏",
-            async () =>
-            {
-                try
-                {
-                    await repo!.PushStash(s, message, custom ? StashMode.All : mode, custom || untracked, custom ? Scope() : null, lifetime.Token);
-                    selectedStash = null;
-                    stashFilter = "";
-                    stashIndex = false;
-                }
-                finally
-                {
-                    await Refresh();
-                }
-                Notify(ToastKind.Success, "已储藏更改");
-            },
+            () =>
+                ChangeRepository(
+                    "储藏更改",
+                    () => repo!.PushStash(s, message, custom ? StashMode.All : mode, custom || untracked, custom ? Scope() : null, lifetime.Token),
+                    ct =>
+                    {
+                        selectedStash = null;
+                        stashFilter = "";
+                        stashIndex = false;
+                        return Task.CompletedTask;
+                    }
+                ),
             () => s.Changes.Any(Included),
             hasEdits: () => !string.IsNullOrWhiteSpace(message)
         );

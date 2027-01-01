@@ -59,7 +59,7 @@ public sealed partial class MainPage
     {
         if (file.Conflict)
         {
-            Run("读取冲突", () => PreviewChange(file));
+            QueryRepository(token => PreviewChange(file, token: token));
             return;
         }
         var tab = ActiveSnapshot;

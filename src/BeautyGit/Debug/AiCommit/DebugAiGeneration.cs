@@ -128,7 +128,7 @@ public sealed partial class MainPage
             var time = Environment.TickCount64;
             async Task Idle(bool allowDialog = true)
             {
-                for (var i = 0; i < 400 && (busy != "" || tabRead != null); i++)
+                for (var i = 0; i < 400 && (busy != "" || tabRead != null || ActiveGeneration != null); i++)
                     await Task.Delay(25);
                 if (busy != "" || error != null)
                     throw new Exception($"AI flow failed: title={title} busy={busy} error={error}");
@@ -271,11 +271,11 @@ public sealed partial class MainPage
                 HostWindow!.Resize(useButton ? new Size(1080, 660) : new Size(1440, 900));
                 Update(() => commit = "keep-original");
                 await Tap("aiDraft");
-                for (var i = 0; i < 80 && aiRequest == null; i++)
+                for (var i = 0; i < 80 && ActiveGeneration == null; i++)
                     await Task.Delay(30);
-                if (aiRequest == null)
+                if (ActiveGeneration == null)
                     throw new Exception("Expected active AI request to cancel");
-                for (var i = 0; i < 80 && foregroundTrace?.Current.Command.StartsWith("POST") != true; i++)
+                for (var i = 0; i < 80 && ActiveGeneration?.Trace?.Current.Command.StartsWith("POST") != true; i++)
                     await Task.Delay(30);
                 await Task.Delay(600);
                 if (
@@ -293,7 +293,7 @@ public sealed partial class MainPage
                     await Tap("closeLive");
                 else
                     await Key(PhysicalKey.Escape);
-                if (expandedTrace != null || aiRequest == null)
+                if (expandedTrace != null || ActiveGeneration == null)
                     throw new Exception("Closing the execution log must not cancel generation");
                 var cancelBtn = Find("cancelAi");
                 if (HasToolTipParent(cancelBtn))

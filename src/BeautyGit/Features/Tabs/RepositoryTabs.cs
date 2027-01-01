@@ -35,15 +35,15 @@ public sealed partial class MainPage
         Invalidate();
     }
 
-    async void RunTabRead(Func<CancellationToken, Task> read)
+    void RunTabRead(Func<CancellationToken, Task> read) => _ = ReadTabAsync(read);
+
+    async Task ReadTabAsync(Func<CancellationToken, Task> read)
     {
         CancelPreview();
         CancelTabNavigation(replacing: true);
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         tabRead = request;
         using var trace = openingTrace = TraceTask();
-        if (remoteFetch != null)
-            _ = remoteFetch.CancelAsync();
         if (branchLookup != null)
             _ = branchLookup.CancelAsync();
         notice = "";
@@ -115,6 +115,7 @@ public sealed partial class MainPage
         action.AriaLabel = (pinned ? "取消固定 " : "关闭 ") + name;
         var state = active ? data : snapshots.Find(t => Projects.Paths.Equals(t.Source.Root, path))?.State;
         var conflict = state?.Changes.Any(c => c.Conflict) ?? summary?.Conflict == true;
+        var paused = state?.Rebase != null || state?.Pending != null || state?.Merging == true;
         var changes = state?.Changes.Length ?? summary?.Changes ?? 0;
         var task = RunningTransfer(path);
         var icon =
@@ -128,7 +129,14 @@ public sealed partial class MainPage
             () => SelectTab(path),
             icon,
             Hint(name + "\n" + path + (task == null ? "" : "\n" + task.Label + " · " + task.Status), T(name, "medium tabCaption")),
-            changes > 0 ? Hint(conflict ? "有未解决的冲突" : $"{changes} 个文件有更改", Box("tabDirty" + (conflict ? " tabConflict" : ""))) : null,
+            conflict || paused || changes > 0
+                ? Hint(
+                    conflict ? "有未解决的冲突"
+                        : paused ? "有需要继续处理的操作"
+                        : $"{changes} 个文件有更改",
+                    Box("tabDirty" + (conflict || paused ? " tabConflict" : ""))
+                )
+                : null,
             action
         );
         tab.Key = path;
@@ -150,7 +158,7 @@ public sealed partial class MainPage
         var index = tabs.FindIndex(p => Projects.Paths.Equals(p, path));
         menu.Add("openRepoFolder", L.FolderOpen, "在文件资源管理器中打开", () => OpenRepoFolder(path), "Ctrl+E");
         menu.Add("refreshTab", L.RefreshCw, "刷新", () => RefreshTab(path), "F5");
-        menu.Add("copyRepoPath", L.Copy, "复制仓库路径", () => Run("复制仓库路径", () => CopyToClipboard(path)));
+        menu.Add("copyRepoPath", L.Copy, "复制仓库路径", () => RunReadOnly("复制仓库路径", () => CopyToClipboard(path)));
         menu.Divider();
         var pinned = pinnedTabs.Contains(path);
         menu.Add("pinTab", L.Pin, pinned ? "取消固定标签页" : "固定标签页", () => ToggleTabPin(path));
@@ -198,7 +206,7 @@ public sealed partial class MainPage
         return true;
     }
 
-    void OpenRepoFolder(string path) => Run("打开仓库目录", () =>
+    void OpenRepoFolder(string path) => RunReadOnly("打开仓库目录", () =>
         {
             if (!Directory.Exists(path))
                 throw new DirectoryNotFoundException("找不到仓库目录。" + path);

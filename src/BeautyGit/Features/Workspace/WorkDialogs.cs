@@ -22,10 +22,12 @@ public sealed partial class MainPage
                 ? "采用当前版本 (ours)"
                 : "采用传入版本 (theirs)";
 
-    void ReviewFiles(Change[] files, WorkAction action, bool wholeGroup = false) => Run("检查所选文件", async () =>
+    void ReviewFiles(Change[] files, WorkAction action, bool wholeGroup = false) =>
+        QueryRepository(async token =>
         {
             var source = repo!;
-            var review = await source.ReviewWork(files, action, lifetime.Token);
+            var review = await source.ReviewWork(files, action, token);
+            token.ThrowIfCancellationRequested();
             var trash = action == WorkAction.Discard && review.Removed.Length > 0;
             var onlyTrash = trash && review.Removed.Length == files.Length;
             var heading = action switch
@@ -64,51 +66,34 @@ public sealed partial class MainPage
             );
         });
 
-    async Task DiscardFiles(Repository source, WorkReview review)
+    Task DiscardFiles(Repository source, WorkReview review)
     {
         if (source != repo)
             throw new InvalidOperationException("仓库已切换，请重新选择文件。");
-        var stale = false;
-        try
-        {
-            var backup = await source.DiscardWithUndo(review, lifetime.Token);
-            if (discardBackups.Remove(source.Root, out var old))
-                old.Dispose();
-            discardBackups[source.Root] = backup;
-        }
-        catch (WorkReviewChangedException)
-        {
-            stale = true;
-        }
-        catch
-        {
-            // Preserve the actual Git error. Do not let a subsequent refresh hide it.
-            checkWorkspace = true;
-            throw;
-        }
-
-        // A completed or outdated review must never run a second time. In
-        // particular, a failed preview does not mean the restore failed.
-        Dismiss();
-        try
-        {
-            var changes = await RefreshFiles();
-            if (stale)
-                error = "文件或暂存内容已变化，未丢弃更改。请检查最新差异。";
-            else
+        return ChangeRepository(
+            "丢弃更改",
+            async () =>
             {
+                try
+                {
+                    var backup = await source.DiscardWithUndo(review, lifetime.Token);
+                    if (discardBackups.Remove(source.Root, out var old))
+                        old.Dispose();
+                    discardBackups[source.Root] = backup;
+                }
+                catch (WorkReviewChangedException)
+                {
+                    throw new InvalidOperationException("文件或暂存内容已变化，未丢弃更改。请检查最新差异。");
+                }
                 var targets = review.Files.Select(f => f.Path).ToHashSet(Projects.Paths);
-                if (changes.Any(c => c.Unstaged && targets.Contains(c.Path)))
-                    error = "所选文件仍有未暂存的更改，请检查最新差异和编辑器的自动保存状态。";
-                else
-                    Notify(ToastKind.Success, $"已丢弃 {review.Files.Length} 个文件的更改", undo: discardBackups[source.Root]);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            checkWorkspace = true;
-            error = (stale ? "文件已变化，未丢弃更改。" : "已执行丢弃操作。") + "工作区刷新失败，请按 F5 重试。" + ex.Message;
-        }
+                var status = await source.ReadWorkspace(lifetime.Token);
+                if (status.Changes.Any(c => c.Unstaged && targets.Contains(c.Path)))
+                    throw new InvalidOperationException("所选文件仍有未暂存的更改，请检查最新差异和编辑器的自动保存状态。");
+            },
+            filesOnly: true,
+            success: $"已丢弃 {review.Files.Length} 个文件的更改",
+            undo: () => discardBackups.GetValueOrDefault(source.Root)
+        );
     }
 
     void IgnoreMenu(Change[] files, MenuItem add, Action divider)
@@ -159,9 +144,11 @@ public sealed partial class MainPage
             () => WithRefresh(() => repo!.SetAssumed(files.Select(f => f.Path).ToArray(), true, lifetime.Token))
         );
 
-    void ManageAssumed() => Run("读取已忽略文件", async () =>
+    void ManageAssumed() =>
+        QueryRepository(async token =>
         {
-            var files = await repo!.AssumedFiles(lifetime.Token);
+            var files = await repo!.AssumedFiles(token);
+            token.ThrowIfCancellationRequested();
             var filter = "";
             async Task Restore(string[] names) => await WithRefresh(() => repo.SetAssumed(names, false, lifetime.Token));
             Node Item(string path) =>

@@ -35,7 +35,7 @@ public sealed partial class MainPage
         }
         async Task Idle()
         {
-            for (var i = 0; i < 600 && busy != ""; i++)
+            for (var i = 0; i < 600 && (busy != "" || tabRead != null); i++)
                 await Task.Delay(50);
             if (error != null || busy != "")
                 throw new InvalidOperationException(error ?? busy);
