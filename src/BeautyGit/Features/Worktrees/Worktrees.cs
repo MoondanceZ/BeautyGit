@@ -191,7 +191,42 @@ public sealed partial class MainPage
             token.ThrowIfCancellationRequested();
             var options = new WorktreeRemovalOptions();
             bool NeedsForceBranch() => options.DeleteLocal && plan.Local is { Unique: > 0 };
-            bool Ready() => (plan.Changes == 0 || options.ForceChanges) && (!NeedsForceBranch() || options.ForceBranch);
+            WorktreeRemoteCheck? remoteCheck = null;
+            var checking = false;
+            bool Ready() => !checking && (plan.Changes == 0 || options.ForceChanges) && (!NeedsForceBranch() || options.ForceBranch);
+
+            void CheckRemote(bool select)
+            {
+                checking = true;
+                remoteCheck = null;
+                Invalidate();
+                // Dismiss and navigation cancel tab reads. Only the latest click may authorize deletion.
+                RunTabRead(async ct =>
+                {
+                    var result = await source.CheckWorktreeRemote(plan, ct);
+                    ct.ThrowIfCancellationRequested();
+                    checking = false;
+                    remoteCheck = result;
+                    var approved = select && result.CanDelete;
+                    options = options with { DeleteRemote = approved, ReviewedRemoteTip = approved ? result.Tip : null };
+                    Invalidate();
+                });
+            }
+            void ToggleRemote()
+            {
+                if (!checking && !options.DeleteRemote)
+                {
+                    CheckRemote(true);
+                    return;
+                }
+                if (checking)
+                    CancelTabNavigation();
+                checking = false;
+                remoteCheck = null;
+                options = options with { DeleteRemote = false, ReviewedRemoteTip = null };
+                Invalidate();
+            }
+
             Node? Checks() =>
                 plan.Local == null && plan.Changes == 0
                     ? null
@@ -216,16 +251,7 @@ public sealed partial class MainPage
                                 $"当前分支未包含其中的 {plan.Local!.Unique} 个提交"
                             )
                             : null,
-                        plan.Remote == null
-                            ? null
-                            : Option(
-                                "treeDeleteRemote",
-                                "同时删除远程分支 " + plan.Remote.FullName,
-                                options.DeleteRemote,
-                                () => Update(() => options = options with { DeleteRemote = !options.DeleteRemote }),
-                                true,
-                                "影响他人，远程有更新则不删"
-                            ),
+                        plan.Remote == null ? null : RemoteRemovalOption(plan.Remote, options.DeleteRemote, checking, remoteCheck, ToggleRemote, () => CheckRemote(false)),
                         plan.Changes == 0
                             ? null
                             : Option(
@@ -270,6 +296,33 @@ public sealed partial class MainPage
                 Ready
             );
         });
+
+    static Node RemoteRemovalOption(RemoteRef branch, bool selected, bool checking, WorktreeRemoteCheck? check, Action toggle, Action retry)
+    {
+        var label = "同时删除远程分支 " + branch.FullName;
+        if (check == null)
+            return Option("treeDeleteRemote", label, checking, toggle, true, checking ? "正在检查远程分支…" : "勾选后检查远程状态");
+        if (check.CanDelete)
+        {
+            var note = check.State == WorktreeRemoteState.InSync ? "远程分支与本地分支一致" : "本地已包含远程全部提交";
+            return Option("treeDeleteRemote", label, selected, toggle, true, note, "tiny accent");
+        }
+
+        var disabled = Box("line opOption treeDeleteRemote unavailable", Icon(L.Square, 16, "muted"), T(label, "small muted grow wrap"));
+        disabled.AriaDisabled = true;
+        disabled.TabIndex = -1;
+        var (icon, color, text) = check.State switch
+        {
+            WorktreeRemoteState.RemoteAhead => (L.TriangleAlert, "scopeWarning", $"远程有 {check.RemoteOnly} 个提交尚未合入本地分支，请先同步。"),
+            WorktreeRemoteState.Missing => (L.CircleX, "error", "远程分支不存在，无需删除。"),
+            _ => (L.TriangleAlert, "scopeWarning", "无法确认远程状态，已保留远程分支。"),
+        };
+        return Box(
+            "column",
+            disabled,
+            Box("line treeRemoteStatus", Icon(icon, 14, color), T(text, "small grow wrap " + color), Btn("重新检查", retry, L.RefreshCw, "flat treeRemoteRetry"))
+        );
+    }
 
     void ForgetWorktree(string folder)
     {

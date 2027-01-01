@@ -624,9 +624,48 @@ public sealed partial class MainPage
             await Mouse(Tree("team"), PointerButtons.Right);
             await Mouse(Find("cmd-delete"));
             Check(All("treeForceChanges").Length == 0 && All("treeDeleteRemote").Length == 1 && All("applyDialog").Length == 1, "clean tracked checkout needs no force");
+            Check(All("treeRemoteStatus").Length == 0, "opening removal does not query the remote");
             await capture("remove-clean");
+            Root!.Input.DispatchClick(Find("treeDeleteRemote"));
+            Check(tabRead != null && canConfirm?.Invoke() == false, "pending remote check blocks confirmation");
+            await Key(PhysicalKey.Escape);
+            Check(dialog == null && tabRead == null && data.LocalRefs["team"].Worktree.Length > 0, "escape cancels an outstanding remote check");
+            await Mouse(Tree("team"), PointerButtons.Right);
+            await Mouse(Find("cmd-delete"));
+            Root.Input.DispatchClick(Find("treeDeleteRemote"));
+            Root.Input.DispatchClick(Find("treeDeleteRemote"));
+            await Idle();
+            Check(All("treeRemoteStatus").Length == 0 && All("applyDialog").Length == 1, "unchecking cancels the query and reenables local cleanup");
+            Find("treeDeleteRemote").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
+            await Key(PhysicalKey.Enter);
+            Check(
+                Find("treeRemoteStatus").TextContent.Contains("不存在") && Find("treeDeleteRemote").HasClass("unavailable") && All("applyDialog").Length == 1,
+                "missing branch disables only remote deletion"
+            );
+            await capture("remote-missing");
+            await Git("push", first.Root, "team:team");
+            await Mouse(Find("treeRemoteRetry"));
+            Check(!Find("treeDeleteRemote").HasClass("unavailable") && All("treeRemoteStatus").Length == 0, "retry restores the option when the remote is in sync");
+            await Mouse(Find("treeDeleteRemote"));
+            await capture("remote-match");
+            await Mouse(Find("cancelDialog"));
+            await Git("push", first.Root, "main:team");
+            await Mouse(Tree("team"), PointerButtons.Right);
+            await Mouse(Find("cmd-delete"));
+            await Mouse(Find("treeDeleteRemote"));
+            Check(Find("treeRemoteStatus").TextContent.Contains("1 个提交") && Find("treeDeleteRemote").HasClass("unavailable"), "new check detects one new server commit");
+            await Mouse(Find("treeDeleteRemote"));
+            Check(Find("treeDeleteRemote").HasClass("unavailable") && All("applyDialog").Length == 1, "blocked remote action cannot be reselected");
+            await capture("remote-ahead");
+            HostWindow.Resize(new Size(1080, 660));
+            await Task.Delay(300);
+            Check(Find("treeRemoteRetry").BoundingRect.Right <= Find("modalBody").BoundingRect.Right + 1, "remote status and retry fit small window");
+            await capture("remote-ahead-compact");
+            HostWindow.Resize(new Size(1440, 900));
+            await Task.Delay(300);
             await Mouse(Find("applyDialog"));
             Check(data.Worktrees.Length == 3 && data.LocalRefs["team"].Worktree.Length == 0 && data.RemoteByName("origin/team") != null, "default removal keeps both branches");
+            Check((await Runner.Run(first.Root, "git", ["show-ref", "--verify", "--quiet", "refs/heads/team"])).Code == 0, "local-only removal leaves server branch untouched");
             var moved = Path.Combine(output, "moved-checkout");
             Directory.Move(data.Worktrees.Single(t => t.Branch == "feature/existing").Folder, moved);
             await Refresh();
@@ -657,6 +696,14 @@ public sealed partial class MainPage
                 await Task.Delay(300);
                 await OpenRemoval();
                 await Mouse(Find("treeDeleteRemote"));
+                var remoteChoice = Find("treeDeleteRemote");
+                Check(
+                    remoteChoice.TextContent.Contains("远程分支与本地分支一致")
+                        && !remoteChoice.HasClass("unavailable")
+                        && All("treeRemoteStatus").Length == 0
+                        && remoteChoice.BoundingRect.Height <= Find("treeDeleteLocal").BoundingRect.Height + 1,
+                    "matching status follows the remote branch on the same line"
+                );
                 Find("treeForceChanges").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
                 await Key(PhysicalKey.Enter);
                 Check(All("applyDialog").Length == 1 && All("treeForceBranch").Length == 0, "remote-only cleanup works with keyboard consent for dirty files");

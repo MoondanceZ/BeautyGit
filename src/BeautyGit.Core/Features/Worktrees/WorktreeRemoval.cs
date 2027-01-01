@@ -9,7 +9,13 @@ public sealed record WorktreeRemovalPlan(WorktreeInfo Tree, DeletePlan? Local, R
     internal string PushAddress { get; init; } = "";
 }
 
-public sealed record WorktreeRemovalOptions(bool DeleteLocal = false, bool DeleteRemote = false, bool ForceChanges = false, bool ForceBranch = false);
+public sealed record WorktreeRemovalOptions(
+    bool DeleteLocal = false,
+    bool DeleteRemote = false,
+    bool ForceChanges = false,
+    bool ForceBranch = false,
+    string? ReviewedRemoteTip = null
+);
 
 public sealed record WorktreeRemovalResult(bool LocalDeleted, string? Error);
 
@@ -55,9 +61,10 @@ public sealed partial class Repository
         return (changes.Length, Convert.ToHexString(hash.GetHashAndReset()));
     }
 
-    async Task<string?> SinglePushAddress(string remote, CancellationToken ct)
+    async Task<string?> SingleRemoteAddress(string remote, bool push, CancellationToken ct)
     {
-        var result = await Run(["remote", "get-url", "--push", "--all", "--", remote], ct: ct, log: false);
+        string[] args = push ? ["remote", "get-url", "--push", "--all", "--", remote] : ["remote", "get-url", "--all", "--", remote];
+        var result = await Run(args, ct: ct, log: false);
         return result.Code == 0 && Lines(result.Output) is [var url] ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url))) : null;
     }
 
@@ -74,9 +81,9 @@ public sealed partial class Repository
         )
             return (null, "");
         var tip = await Run(["rev-parse", "--verify", "--quiet", tracking], ct: ct);
-        if (tip.Code != 0 || await SinglePushAddress(remote, ct) is not { } address)
+        if (tip.Code is not (0 or 1) || await SingleRemoteAddress(remote, true, ct) is not { } address)
             return (null, "");
-        return (new RemoteRef(remote, source[11..], tip.Output.Trim()), address);
+        return (new RemoteRef(remote, source[11..], tip.Code == 0 ? tip.Output.Trim() : ""), address);
     }
 
     public async Task<WorktreeRemovalPlan> PrepareWorktreeRemoval(WorktreeInfo tree, CancellationToken ct = default)
@@ -109,8 +116,16 @@ public sealed partial class Repository
             if (plan.Local.Unique > 0 && !options.ForceBranch)
                 throw new InvalidOperationException("本地分支有未合并的提交，请确认是否强制删除该分支。");
         }
-        if (options.DeleteRemote && (plan.Remote == null || await WorktreeUpstream(plan.Tree.Branch, ct) != (plan.Remote, plan.PushAddress)))
-            throw new InvalidOperationException("远程跟踪分支或推送地址已变化，请重新确认删除。");
+        RemoteRef? target = null;
+        if (options.DeleteRemote)
+        {
+            if (plan.Remote == null || await WorktreeUpstream(plan.Tree.Branch, ct) != (plan.Remote, plan.PushAddress))
+                throw new InvalidOperationException("远程跟踪分支或推送地址已变化，请重新确认删除。");
+            var check = await CheckWorktreeRemote(plan, ct);
+            if (!check.CanDelete || check.Tip != (options.ReviewedRemoteTip ?? plan.Remote.Tip))
+                throw new InvalidOperationException("远程分支已变化或无法核实，已停止删除。请重新检查远程状态。");
+            target = plan.Remote with { Tip = check.Tip };
+        }
 
         await RemoveCheckout(plan.Tree, options.ForceChanges ? plan.Fingerprint : null, ct);
         // Git cannot roll back a removed checkout. Report exactly which step failed so the tab is still closed.
@@ -122,11 +137,11 @@ public sealed partial class Repository
                 await DeleteLocal(plan.Local!, options.ForceBranch && plan.Local!.Unique > 0, ct);
                 localDeleted = true;
             }
-            if (options.DeleteRemote)
+            if (target != null)
             {
-                if (await SinglePushAddress(plan.Remote!.Remote, ct) != plan.PushAddress)
+                if (await SingleRemoteAddress(target.Remote, true, ct) != plan.PushAddress)
                     throw new InvalidOperationException("推送地址已变化。");
-                await DeleteRemoteBranch(plan.Remote, ct);
+                await DeleteRemoteBranch(target, ct);
             }
             return new(localDeleted, null);
         }

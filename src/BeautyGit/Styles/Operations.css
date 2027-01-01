@@ -51,6 +51,9 @@
 .opPicker .picker {max-height:150px}
 .targetInfo {padding:0 1px;color:var(--green)}
 .opChecks {gap:2px}
+.opOption.treeDeleteRemote.unavailable {cursor:default}
+.treeRemoteStatus {margin:0 0 4px 25px;gap:6px;min-height:22px}
+.treeRemoteStatus .treeRemoteRetry {height:26px;font-size:var(--ui-small)}
 .modalBody .branchResults {max-height:320px;gap:3px}
 .branchResults.manyBranches {height:320px;padding-right:6px}
 .branchResult {padding:0 10px;height:36px;cursor:pointer;border-radius:6px}
