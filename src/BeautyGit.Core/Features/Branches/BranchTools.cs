@@ -31,7 +31,7 @@ public sealed partial class Repository
     public async Task FastForward(string name, LocalRef local, bool autoStash = false)
     {
         if (!local.CanFastForward || local.Upstream.Length == 0)
-            throw new InvalidOperationException("当前分支无法快进。");
+            throw new InvalidOperationException(Strings.CannotFastForwardTheCurrentBranch);
         var reference = "refs/heads/" + name;
         if (await Optional("symbolic-ref", "-q", "HEAD") == reference)
             await Git("merge", "--ff-only", autoStash ? "--autostash" : "--no-autostash", local.Upstream);
@@ -42,7 +42,7 @@ public sealed partial class Repository
     public async Task FetchInto(string name, LocalRef local, CancellationToken ct)
     {
         if (!local.TracksRemote)
-            throw new InvalidOperationException("尚未设置远程上游分支。");
+            throw new InvalidOperationException(Strings.NoUpstreamBranchConfigured);
         (await Run(["fetch", "--no-tags", "--", local.Remote, local.RemoteBranch + ":refs/heads/" + name], ct: ct)).Require();
     }
 
@@ -52,7 +52,7 @@ public sealed partial class Repository
     public async Task AddWorktree(string name, string folder, CancellationToken ct)
     {
         if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
-            throw new InvalidOperationException("请选择空目录。");
+            throw new InvalidOperationException(Strings.ChooseAnEmptyFolder);
         (await Run(["worktree", "add", "--", Path.GetFullPath(folder), name], ct: ct)).Require();
     }
 
@@ -62,7 +62,7 @@ public sealed partial class Repository
     {
         var path = Path.GetFullPath(destination);
         if (File.Exists(path))
-            throw new InvalidOperationException("文件已存在，请选择其他文件名。");
+            throw new InvalidOperationException(Strings.FileAlreadyExistsChooseAnotherName);
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

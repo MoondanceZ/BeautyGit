@@ -88,11 +88,11 @@ public sealed partial class MainPage
                 {
                     var data = await source.ReadImageDiff(version, ct);
                     ct.ThrowIfCancellationRequested();
-                    DecodedImage? before =
+                    var before =
                         data.Before != null
                             ? DecodeRasterImage(data.Before, $"{source.Root}|{version.Before?.Tree ?? version.Tree}|{version.Before?.Path ?? version.Path}|{stamp}|b")
                             : null;
-                    DecodedImage? after = data.After != null ? DecodeRasterImage(data.After, $"{source.Root}|{version.Tree}|{version.Path}|{stamp}|a") : null;
+                    var after = data.After != null ? DecodeRasterImage(data.After, $"{source.Root}|{version.Tree}|{version.Path}|{stamp}|a") : null;
                     return (before, after);
                 },
                 ct
@@ -123,15 +123,15 @@ public sealed partial class MainPage
     static DecodedImage DecodeRasterImage(BinaryFileData data, string key)
     {
         if (data.Bytes is not { Length: > 0 } bytes)
-            return new(null, 0, 0, data.Size, "", data.Message ?? "无法读取图片。");
+            return new(null, 0, 0, data.Size, "", data.Message ?? Strings.CannotReadImage);
         try
         {
             var format = ImageDecoder.DetectFormat(bytes);
             if (format == ImageFormat.Unknown)
-                return new(null, 0, 0, data.Size, "", "无法识别的图片格式");
+                return new(null, 0, 0, data.Size, "", Strings.UnknownImageFormat);
             using var bitmap = format == ImageFormat.Ico ? IcoCodec.Decode(bytes) : ImageDecoder.Decode(bytes, 36_000_000);
             if (bitmap.Width <= 0 || bitmap.Height <= 0)
-                return new(null, 0, 0, data.Size, "", "图片尺寸无效");
+                return new(null, 0, 0, data.Size, "", Strings.InvalidImageSize);
             // Normalize ICO and BMP to PNG bytes so AwAUI's ImageSource always renders crisply
             // while releasing the temporary native Bitmap immediately.
             var rendered = format is ImageFormat.Ico or ImageFormat.Bmp ? PngCodec.Encode(bitmap) : bytes;
@@ -149,7 +149,7 @@ public sealed partial class MainPage
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            return new(null, 0, 0, data.Size, "", "无法解码此图片文件");
+            return new(null, 0, 0, data.Size, "", Strings.CannotDecodeImage);
         }
     }
 
@@ -165,10 +165,11 @@ public sealed partial class MainPage
         var hasLoaded = img.Before?.Ready == true || img.After?.Ready == true;
 
         var zoom =
-            file != null ? Tool(focusDiff ? RestoreCodeIcon : FocusCodeIcon, focusDiff ? "退出专注模式" : "放大预览", () => Update(() => focusDiff = !focusDiff), "zoomDiff")
+            file != null
+                ? Tool(focusDiff ? RestoreCodeIcon : FocusCodeIcon, focusDiff ? Strings.ExitFocusMode : Strings.ZoomIn, () => Update(() => focusDiff = !focusDiff), "zoomDiff")
             : history ? HistoryZoom()
             : null;
-        var copy = file == null ? CopyButton(path, "复制文件路径") : null;
+        var copy = file == null ? CopyButton(path, Strings.CopyFilePath) : null;
 
         Node ModePill(string css, string label, bool active, Action click)
         {
@@ -179,16 +180,16 @@ public sealed partial class MainPage
         var modeSwitch = hasBoth
             ? Box(
                 "modes",
-                ModePill("imgModeSide", "并排", img.Mode == ImageViewMode.SideBySide, () => Update(() => img.Mode = ImageViewMode.SideBySide)),
-                ModePill("imgModeAfter", "新版", img.Mode == ImageViewMode.AfterOnly, () => Update(() => img.Mode = ImageViewMode.AfterOnly)),
-                ModePill("imgModeBefore", "旧版", img.Mode == ImageViewMode.BeforeOnly, () => Update(() => img.Mode = ImageViewMode.BeforeOnly))
+                ModePill("imgModeSide", Strings.Split, img.Mode == ImageViewMode.SideBySide, () => Update(() => img.Mode = ImageViewMode.SideBySide)),
+                ModePill("imgModeAfter", Strings.New, img.Mode == ImageViewMode.AfterOnly, () => Update(() => img.Mode = ImageViewMode.AfterOnly)),
+                ModePill("imgModeBefore", Strings.Old, img.Mode == ImageViewMode.BeforeOnly, () => Update(() => img.Mode = ImageViewMode.BeforeOnly))
             )
             : null;
         var zoomToggle = hasLoaded
-            ? Hit("line imgZoomBtn" + (img.ActualSize ? " modeOn" : ""), () => Update(() => img.ActualSize = !img.ActualSize), T(img.ActualSize ? "适应窗口" : "100%"))
+            ? Hit("line imgZoomBtn" + (img.ActualSize ? " modeOn" : ""), () => Update(() => img.ActualSize = !img.ActualSize), T(img.ActualSize ? Strings.Fit : "100%"))
             : null;
         if (zoomToggle != null)
-            zoomToggle.AriaLabel = img.ActualSize ? "适应窗口大小" : "查看原始尺寸 (100%)";
+            zoomToggle.AriaLabel = img.ActualSize ? Strings.FitToWindow : Strings.ActualSize100;
 
         var width = state.Width > 0 ? state.Width : 600;
         var controlsWidth = (hasBoth ? 126 : 0) + (zoomToggle != null ? 66 : 0) + (zoom != null ? 36 : 0) + (copy != null ? 36 : 0);
@@ -197,10 +198,10 @@ public sealed partial class MainPage
             workToolbar.Class += " stackedHead";
 
         var badgeText =
-            version.Deleted ? "已删除"
-            : version.Added ? "新增"
-            : hasBoth ? "已修改"
-            : "图片";
+            version.Deleted ? Strings.Deleted
+            : version.Added ? Strings.Added
+            : hasBoth ? Strings.ImagePreviewViewModified
+            : Strings.Image;
         var badgeCss =
             version.Deleted ? "imgBadge imgDeleted"
             : version.Added ? "imgBadge imgAdded"
@@ -245,9 +246,9 @@ public sealed partial class MainPage
     Node ImageStageBody(ImagePreviewState img, FileVersion version, string path)
     {
         if (img.Loading)
-            return Box("empty grow", Icon(L.LoaderCircle, 20, "actionRing muted"), T("正在加载图片", "small muted"));
+            return Box("empty grow", Icon(L.LoaderCircle, 20, "actionRing muted"), T(Strings.LoadingImage, "small muted"));
         if (img.Error is { } err)
-            return Box("empty grow", Icon(L.Image, 28, "muted"), T("无法加载图片", "medium"), T(err, "small muted wrap"));
+            return Box("empty grow", Icon(L.Image, 28, "muted"), T(Strings.CannotLoadImage, "medium"), T(err, "small muted wrap"));
 
         var hasBoth = img.Before != null && img.After != null;
         var stageW = img.StageWidth > 0 ? img.StageWidth : 720;
@@ -279,7 +280,7 @@ public sealed partial class MainPage
                     : null;
             if (!pic.Ready)
             {
-                return Box("column imageCard", headRow, Box("empty", Icon(L.Image, 24, "muted"), T(pic.Message ?? "无法预览图片", "small muted wrap")));
+                return Box("column imageCard", headRow, Box("empty", Icon(L.Image, 24, "muted"), T(pic.Message ?? Strings.CannotPreviewImage, "small muted wrap")));
             }
             var (w, h, pct) = FitBox(pic.Width, pic.Height, availW, availH, img.ActualSize);
             var bitmap = new Image
@@ -316,21 +317,21 @@ public sealed partial class MainPage
             var delta = img.Before!.Bytes > 0 && img.After!.Bytes > 0 ? ImageFiles.FormatDelta(img.Before.Bytes, img.After.Bytes) : null;
             content = Box(
                 "line imagePair" + (stackPair ? " stackedPair" : ""),
-                RenderCard(img.Before!, "修改前", "beforeDot", availW, availH),
-                RenderCard(img.After!, "修改后", "afterDot", availW, availH, delta)
+                RenderCard(img.Before!, Strings.Before, "beforeDot", availW, availH),
+                RenderCard(img.After!, Strings.After, "afterDot", availW, availH, delta)
             );
         }
         else
         {
             var chosen = img.Mode == ImageViewMode.BeforeOnly && img.Before != null ? img.Before : img.After ?? img.Before;
             if (chosen == null)
-                return Box("empty grow", Icon(L.Image, 28, "muted"), T("没有可预览的图片内容", "muted"));
+                return Box("empty grow", Icon(L.Image, 28, "muted"), T(Strings.NoImageToPreview, "muted"));
             var role =
-                version.Deleted ? "删除前"
-                : version.Added ? "新增图片"
-                : img.Mode == ImageViewMode.BeforeOnly ? "修改前"
-                : hasBoth ? "修改后"
-                : "当前版本";
+                version.Deleted ? Strings.DiffViewerBeforeDeletion
+                : version.Added ? Strings.AddedImage
+                : img.Mode == ImageViewMode.BeforeOnly ? Strings.Before
+                : hasBoth ? Strings.After
+                : Strings.CurrentVersion;
             var availW = Math.Max(160, stageW - 96);
             var availH = Math.Max(140, stageH - 132);
             content = RenderCard(chosen, role, null, availW, availH);

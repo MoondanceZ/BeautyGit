@@ -17,7 +17,7 @@ public sealed partial class Repository
     {
         branch = branch.Trim();
         if (branch.StartsWith('-') || branch == "HEAD" || branch.Length == 0)
-            throw new ArgumentException("请输入有效的分支名称。");
+            throw new ArgumentException(Strings.LocalHistoryEnterAValidBranchName);
         (await Run(["check-ref-format", "refs/heads/" + branch], ct: ct)).Require();
         (await Run(["branch", "--no-track", "--", branch, CommitId(id)], ct: ct)).Require();
     }

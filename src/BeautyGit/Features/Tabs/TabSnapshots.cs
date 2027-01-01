@@ -183,7 +183,7 @@ public sealed partial class MainPage
                 var next = probe == null ? null : await probe.WaitAsync(token);
                 next ??= await Repository.Open(path, token);
                 if (exactRoot && !Projects.Paths.Equals(next.Root, path))
-                    throw new InvalidOperationException("目录已不再是独立的 Git 仓库。");
+                    throw new InvalidOperationException(Strings.FolderIsNoLongerAStandaloneGit);
                 next.CommandLogged += RecordCommand;
                 var watch = next.WatchWorkspace();
                 try
@@ -208,7 +208,7 @@ public sealed partial class MainPage
         if (token.IsCancellationRequested)
             loaded.Watch.Dispose();
         token.ThrowIfCancellationRequested();
-        performance.Record(preload ? "后台预读" : "打开仓库", started);
+        performance.Record(preload ? Strings.BackgroundPreload : Strings.OpenRepository, started);
         return loaded;
     }
 

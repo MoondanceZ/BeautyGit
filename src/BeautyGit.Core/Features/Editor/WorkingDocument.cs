@@ -9,7 +9,7 @@ public enum FileSaveMode
     Manual,
 }
 
-public sealed class FileChangedException() : IOException("磁盘上的文件已被修改或删除。编辑内容已保留，请复制需要的内容后重新加载。");
+public sealed class FileChangedException() : IOException(Strings.FileChangedOrDeletedOnDiskYour);
 
 public sealed partial class Repository
 {
@@ -58,7 +58,7 @@ public sealed class WorkingDocument
         checkedPath = resolve;
         using var file = File.OpenRead(resolve());
         if (file.Length > MaxBytes)
-            throw new InvalidOperationException("文件超过 4 MiB，请使用外部编辑器打开。");
+            throw new InvalidOperationException(Strings.FileExceeds4MiBUseAnExternal);
         original = new byte[file.Length];
         file.ReadExactly(original);
         (encoding, bom) = Detect(original);
@@ -69,10 +69,10 @@ public sealed class WorkingDocument
         }
         catch (DecoderFallbackException)
         {
-            throw new InvalidOperationException("无法确定文件编码，请使用外部编辑器打开。");
+            throw new InvalidOperationException(Strings.UnknownEncodingUseAnExternalEditor);
         }
         if (source.Contains('\0'))
-            throw new InvalidOperationException("二进制文件不支持文本编辑。");
+            throw new InvalidOperationException(Strings.CannotEditBinaryFilesAsText);
         newline =
             source.Contains("\r\n") ? "\r\n"
             : source.Contains('\r') ? "\r"
@@ -80,7 +80,7 @@ public sealed class WorkingDocument
         var cr = source.AsSpan().Count('\r');
         var lf = source.AsSpan().Count('\n');
         if (cr > 0 && lf > 0 && (cr != lf || source.AsSpan().Count("\r\n") != cr))
-            throw new InvalidOperationException("文件包含混合换行符，请使用外部编辑器打开，以免改变原格式。");
+            throw new InvalidOperationException(Strings.MixedLineEndingsUseAnExternalEditor);
         Text = Normalize(source);
     }
 
@@ -121,7 +121,7 @@ public sealed class WorkingDocument
         if (newline == "\r\n")
             size += text.Count('\n') * encoding.GetByteCount("\r");
         if (text.Contains('\0') || size > MaxBytes - bom)
-            throw new InvalidOperationException("仅支持保存 4 MiB 以内且不含空字符的文本。");
+            throw new InvalidOperationException(Strings.SaveOnlyTextUpTo4MiB);
         return size + bom;
     }
 

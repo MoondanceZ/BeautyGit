@@ -20,11 +20,11 @@ public sealed class TemplateDraft(Preferences prefs)
 
     public void Add(bool duplicate)
     {
-        var name = duplicate ? Current.Name + " 副本" : "自定义模板";
+        var name = duplicate ? Current.DisplayName + Strings.Copy : Strings.CustomTemplate;
         if (name.Length > 30)
-            name = name[..26].TrimEnd() + " 副本";
+            name = name[..(30 - Strings.Copy.Length)].TrimEnd() + Strings.Copy;
         var unique = name;
-        for (var i = 2; items.Any(t => t.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); i++)
+        for (var i = 2; items.Any(t => t.Name.Equals(unique, StringComparison.OrdinalIgnoreCase) || t.DisplayName.Equals(unique, StringComparison.OrdinalIgnoreCase)); i++)
             unique = name[..Math.Min(name.Length, 24)] + " " + i;
         items.Add(new(unique, duplicate ? Current.Prompt : "根据暂存差异，用{{language}}生成简明的提交说明。\n\n{{diff}}"));
         Selected = items.Count - 1;
@@ -52,9 +52,9 @@ public sealed class TemplateDraft(Preferences prefs)
         {
             var t = items[i];
             var problem =
-                t.Name.Trim().Length is 0 or > 30 ? "模板名称需要 1 到 30 个字符。"
-                : !names.Add(t.Name.Trim()) ? $"模板名称重复，请修改「{t.Name}」。"
-                : string.IsNullOrWhiteSpace(t.Prompt) ? $"请为「{t.Name}」填写提示词。"
+                t.Name.Trim().Length is 0 or > 30 ? Strings.Use1To30CharactersForThe
+                : !names.Add(t.Name.Trim()) ? Strings.ATemplateNamedAlreadyExists(t.Name)
+                : string.IsNullOrWhiteSpace(t.Prompt) ? Strings.EnterAPromptFor(t.Name)
                 : null;
             if (problem != null)
             {

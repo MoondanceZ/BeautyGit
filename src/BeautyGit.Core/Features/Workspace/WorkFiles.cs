@@ -26,10 +26,10 @@ public sealed partial class Repository
             || path.Split('/').Any(x => x is "" or "." or ".." || x.Equals(".git", StringComparison.OrdinalIgnoreCase))
             || OperatingSystem.IsWindows() && (path.Contains('\\') || path.Contains(':'))
         )
-            throw new ArgumentException("无效的仓库文件路径。");
+            throw new ArgumentException(Strings.InvalidRepositoryFilePath);
         var local = Path.GetFullPath(Path.Combine(Root, path));
         if (Path.GetRelativePath(Root, local).Replace('\\', '/') != path.Replace('\\', '/'))
-            throw new ArgumentException("文件必须位于当前仓库内。");
+            throw new ArgumentException(Strings.FileMustBeInsideTheCurrentRepository);
         return local;
     }
 
@@ -38,7 +38,7 @@ public sealed partial class Repository
         var full = WorkPath(path);
         for (var p = full; p != null && !Projects.Paths.Equals(p, Root); p = Path.GetDirectoryName(p))
             if (new FileInfo(p).LinkTarget != null)
-                throw new InvalidOperationException("请先手动检查符号链接或目录联接。");
+                throw new InvalidOperationException(Strings.ReviewSymlinksOrJunctionsManuallyFirst);
         return full;
     }
 
@@ -46,7 +46,7 @@ public sealed partial class Repository
     {
         var full = CheckedPath(path);
         if (Directory.Exists(full))
-            throw new InvalidOperationException("目录和子模块请在各自的仓库中处理。");
+            throw new InvalidOperationException(Strings.HandleFoldersAndSubmodulesInTheirOwn);
         return full;
     }
 
@@ -78,7 +78,7 @@ public sealed partial class Repository
     async Task VerifyFiles(Change[] files, CancellationToken ct)
     {
         if (files.Length == 0)
-            throw new ArgumentException("请先选择文件。");
+            throw new ArgumentException(Strings.SelectAFileFirst);
         foreach (var file in files)
         {
             WorkPath(file.Path);
@@ -88,14 +88,14 @@ public sealed partial class Repository
         var status = (await Run(["status", "--porcelain=v1", "-z", "--untracked-files=all"], ct: ct)).Require();
         var current = ParseStatus(status).ToHashSet();
         if (files.Any(c => !current.Contains(c)))
-            throw new WorkReviewChangedException("所选文件的状态已变化，请刷新后再试。");
+            throw new WorkReviewChangedException(Strings.SelectedFilesChangedRefreshAndTryAgain);
     }
 
     public async Task StageFiles(Change[] files, bool unstage, CancellationToken ct = default)
     {
         await VerifyFiles(files, ct);
         if (files.Any(c => unstage ? !c.Staged : !c.Unstaged))
-            throw new InvalidOperationException("请在同一个分组内选择可操作的文件。");
+            throw new InvalidOperationException(Strings.SelectEligibleFilesFromOneGroup);
         string[] operation =
             !unstage ? ["add", "-A"]
             : await Optional("rev-parse", "--verify", "HEAD") != null ? ["restore", "--staged"]
@@ -111,10 +111,10 @@ public sealed partial class Repository
     {
         await VerifyFiles(files, ct);
         if (files.Any(f => staged ? !f.Staged : !f.Unstaged))
-            throw new InvalidOperationException("只能导出同一分组的修改。");
+            throw new InvalidOperationException(Strings.ExportChangesFromOneGroupAtA);
         var path = Path.GetFullPath(destination);
         if (File.Exists(path))
-            throw new InvalidOperationException("文件已存在，请选择其他文件名。");
+            throw new InvalidOperationException(Strings.FileAlreadyExistsChooseAnotherName);
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp",
             part = temp + ".part";
         try
@@ -144,7 +144,7 @@ public sealed partial class Repository
                     await WritePart(["/dev/null", file.Path], true);
                 }
                 if (output.Length == 0)
-                    throw new InvalidOperationException("所选文件没有可导出的差异。");
+                    throw new InvalidOperationException(Strings.NoDiffToExportForTheSelected);
             }
             File.Move(temp, path);
         }
@@ -159,7 +159,7 @@ public sealed partial class Repository
     {
         await VerifyFiles(files, ct);
         if (files.Any(c => action == WorkAction.Discard ? !c.Unstaged : !c.Conflict))
-            throw new InvalidOperationException("所选文件不能执行此操作。");
+            throw new InvalidOperationException(Strings.ThisActionIsUnavailableForTheSelected);
         List<string> fingerprints = [],
             removed = [];
         StringBuilder entries = new();
@@ -190,14 +190,14 @@ public sealed partial class Repository
     {
         var fresh = await ReviewWork(review.Files, review.Action, ct);
         if (review.Index != fresh.Index || !review.Fingerprints.SequenceEqual(fresh.Fingerprints) || !review.Removed.SequenceEqual(fresh.Removed))
-            throw new WorkReviewChangedException("确认期间文件内容或暂存状态已变化，操作已停止。");
+            throw new WorkReviewChangedException(Strings.FileOrIndexChangedDuringConfirmationOperation);
         string[] scope = ["--pathspec-from-file=-", "--pathspec-file-nul"];
         var names = review.Files.Select(x => x.Path).ToArray();
         var kept = PathsInput(names.Except(fresh.Removed));
         if (review.Action == WorkAction.Discard)
         {
             if (fresh.Removed.Length > 0 && !OperatingSystem.IsWindows())
-                throw new PlatformNotSupportedException("回收站操作需要 Windows。");
+                throw new PlatformNotSupportedException(Strings.RecycleBinRequiresWindows);
             // One literal path can go straight to Git. Keep multi-file restores
             // in a single command even when the path list exceeds the OS limit.
             if (kept.Length > 0)

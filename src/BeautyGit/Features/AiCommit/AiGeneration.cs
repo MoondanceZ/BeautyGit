@@ -21,7 +21,7 @@ public sealed partial class MainPage
         }
         catch (OperationCanceledException) when (!request.IsCancellationRequested)
         {
-            throw new TimeoutException("AI 服务请求超时，请稍后重试。");
+            throw new TimeoutException(Strings.AIRequestTimedOutTryAgainLater);
         }
         finally
         {
@@ -46,7 +46,7 @@ public sealed partial class MainPage
         var files = selectedFiles ?? data.Changes.Where(c => c.Staged).ToArray();
         if (files.Length == 0)
         {
-            Update(() => error = "请先暂存需要提交的文件。");
+            Update(() => error = Strings.StageTheFilesToCommitFirst);
             return;
         }
         var source = repo;
@@ -68,23 +68,23 @@ public sealed partial class MainPage
             }
             var clean = plan.Files.Where(f => !flagged.Contains(f)).ToArray();
             job.Warning = true;
-            job.Status = "请核对 AI 提交内容";
+            job.Status = Strings.ReviewFilesForAI;
             job.Review = Review;
 
             void Review()
             {
                 var include = false;
                 Show(
-                    "检查 AI 提交内容",
+                    Strings.ReviewAIInput,
                     () =>
                         Box(
                             "form",
-                            T("以下文件可能包含密钥、凭据或密码，默认排除其路径和差异。", "small wrap"),
+                            T(Strings.TheseFilesMayContainKeysCredentialsOr, "small wrap"),
                             WorkNames(flagged),
-                            Option("includeSensitive", "我已核对，仍将这些文件发给所选服务", include, () => Update(() => include = !include), true),
-                            T($"将发送 {(include ? plan.Files : clean).Length} 个文件的暂存差异", "small muted")
+                            Option("includeSensitive", Strings.IReviewedTheseFilesAndWantTo, include, () => Update(() => include = !include), true),
+                            T(Strings.StagedDiffsToSend((include ? plan.Files : clean).Length), "small muted")
                         ),
-                    "继续生成",
+                    Strings.Continue,
                     () =>
                     {
                         if (!IsActiveTab(source.Root) || !include && clean.Length == 0)
@@ -93,7 +93,7 @@ public sealed partial class MainPage
                         {
                             var selected = include ? plan : await Prepare(clean, token);
                             if (!include && selected.SuspectFiles().Length > 0)
-                                throw new InvalidOperationException("仍含敏感内容，请单独选择文件。");
+                                throw new InvalidOperationException(Strings.SensitiveDataStillDetectedSelectFilesIndividually);
                             await Send(next, selected, token);
                         });
                         return Task.CompletedTask;
@@ -113,7 +113,7 @@ public sealed partial class MainPage
             var result = await generator.Generate(config, prompt, key, token);
             token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(result))
-                throw new InvalidOperationException("没有生成可用的提交说明。");
+                throw new InvalidOperationException(Strings.NoUsableCommitMessageGenerated);
             await source.CheckCommitSnapshot(initial, token);
             token.ThrowIfCancellationRequested();
             SaveGeneratedDraft(job, result, plan.ToastNote());
@@ -122,11 +122,11 @@ public sealed partial class MainPage
 
     void StartGeneration(Repository source, Func<Transfer, CancellationToken, Task> generate)
     {
-        var job = BeginTransfer(source.Root, "AI 生成");
+        var job = BeginTransfer(source.Root, Strings.Generate);
         if (job == null)
             return;
         job.Generating = true;
-        job.Status = "正在生成提交说明";
+        job.Status = Strings.GeneratingCommitMessage;
         job.Completion = Execute();
         async Task Execute()
         {
@@ -139,7 +139,7 @@ public sealed partial class MainPage
             {
                 job.Cancelled = job.Stop.IsCancellationRequested;
                 job.Failed = true;
-                job.Status = job.Cancelled ? "已取消" : "AI 服务请求超时，请稍后重试。";
+                job.Status = job.Cancelled ? Strings.Canceled : Strings.AIRequestTimedOutTryAgainLater;
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -155,7 +155,7 @@ public sealed partial class MainPage
         if (job.DraftEdited)
         {
             job.Warning = true;
-            job.Status = "草稿已编辑，保留手动输入的内容";
+            job.Status = Strings.DraftChangedYourEditsWereKept;
             return;
         }
         if (Projects.Paths.Equals(repo?.Root, job.Path))
@@ -177,7 +177,7 @@ public sealed partial class MainPage
         {
             await source.CheckCommitSnapshot(initial, token);
             ct.ThrowIfCancellationRequested();
-            SaveGeneratedDraft(job, generated, ("已生成提交草稿", null));
+            SaveGeneratedDraft(job, generated, (Strings.CommitDraftReady, null));
         });
         return RunningTransfer(source.Root)?.Completion ?? Task.CompletedTask;
     }

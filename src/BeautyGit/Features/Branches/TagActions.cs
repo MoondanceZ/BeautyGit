@@ -8,7 +8,7 @@ public sealed partial class MainPage
         if (s?.Head == null)
             return;
         var detached = s.Branch == "HEAD";
-        var label = detached ? "分离 HEAD · " + s.Head[..8] : s.Branch;
+        var label = detached ? Strings.DetachedHEAD + s.Head[..8] : s.Branch;
         CreateTagDialog("HEAD", label, detached ? DetachIcon : Graphic("branch"));
     }
 
@@ -23,44 +23,44 @@ public sealed partial class MainPage
         Node Form() =>
             Box(
                 "form opForm",
-                commit != null ? CommitCard(commit) : Box("line", Icon(targetIcon, 15, "muted"), T("标签位于", "muted small"), T(targetLabel, "medium small grow wrap")),
-                Field("标签名", Txt("例如 v1.0.0", name, v => Update(() => name = v), "createName", submit: true)),
+                commit != null ? CommitCard(commit) : Box("line", Icon(targetIcon, 15, "muted"), T(Strings.TagTarget, "muted small"), T(targetLabel, "medium small grow wrap")),
+                Field(Strings.TagName, Txt(Strings.EGV100, name, v => Update(() => name = v), "createName", submit: true)),
                 Field(
-                    "类型",
+                    Strings.Type,
                     Box(
                         "line opMethods",
-                        Choice("tagAnnotated", "附注标签", annotated, () => Update(() => annotated = true)),
-                        Choice("tagLightweight", "轻量标签", !annotated, () => Update(() => annotated = false))
+                        Choice("tagAnnotated", Strings.Annotated, annotated, () => Update(() => annotated = true)),
+                        Choice("tagLightweight", Strings.Lightweight, !annotated, () => Update(() => annotated = false))
                     )
                 ),
-                annotated ? Field("标签描述（可选）", Txt("输入标签描述", note, v => note = v, "annotation", multi: true, autoGrow: true)) : null,
+                annotated ? Field(Strings.TagMessageOptional, Txt(Strings.EnterTagMessage, note, v => note = v, "annotation", multi: true, autoGrow: true)) : null,
                 remotes.Length == 0
                     ? null
-                    : Option("pushTagAll", remotes.Length == 1 ? $"推送到远程仓库（{remotes[0]}）" : $"推送到所有远程仓库（共 {remotes.Length} 个）", pushAll, () =>
+                    : Option("pushTagAll", remotes.Length == 1 ? Strings.PushToRemote(remotes[0]) : Strings.PushToAllRemotes(remotes.Length), pushAll, () =>
                         Update(() =>
                         {
                             pushAll = !pushAll;
-                            accept = pushAll ? "创建并推送" : "创建";
+                            accept = pushAll ? Strings.CreateAndPush : Strings.Create;
                         })
                     )
             );
         Show(
-            "新建标签",
+            Strings.NewTag,
             Form,
-            "创建",
+            Strings.Create,
             async () =>
             {
                 var local = name.Trim();
                 var source = repo!;
                 await ChangeRepository(
-                    pushAll ? "创建并推送标签" : "创建标签",
+                    pushAll ? Strings.CreateAndPushTag : Strings.CreateTag,
                     async () =>
                     {
                         await source.CreateTag(targetRef, local, annotated, annotated ? note : null, lifetime.Token);
                         if (!pushAll || remotes.Length == 0)
                             return;
                         var pushed = await source.PushTagToRemotes(local, remotes, ct: lifetime.Token);
-                        CheckTagResult(pushed, $"本地标签 {local} 已创建", "推送");
+                        CheckTagResult(pushed, Strings.CreatedLocalTag(local), Strings.TagActionsPush);
                     },
                     async ct =>
                     {
@@ -78,12 +78,12 @@ public sealed partial class MainPage
     void TagMenu(string tag, MenuItems menu)
     {
         PopulateTagMenu(tag, null, menu.Add, menu.Divider, true);
-        menu.Sub("copyTag", L.Copy, "复制", (add, _) =>
+        menu.Sub("copyTag", L.Copy, Strings.TagActionsCopy, (add, _) =>
         {
-            add("copyTagName", L.Tag, "标签名", () => CopyBranch(tag));
-            add("copyTagSha", HashIcon, "完整提交哈希", () => CopyTagPart(tag, "sha"));
-            add("copyTagShort", HashIcon, "短提交哈希", () => CopyTagPart(tag, "short"));
-            add("copyTagMessage", L.MessageSquare, "标签描述", () => CopyTagPart(tag, "message"));
+            add("copyTagName", L.Tag, Strings.TagName, () => CopyBranch(tag));
+            add("copyTagSha", HashIcon, Strings.FullCommitHash, () => CopyTagPart(tag, "sha"));
+            add("copyTagShort", HashIcon, Strings.ShortCommitHash, () => CopyTagPart(tag, "short"));
+            add("copyTagMessage", L.MessageSquare, Strings.TagMessage, () => CopyTagPart(tag, "message"));
         });
     }
 
@@ -95,28 +95,28 @@ public sealed partial class MainPage
         var attached = s.LocalRefs.ContainsKey(s.Branch);
         if (idle)
         {
-            add("newBranchFromTag", NewBranchIcon, "新建分支", () => NewBranchFromTag(tag));
+            add("newBranchFromTag", NewBranchIcon, Strings.BranchActionsNewBranch, () => NewBranchFromTag(tag));
             divider();
         }
         if (s.Remotes.Length > 0)
-            add("pushTag", L.Upload, $"推送 {tag}", () => PushTagDialog(tag, target?.Id));
+            add("pushTag", L.Upload, Strings.TagActionsPush2(tag), () => PushTagDialog(tag, target?.Id));
         if (ready && attached && (target == null || target.Id != s.Head))
-            add("mergeTag", MergeIcon, $"合并 {tag} 到 {s.Branch}", () => PreviewMerge(tag, isTag: true));
-        add("deleteTag", L.Trash2, $"删除 {tag}", () => ConfirmDeleteTag(tag, target?.Id), inSidebar ? "Delete" : null);
+            add("mergeTag", MergeIcon, Strings.TagActionsMergeInto(tag, s.Branch), () => PreviewMerge(tag, isTag: true));
+        add("deleteTag", L.Trash2, Strings.TagActionsDelete(tag), () => ConfirmDeleteTag(tag, target?.Id), inSidebar ? "Delete" : null);
         divider();
         if (s.Head != null && (target == null || target.Id != s.Head))
-            add("compareTag", SwitchIcon, "与当前 HEAD 比较", () => CompareTagWithHead(tag, target));
-        add("compareTagRef", SplitIcon, "与其他分支或标签比较", () => ChooseReference(tag, false, isTag: true));
+            add("compareTag", SwitchIcon, Strings.CompareWithHEAD, () => CompareTagWithHead(tag, target));
+        add("compareTagRef", SplitIcon, Strings.CompareWithBranchOrTag, () => ChooseReference(tag, false, isTag: true));
         divider();
-        add("archiveTag", L.Archive, "存档 (archive)", () => ExportTag(tag));
+        add("archiveTag", L.Archive, Strings.Archive, () => ExportTag(tag));
         divider();
         if (inSidebar)
         {
-            add("tagInfo", L.Info, "查看标签详情", () => ShowTagInfo(tag));
-            add("locateTag", LocateIcon, "定位到提交", () => NavigateTag(tag));
+            add("tagInfo", L.Info, Strings.ViewTagDetails, () => ShowTagInfo(tag));
+            add("locateTag", LocateIcon, Strings.LocateCommit, () => NavigateTag(tag));
         }
         else
-            add("copyTag", L.Copy, "复制标签名", () => CopyBranch(tag));
+            add("copyTag", L.Copy, Strings.CopyTagName, () => CopyBranch(tag));
     }
 
     void NewBranchFromTag(string tag)
@@ -127,14 +127,14 @@ public sealed partial class MainPage
         Node Form() =>
             Box(
                 "form opForm",
-                Box("line", Icon(L.Tag, 15, "gold"), T("起始标签", "muted small"), T(tag, "medium small grow wrap")),
-                Field("分支名", Txt("例如 feature/release", name, v => Update(() => name = v), "createName", submit: true)),
+                Box("line", Icon(L.Tag, 15, "gold"), T(Strings.FromTag, "muted small"), T(tag, "medium small grow wrap")),
+                Field(Strings.BranchName, Txt(Strings.EGFeatureRelease, name, v => Update(() => name = v), "createName", submit: true)),
                 canCheckout ? SwitchAfterOption(checkout, value => checkout = value) : null
             );
         Show(
-            "新建分支",
+            Strings.BranchActionsNewBranch,
             Form,
-            "创建",
+            Strings.Create,
             async () =>
             {
                 var local = name.Trim();
@@ -143,7 +143,7 @@ public sealed partial class MainPage
                     await ApplyCheckout(Create, prefs.Sync.AutoStashBranches, local);
                 else
                     await ChangeRepository(
-                        "新建分支",
+                        Strings.BranchActionsNewBranch,
                         () => Create(repo!),
                         ct =>
                         {
@@ -161,11 +161,11 @@ public sealed partial class MainPage
         if (result.Failed.Length == 0)
             return;
         var failures = result.Failed.Select(f => $"{f.Remote} · {SafeDiagnostic(f.Error)}");
-        throw new InvalidOperationException($"{summary}，{result.Failed.Length} 个远程仓库{operation}失败\n" + string.Join("\n", failures));
+        throw new InvalidOperationException(Strings.RemoteFailures(summary, result.Failed.Length, operation) + string.Join("\n", failures));
     }
 
     Node TagHeading(string tag, string label) =>
-        Box("line tagHeading", Icon(L.Tag, 16, "gold"), T(tag, "strong grow wrap selectable"), T(label, "small muted"), CopyButton(tag, "复制标签名"));
+        Box("line tagHeading", Icon(L.Tag, 16, "gold"), T(tag, "strong grow wrap selectable"), T(label, "small muted"), CopyButton(tag, Strings.CopyTagName));
 
     void PushTagDialog(string tag, string? expectedCommit = null)
     {
@@ -174,21 +174,27 @@ public sealed partial class MainPage
             return;
         void Send(string[] targets)
         {
-            var label = targets.Length == 1 ? targets[0] : $"全部 {targets.Length} 个远程仓库";
+            var label = targets.Length == 1 ? targets[0] : Strings.AllRemotes(targets.Length);
             Show(
-                "推送标签",
-                () => Box("form opForm", TagHeading(tag, "本地标签"), Box("line", Icon(L.Cloud, 16, "muted"), T("推送到", "small muted"), T(label, "medium small grow wrap"))),
-                "推送",
+                Strings.PushTag,
+                () =>
+                    Box(
+                        "form opForm",
+                        TagHeading(tag, Strings.LocalTag),
+                        Box("line", Icon(L.Cloud, 16, "muted"), T(Strings.PushTo, "small muted"), T(label, "medium small grow wrap"))
+                    ),
+                Strings.TagActionsPush,
                 () =>
                     ChangeRepository(
-                        "推送标签",
+                        Strings.PushTag,
                         async () =>
                         {
                             var result = await repo!.PushTagToRemotes(tag, targets, expectedCommit, lifetime.Token);
-                            CheckTagResult(result, $"标签 {tag}", "推送");
+                            CheckTagResult(result, Strings.Tag(tag), Strings.TagActionsPush);
                         },
-                        success: $"已推送标签 {tag} 至 {label}"
-                    )
+                        success: Strings.PushedTagTo(tag, label)
+                    ),
+                kind: DialogKind.Operation
             );
         }
         if (remotes.Length == 1)
@@ -198,13 +204,13 @@ public sealed partial class MainPage
         }
         void Select(string remote) => Send([remote]);
         ShowPicker(
-            "推送标签 " + tag,
+            Strings.TagActionsPushTag + tag,
             remotes,
             Select,
             (remote, active, click) => PickerRow(remote, L.Cloud, active, click),
             remote => remote,
-            "搜索远程仓库",
-            footer: () => Btn($"推送到所有远程仓库（共 {remotes.Length} 个）", () => Send(remotes), L.Upload, "flat accent pushAllRemotes")
+            Strings.SearchRemotes,
+            footer: () => Btn(Strings.PushToAllRemotes(remotes.Length), () => Send(remotes), L.Upload, "flat accent pushAllRemotes")
         );
     }
 
@@ -213,40 +219,42 @@ public sealed partial class MainPage
         var remotes = data!.Remotes;
         var deleteRemote = false;
         Show(
-            "删除标签确认",
+            Strings.ConfirmTagDeletion,
             () =>
                 Box(
                     "form opForm",
-                    TagHeading(tag, "本地标签"),
+                    TagHeading(tag, Strings.LocalTag),
                     remotes.Length == 0
-                        ? T("将删除本地标签。", "small muted wrap")
+                        ? T(Strings.TheLocalTagWillBeDeleted, "small muted wrap")
                         : Option(
                             "deleteRemoteTag",
-                            remotes.Length == 1 ? $"同时删除远程标签（{remotes[0]}）" : $"同时删除全部 {remotes.Length} 个远程仓库中的此标签",
+                            remotes.Length == 1 ? Strings.AlsoDeleteRemoteTag(remotes[0]) : Strings.AlsoDeleteThisTagOnAllRemotes(remotes.Length),
                             deleteRemote,
                             () =>
                                 Update(() =>
                                 {
                                     deleteRemote = !deleteRemote;
-                                    accept = deleteRemote ? "删除本地和远程标签" : "删除";
+                                    accept = deleteRemote ? Strings.DeleteLocalAndRemoteTags : Strings.Delete;
                                 }),
                             danger: true,
-                            note: "会影响其他成员，删除后无法撤销。"
+                            note: Strings.ThisAffectsOthersAndCannotBeUndone
                         )
                 ),
-            "删除",
+            Strings.Delete,
             () =>
             {
                 var source = repo!;
-                return ChangeRepository("删除标签", async () =>
+                return ChangeRepository(Strings.DeleteTag, async () =>
                 {
                     await source.DeleteLocalTag(tag, expectedCommit, lifetime.Token);
                     if (!deleteRemote || remotes.Length == 0)
                         return;
                     var result = await source.DeleteRemoteTag(tag, remotes, lifetime.Token);
-                    CheckTagResult(result, $"本地标签 {tag} 已删除", "删除");
+                    CheckTagResult(result, Strings.DeletedLocalTag(tag), Strings.Delete);
                 });
-            }
+            },
+            kind: DialogKind.Operation,
+            destructive: true
         );
     }
 
@@ -258,12 +266,12 @@ public sealed partial class MainPage
             CompareRefs("HEAD", data!.Branch, "refs/tags/" + tag, tag);
     }
 
-    void ExportTag(string tag) => Run("导出标签存档", async () =>
+    void ExportTag(string tag) => Run(Strings.ExportTagArchive, async () =>
         {
             var file = await Platform.Files.SaveFileAsync(
                 new FilePickerOptions
                 {
-                    Title = "导出标签 ZIP 存档",
+                    Title = Strings.ExportTagAsZIP,
                     SuggestedFileName = repo!.Name + "-" + tag.Replace('/', '-') + ".zip",
                     DefaultExtension = "zip",
                 }
@@ -306,27 +314,30 @@ public sealed partial class MainPage
         {
             var info = await repo!.ReadTagOverview(tag, token);
             token.ThrowIfCancellationRequested();
-            Show("标签详情", () =>
-                Box(
-                    "form opForm",
-                    TagHeading(tag, info.Annotated ? "附注标签" : "轻量标签"),
-                    info.Tagger.Length == 0 ? null : Box("line", Icon(L.User, 15, "muted"), T(info.Tagger, "small muted grow wrap selectable"), T(info.Date, "tiny")),
-                    info.Message.Length == 0 ? null : Box("column scroll tagNotes", T(info.Message, "small wrap selectable")),
-                    info.Commit is { } commit
-                        ? Box(
-                            "column commitCard",
-                            Box(
-                                "line",
-                                Icon(PickCommitIcon, 16, "accent"),
-                                Hint(commit.Id, T(commit.Short, "small mono accent")),
-                                CopyButton(commit.Id, "复制提交哈希"),
-                                T(commit.Author, "small muted grow wrap"),
-                                T(commit.When.ToString("yyyy-MM-dd HH:mm"), "tiny")
-                            ),
-                            T(commit.Subject, "strong wrap small")
-                        )
-                        : null
-                )
+            Show(
+                Strings.TagDetails,
+                () =>
+                    Box(
+                        "form opForm",
+                        TagHeading(tag, info.Annotated ? Strings.Annotated : Strings.Lightweight),
+                        info.Tagger.Length == 0 ? null : Box("line", Icon(L.User, 15, "muted"), T(info.Tagger, "small muted grow wrap selectable"), T(info.Date, "tiny")),
+                        info.Message.Length == 0 ? null : Box("column scroll tagNotes", T(info.Message, "small wrap selectable")),
+                        info.Commit is { } commit
+                            ? Box(
+                                "column commitCard",
+                                Box(
+                                    "line",
+                                    Icon(PickCommitIcon, 16, "accent"),
+                                    Hint(commit.Id, T(commit.Short, "small mono accent")),
+                                    CopyButton(commit.Id, Strings.CopyCommitHash),
+                                    T(commit.Author, "small muted grow wrap"),
+                                    T(commit.When.ToString("yyyy-MM-dd HH:mm"), "tiny")
+                                ),
+                                T(commit.Subject, "strong wrap small")
+                            )
+                            : null
+                    ),
+                kind: DialogKind.Operation
             );
         });
 
@@ -344,7 +355,7 @@ public sealed partial class MainPage
             };
             if (part == "message" && string.IsNullOrWhiteSpace(text))
             {
-                Notify(ToastKind.Info, $"标签 {tag} 没有描述内容");
+                Notify(ToastKind.Info, Strings.TagHasNoMessage(tag));
                 return;
             }
             await Platform.Clipboard.SetTextAsync(text);
@@ -352,10 +363,10 @@ public sealed partial class MainPage
                 ToastKind.Success,
                 part switch
                 {
-                    "sha" => "已复制完整提交哈希",
-                    "short" => "已复制短提交哈希",
-                    "message" => "已复制标签描述",
-                    _ => "已复制标签名",
+                    "sha" => Strings.FullCommitHashCopied,
+                    "short" => Strings.ShortCommitHashCopied,
+                    "message" => Strings.TagMessageCopied,
+                    _ => Strings.TagNameCopied,
                 }
             );
         });

@@ -8,7 +8,7 @@ public sealed partial class MainPage
             var list = await Task.WhenAll(data!.Remotes.Select(n => repo!.GetRemote(n)));
             token.ThrowIfCancellationRequested();
             Node Address(string label, string value) =>
-                Box("line remoteAddress", T(label, "tiny"), Hint(value, T(value, "small grow selectable")), CopyButton(value, "复制" + label + "地址"));
+                Box("line remoteAddress", T(label, "tiny"), Hint(value, T(value, "small grow selectable")), CopyButton(value, Strings.CopyRemoteUrl(label)));
             Node RemoteRow(RemoteConfig remote) =>
                 Box(
                     "column remoteCard",
@@ -16,21 +16,22 @@ public sealed partial class MainPage
                         "line",
                         Icon(L.Cloud, 16, "accent"),
                         T(remote.Name, "strong grow wrap"),
-                        Tool(L.Pencil, "编辑远程仓库", () => RemoteEditor(remote.Name, ShowList), "editRemote"),
-                        Tool(L.Trash2, "移除远程仓库", () => RemoveRemote(remote.Name, ShowList), "removeRemote")
+                        Tool(L.Pencil, Strings.EditRemote, () => RemoteEditor(remote.Name, ShowList), "editRemote"),
+                        Tool(L.Trash2, Strings.RemoveRemote, () => RemoveRemote(remote.Name, ShowList), "removeRemote")
                     ),
-                    Address("获取", remote.Url),
-                    remote.PushUrl == "" ? null : Address("推送", remote.PushUrl),
-                    remote.Multiple ? T("已配置多个地址，当前列出首个地址。", "tiny muted wrap") : null
+                    Address(Strings.Fetch, remote.Url),
+                    remote.PushUrl == "" ? null : Address(Strings.TagActionsPush, remote.PushUrl),
+                    remote.Multiple ? T(Strings.FirstOfMultipleURLsShown, "tiny muted wrap") : null
                 );
             void ShowList() =>
                 Show(
-                    "远程仓库",
+                    Strings.Remote,
                     () =>
                         list.Length == 0
-                            ? Box("empty", Icon(L.Cloud, 24, "muted"), T("尚未添加远程仓库", "small muted"))
+                            ? Box("empty", Icon(L.Cloud, 24, "muted"), T(Strings.NoRemotesYet, "small muted"))
                             : ListBox("column scroll remoteCards", list.Select(RemoteRow)),
-                    footer: () => Btn("添加远程仓库", () => RemoteEditor(null, ShowList), L.Plus, "flat accent addRemote")
+                    footer: () => Btn(Strings.AddRemote, () => RemoteEditor(null, ShowList), L.Plus, "flat accent addRemote"),
+                    kind: DialogKind.Remote
                 );
             ShowList();
         });
@@ -50,13 +51,13 @@ public sealed partial class MainPage
             {
                 var value = name.Trim();
                 if (value.Length == 0)
-                    return "请填写远程名称。";
+                    return Strings.EnterARemoteName;
                 if (value.StartsWith('-') || value.StartsWith('.') || value.EndsWith('.') || value.Contains("..") || value.Any(c => char.IsWhiteSpace(c) || "~^:?*[\\".Contains(c)))
-                    return "远程名称无效。";
-                return value != remote && data!.Remotes.Contains(value) ? "远程仓库名称已存在。" : null;
+                    return Strings.InvalidRemoteName;
+                return value != remote && data!.Remotes.Contains(value) ? Strings.RemoteNameAlreadyInUse : null;
             }
             string? AddressIssue(string address, string? previous) =>
-                string.IsNullOrWhiteSpace(address) ? "请填写仓库地址。"
+                string.IsNullOrWhiteSpace(address) ? Strings.RemoteDialogsEnterARepositoryURL
                 : address.Trim() == previous ? null
                 : Repository.RemoteAddressIssue(address.Trim());
             bool Valid() => NameIssue() == null && AddressIssue(url, original?.Url) == null && (!separate || AddressIssue(push, original?.PushUrl) == null);
@@ -80,33 +81,33 @@ public sealed partial class MainPage
             Node Content() =>
                 Box(
                     "form opForm",
-                    Entry("远程名称", "例如 origin", name, v => name = v, "remoteName", NameIssue()),
+                    Entry(Strings.RemoteName, Strings.EGOrigin, name, v => name = v, "remoteName", NameIssue()),
                     multiple
-                        ? T("已配置多个地址，此处仅支持重命名。", "small wrap muted")
-                        : Entry("获取地址", "HTTPS、SSH 或本地仓库路径", url, v => url = v, "remoteUrl", AddressIssue(url, original?.Url)),
+                        ? T(Strings.MultipleURLsConfiguredOnlyRenamingIsAvailable, "small wrap muted")
+                        : Entry(Strings.FetchURL, Strings.RemoteDialogsHTTPSSSHOrLocalPath, url, v => url = v, "remoteUrl", AddressIssue(url, original?.Url)),
                     multiple
                         ? null
                         : Box(
                             "column pushAddressGroup",
-                            Option("separatePush", "使用独立的推送地址", separate, () => Update(() => separate = !separate)),
+                            Option("separatePush", Strings.UseASeparatePushURL, separate, () => Update(() => separate = !separate)),
                             Box(
                                 "column pushAddress",
                                 separate
-                                    ? Entry("推送地址", "输入推送地址", push, v => push = v, "remotePushUrl", AddressIssue(push, original?.PushUrl))
-                                    : Field("推送地址", Box("line sharedAddress", Icon(L.Link, 14, "muted"), T("与获取地址相同", "small muted")))
+                                    ? Entry(Strings.PushURL, Strings.EnterPushURL, push, v => push = v, "remotePushUrl", AddressIssue(push, original?.PushUrl))
+                                    : Field(Strings.PushURL, Box("line sharedAddress", Icon(L.Link, 14, "muted"), T(Strings.SameAsFetchURL, "small muted")))
                             )
                         ),
-                    Option("fetchAfterEdit", "保存后获取远程分支", fetch, () => Update(() => fetch = !fetch)),
-                    T("认证沿用本机 Git 配置。地址中已保存的凭据不会显示。", "tiny wrap muted")
+                    Option("fetchAfterEdit", Strings.FetchBranchesAfterSaving, fetch, () => Update(() => fetch = !fetch)),
+                    T(Strings.UsesLocalGitAuthenticationSavedCredentialsIn, "tiny wrap muted")
                 );
             Show(
-                original == null ? "添加远程仓库" : "编辑远程仓库",
+                original == null ? Strings.AddRemote : Strings.EditRemote,
                 Content,
-                original == null ? "添加" : "保存",
+                original == null ? Strings.Add : Strings.Save,
                 async () =>
                 {
                     if (separate && string.IsNullOrWhiteSpace(push))
-                        throw new InvalidOperationException("请填写推送地址。");
+                        throw new InvalidOperationException(Strings.EnterAPushURL);
                     var source = repo!;
                     var prune = prefs.Sync.Prune;
                     onDismiss = null;
@@ -123,7 +124,7 @@ public sealed partial class MainPage
                                 }
                                 catch (Exception ex)
                                 {
-                                    throw new InvalidOperationException("远程配置已保存，获取未完成。" + ex.Message, ex);
+                                    throw new InvalidOperationException(Strings.RemoteSavedFetchIncomplete + ex.Message, ex);
                                 }
                             }
                         },
@@ -136,7 +137,8 @@ public sealed partial class MainPage
                     );
                 },
                 Valid,
-                returnTo: back
+                returnTo: back,
+                kind: DialogKind.Operation
             );
         });
 
@@ -147,20 +149,21 @@ public sealed partial class MainPage
             token.ThrowIfCancellationRequested();
             var count = data!.RemoteTrees.First(t => t.Name == name).Branches.Count;
             Show(
-                "移除远程仓库",
+                Strings.RemoveRemote,
                 () =>
                     Box(
                         "form opForm",
-                        Box("column planRefs", FlowRef("远程仓库", name, remote: true), T(config.Url, "small wrap muted addressLine")),
-                        T($"将移除此仓库的远程配置和 {count} 条远程跟踪记录。服务器上的仓库和本地分支都会保留。", "wrap small")
+                        Box("column planRefs", FlowRef(Strings.Remote, name, remote: true), T(config.Url, "small wrap muted addressLine")),
+                        T(Strings.RemoveTheRemoteConfigurationAndTrackingRefs(count), "wrap small")
                     ),
-                "移除远程仓库",
+                Strings.RemoveRemote,
                 async () =>
                 {
                     await WithRefresh(() => repo.RemoveRemote(config, lifetime.Token));
                     onDismiss = null;
                 },
-                returnTo: back
+                returnTo: back,
+                destructive: true
             );
         });
 }

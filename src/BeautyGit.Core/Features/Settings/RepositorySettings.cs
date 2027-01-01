@@ -58,9 +58,9 @@ public sealed partial class Repository
             next.AutoCrlf != original.AutoCrlf && next.AutoCrlf is not (null or "input" or "false" or "true")
             || next.SslVerify != original.SslVerify && next.SslVerify is not (null or "false" or "true")
         )
-            throw new ArgumentException("无效的换行或证书验证选项。");
+            throw new ArgumentException(Strings.InvalidLineEndingOrCertificateVerificationOption);
         if ((await ReadGitSettings(ct)).Local != original)
-            throw new InvalidOperationException("仓库配置已变化，请刷新并重新打开设置。");
+            throw new InvalidOperationException(Strings.RepositorySettingsChangedRefreshAndReopenSettings);
         async Task Set(string key, string? before, string? after)
         {
             if (before == after)

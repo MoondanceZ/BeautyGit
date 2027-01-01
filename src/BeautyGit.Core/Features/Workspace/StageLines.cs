@@ -7,13 +7,13 @@ public sealed partial class Repository
     public async Task StageLines(Change file, bool reverse, string displayed, IReadOnlyCollection<int> lines, CancellationToken ct = default)
     {
         if (file.Conflict || (reverse ? file.Index : file.Tree) != 'M' || lines.Count == 0)
-            throw new InvalidOperationException("请选择普通文本文件中的变更行。");
+            throw new InvalidOperationException(Strings.SelectChangedLinesInAPlainText);
         var fresh = await Diff(file, reverse, ct, exact: true);
         if (displayed != fresh)
-            throw new InvalidOperationException("完整差异与预览不同，请刷新或关闭忽略换行差异后重新选择。");
+            throw new InvalidOperationException(Strings.FullDiffDiffersFromPreviewRefreshOr);
         var view = PatchView.Parse(fresh);
         if (!view.SupportsPartial)
-            throw new InvalidOperationException("此文件不支持按行暂存。");
+            throw new InvalidOperationException(Strings.ThisFileDoesNotSupportStagingBy);
         var partial = SelectedLines(view, reverse, lines);
         List<string> args = ["apply", "--cached", "--whitespace=nowarn"];
         if (reverse)
@@ -31,7 +31,7 @@ public sealed partial class Repository
         foreach (var hunk in patch.Hunks)
         {
             if (!PatchView.TryHeader(hunk.Label, out var old, out var next, out var oldGap, out var newGap))
-                throw new InvalidOperationException("差异块标题无效，请刷新后重试。");
+                throw new InvalidOperationException(Strings.InvalidHunkHeaderRefreshAndTryAgain);
             var first = reverse ? next + (newGap ? 1 : 0) : old + (oldGap ? 1 : 0);
             int before = 0,
                 after = 0;
@@ -45,7 +45,7 @@ public sealed partial class Repository
             {
                 var line = hunk.Lines[i];
                 if (!rows.MoveNext())
-                    throw new InvalidOperationException("差异块不完整，请刷新后重试。");
+                    throw new InvalidOperationException(Strings.IncompleteHunkRefreshAndTryAgain);
                 var value = raw[rows.Current];
                 var kind = line.Kind;
                 if (kind == '\\')
@@ -81,7 +81,7 @@ public sealed partial class Repository
             offset += reverse ? before - after : after - before;
         }
         if (remaining.Count > 0 || output.Length == patch.Header.Length)
-            throw new InvalidOperationException("所选行已变化，请重新选择。");
+            throw new InvalidOperationException(Strings.SelectedLinesChangedSelectAgain);
         return output.ToString();
     }
 }

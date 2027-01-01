@@ -60,7 +60,7 @@ public sealed partial class MainPage
         var matches = branchOpen ? candidates.Where(b => Match(b, target.Query)).ToArray() : [];
         return Box(
             "column opFields",
-            Box("line opLabels", T("远程仓库", "small medium remoteLabel"), T(pulling ? "来源分支" : "目标分支", "small medium")),
+            Box("line opLabels", T(Strings.Remote, "small medium remoteLabel"), T(pulling ? Strings.SourceBranch : Strings.TargetBranch, "small medium")),
             Box(
                 "line targetFields",
                 RemoteField(Dropdown.Remote, s.Remotes, target.Remote, SelectRemote, "remoteField"),
@@ -69,7 +69,7 @@ public sealed partial class MainPage
                     Box(
                         "line dropdownControl destinationInput",
                         Txt(
-                            "分支名",
+                            Strings.BranchName,
                             target.Branch,
                             v =>
                                 Update(() =>
@@ -81,7 +81,7 @@ public sealed partial class MainPage
                         ),
                         Tool(
                             branchOpen ? L.ChevronUp : L.ChevronDown,
-                            "选择已有分支",
+                            Strings.ExistingBranch,
                             () =>
                             {
                                 target.Query = "";
@@ -93,9 +93,9 @@ public sealed partial class MainPage
                     () =>
                         Box(
                             "column opPicker",
-                            Search("搜索已有分支", target.Query, v => Update(() => target.Query = v), "destinationSearch"),
+                            Search(Strings.SearchBranches, target.Query, v => Update(() => target.Query = v), "destinationSearch"),
                             matches.Length == 0
-                                ? T("没有匹配的分支，可直接输入分支名。", "small muted wrap")
+                                ? T(Strings.NoMatchesEnterABranchName, "small muted wrap")
                                 : ListBox(
                                     "picker branchPicker",
                                     matches.Select(n => DropdownChoice(n, target.Branch == n, () => SelectBranchName(n), Icon(Graphic("branch"), 14, "muted"), "remoteChoiceRow"))
@@ -117,7 +117,7 @@ public sealed partial class MainPage
         var s = data!;
         if (!s.LocalRefs.TryGetValue(s.Branch, out var local) || s.Head == null)
         {
-            Update(() => error = "请先检出本地分支。");
+            Update(() => error = Strings.CheckOutALocalBranchFirst);
             return;
         }
         var localTracking = selectedRemote == null && local.Remote == "." && local.RemoteBranch.StartsWith("refs/heads/");
@@ -139,11 +139,16 @@ public sealed partial class MainPage
         Node Content() =>
             Box(
                 "form opForm",
-                Box("column planRefs", FlowRef("拉取到", s.Branch, s.Head)),
+                Box("column planRefs", FlowRef(Strings.SyncDialogsPullInto, s.Branch, s.Head)),
                 TargetFields(target, () => error = null, true),
                 Box(
                     "column opFields",
-                    Box("line", T("拉取方式", "strong small"), Gap(), T((previous == null ? "全局默认" : "本仓库默认") + " · " + PullLabel(initial), "small muted")),
+                    Box(
+                        "line",
+                        T(Strings.SyncDialogsPullMethod, "strong small"),
+                        Gap(),
+                        T((previous == null ? Strings.GlobalDefault : Strings.RepoDefault) + " · " + PullLabel(initial), "small muted")
+                    ),
                     UpdateMethods(mode, v =>
                     {
                         mode = v;
@@ -153,49 +158,55 @@ public sealed partial class MainPage
                 ),
                 Box(
                     "column opChecks",
-                    Option("pullStash", "自动储藏并恢复已跟踪文件的修改", stash, () => Update(() => stash = !stash)),
-                    Option("rememberPull", "记住拉取方式", remember, () => Update(() => remember = !remember), note: "拉取成功后设为本仓库的默认方式。")
+                    Option("pullStash", Strings.AutoStashAndRestoreTrackedChanges, stash, () => Update(() => stash = !stash)),
+                    Option("rememberPull", Strings.SyncDialogsRememberMethod, remember, () => Update(() => remember = !remember), note: Strings.SetAsTheDefaultForThisRepository)
                 )
             );
-        Show("拉取分支", Content, "拉取", () =>
-        {
-            if (source != repo)
-                throw new InvalidOperationException("仓库已切换，请重新确认拉取目标。");
-            if (remember && failedSettings)
-                throw new InvalidOperationException("无法保存设置。请取消勾选记住拉取方式后重试。");
-            var prune = prefs.Sync.Prune;
-            string remote = target.Remote,
-                branch = target.Branch.Trim();
-            StartTransfer(source.Root, "拉取", async (job, ct) =>
+        Show(
+            Strings.PullBranch,
+            Content,
+            Strings.SyncDialogsPull,
+            () =>
             {
-                await source.Pull(s.Branch, s.Head, remote, branch, mode, stash, ct, prune);
-                var current = await source.ReadWorkspace(ct);
-                if (current.Changes.Any(c => c.Conflict))
+                if (source != repo)
+                    throw new InvalidOperationException(Strings.RepositoryChangedConfirmPullDestinationAgain);
+                if (remember && failedSettings)
+                    throw new InvalidOperationException(Strings.SyncDialogsCannotSaveSettingsUncheckRememberMethodAnd);
+                var prune = prefs.Sync.Prune;
+                string remote = target.Remote,
+                    branch = target.Branch.Trim();
+                StartTransfer(source.Root, Strings.SyncDialogsPull, async (job, ct) =>
                 {
-                    job.Warning = true;
-                    return "拉取遇到冲突，请在工作区处理";
-                }
-                var result = current.Head == s.Head ? "当前分支已包含来源提交" : "拉取成功";
-                if (!remember || previous == mode || !IsMounted || prefs.RepositoryPull(source.Root) != previous)
-                    return result;
-                prefs.SetRepositoryPull(source.Root, mode);
-                if (!SaveProfile())
-                {
-                    prefs.SetRepositoryPull(source.Root, previous);
-                    job.Warning = true;
-                    return result + "，默认拉取方式保存失败";
-                }
-                return result + " · 本仓库默认使用" + PullLabel(mode);
-            });
-            return Task.CompletedTask;
-        });
+                    await source.Pull(s.Branch, s.Head, remote, branch, mode, stash, ct, prune);
+                    var current = await source.ReadWorkspace(ct);
+                    if (current.Changes.Any(c => c.Conflict))
+                    {
+                        job.Warning = true;
+                        return Strings.ResolvePullConflictsInTheWorkingTree;
+                    }
+                    var result = current.Head == s.Head ? Strings.AlreadyUpToDate : Strings.PullSucceeded;
+                    if (!remember || previous == mode || !IsMounted || prefs.RepositoryPull(source.Root) != previous)
+                        return result;
+                    prefs.SetRepositoryPull(source.Root, mode);
+                    if (!SaveProfile())
+                    {
+                        prefs.SetRepositoryPull(source.Root, previous);
+                        job.Warning = true;
+                        return result + Strings.CouldNotSaveDefaultPullMethod;
+                    }
+                    return result + Strings.SyncDialogsRepoDefault + PullLabel(mode);
+                });
+                return Task.CompletedTask;
+            },
+            kind: DialogKind.Operation
+        );
     }
 
     void PushCurrent()
     {
         if (!data!.LocalRefs.TryGetValue(data.Branch, out var current))
         {
-            Update(() => error = "请先检出有提交的本地分支。");
+            Update(() => error = Strings.CheckOutALocalBranchWithCommits);
             return;
         }
         PushSelected(data.Branch, current, true);
@@ -219,7 +230,8 @@ public sealed partial class MainPage
         {
             force = false;
             tracking = !local.TracksRemote;
-            accept = "推送";
+            destructiveDialog = false;
+            accept = Strings.TagActionsPush;
         }
         // Reset the push options without remounting the dialog and losing keyboard focus.
         void SelectLocal(string branch) =>
@@ -246,7 +258,7 @@ public sealed partial class MainPage
                             Dropdown.LocalBranch,
                             "localSource planRefs",
                             name,
-                            T("本地分支", "tiny muted"),
+                            T(Strings.IntegrationDialogsLocalBranch, "tiny muted"),
                             local.Tip.Length >= 8 ? T(local.Tip[..8], "tiny mono muted") : null
                         ),
                         () =>
@@ -255,44 +267,51 @@ public sealed partial class MainPage
                                 s.OrderedBranches.Select(b => DropdownChoice(b, b == name, () => SelectLocal(b), Icon(Graphic("branch"), 15, "muted"), "localOption"))
                             )
                     )
-                    : Box("line planRefs", FlowRef("本地分支", name, local.Tip)),
+                    : Box("line planRefs", FlowRef(Strings.IntegrationDialogsLocalBranch, name, local.Tip)),
                 TargetFields(target, ChangeTarget, false),
                 Box(
                     "line targetInfo",
                     Icon(L.Cloud, 14, "muted"),
                     T(target.Name, "small wrap grow"),
-                    known == null ? T("无本地跟踪记录", "tiny muted") : T(known.Tip[..8], "tiny mono muted")
+                    known == null ? T(Strings.NoLocalTrackingRef, "tiny muted") : T(known.Tip[..8], "tiny mono muted")
                 ),
                 Box(
                     "column opChecks",
-                    same ? null : Option("pushTrack", "将目标设为该本地分支的上游", tracking, () => Update(() => tracking = !tracking)),
-                    Option("pushTags", "同时推送全部标签", tags, () => Update(() => tags = !tags)),
-                    Option("pushCheck", "检查子模块提交是否已推送", check, () => Update(() => check = !check)),
+                    same ? null : Option("pushTrack", Strings.SetDestinationAsUpstream, tracking, () => Update(() => tracking = !tracking)),
+                    Option("pushTags", Strings.PushAllTags, tags, () => Update(() => tags = !tags)),
+                    Option("pushCheck", Strings.CheckSubmoduleCommitsArePublished, check, () => Update(() => check = !check)),
                     known == null
                         ? null
                         : Option(
                             "pushForce",
-                            "安全强推  (force-with-lease)",
+                            Strings.ForcePushWithLease,
                             force,
                             () =>
                                 Update(() =>
                                 {
                                     force = !force;
-                                    accept = force ? "安全强推" : "推送";
+                                    destructiveDialog = force;
+                                    accept = force ? Strings.ForceWithLease : Strings.TagActionsPush;
                                 }),
                             danger: true,
-                            note: "可能覆盖远程历史。远程分支变动时，Git 会拒绝推送。"
+                            note: Strings.MayOverwriteRemoteHistoryGitRejectsThe
                         )
                 )
             );
         }
-        Show("推送分支", Content, "推送", () =>
-        {
-            var lease = force ? target.Known(s) : null;
-            if (force && lease == null)
-                throw new InvalidOperationException("安全强推需要有效的远程跟踪记录，请先获取远程更新。");
-            return SendPush(new PushOptions(name, target.Remote, target.Branch.Trim(), tracking, tags, check, lease, local.Tip));
-        });
+        Show(
+            Strings.PushBranch,
+            Content,
+            Strings.TagActionsPush,
+            () =>
+            {
+                var lease = force ? target.Known(s) : null;
+                if (force && lease == null)
+                    throw new InvalidOperationException(Strings.ForceWithLeaseRequiresATrackingRef);
+                return SendPush(new PushOptions(name, target.Remote, target.Branch.Trim(), tracking, tags, check, lease, local.Tip));
+            },
+            kind: DialogKind.Operation
+        );
     }
 
     Task WithRefresh(Func<Task> action) => ChangeRepository(title, action);

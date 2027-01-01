@@ -25,10 +25,12 @@ public sealed partial class MainPage
         var nextExplorer = pending.ExplorerMenu.Normalize();
         var explorerStatus = OperatingSystem.IsWindows() ? ExplorerContextMenu.Inspect(CurrentExecutablePath) : null;
         var explorerChanged = previousExplorer != nextExplorer;
-        var syncExplorer = OperatingSystem.IsWindows() && (explorerChanged || (nextExplorer.Active && explorerStatus?.State != ExplorerMenuState.Active));
+        var syncExplorer =
+            OperatingSystem.IsWindows()
+            && (explorerChanged || (nextExplorer.Active && (explorerStatus?.State != ExplorerMenuState.Active || pending.UiLanguage != prefs.UiLanguage)));
 
         if ((pathChanged || globalChanged) && transfers.Any(t => t.Running) || localChanged && git.Source != null && WriteBlocked(git.Source.Root))
-            throw new InvalidOperationException("请等相关仓库任务完成后再修改 Git 配置。");
+            throw new InvalidOperationException(Strings.WaitForRelatedTasksToFinishBefore);
         if (globalChanged)
             defaults.Validate(git.OriginalGlobal!);
         bool wroteLocal = false,
@@ -67,12 +69,20 @@ public sealed partial class MainPage
                 if (wroteExplorer)
                 {
                     var restoreExe = explorerStatus?.RegisteredExecutable ?? CurrentExecutablePath;
-                    ExplorerContextMenu.Apply(explorerStatus?.State == ExplorerMenuState.Disabled ? new() : previousExplorer, restoreExe);
+                    try
+                    {
+                        UiLocale.Use(prefs.UiLanguage);
+                        ExplorerContextMenu.Apply(explorerStatus?.State == ExplorerMenuState.Disabled ? new() : previousExplorer, restoreExe);
+                    }
+                    finally
+                    {
+                        UiLocale.Use(pending.UiLanguage);
+                    }
                 }
             }
             catch (Exception ex)
             {
-                issues.Add("右键菜单：" + ex.Message);
+                issues.Add(Strings.ContextMenu + ex.Message);
             }
             try
             {
@@ -81,7 +91,7 @@ public sealed partial class MainPage
             }
             catch (Exception ex)
             {
-                issues.Add("全局配置：" + ex.Message);
+                issues.Add(Strings.GlobalSettings + ex.Message);
             }
             try
             {
@@ -90,15 +100,15 @@ public sealed partial class MainPage
             }
             catch (Exception ex)
             {
-                issues.Add("仓库配置：" + ex.Message);
+                issues.Add(Strings.RepositorySettings + ex.Message);
             }
             if (pathChanged)
                 GitInstallation.Use(previousGit);
             if (issues.Count > 0)
-                throw new InvalidOperationException("保存失败，请核对未能恢复的设置。" + string.Join(" ", issues), failure);
+                throw new InvalidOperationException(Strings.SaveFailedReviewSettingsThatCouldNot + string.Join(" ", issues), failure);
             if (!savingProfile)
                 throw;
-            throw new IOException("无法保存设置。" + failure.Message, failure);
+            throw new IOException(Strings.CouldNotSaveSettings + failure.Message, failure);
         }
         apiKey = sessionKey;
         if (updateCheckChanged)
@@ -133,7 +143,7 @@ public sealed partial class MainPage
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return (null, "设置已保存，但仓库刷新失败。" + ex.Message);
+            return (null, Strings.SettingsSavedRepositoryRefreshFailed + ex.Message);
         }
     }
 }

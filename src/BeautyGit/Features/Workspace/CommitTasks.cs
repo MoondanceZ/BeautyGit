@@ -19,12 +19,12 @@ public sealed partial class MainPage
             if (s.Remotes.Length == 0)
                 RemoteEditor(null);
             else
-                Update(() => error = "无法确定推送目标。请先检出本地分支并设置远程上游，或单独提交后选择推送目标。");
+                Update(() => error = Strings.UnknownPushDestinationCheckOutALocal);
             return;
         }
         void Start()
         {
-            var job = BeginTransfer(source.Root, "提交");
+            var job = BeginTransfer(source.Root, Strings.Commit);
             if (job == null)
                 return;
             CancelPreview();
@@ -33,16 +33,16 @@ public sealed partial class MainPage
             error = null;
             notice = "";
             job.Submitting = push ? SubmitAction.CommitAndPush : SubmitAction.Commit;
-            job.Status = "正在提交";
+            job.Status = Strings.CommitTasksCommitting;
             job.Completion = RunCommit(job, source, s, commit, replace, destination, CurrentPushPolicy, prefs.Sync);
         }
         if (replace)
         {
-            var label = push ? "修补上次提交并推送" : "修补上次提交";
+            var label = push ? Strings.AmendAndPush : Strings.AmendLastCommit;
             var hint =
-                "将改写当前分支的最后一次提交。"
-                + (destination == null ? "" : $"提交后将推送到 {destination.Remote}/{destination.Destination}。")
-                + (push && prefs.Sync.CheckSubmodules ? "推送前将检查子模块提交。" : "");
+                Strings.ThisRewritesTheLatestCommitOnThe
+                + (destination == null ? "" : Strings.AfterCommitPushTo(destination.Remote, destination.Destination))
+                + (push && prefs.Sync.CheckSubmodules ? Strings.SubmoduleCommitsWillBeCheckedBeforePush : "");
             var scope = workList?.Source == s.Changes ? workList : new WorkList(this, s.Changes);
             Show(
                 label,
@@ -69,29 +69,29 @@ public sealed partial class MainPage
         {
             using var trace = job.Trace = TraceTask();
             if (expected.Changes.Any(c => c.Conflict))
-                throw new InvalidOperationException("请先处理全部冲突。");
+                throw new InvalidOperationException(Strings.ResolveAllConflictsFirst);
             if (!expected.Changes.Any(c => c.Staged) && !expected.Merging && !replace)
-                throw new InvalidOperationException("请先暂存需要提交的文件。");
+                throw new InvalidOperationException(Strings.StageTheFilesToCommitFirst);
             if (string.IsNullOrWhiteSpace(message))
-                throw new InvalidOperationException("请填写提交说明。");
+                throw new InvalidOperationException(Strings.CommitTasksEnterACommitMessage);
             if (replace || destination != null)
             {
                 var current = await source.Load(ct);
                 if (current.Head != expected.Head || current.Branch != expected.Branch || destination != null && current.CurrentPush() != destination)
-                    throw new InvalidOperationException("当前分支、提交或推送目标已变化，请刷新后重试。");
+                    throw new InvalidOperationException(Strings.BranchCommitOrPushDestinationChangedRefresh);
             }
             await source.CheckCommitSnapshot(expected, ct);
             ct.ThrowIfCancellationRequested();
             await source.Commit(message, replace);
             committed = true;
-            job.Status = "已完成本地提交";
+            job.Status = Strings.CommitTasksCommittedLocally;
             ClearSubmittedDraft(job);
             if (destination != null)
             {
                 var fresh = await source.Load(ct);
                 var options = destination with { LocalTip = fresh.Head };
                 if (options != fresh.CurrentPush())
-                    throw new InvalidOperationException("推送目标已变化。请核对后手动推送。");
+                    throw new InvalidOperationException(Strings.PushDestinationChangedReviewAndPushManually);
                 ShowCommittedWorkspace(source, expected, fresh);
                 push = PreparePush(source, fresh, options with { CheckSubmodules = sync.CheckSubmodules }, mode, sync.AutoStash, !replace);
             }
@@ -99,7 +99,7 @@ public sealed partial class MainPage
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             job.Failed = true;
-            job.Status = (committed ? "本地提交已成功，推送未完成。" : "") + ex.Message;
+            job.Status = (committed ? Strings.CommittedLocallyPushIncomplete : "") + ex.Message;
         }
         job.Submitting = null;
         if (push == null)
@@ -109,9 +109,10 @@ public sealed partial class MainPage
         }
 
         // Keep the same repository reservation. A network retry must never repeat the commit.
-        job.Label = "推送";
+        job.Label = Strings.TagActionsPush;
         job.FromCommit = true;
-        job.Status = "等待中";
+        job.Waiting = true;
+        job.Status = Strings.Queued;
         job.Trace = null;
         Invalidate();
         await RunTransfer(job, push, batch: false, fetchOnly: false);

@@ -94,7 +94,7 @@ public sealed partial class MainPage
     {
         if (!Directory.Exists(path))
         {
-            NotifyError("文件夹不存在：" + path);
+            NotifyError(Strings.ShellActionsFolderNotFound + path);
             return;
         }
         if (HasGitAncestor(path))
@@ -107,25 +107,25 @@ public sealed partial class MainPage
 
     void NotGitRepositoryDialog(string path)
     {
-        Show("当前文件夹不是 Git 仓库", () =>
+        Show(Strings.NotAGitRepository, () =>
             Box(
                 "column form shellGuide",
                 Box("line identityPreview", Icon(L.Folder, 15, "muted"), T(path, "small medium wrap grow")),
-                T("该文件夹及其上级目录中未检测到 Git 仓库。你可以扫描其中的子仓库，或在此目录直接克隆或新建仓库。", "small muted wrap"),
+                T(Strings.NoGitRepositoryFoundHereOrIn, "small muted wrap"),
                 Box(
                     "line shellGuideActions",
                     Btn(
-                        "扫描下级仓库",
+                        Strings.ScanSubfolders,
                         () =>
                         {
                             Dismiss();
-                            Run("正在查找 Git 仓库", () => ImportFolder(path));
+                            Run(Strings.FindingGitRepositories, () => ImportFolder(path));
                         },
                         L.FolderPlus,
                         "primary shellScanFolder"
                     ),
-                    Btn("在此克隆仓库", () => LocationDialog(true, path), L.Download, "outline shellCloneHere"),
-                    Btn("在此新建仓库", () => LocationDialog(false, path), L.Plus, "outline shellInitHere")
+                    Btn(Strings.CloneHere, () => LocationDialog(true, path), L.Download, "outline shellCloneHere"),
+                    Btn(Strings.CreateHere, () => LocationDialog(false, path), L.Plus, "outline shellInitHere")
                 )
             )
         );

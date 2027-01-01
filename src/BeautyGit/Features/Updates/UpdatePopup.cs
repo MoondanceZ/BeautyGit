@@ -23,7 +23,7 @@ public sealed partial class MainPage
         updates.DownloadError = null;
         prefs.UpdateReminder = new(release.Tag, DateTimeOffset.UtcNow.AddHours(24));
         if (!SaveProfile())
-            Notify(ToastKind.Warning, "无法保存提醒时间，仅本次运行有效。");
+            Notify(ToastKind.Warning, Strings.ReminderSavedOnlyForThisSession);
         CloseUpdatePopup();
     }
 
@@ -35,11 +35,11 @@ public sealed partial class MainPage
             return null;
 
         var (icon, label) =
-            updates.Preparing ? (L.LoaderCircle, "准备中")
-            : updates.Ready != null ? (L.RefreshCw, "重启更新")
-            : updates.Download != null ? (L.Download, updates.Progress.Verifying ? "校验中" : $"{updates.Progress.Percent}%")
-            : updates.DownloadError != null ? (L.CircleAlert, "更新失败")
-            : (UpdateIcon, "有更新");
+            updates.Preparing ? (L.LoaderCircle, Strings.UpdatePopupPreparing)
+            : updates.Ready != null ? (L.RefreshCw, Strings.UpdatePopupRestartAndUpdate)
+            : updates.Download != null ? (L.Download, updates.Progress.Verifying ? Strings.UpdatePopupVerifying : $"{updates.Progress.Percent}%")
+            : updates.DownloadError != null ? (L.CircleAlert, Strings.UpdateFailed)
+            : (UpdateIcon, Strings.UpdatePopupUpdateAvailable);
         var badge = Hit(
             "tool line updateBadge" + (updates.Popup ? " updateOpen" : ""),
             () =>
@@ -59,12 +59,12 @@ public sealed partial class MainPage
     Node UpdatePopup(ReleaseUpdate release)
     {
         var title =
-            updates.Ready != null ? "更新已就绪"
+            updates.Ready != null ? Strings.UpdateReady
             : updates.Download != null
-                ? updates.Progress.Verifying ? "正在校验"
-                    : "正在下载"
-            : updates.DownloadError != null ? "更新失败"
-            : "发现新版本";
+                ? updates.Progress.Verifying ? Strings.UpdatePopupVerifying2
+                    : Strings.UpdatePopupDownloading
+            : updates.DownloadError != null ? Strings.UpdateFailed
+            : Strings.NewVersionAvailable;
         var card = Box(
             "column updateCard",
             Icon(
@@ -74,8 +74,8 @@ public sealed partial class MainPage
                 18,
                 "updatePointer"
             ),
-            Box("line", T(title, "strong"), T(release.Tag, "tiny aboutVersion"), Gap(), Tool(L.X, "关闭", CloseUpdatePopup, "closeUpdate")),
-            T($"当前版本 {AppVersion}", "small muted")
+            Box("line", T(title, "strong"), T(release.Tag, "tiny aboutVersion"), Gap(), Tool(L.X, Strings.Close, CloseUpdatePopup, "closeUpdate")),
+            T(Strings.UpdatePopupCurrentVersion(AppVersion), "small muted")
         );
         var right = headerRef.Current!.BoundingRect.Right - updateBadge.Current!.BoundingRect.Right;
         card.Style = $"right:{(int)Math.Round(right)}px;width:{Math.Max(350, prefs.Fonts.UiSize * 25)}px";
@@ -87,16 +87,22 @@ public sealed partial class MainPage
             if (updates.DownloadError is { } reason)
                 card.Children.Add(T(reason, "small error wrap"));
             if (package == null)
-                card.Children.Add(T("此版本暂无适用的更新包。", "small muted"));
+                card.Children.Add(T(Strings.NoCompatibleUpdateForThisVersion, "small muted"));
             card.Children.Add(
                 Box(
                     "line updateActions",
-                    Hit("line releaseNotes", () => OpenGitHub(release.ReleaseUrl), T("查看更新内容", "small"), Icon(L.ExternalLink, 14)),
+                    Hit("line releaseNotes", () => OpenGitHub(release.ReleaseUrl), T(Strings.ViewChanges, "small"), Icon(L.ExternalLink, 14)),
                     Gap(),
-                    Btn("稍后提醒", () => RemindLater(release), null, "outline remindLater"),
+                    Btn(Strings.RemindLater, () => RemindLater(release), null, "outline remindLater"),
                     package == null ? null
-                        : package.CanDownload ? Btn(updates.DownloadError == null ? "下载更新" : "重新下载", () => _ = DownloadUpdate(package), L.Download, "primary startUpdate")
-                        : Btn("手动下载", () => OpenGitHub(package.Url), L.ExternalLink, "primary manualUpdate")
+                        : package.CanDownload
+                            ? Btn(
+                                updates.DownloadError == null ? Strings.DownloadUpdate : Strings.DownloadAgain,
+                                () => _ = DownloadUpdate(package),
+                                L.Download,
+                                "primary startUpdate"
+                            )
+                        : Btn(Strings.ManualDownload, () => OpenGitHub(package.Url), L.ExternalLink, "primary manualUpdate")
                 )
             );
         }

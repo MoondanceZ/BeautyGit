@@ -41,7 +41,7 @@ public static class Runner
         if (localOnly)
             info.Environment["GIT_NO_LAZY_FETCH"] = "1";
         using var step = ExecutionTrace.Start(info, localOnly);
-        Process Start() => Process.Start(info) ?? throw new InvalidOperationException($"未能启动 {exe}");
+        Process Start() => Process.Start(info) ?? throw new InvalidOperationException(Strings.CouldNotStart(exe));
         using var proc = await Task.Run(Start, ct).ConfigureAwait(false);
         proc.StandardInput.Close();
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -68,7 +68,7 @@ public static class Runner
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new TimeoutException($"运行 {Path.GetFileName(exe)} 超时");
+            throw new TimeoutException(Strings.TimedOut(Path.GetFileName(exe)));
         }
     }
 
@@ -86,7 +86,7 @@ public static class Runner
                 if (n > limit - output.Length)
                 {
                     while (await stream.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false) > 0) { }
-                    throw new InvalidOperationException("文件超过预览大小限制。");
+                    throw new InvalidOperationException(Strings.FileExceedsThePreviewSizeLimit);
                 }
                 output.Write(buffer, 0, n);
             }
@@ -122,7 +122,7 @@ public static class Runner
         if (stdoutLine != null)
         {
             if (stdoutSpan != null)
-                throw new ArgumentException("只能指定一个逐行读取回调。");
+                throw new ArgumentException(Strings.OnlyOneLineReaderCallbackIsAllowed);
             stdoutSpan = line => stdoutLine(line.ToString());
         }
         var utf8 = new UTF8Encoding(false);
@@ -191,7 +191,7 @@ public static class Runner
         // Process.Start itself can block for several frames on Windows.
         // Keep read launches off the UI thread and honor cancellation while queued.
         using var step = ExecutionTrace.Start(info, background, cliProvider);
-        Process Start() => Process.Start(info) ?? throw new InvalidOperationException($"未能启动 {exe}");
+        Process Start() => Process.Start(info) ?? throw new InvalidOperationException(Strings.CouldNotStart(exe));
         using var proc = repositoryRead ? await Task.Run(Start, ct).ConfigureAwait(false) : Start();
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
@@ -229,7 +229,7 @@ public static class Runner
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new TimeoutException($"运行 {Path.GetFileName(exe)} 超时");
+            throw new TimeoutException(Strings.TimedOut(Path.GetFileName(exe)));
         }
     }
 
@@ -281,7 +281,7 @@ public static class Runner
                 {
                     var pos = Array.IndexOf(buffer, separator, scan, end - scan);
                     if ((pos < 0 ? end : pos) - start > limit)
-                        throw new InvalidOperationException("单条记录超过读取上限。");
+                        throw new InvalidOperationException(Strings.RecordExceedsTheReadLimit);
                     if (pos < 0)
                         break;
                     ReadOnlySpan<char> record = buffer.AsSpan(start, pos - start);
@@ -359,7 +359,7 @@ public static class Runner
                     if (!truncate)
                     {
                         while (await stream.ReadAsync(buffer.AsMemory()).ConfigureAwait(false) > 0) { }
-                        throw new InvalidOperationException("输出超过大小限制，请缩小变更范围后重试。");
+                        throw new InvalidOperationException(Strings.OutputTooLargeNarrowTheChangesAnd);
                     }
                     var keep = limit - total;
                     total += keep;

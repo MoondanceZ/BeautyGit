@@ -86,16 +86,16 @@ public sealed partial class MainPage
     {
         var s = data!;
         var restore = false;
-        var label = pop ? "弹出" : "应用";
+        var label = pop ? Strings.Pop : Strings.Apply;
         Show(
-            label + "储藏",
+            Strings.StashAction(label),
             () =>
                 Box(
                     "form",
                     StashSummary(entry),
-                    FlowRef("目标分支", s.Branch, s.Head),
-                    T(pop ? "将修改恢复到工作区。成功后删除这条储藏，冲突时保留。" : "将修改恢复到工作区，并保留这条储藏。", "small wrap"),
-                    Option("restoreIndex", "恢复暂存状态", restore, () => Update(() => restore = !restore))
+                    FlowRef(Strings.TargetBranch, s.Branch, s.Head),
+                    T(pop ? Strings.RestoreChangesAndRemoveTheStashOn : Strings.RestoreChangesAndKeepThisStash, "small wrap"),
+                    Option("restoreIndex", Strings.RestoreIndex, restore, () => Update(() => restore = !restore))
                 ),
             label,
             () => RestoreStash(() => repo!.ApplyStash(s, entry, pop, restore, lifetime.Token))
@@ -104,10 +104,11 @@ public sealed partial class MainPage
 
     void RemoveStored(StashEntry entry) =>
         Show(
-            "删除储藏",
-            () => Box("form", StashSummary(entry), T("此操作不会修改工作区。删除后将无法从储藏列表恢复这条记录。", "small wrap")),
-            "删除储藏",
-            () => WithRefresh(() => repo!.DropStash(entry, lifetime.Token))
+            Strings.DropStash,
+            () => Box("form", StashSummary(entry), T(Strings.TheWorkingTreeStaysIntactYouCannot, "small wrap")),
+            Strings.DropStash,
+            () => WithRefresh(() => repo!.DropStash(entry, lifetime.Token)),
+            destructive: true
         );
 
     void BranchStored(StashEntry entry)
@@ -115,26 +116,26 @@ public sealed partial class MainPage
         var s = data!;
         var name = "";
         Show(
-            "从储藏创建分支",
+            Strings.CreateBranchFromStash,
             () =>
                 Box(
                     "form",
                     StashSummary(entry),
-                    Field("新分支名", Txt("分支名称", name, v => Update(() => name = v), "stashBranchName", submit: true)),
-                    T("从储藏时的基础提交切出分支并恢复暂存状态，成功后删除这条储藏。", "small wrap muted")
+                    Field(Strings.NewBranch, Txt(Strings.LocalHistoryBranchName, name, v => Update(() => name = v), "stashBranchName", submit: true)),
+                    T(Strings.BranchFromTheStashBaseAndRestore, "small wrap muted")
                 ),
-            "创建并切换",
+            Strings.CreateAndSwitch,
             () => RestoreStash(() => repo!.BranchFromStash(s, entry, name, lifetime.Token)),
             () => !string.IsNullOrWhiteSpace(name)
         );
     }
 
-    void ExportStored(StashEntry entry) => Run("导出储藏", async () =>
+    void ExportStored(StashEntry entry) => Run(Strings.ExportStash, async () =>
         {
             var file = await Platform.Files.SaveFileAsync(
                 new FilePickerOptions
                 {
-                    Title = "导出储藏补丁",
+                    Title = Strings.ExportStashPatch,
                     SuggestedFileName = "stash-" + entry.Id[..8] + ".patch",
                     DefaultExtension = "patch",
                 }
@@ -147,14 +148,14 @@ public sealed partial class MainPage
     {
         if (selectedStash != entry)
             SelectStash(entry);
-        menu.Add("applyStored", L.Check, "应用并保留储藏", () => ApplyStored(entry, false));
-        menu.Add("popStored", L.ArrowUp, "弹出储藏", () => ApplyStored(entry, true));
-        menu.Add("branchStored", NewBranchIcon, "从储藏创建分支", () => BranchStored(entry));
+        menu.Add("applyStored", L.Check, Strings.ApplyAndKeepStash, () => ApplyStored(entry, false));
+        menu.Add("popStored", L.ArrowUp, Strings.PopStash, () => ApplyStored(entry, true));
+        menu.Add("branchStored", NewBranchIcon, Strings.CreateBranchFromStash, () => BranchStored(entry));
         menu.Divider();
-        menu.Add("exportStored", L.Download, "导出补丁", () => ExportStored(entry));
-        menu.Add("copyStored", L.Copy, "复制储藏哈希", () => RunReadOnly("复制哈希", () => CopyToClipboard(entry.Id)));
+        menu.Add("exportStored", L.Download, Strings.ExportPatch, () => ExportStored(entry));
+        menu.Add("copyStored", L.Copy, Strings.CopyStashHash, () => RunReadOnly(Strings.CopyHash, () => CopyToClipboard(entry.Id)));
         menu.Divider();
-        menu.Add("drop", L.Trash2, "删除储藏", () => RemoveStored(entry));
+        menu.Add("drop", L.Trash2, Strings.DropStash, () => RemoveStored(entry));
     }
 
     Node Stashes()
@@ -193,13 +194,13 @@ public sealed partial class MainPage
             "column grow stashPage",
             Box(
                 "line stashHead",
-                T("储藏", "headline"),
+                T(Strings.Stash, "headline"),
                 CountBadge(s.Stashes.Length),
                 Gap(),
                 s.Stashes.Length == 0
                     ? null
                     : Search(
-                        "搜索说明、分支或哈希",
+                        Strings.SearchMessageBranchOrHash,
                         stashFilter,
                         value =>
                             Update(() =>
@@ -210,14 +211,14 @@ public sealed partial class MainPage
                             }),
                         "stashSearch"
                     ),
-                s.Changes.Length == 0 ? null : Btn("新建储藏", () => StashDialog(), L.Plus, "outline newStash")
+                s.Changes.Length == 0 ? null : Btn(Strings.NewStash, () => StashDialog(), L.Plus, "outline newStash")
             ),
             entries.Length == 0
                 ? Box(
                     "empty",
                     Icon(StashIcon, 28),
-                    T(s.Stashes.Length == 0 ? "暂无储藏" : "没有匹配的储藏", "medium"),
-                    s.Stashes.Length == 0 ? Btn("查看工作区", OpenWorkView, L.FileCode) : null
+                    T(s.Stashes.Length == 0 ? Strings.NoStashes : Strings.NoMatchingStashes, "medium"),
+                    s.Stashes.Length == 0 ? Btn(Strings.ViewWorkingTree, OpenWorkView, L.FileCode) : null
                 )
                 : top,
             entry == null || stashBrowser == null
@@ -229,18 +230,18 @@ public sealed partial class MainPage
                         T(entry.Reference, "mono strong"),
                         Box(
                             "line opMethods",
-                            Strategy("showSnapshot", "全部变更", !stashIndex, () => SelectStash(entry, false)),
-                            Strategy("showIndex", "暂存快照", stashIndex, () => SelectStash(entry, true))
+                            Strategy("showSnapshot", Strings.StashesAllChanges, !stashIndex, () => SelectStash(entry, false)),
+                            Strategy("showIndex", Strings.IndexSnapshot, stashIndex, () => SelectStash(entry, true))
                         ),
                         Gap(),
-                        LabeledTool(NewBranchIcon, "新建分支", () => BranchStored(entry), "branchStored", "从储藏创建分支"),
-                        LabeledTool(L.Download, "导出补丁", () => ExportStored(entry), "exportStored"),
-                        Tool(L.Trash2, "删除储藏", () => RemoveStored(entry), "dropStored"),
+                        LabeledTool(NewBranchIcon, Strings.BranchActionsNewBranch, () => BranchStored(entry), "branchStored", Strings.CreateBranchFromStash),
+                        LabeledTool(L.Download, Strings.ExportPatch, () => ExportStored(entry), "exportStored"),
+                        Tool(L.Trash2, Strings.DropStash, () => RemoveStored(entry), "dropStored"),
                         Box("vline"),
-                        Btn("弹出", () => ApplyStored(entry, true), L.ArrowUp, "outline popStored"),
-                        Btn("应用", () => ApplyStored(entry, false), L.Check, "primary applyStored")
+                        Btn(Strings.Pop, () => ApplyStored(entry, true), L.ArrowUp, "outline popStored"),
+                        Btn(Strings.Apply, () => ApplyStored(entry, false), L.Check, "primary applyStored")
                     ),
-                    BrowseFiles(stashBrowser, entry.Id + stashIndex, stashIndex ? "储藏时没有已暂存的修改" : "与基础提交的文件内容相同", false)
+                    BrowseFiles(stashBrowser, entry.Id + stashIndex, stashIndex ? Strings.NoStagedChangesWhenStashed : Strings.SameContentAsBaseCommit, false)
                 )
         );
     }

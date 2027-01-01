@@ -76,54 +76,54 @@ public sealed partial class MainPage
 
         if (exists)
         {
-            menu.Sub("openCommitFile", L.ExternalLink, "打开", (add, _) =>
+            menu.Sub("openCommitFile", L.ExternalLink, Strings.Open, (add, _) =>
             {
-                add("openDefault", L.ExternalLink, "用默认程序打开", () => OpenCommitWorkFile(file.Path, defaultApp: true));
-                add("openNotepad", L.SquarePen, "用记事本打开", () => OpenCommitWorkFile(file.Path, defaultApp: false));
+                add("openDefault", L.ExternalLink, Strings.OpenWithDefaultApp, () => OpenCommitWorkFile(file.Path, defaultApp: true));
+                add("openNotepad", L.SquarePen, Strings.OpenInNotepad, () => OpenCommitWorkFile(file.Path, defaultApp: false));
             });
         }
         if (!string.IsNullOrWhiteSpace(s.Tools.Diff))
-            menu.Add("commitExternalDiff", SwitchIcon, "使用外部对比工具查看", () => ExternalCommitFile(revision, file, s.Tools.Diff), "Ctrl+Shift+D");
-        menu.Add("commitRevealFile", L.FolderOpen, "在文件资源管理器中查看", () => RevealCommitWorkFile(file.Path));
+            menu.Add("commitExternalDiff", SwitchIcon, Strings.ViewInExternalDiffTool, () => ExternalCommitFile(revision, file, s.Tools.Diff), "Ctrl+Shift+D");
+        menu.Add("commitRevealFile", L.FolderOpen, Strings.CommitFileMenuShowInFileExplorer, () => RevealCommitWorkFile(file.Path));
         menu.Divider();
 
-        menu.Add("commitFileHistory", L.Clock, "文件历史", () => FileHistory(file.Path));
+        menu.Add("commitFileHistory", L.Clock, Strings.FileHistory, () => FileHistory(file.Path));
         if (!file.Binary)
         {
             if (file.Status != 'D')
-                menu.Add("commitFileBlame", BlameIcon, "逐行追溯 (blame)", () => BlameView(revision.Id, file.Path, revision.Short));
+                menu.Add("commitFileBlame", BlameIcon, Strings.CommitFileMenuBlame, () => BlameView(revision.Id, file.Path, revision.Short));
             else if (revision.Parents.Length > 0)
             {
                 var parent = revision.Parents[0];
-                menu.Add("commitFileBlame", BlameIcon, "逐行追溯 (上一版本)", () => BlameView(parent, file.Previous ?? file.Path, parent[..Math.Min(8, parent.Length)]));
+                menu.Add("commitFileBlame", BlameIcon, Strings.BlamePreviousVersion, () => BlameView(parent, file.Previous ?? file.Path, parent[..Math.Min(8, parent.Length)]));
             }
         }
-        menu.Add("commitSavePatch", L.Save, "另存为补丁", () => ExportCommitFile(revision, file));
+        menu.Add("commitSavePatch", L.Save, Strings.SaveAsPatch, () => ExportCommitFile(revision, file));
 
         if (canRestore)
         {
             menu.Divider();
-            menu.Add("restoreThisVersion", L.RotateCcw, "重置文件到该版本", () => ConfirmRestoreCommitFile(revision, file, false));
+            menu.Add("restoreThisVersion", L.RotateCcw, Strings.RestoreThisVersion, () => ConfirmRestoreCommitFile(revision, file, false));
             if (canRestoreParent)
-                menu.Add("restoreParentVersion", L.Undo2, "重置文件到上一版本", () => ConfirmRestoreCommitFile(revision, file, true));
+                menu.Add("restoreParentVersion", L.Undo2, Strings.RestorePreviousVersion, () => ConfirmRestoreCommitFile(revision, file, true));
         }
 
         menu.Divider();
-        menu.Add("commitCopyPath", L.Copy, "复制路径", () => CopyCommitFilePath(file, false), "Ctrl+C");
-        menu.Add("commitCopyFull", FullPathIcon, "复制完整路径", () => CopyCommitFilePath(file, true), "Ctrl+Shift+C");
+        menu.Add("commitCopyPath", L.Copy, Strings.CopyPath, () => CopyCommitFilePath(file, false), "Ctrl+C");
+        menu.Add("commitCopyFull", FullPathIcon, Strings.CopyFullPath, () => CopyCommitFilePath(file, true), "Ctrl+Shift+C");
     }
 
-    void CopyCommitFilePath(FileDelta file, bool full) => RunReadOnly("复制路径", async () =>
+    void CopyCommitFilePath(FileDelta file, bool full) => RunReadOnly(Strings.CopyPath, async () =>
         {
             await CopyToClipboard(full ? repo!.WorkPath(file.Path) : file.Path);
-            Notify(ToastKind.Success, full ? "已复制完整路径" : "已复制相对路径");
+            Notify(ToastKind.Success, full ? Strings.FullPathCopied : Strings.RelativePathCopied);
         });
 
-    void OpenCommitWorkFile(string relativePath, bool defaultApp) => RunReadOnly("打开文件", () =>
+    void OpenCommitWorkFile(string relativePath, bool defaultApp) => RunReadOnly(Strings.OpenFile, () =>
         {
             var path = repo!.WorkPath(relativePath);
             if (!File.Exists(path))
-                throw new FileNotFoundException("当前工作区中不存在该文件。");
+                throw new FileNotFoundException(Strings.FileMissingFromTheCurrentWorkingTree);
             if (defaultApp)
             {
                 Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
@@ -136,7 +136,7 @@ public sealed partial class MainPage
             return Task.CompletedTask;
         });
 
-    void RevealCommitWorkFile(string relativePath) => RunReadOnly("定位文件", () =>
+    void RevealCommitWorkFile(string relativePath) => RunReadOnly(Strings.LocateFile, () =>
         {
             var path = repo!.WorkPath(relativePath);
             var exists = File.Exists(path) || Directory.Exists(path);
@@ -146,19 +146,19 @@ public sealed partial class MainPage
                 start.ArgumentList.Add("/select,");
             else
                 while (!Directory.Exists(path))
-                    path = Path.GetDirectoryName(path) ?? throw new DirectoryNotFoundException("找不到所在目录。");
+                    path = Path.GetDirectoryName(path) ?? throw new DirectoryNotFoundException(Strings.CommitFileMenuFolderNotFound);
             start.ArgumentList.Add(path);
             Process.Start(start)?.Dispose();
             return Task.CompletedTask;
         });
 
-    void ExportCommitFile(Revision revision, FileDelta file) => Run("导出文件补丁", async () =>
+    void ExportCommitFile(Revision revision, FileDelta file) => Run(Strings.ExportFilePatch, async () =>
         {
             var baseName = Path.GetFileName(file.Path);
             var saved = await Platform.Files.SaveFileAsync(
                 new FilePickerOptions
                 {
-                    Title = "另存为补丁",
+                    Title = Strings.SaveAsPatch,
                     SuggestedFileName = $"{baseName}-{revision.Short}.patch",
                     DefaultExtension = "patch",
                 }
@@ -171,31 +171,31 @@ public sealed partial class MainPage
     void ExternalCommitFile(Revision revision, FileDelta file, string tool)
     {
         Show(
-            "使用外部对比工具",
+            Strings.UseExternalDiffTool,
             () =>
                 Box(
                     "form opForm",
                     Box("line", FileIcon(file.Path), T(file.Path, "small strong grow wrap"), T(revision.Short, "tiny mono accent")),
-                    T($"将使用 Git 配置的外部工具 {tool} 对比此提交中的该文件。", "small wrap")
+                    T(Strings.CompareThisFileAtThisCommitWith(tool), "small wrap")
                 ),
-            "打开工具",
+            Strings.OpenTool,
             () => repo!.ExternalCommitFileDiff(revision, file, tool, lifetime.Token)
         );
     }
 
     void ConfirmRestoreCommitFile(Revision revision, FileDelta file, bool parentVersion)
     {
-        var dialogTitle = parentVersion ? "重置文件到上一版本" : "重置文件到该版本";
+        var dialogTitle = parentVersion ? Strings.RestorePreviousVersion : Strings.RestoreThisVersion;
         var parentShort = revision.Parents.Length > 0 ? revision.Parents[0][..Math.Min(8, revision.Parents[0].Length)] : "";
         var description = !parentVersion
             ? file.Status == 'D'
-                ? $"此提交（{revision.Short}）删除了该文件。确认后将从当前工作区移除此文件（不会自动暂存）。"
-                : $"将当前工作区中的该文件恢复为提交 {revision.Short} 的版本，本地未提交的修改将被覆盖（不会自动暂存）。"
+                ? Strings.CommitDeletedThisFileRemoveItFrom(revision.Short)
+                : Strings.RestoreThisFileFromUncommittedChangesWill(revision.Short)
             : revision.Parents.Length == 0 || file.Status == 'A'
-                ? $"该文件是在提交 {revision.Short} 中新增的。确认后将从当前工作区移除此文件（不会自动暂存）。"
+                ? Strings.ThisFileWasAddedInRemoveIt(revision.Short)
                 : file.Status == 'R' && file.Previous != null
-                    ? $"此提交将 {file.Previous} 重命名为 {file.Path}。确认后将恢复上一版本（{parentShort}）的 {file.Previous}，并移除工作区中的 {file.Path}。"
-                    : $"将当前工作区中的该文件恢复为上一版本（{parentShort}）的内容，本地未提交的修改将被覆盖（不会自动暂存）。";
+                    ? Strings.ThisCommitRenamedToRestoreFromAnd(file.Previous, file.Path, parentShort, file.Previous, file.Path)
+                    : Strings.RestoreThePreviousVersionUncommittedChangesWill(parentShort);
         Show(
             dialogTitle,
             () =>
@@ -209,12 +209,12 @@ public sealed partial class MainPage
                     ),
                     T(description, "small wrap")
                 ),
-            "重置文件",
+            Strings.RestoreFile,
             () =>
                 ChangeRepository(
-                    "重置文件",
+                    Strings.RestoreFile,
                     () => repo!.RestoreFileFromCommit(revision, file, parentVersion, lifetime.Token),
-                    success: parentVersion ? $"已将 {Path.GetFileName(file.Path)} 重置到上一版本" : $"已将 {Path.GetFileName(file.Path)} 重置到 {revision.Short} 版本"
+                    success: parentVersion ? Strings.RestoredPreviousVersionOf(Path.GetFileName(file.Path)) : Strings.RestoredFrom(Path.GetFileName(file.Path), revision.Short)
                 )
         );
     }
@@ -277,12 +277,12 @@ public sealed partial class MainPage
         var s = data!;
         if (folder)
         {
-            menu.Add("treeRevealFolder", L.FolderOpen, "在文件资源管理器中查看", () => RevealCommitWorkFile(path));
+            menu.Add("treeRevealFolder", L.FolderOpen, Strings.CommitFileMenuShowInFileExplorer, () => RevealCommitWorkFile(path));
             menu.Divider();
-            menu.Add("treeFolderHistory", L.Clock, "目录内容变更历史", () => FileHistory(path, directory: true));
+            menu.Add("treeFolderHistory", L.Clock, Strings.FolderHistory, () => FileHistory(path, directory: true));
             menu.Divider();
-            menu.Add("treeCopyPath", L.Copy, "复制路径", () => CopyRepoPath(path, false), "Ctrl+C");
-            menu.Add("treeCopyFull", FullPathIcon, "复制完整路径", () => CopyRepoPath(path, true), "Ctrl+Shift+C");
+            menu.Add("treeCopyPath", L.Copy, Strings.CopyPath, () => CopyRepoPath(path, false), "Ctrl+C");
+            menu.Add("treeCopyFull", FullPathIcon, Strings.CopyFullPath, () => CopyRepoPath(path, true), "Ctrl+Shift+C");
             return;
         }
 
@@ -292,44 +292,44 @@ public sealed partial class MainPage
 
         if (exists)
         {
-            menu.Sub("openTreeFile", L.ExternalLink, "打开", (add, _) =>
+            menu.Sub("openTreeFile", L.ExternalLink, Strings.Open, (add, _) =>
             {
-                add("openDefault", L.ExternalLink, "用默认程序打开", () => OpenCommitWorkFile(path, defaultApp: true));
-                add("openNotepad", L.SquarePen, "用记事本打开", () => OpenCommitWorkFile(path, defaultApp: false));
+                add("openDefault", L.ExternalLink, Strings.OpenWithDefaultApp, () => OpenCommitWorkFile(path, defaultApp: true));
+                add("openNotepad", L.SquarePen, Strings.OpenInNotepad, () => OpenCommitWorkFile(path, defaultApp: false));
             });
         }
-        menu.Add("treeSaveAs", L.Save, "另存为", () => ExportTreeFileAs(revision, path));
-        menu.Add("treeRevealFile", L.FolderOpen, "在文件资源管理器中查看", () => RevealCommitWorkFile(path));
+        menu.Add("treeSaveAs", L.Save, Strings.SaveAs, () => ExportTreeFileAs(revision, path));
+        menu.Add("treeRevealFile", L.FolderOpen, Strings.CommitFileMenuShowInFileExplorer, () => RevealCommitWorkFile(path));
         menu.Divider();
 
-        menu.Add("treeFileHistory", L.Clock, "文件历史", () => FileHistory(path));
-        menu.Add("treeFileBlame", BlameIcon, "逐行追溯 (blame)", () => BlameView(revision.Id, path, revision.Short));
+        menu.Add("treeFileHistory", L.Clock, Strings.FileHistory, () => FileHistory(path));
+        menu.Add("treeFileBlame", BlameIcon, Strings.CommitFileMenuBlame, () => BlameView(revision.Id, path, revision.Short));
 
         if (canRestore)
         {
             menu.Divider();
-            menu.Add("treeRestoreFile", L.RotateCcw, "重置文件到该版本", () => ConfirmRestoreCommitFile(revision, new FileDelta(path, null, 'M', 0, 0, false), false));
+            menu.Add("treeRestoreFile", L.RotateCcw, Strings.RestoreThisVersion, () => ConfirmRestoreCommitFile(revision, new FileDelta(path, null, 'M', 0, 0, false), false));
         }
 
         menu.Divider();
-        menu.Add("treeCopyPath", L.Copy, "复制路径", () => CopyRepoPath(path, false), "Ctrl+C");
-        menu.Add("treeCopyFull", FullPathIcon, "复制完整路径", () => CopyRepoPath(path, true), "Ctrl+Shift+C");
+        menu.Add("treeCopyPath", L.Copy, Strings.CopyPath, () => CopyRepoPath(path, false), "Ctrl+C");
+        menu.Add("treeCopyFull", FullPathIcon, Strings.CopyFullPath, () => CopyRepoPath(path, true), "Ctrl+Shift+C");
     }
 
-    void CopyRepoPath(string relativePath, bool full) => RunReadOnly("复制路径", async () =>
+    void CopyRepoPath(string relativePath, bool full) => RunReadOnly(Strings.CopyPath, async () =>
         {
             await CopyToClipboard(full ? repo!.WorkPath(relativePath) : relativePath);
-            Notify(ToastKind.Success, full ? "已复制完整路径" : "已复制相对路径");
+            Notify(ToastKind.Success, full ? Strings.FullPathCopied : Strings.RelativePathCopied);
         });
 
-    void ExportTreeFileAs(Revision revision, string relativePath) => Run("另存为", async () =>
+    void ExportTreeFileAs(Revision revision, string relativePath) => Run(Strings.SaveAs, async () =>
         {
             var fileName = Path.GetFileName(relativePath);
             var ext = Path.GetExtension(fileName).TrimStart('.');
             var saved = await Platform.Files.SaveFileAsync(
                 new FilePickerOptions
                 {
-                    Title = "另存为",
+                    Title = Strings.SaveAs,
                     SuggestedFileName = fileName,
                     DefaultExtension = ext.Length > 0 ? ext : null,
                 }

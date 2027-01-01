@@ -12,10 +12,12 @@
 .prefsContent .form {gap:21px}
 .prefsContent .aiSettings {gap:16px}
 .appearance {gap:16px}
+.languageRow {height:36px;gap:8px}
+.languageRow .dropdownField {width:248px}
 .appearanceSection {gap:11px;padding-top:13px;border-top:1px solid var(--line)}
 .appearanceSection.firstSection {padding-top:2px;border-top:none}
 .appearanceSection .resetFonts,.appearanceSection .resetAccent {height:28px;font-size:var(--ui-small);color:var(--mute)}
-.sectionLabel {width:62px;flex-shrink:0}
+.sectionLabel {width:82px;flex-shrink:0}
 .accentRow {gap:10px}
 .accentRow .edit {width:104px;flex:none;height:33px;font-family:Consolas,"Microsoft YaHei UI";font-size:var(--ui-small)}
 .fontFields {gap:18px}

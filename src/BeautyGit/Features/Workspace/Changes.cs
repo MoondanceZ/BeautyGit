@@ -59,7 +59,7 @@ public sealed partial class MainPage
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
         {
             // A failed preview must not obscure the outcome of a successful stage or commit.
-            return "无法预览此文件。" + ex.Message;
+            return Strings.CannotPreviewThisFile + ex.Message;
         }
     }
 
@@ -91,7 +91,7 @@ public sealed partial class MainPage
         patch = diff.Source;
         stagedSide = index;
         mainDiff.Prepared = diff;
-        closedGroups.Remove(index ? "已暂存" : "未暂存");
+        closedGroups.Remove(index ? Strings.Staged : Strings.Unstaged);
     }
 
     async Task<Change[]> RefreshFiles(CancellationToken token)
@@ -134,13 +134,13 @@ public sealed partial class MainPage
         return status.Changes;
     }
 
-    void Stage(Change? change, bool reverse) => ChangeFiles(reverse ? "取消暂存" : "暂存更改", source => reverse ? source.Unstage(change) : source.Stage(change));
+    void Stage(Change? change, bool reverse) => ChangeFiles(reverse ? Strings.Unstage : Strings.StageChanges, source => reverse ? source.Unstage(change) : source.Stage(change));
 
     void StageChunk(Change change, int number)
     {
         var reverse = stagedSide;
         var diff = patch;
-        ChangeFiles(reverse ? "取消暂存此块" : "暂存此块", source => source.StageHunk(change, reverse, diff, number));
+        ChangeFiles(reverse ? Strings.UnstageHunk : Strings.StageHunk, source => source.StageHunk(change, reverse, diff, number));
     }
 
     Node ChangeGroup(string title, WorkGroup group, int first, int end, bool index, bool conflict = false)
@@ -164,7 +164,7 @@ public sealed partial class MainPage
                 (pendingFile != null ? pendingFile == c.Path && index == pendingIndex : picked?.Path == c.Path && index == stagedSide)
                 && (!selectionConflict || workSelection.Count == 0);
             var many = (workSelection.Count > 1 || conflict) && selectionIndex == index && selectionConflict == conflict && workSelection.Contains(c.Path);
-            var tip = c.From == null ? c.Path : c.Path + "\n原 " + c.From;
+            var tip = c.From == null ? c.Path : c.Path + Strings.InspectorWas + c.From;
             var dir = Path.GetDirectoryName(c.Path)?.Replace('\\', '/') ?? "";
             Node label = fileTree
                 ? T(c.Name, "small grow")
@@ -196,8 +196,14 @@ public sealed partial class MainPage
                         "line changeActions",
                         index
                             ? null
-                            : Tool(DiscardIcon, c.Index == '?' ? "放弃更改（移至回收站）" : "放弃更改", () => ReviewFiles([c], WorkAction.Discard), "discardFile", rightOffset: 43),
-                        Tool(index ? L.Minus : L.Plus, index ? "取消暂存" : "暂存", () => Stage(c, index), "stageFile", rightOffset: 12)
+                            : Tool(
+                                DiscardIcon,
+                                c.Index == '?' ? Strings.DiscardRecycleBin : Strings.DiscardChanges,
+                                () => ReviewFiles([c], WorkAction.Discard),
+                                "discardFile",
+                                rightOffset: 43
+                            ),
+                        Tool(index ? L.Minus : L.Plus, index ? Strings.Unstage : Strings.Stage, () => Stage(c, index), "stageFile", rightOffset: 12)
                     )
             );
             row.Key = c.Path;
@@ -224,18 +230,20 @@ public sealed partial class MainPage
                 canStash ? StashGroup(files, index) : null,
                 !actions || index
                     ? null
-                    : GroupAction(DiscardIcon, filtered ? "丢弃筛选出的更改" : "放弃所有未暂存更改", "groupDiscard", () => ReviewFiles(files, WorkAction.Discard, !filtered)),
+                    : GroupAction(DiscardIcon, filtered ? Strings.DiscardFilteredChanges : Strings.DiscardAllUnstagedChanges, "groupDiscard", () =>
+                        ReviewFiles(files, WorkAction.Discard, !filtered)
+                    ),
                 !actions
                     ? null
                     : GroupAction(
                         index ? L.Minus : L.Plus,
-                        filtered ? (index ? "取消暂存筛选结果" : "暂存筛选结果")
-                            : index ? "取消全部暂存"
-                            : "暂存全部",
+                        filtered ? (index ? Strings.UnstageFiltered : Strings.StageFiltered)
+                            : index ? Strings.UnstageAll
+                            : Strings.StageAll,
                         "groupStage",
                         () => StageTarget(new(files, index))
                     ),
-                index || conflict ? null : GroupAction(L.Ellipsis, "管理已忽略的跟踪文件", "showAssumed", ManageAssumed)
+                index || conflict ? null : GroupAction(L.Ellipsis, Strings.ManageIgnoredTrackedFiles, "showAssumed", ManageAssumed)
             ),
             folded || empty ? null : FileWindow(group, first, end, Row)
         );
@@ -243,12 +251,12 @@ public sealed partial class MainPage
 
     static string ConflictGroup(Snapshot s) =>
         s.Rebase != null
-            ? "变基冲突"
+            ? Strings.RebaseConflict
             : s.Pending?.Action switch
             {
-                CommitAction.CherryPick => "挑选冲突",
-                CommitAction.Revert => "回滚冲突",
-                _ => "合并冲突",
+                CommitAction.CherryPick => Strings.CherryPickConflict,
+                CommitAction.Revert => Strings.RevertConflict,
+                _ => Strings.MergeConflict,
             };
 
     Node Work()
@@ -282,12 +290,17 @@ public sealed partial class MainPage
                     ? Box(
                         "empty",
                         Icon(L.Search, 24, "muted"),
-                        T(workList.Empty ? "没有匹配的文件" : "选择文件查看差异", "small muted"),
-                        Btn("清除筛选", () => FilterFiles("", fileTree), null, "outline")
+                        T(workList.Empty ? Strings.NoMatchingFiles : Strings.SelectAFileToViewItsDiff, "small muted"),
+                        Btn(Strings.ClearFilter, () => FilterFiles("", fileTree), null, "outline")
                     )
                 : picked != null ? DiffView(FileVersion.At(picked, stagedSide, s.Head), patch, picked, workToolbar: toolbar)
                 : clean && statusUnavailable
-                    ? Box("empty", Icon(L.RefreshCw, 26, "muted"), T("暂时无法读取工作区", "headline"), Btn("重新检查", () => checkWorkspace = true, L.RefreshCw))
+                    ? Box(
+                        "empty",
+                        Icon(L.RefreshCw, 26, "muted"),
+                        T(Strings.WorkingTreeUnavailable, "headline"),
+                        Btn(Strings.ChangesRetry, () => checkWorkspace = true, L.RefreshCw)
+                    )
                 : Box(
                     "empty",
                     Icon(
@@ -298,12 +311,12 @@ public sealed partial class MainPage
                         clean ? "accent" : "muted"
                     ),
                     T(
-                        clean ? "工作区干净"
-                            : conflicts.Length > 0 ? "选择文件解决冲突"
-                            : "选择文件查看差异",
+                        clean ? Strings.WorkingTreeClean
+                            : conflicts.Length > 0 ? Strings.SelectAFileToResolveConflicts
+                            : Strings.SelectAFileToViewItsDiff,
                         "headline"
                     ),
-                    clean ? Btn("查看提交历史", () => Update(ShowHistory), L.Clock) : null
+                    clean ? Btn(Strings.ViewHistory, () => Update(ShowHistory), L.Clock) : null
                 )
         );
     }
@@ -334,10 +347,10 @@ public sealed partial class MainPage
         var staged = list.Source.Where(f => f.Staged).OrderBy(f => visible.Contains(f.Path));
         var items = ListBox(
             "column scroll workNames commitPaths",
-            staged.Select(f => Box("line workName", FileIcon(f.Path), T(f.Path, "small grow wrap"), visible.Contains(f.Path) ? null : T("筛选外", "tiny scopeWarning")))
+            staged.Select(f => Box("line workName", FileIcon(f.Path), T(f.Path, "small grow wrap"), visible.Contains(f.Path) ? null : T(Strings.FilteredOut, "tiny scopeWarning")))
         );
         items.TabIndex = 0;
-        items.AriaLabel = "全部已暂存文件";
+        items.AriaLabel = Strings.AllStagedFiles;
         items.OnKeyDown = e =>
         {
             if (e.Modifiers != KeyModifiers.None || e.CurrentTarget is not Element panel || (panel.ScrollController ?? panel.GetScrollContainer()) is not { } scroll)
@@ -360,7 +373,7 @@ public sealed partial class MainPage
             e.PreventDefault();
             e.StopPropagation();
         };
-        return Box("column commitContents", T($"将提交全部 {list.StagedCount} 个已暂存文件，其中 {list.HiddenStaged} 个被筛选隐藏", "small medium wrap"), items);
+        return Box("column commitContents", T(Strings.AllStagedFilesWillBeCommittedIncluding(list.StagedCount, list.HiddenStaged), "small medium wrap"), items);
     }
 
     Node Composer(Snapshot s, WorkList list)
@@ -375,13 +388,12 @@ public sealed partial class MainPage
             var css = "btn " + (push ? "pushBtn outline" : "submitBtn primary");
             var progress =
                 push && transfer?.FromCommit == true
-                    ? transfer.Status switch
-                    {
-                        "等待中" => "等待中",
-                        "正在取消" => "取消中",
-                        _ => "推送中",
-                    }
-                : transfer?.Submitting == action ? "提交中"
+                    ? (
+                        transfer.CancelRequested ? Strings.Canceling
+                        : transfer.Waiting ? Strings.Queued
+                        : Strings.Pushing
+                    )
+                : transfer?.Submitting == action ? Strings.Committing
                 : null;
             if (progress != null)
             {
@@ -391,10 +403,10 @@ public sealed partial class MainPage
                 return pending;
             }
             var label =
-                push ? "提交并推送"
-                : amend ? "修补提交"
-                : count > 0 ? $"提交 ({count})"
-                : "提交";
+                push ? Strings.CommitAndPush
+                : amend ? Strings.AmendCommit
+                : count > 0 ? Strings.ChangesCommit(count)
+                : Strings.Commit;
             var icon = push ? L.ArrowUp : L.Check;
             var button = canCommit
                 ? Hit(css, () => Submit(push), Icon(icon, 15, "draftActionIcon"), T(label))
@@ -403,19 +415,19 @@ public sealed partial class MainPage
             button.AriaDisabled = !canCommit;
             return button;
         }
-        var template = Hit("line draftTool", () => PreferencesPage(3), Icon(L.SquarePen, 14), T("模板"));
+        var template = Hit("line draftTool", () => PreferencesPage(3), Icon(L.SquarePen, 14), T(Strings.Template));
         var ai =
-            transfer is { Generating: true } ? Hit("line draftTool aiDraft cancelAi", () => ActiveGeneration?.Stop.Cancel(), Icon(L.X, 14), T("取消生成"))
-            : count > 0 && !blocked ? Hit("line draftTool aiDraft", () => GenerateMessage(), Icon(L.Sparkles, 14), T("AI 生成"))
-            : Box("line draftTool aiDraft mutedTool", Icon(L.Sparkles, 14), T("AI 生成"));
+            transfer is { Generating: true } ? Hit("line draftTool aiDraft cancelAi", () => ActiveGeneration?.Stop.Cancel(), Icon(L.X, 14), T(Strings.StopGeneration))
+            : count > 0 && !blocked ? Hit("line draftTool aiDraft", () => GenerateMessage(), Icon(L.Sparkles, 14), T(Strings.Generate))
+            : Box("line draftTool aiDraft mutedTool", Icon(L.Sparkles, 14), T(Strings.Generate));
         ai.AriaDisabled = transfer is not { Generating: true } && (count == 0 || blocked);
         var viewport = ScrollEditor(
             "draftScroll",
             new TextArea
             {
                 Class = "editorText commitInput" + (commit.Length == 0 ? " draftHint" : ""),
-                Placeholder = "输入提交说明",
-                AriaLabel = "提交说明",
+                Placeholder = Strings.EnterCommitMessage,
+                AriaLabel = Strings.CommitMessage,
                 Key = "draftMessage",
                 Value = commit,
                 OnInput = e => Update(() => commit = e.Value),
@@ -428,16 +440,18 @@ public sealed partial class MainPage
             "composer",
             Box(
                 "line draftToolbar",
-                T("提交说明", "strong small"),
+                T(Strings.CommitHeading, "strong small"),
                 Gap(),
-                s.Head == null ? null : Tool(L.Clock, "最近提交说明", PriorDrafts, "recentDrafts"),
+                s.Head == null ? null : Tool(L.Clock, Strings.RecentMessages, PriorDrafts, "recentDrafts"),
                 template,
-                count > 0 ? ai : Hint("暂存文件后可生成提交说明", ai)
+                count > 0 ? ai : Hint(Strings.StageFilesToGenerateAMessage, ai)
             ),
             editor,
             Box(
                 "line draftOptions",
-                s.Head != null && !s.Merging ? Hit("line amendBox", ToggleAmend, Icon(amend ? L.CircleCheck : L.Square, 14, amend ? "accent" : "muted"), T("修补上次提交")) : null,
+                s.Head != null && !s.Merging
+                    ? Hit("line amendBox", ToggleAmend, Icon(amend ? L.CircleCheck : L.Square, 14, amend ? "accent" : "muted"), T(Strings.AmendLastCommit))
+                    : null,
                 Gap(),
                 Icon(Graphic("branch"), 13, "muted"),
                 Hint(s.Branch, T(BranchLabel(s.Branch, NarrowWindow ? 94 : 110, Math.Max(11, prefs.Fonts.UiSize - 2)), "muted currentRef"))
@@ -446,9 +460,9 @@ public sealed partial class MainPage
                 ? null
                 : Hit(
                     "line commitScope",
-                    () => Show("本次提交的文件", () => CommitContents(list)),
-                    T($"将提交 {count} 个，含 {list.HiddenStaged} 个隐藏项", "tiny grow scopeWarning wrap"),
-                    T("查看全部", "tiny medium accent")
+                    () => Show(Strings.FilesToCommit, () => CommitContents(list)),
+                    T(Strings.CommittingIncludingHidden(count, list.HiddenStaged), "tiny grow scopeWarning wrap"),
+                    T(Strings.ViewAll, "tiny medium accent")
                 ),
             Box("line draftActions", CommitButton(SubmitAction.Commit), CommitButton(SubmitAction.CommitAndPush))
         );

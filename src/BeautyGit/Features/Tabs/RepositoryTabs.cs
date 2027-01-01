@@ -112,7 +112,7 @@ public sealed partial class MainPage
         var active = IsActiveTab(path);
         var pinned = pinnedTabs.Contains(path);
         var action = pinned ? Hit("clear tabPin", () => ToggleTabPin(path), Icon(L.Pin, 13)) : Hit("clear tabClose", () => CloseTab(path), Icon(L.X, 13));
-        action.AriaLabel = (pinned ? "取消固定 " : "关闭 ") + name;
+        action.AriaLabel = (pinned ? Strings.RepositoryTabsUnpin : Strings.RepositoryTabsClose) + name;
         var state = active ? data : snapshots.Find(t => Projects.Paths.Equals(t.Source.Root, path))?.State;
         var conflict = state?.Changes.Any(c => c.Conflict) ?? summary?.Conflict == true;
         var paused = state?.Rebase != null || state?.Pending != null || state?.Merging == true;
@@ -131,9 +131,9 @@ public sealed partial class MainPage
             Hint(name + "\n" + path + (task == null ? "" : "\n" + task.Label + " · " + task.Status), T(name, "medium tabCaption")),
             conflict || paused || changes > 0
                 ? Hint(
-                    conflict ? "有未解决的冲突"
-                        : paused ? "有需要继续处理的操作"
-                        : $"{changes} 个文件有更改",
+                    conflict ? Strings.UnresolvedConflicts
+                        : paused ? Strings.OperationNeedsAttention
+                        : Strings.ChangedFiles(changes),
                     Box("tabDirty" + (conflict || paused ? " tabConflict" : ""))
                 )
                 : null,
@@ -156,20 +156,20 @@ public sealed partial class MainPage
     {
         tabMenuPath = path;
         var index = tabs.FindIndex(p => Projects.Paths.Equals(p, path));
-        menu.Add("openRepoFolder", L.FolderOpen, "在文件资源管理器中打开", () => OpenRepoFolder(path), "Ctrl+E");
-        menu.Add("refreshTab", L.RefreshCw, "刷新", () => RefreshTab(path), "F5");
-        menu.Add("copyRepoPath", L.Copy, "复制仓库路径", () => RunReadOnly("复制仓库路径", () => CopyToClipboard(path)));
+        menu.Add("openRepoFolder", L.FolderOpen, Strings.OpenInFileExplorer, () => OpenRepoFolder(path), "Ctrl+E");
+        menu.Add("refreshTab", L.RefreshCw, Strings.Refresh, () => RefreshTab(path), "F5");
+        menu.Add("copyRepoPath", L.Copy, Strings.CopyRepositoryPath, () => RunReadOnly(Strings.CopyRepositoryPath, () => CopyToClipboard(path)));
         menu.Divider();
         var pinned = pinnedTabs.Contains(path);
-        menu.Add("pinTab", L.Pin, pinned ? "取消固定标签页" : "固定标签页", () => ToggleTabPin(path));
-        menu.Add("editTab", L.Pencil, "编辑", () => RepoEditor(path, true));
+        menu.Add("pinTab", L.Pin, pinned ? Strings.UnpinTab : Strings.PinTab, () => ToggleTabPin(path));
+        menu.Add("editTab", L.Pencil, Strings.Edit, () => RepoEditor(path, true));
         menu.Divider();
-        menu.Add("closeTab", L.X, "关闭标签页", () => CloseTab(path), "Ctrl+W", enabled: !pinned);
-        menu.Add("closeOthers", CloseOtherTabsIcon, "关闭其他标签页", () => CloseTab(path, CloseScope.Others), enabled: tabs.Count - pinnedTabs.Count > (pinned ? 0 : 1));
+        menu.Add("closeTab", L.X, Strings.CloseTab, () => CloseTab(path), "Ctrl+W", enabled: !pinned);
+        menu.Add("closeOthers", CloseOtherTabsIcon, Strings.CloseOtherTabs, () => CloseTab(path, CloseScope.Others), enabled: tabs.Count - pinnedTabs.Count > (pinned ? 0 : 1));
         menu.Add(
             "closeRight",
             CloseRightTabsIcon,
-            "关闭右侧标签页",
+            Strings.CloseTabsToTheRight,
             () => CloseTab(path, CloseScope.Right),
             enabled: index >= 0 && Math.Max(index + 1, pinnedTabs.Count) < tabs.Count
         );
@@ -206,10 +206,10 @@ public sealed partial class MainPage
         return true;
     }
 
-    void OpenRepoFolder(string path) => RunReadOnly("打开仓库目录", () =>
+    void OpenRepoFolder(string path) => RunReadOnly(Strings.OpenRepositoryFolder, () =>
         {
             if (!Directory.Exists(path))
-                throw new DirectoryNotFoundException("找不到仓库目录。" + path);
+                throw new DirectoryNotFoundException(Strings.RepositoryFolderNotFound + path);
             var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
             var start = new System.Diagnostics.ProcessStartInfo(explorer) { UseShellExecute = false };
             start.ArgumentList.Add(path);
@@ -286,7 +286,13 @@ public sealed partial class MainPage
             KeepRemaining();
         }
         if (merge != null)
-            Show("退出冲突编辑", () => T("关闭标签页会丢弃未应用的冲突编辑，工作区文件保持不变。", "wrap"), "退出并关闭", () => SwitchAndClose(default));
+            Show(
+                Strings.ExitMergeEditor,
+                () => T(Strings.ClosingThisTabDiscardsUnappliedConflictEdits, "wrap"),
+                Strings.ExitAndClose,
+                () => SwitchAndClose(default),
+                destructive: true
+            );
         else if (remaining.Count == 0)
         {
             Home();

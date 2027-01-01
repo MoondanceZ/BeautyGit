@@ -8,6 +8,7 @@ namespace BeautyGit;
 
 internal static class UpdateInstaller
 {
+    const string LanguageVariable = "BEAUTYGIT_UPDATE_LANGUAGE";
     const string HelperName = "BeautyGit.Updater.exe";
     const string CleanupVariable = "BEAUTYGIT_FINISHED_UPDATE";
 
@@ -44,14 +45,15 @@ internal static class UpdateInstaller
             RedirectStandardOutput = true,
             ArgumentList = { "--apply-update", update.Id.ToString("N"), Environment.ProcessId.ToString(), update.Asset.Sha256! },
         };
-        var process = Process.Start(start) ?? throw new IOException("无法启动更新程序。");
+        start.Environment[LanguageVariable] = UiLocale.Current;
+        var process = Process.Start(start) ?? throw new IOException(Strings.CannotStartUpdater);
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
             var result = await process.StandardOutput.ReadLineAsync(timeout.Token);
             if (result != "ready")
-                throw new IOException(result ?? "更新程序未能启动。");
+                throw new IOException(result ?? Strings.UpdaterFailedToStart);
             return process;
         }
         catch
@@ -116,6 +118,8 @@ internal static class UpdateInstaller
             || !HelperPath(id).Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)
         )
             return 1;
+        UiLocale.Use(Environment.GetEnvironmentVariable(LanguageVariable));
+        Environment.SetEnvironmentVariable(LanguageVariable, null);
         string? target = null,
             file = null,
             staged = null,
@@ -124,14 +128,14 @@ internal static class UpdateInstaller
         try
         {
             using var parent = Process.GetProcessById(parentId);
-            target = parent.MainModule?.FileName ?? throw new IOException("找不到正在运行的 BeautyGit。");
+            target = parent.MainModule?.FileName ?? throw new IOException(Strings.CannotLocateRunningBeautyGit);
             if (!Path.GetFileName(target).Equals("BeautyGit.exe", StringComparison.OrdinalIgnoreCase))
                 return 1;
             var installed = Installed(target);
             file = Path.Combine(DownloadedUpdate.FolderFor(id), installed ? "BeautyGit.msi" : "BeautyGit.zip");
             using var package = File.OpenRead(file);
             if (!Convert.ToHexString(SHA256.HashData(package)).Equals(digest, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("更新文件已更改，请重新下载。");
+                throw new InvalidDataException(Strings.UpdateFileChangedDownloadItAgain);
 
             if (!installed)
             {
@@ -161,7 +165,7 @@ internal static class UpdateInstaller
                 return 1;
             }
 
-            MessageBoxW(0, "更新未完成。\n" + ex.Message, "BeautyGit", 0x10);
+            MessageBoxW(0, Strings.UpdateIncomplete + ex.Message, "BeautyGit", 0x10);
             try
             {
                 if (backup != null && File.Exists(backup))
@@ -170,7 +174,7 @@ internal static class UpdateInstaller
             }
             catch (Exception retry)
             {
-                MessageBoxW(0, "请手动启动 BeautyGit。\n" + retry.Message, "BeautyGit", 0x10);
+                MessageBoxW(0, Strings.StartBeautyGitManually + retry.Message, "BeautyGit", 0x10);
             }
             return 1;
         }
@@ -187,12 +191,12 @@ internal static class UpdateInstaller
     {
         using var archive = new ZipArchive(package, ZipArchiveMode.Read, true);
         if (archive.Entries is not [{ FullName: "BeautyGit.exe", Length: > 0 and <= 512 * 1024 * 1024 } entry])
-            throw new InvalidDataException("便携版压缩包内容无效。");
+            throw new InvalidDataException(Strings.InvalidPortableArchiveContents);
         using var source = entry.Open();
         using var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         source.CopyTo(output);
         if (output.Length != entry.Length)
-            throw new InvalidDataException("便携版解压不完整。");
+            throw new InvalidDataException(Strings.PortableArchiveExtractionIncomplete);
     }
 
     static void InstallMsi(string package, string folder)
@@ -204,17 +208,17 @@ internal static class UpdateInstaller
             WorkingDirectory = Environment.SystemDirectory,
             ArgumentList = { "/i", package, $"INSTALLFOLDER={folder}", "/passive", "/norestart" },
         };
-        using var installer = Process.Start(start) ?? throw new IOException("无法启动 Windows 安装程序。");
+        using var installer = Process.Start(start) ?? throw new IOException(Strings.CannotStartWindowsInstaller);
         installer.WaitForExit();
         if (installer.ExitCode is not (0 or 3010))
-            throw new IOException($"Windows 安装程序退出码 {installer.ExitCode}。");
+            throw new IOException(Strings.WindowsInstallerExitCode(installer.ExitCode));
     }
 
     static void Restart(string target, Guid id)
     {
         var start = new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! };
         start.Environment[CleanupVariable] = id.ToString("N");
-        using var process = Process.Start(start) ?? throw new IOException("无法重新启动 BeautyGit。");
+        using var process = Process.Start(start) ?? throw new IOException(Strings.CannotRestartBeautyGit);
     }
 
     static void TryDelete(string path)

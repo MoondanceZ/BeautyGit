@@ -16,7 +16,7 @@ public sealed partial class Repository
         const string format = "--format=%(objectname)%00%(objecttype)%00%(taggername) %(taggeremail)%00%(taggerdate:short)%00%(contents)";
         var fields = (await Run(["for-each-ref", format, "--", reference], ct: ct)).Require().Split('\0', 5);
         if (fields.Length != 5)
-            throw new InvalidOperationException("标签已变化，请刷新后重试。");
+            throw new InvalidOperationException(Strings.TheTagChangedRefreshAndTryAgain);
         var annotated = fields[1] == "tag";
         // Peel annotated tags against the same object even if the ref moves while loading.
         var target = await Run(["rev-parse", "--verify", "--quiet", CommitId(fields[0]) + "^{commit}"], ct: ct);
@@ -42,7 +42,7 @@ public sealed partial class Repository
         var id = await ResolveCommit(targetRef, ct);
         name = name.Trim();
         if (name.Length == 0 || name.StartsWith('-') || name == "HEAD" || (await Run(["check-ref-format", "refs/tags/" + name], ct: ct)).Code != 0)
-            throw new ArgumentException("请输入有效的标签名。");
+            throw new ArgumentException(Strings.EnterAValidTagName);
         if (!annotated)
             await Git("tag", "--no-sign", "--", name, id);
         else if (string.IsNullOrWhiteSpace(message))
@@ -56,7 +56,7 @@ public sealed partial class Repository
         var id = await ResolveCommit(targetRef, ct);
         name = name.Trim();
         if (name.Length == 0 || name.StartsWith('-') || name == "HEAD" || (await Run(["check-ref-format", "refs/heads/" + name], ct: ct)).Code != 0)
-            throw new ArgumentException("请输入有效的分支名。");
+            throw new ArgumentException(Strings.EnterAValidBranchName);
         if (checkout)
             (await Run(["switch", "--no-track", "-c", name, id], ct: ct)).Require();
         else
@@ -68,11 +68,11 @@ public sealed partial class Repository
         var reference = "refs/tags/" + tag;
         var value = (await Run(["rev-parse", "--verify", "--end-of-options", reference], ct: ct)).Require().Trim();
         if (expectedCommit != null && await ResolveCommit(value, ct) != CommitId(expectedCommit))
-            throw new InvalidOperationException("标签指向已变化，请刷新后重试。");
+            throw new InvalidOperationException(Strings.TheTagTargetChangedRefreshAndTry);
         var configured = Lines(await Git("remote")).ToHashSet(StringComparer.Ordinal);
         var targets = remotes.Distinct(StringComparer.Ordinal).ToArray();
         if (targets.Length == 0 || targets.Any(r => !configured.Contains(r)))
-            throw new ArgumentException("请选择已配置的远程仓库。");
+            throw new ArgumentException(Strings.SelectAConfiguredRemote);
         List<string> succeeded = [];
         List<TagRemoteFailure> failed = [];
         foreach (var remote in targets)
@@ -91,7 +91,7 @@ public sealed partial class Repository
         var reference = "refs/tags/" + tag;
         var value = (await Run(["rev-parse", "--verify", "--end-of-options", reference], ct: ct)).Require().Trim();
         if (expectedCommit != null && await ResolveCommit(value, ct) != CommitId(expectedCommit))
-            throw new InvalidOperationException("标签指向已变化，请刷新后重试。");
+            throw new InvalidOperationException(Strings.TheTagTargetChangedRefreshAndTry);
         await Git("update-ref", "--no-deref", "-d", reference, value);
     }
 
@@ -101,7 +101,7 @@ public sealed partial class Repository
         var configured = Lines(await Git("remote")).ToHashSet(StringComparer.Ordinal);
         var targets = remotes.Distinct(StringComparer.Ordinal).ToArray();
         if (targets.Length == 0 || targets.Any(r => !configured.Contains(r)))
-            throw new ArgumentException("请选择已配置的远程仓库。");
+            throw new ArgumentException(Strings.SelectAConfiguredRemote);
         List<string> succeeded = [];
         List<TagRemoteFailure> failed = [];
         foreach (var remote in targets)
@@ -123,6 +123,6 @@ public sealed partial class Repository
     {
         var text = string.IsNullOrWhiteSpace(result.Error) ? result.Output : result.Error;
         var line = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        return string.IsNullOrWhiteSpace(line) ? $"退出码 {result.Code}" : line.Trim();
+        return string.IsNullOrWhiteSpace(line) ? Strings.ExitCode(result.Code) : line.Trim();
     }
 }

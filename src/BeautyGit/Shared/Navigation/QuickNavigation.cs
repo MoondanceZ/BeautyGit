@@ -157,7 +157,7 @@ public sealed partial class MainPage
             row.AriaLabel = path;
             return row;
         }
-        ShowPicker("快速打开仓库", paths, OpenPath, Row, path => projects.DisplayName(path) + " " + path + " " + projects.For(path)?.Name);
+        ShowPicker(Strings.QuickOpen, paths, OpenPath, Row, path => projects.DisplayName(path) + " " + path + " " + projects.For(path)?.Name);
     }
 
     void PickBranch(string heading, Action<BranchTarget> select)
@@ -172,7 +172,7 @@ public sealed partial class MainPage
     {
         if (targets.Length == 0)
         {
-            Show(heading, () => T("当前没有可选的分支。", "small muted"));
+            Show(heading, () => T(Strings.NoBranchesAvailable, "small muted"));
             return;
         }
         ShowPicker(
@@ -180,9 +180,15 @@ public sealed partial class MainPage
             targets,
             select,
             (target, active, click) =>
-                PickerRow(target.Name, target.Remote == null ? Graphic("branch") : L.Cloud, active, click, target.Remote == null ? null : $"远程分支 {target.Name}"),
+                PickerRow(
+                    target.Name,
+                    target.Remote == null ? Graphic("branch") : L.Cloud,
+                    active,
+                    click,
+                    target.Remote == null ? null : Strings.QuickNavigationRemoteBranch(target.Name)
+                ),
             target => target.Name,
-            "搜索本地和远程分支"
+            Strings.SearchLocalAndRemoteBranches
         );
     }
 
@@ -241,7 +247,7 @@ public sealed partial class MainPage
             });
         Node Picker()
         {
-            var box = Search(placeholder ?? "搜索仓库、项目或路径", text, Filter, "quick", quick ? "searchInput quickInput" : "searchInput branchQuery");
+            var box = Search(placeholder ?? Strings.SearchRepositoriesProjectsOrPaths, text, Filter, "quick", quick ? "searchInput quickInput" : "searchInput branchQuery");
             void Navigate(KeyEvent e)
             {
                 if (e.IsComposing || e.DefaultPrevented || e.Modifiers != KeyModifiers.None || results.Length == 0 || e.Key is not ("ArrowDown" or "ArrowUp" or "Enter"))
@@ -267,7 +273,7 @@ public sealed partial class MainPage
                 list.Children.Add(row);
             }
             if (results.Length == 0)
-                list.Children.Add(Box("empty", T(quick ? "没有匹配的仓库" : "没有匹配的结果", "muted small")));
+                list.Children.Add(Box("empty", T(quick ? Strings.NoMatchingRepositories : Strings.QuickNavigationNoResults, "muted small")));
             list.ScrollController = scroll;
             if (quick)
                 list.Style = $"height:{Math.Clamp(items.Length, 2, 5) * 52 + 4}px";
@@ -298,7 +304,7 @@ public sealed partial class MainPage
         if (quick)
             Show(heading, Picker);
         else
-            Show(heading, Picker, "确定", enabled: () => results.Length > 0, next: () => select(results[cursor]));
+            Show(heading, Picker, Strings.OK, enabled: () => results.Length > 0, next: () => select(results[cursor]));
     }
 
     bool QuickKey(KeyEvent e)

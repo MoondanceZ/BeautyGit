@@ -25,7 +25,7 @@ public sealed partial class MainPage
                 : "";
             return T(value == "" ? " " : value, "code wrap" + style);
         }
-        return ListBox("doc", lines.Take(600).Select(Line).Concat(lines.Length > 600 ? [T("预览仅显示前 600 行", "small muted")] : Array.Empty<Text>()));
+        return ListBox("doc", lines.Take(600).Select(Line).Concat(lines.Length > 600 ? [T(Strings.PreviewLimitedTo600Lines, "small muted")] : Array.Empty<Text>()));
     }
 
     readonly ScrollController historyScroll = new() { ScrollAnchoring = false };
@@ -171,21 +171,21 @@ public sealed partial class MainPage
     Task Execute(string op, string value = "") => WithRefresh(() => repo!.Execute(op, value, lifetime.Token));
 
     void ConfirmGit(string name, string hint, string op, string value = "") =>
-        Show(name, () => Box("form", T(repo!.Name + "   /   " + data!.Branch, "strong"), T(hint, "wrap")), name, () => Execute(op, value));
+        Show(name, () => Box("form", T(repo!.Name + "   /   " + data!.Branch, "strong"), T(hint, "wrap")), name, () => Execute(op, value), destructive: true);
 
     void GitInput(string name, string op, string label)
     {
         var arg = "";
         Show(
             name,
-            () => Field(label, Txt(op == "branch" ? "例如 feature/search" : "例如 v1.0.0", arg, s => Update(() => arg = s), "gitArg", submit: true)),
+            () => Field(label, Txt(op == "branch" ? Strings.EGFeatureSearch : Strings.EGV100, arg, s => Update(() => arg = s), "gitArg", submit: true)),
             name,
             () => Execute(op, arg.Trim()),
             () => !string.IsNullOrWhiteSpace(arg)
         );
     }
 
-    void SelectMergeBranch() => PickBranch("合并到 " + data!.Branch, b => PreviewMerge(b.Name, b.Remote != null));
+    void SelectMergeBranch() => PickBranch(Strings.WorkspaceMergeInto + data!.Branch, b => PreviewMerge(b.Name, b.Remote != null));
 
     void LocateHead()
     {
@@ -204,7 +204,7 @@ public sealed partial class MainPage
         var s = data!;
         var folder = repo!.Name.Length > 0 ? repo.Name : repo.Root;
         var detached = s.Branch == "HEAD" && s.Rebase == null;
-        var name = detached && s.Head != null ? "分离 HEAD · " + s.Head[..8] : s.Branch;
+        var name = detached && s.Head != null ? Strings.DetachedHEAD + s.Head[..8] : s.Branch;
         var canLocate = s.Head != null && s.Rebase == null;
         var title = Box("line headFolder", Icon(L.Folder, 16, "muted"), Hint(folder, T(folder, "strong grow")));
         var branch = Box(
@@ -215,7 +215,7 @@ public sealed partial class MainPage
             s.Behind > 0 ? T("↓" + s.Behind, "small muted") : null
         );
         var row = canLocate ? Hit("branchBtn headLocation", LocateHead, title, branch) : Box("branchBtn", title, branch);
-        row.AriaLabel = folder + " · " + (canLocate ? "定位到当前提交 " : "") + name;
+        row.AriaLabel = folder + " · " + (canLocate ? Strings.LocateCurrentCommit : "") + name;
         if (canLocate && s.LocalRefs.ContainsKey(s.Branch))
             AttachBranchMenu(row, new(s.Branch));
         return row;
@@ -234,30 +234,30 @@ public sealed partial class MainPage
     {
         if (data?.Head == null)
             return null;
-        var label = data.Branch == "HEAD" ? "定位到当前提交" : "定位到当前分支";
+        var label = data.Branch == "HEAD" ? Strings.WorkspaceLocateCurrentCommit : Strings.LocateCurrentBranch;
         var button = Hit("tool locateHead", LocateHead, Icon(LocateIcon, 18));
         button.AriaLabel = label;
         return Box("line headLocator", Box("vline"), ToolbarHint(label, button));
     }
 
-    Node RailToggle() => Tool(L.PanelRight, RailVisible ? "收起项目栏" : "显示项目栏", ToggleRail, "toggleRail");
+    Node RailToggle() => Tool(L.PanelRight, RailVisible ? Strings.HideProjects : Strings.ShowProjects, ToggleRail, "toggleRail");
 
     Node Bar() =>
         Box(
             "bar",
             HeadIndicator(),
-            Btn("获取", () => FetchJob(repo!.Root), L.Cloud, "flat"),
-            Hint("默认拉取方式 · " + PullLabel(prefs.PullFor(repo?.Root)), Btn("拉取", () => PullDialog(), L.Download, "flat pullAction")),
-            Btn("推送", PushCurrent, L.Upload, "flat"),
+            Btn(Strings.Fetch, () => FetchJob(repo!.Root), L.Cloud, "flat"),
+            Hint(Strings.DefaultPullMethod + PullLabel(prefs.PullFor(repo?.Root)), Btn(Strings.SyncDialogsPull, () => PullDialog(), L.Download, "flat pullAction")),
+            Btn(Strings.TagActionsPush, PushCurrent, L.Upload, "flat"),
             Box("vline"),
-            Btn("分支", () => GitInput("新建并切换", "branch", "新分支名"), Graphic("branch"), "flat"),
-            Btn("合并", SelectMergeBranch, L.Share2, "flat"),
-            Btn("储藏", () => StashDialog(), StashIcon, "flat stashAction"),
+            Btn(Strings.Branch, () => GitInput(Strings.SidebarCreateAndSwitch, "branch", Strings.NewBranch), Graphic("branch"), "flat"),
+            Btn(Strings.Merge, SelectMergeBranch, L.Share2, "flat"),
+            Btn(Strings.Stash, () => StashDialog(), StashIcon, "flat stashAction"),
             HeadLocator(),
             Gap(),
-            Search(NarrowWindow ? "搜索提交" : "搜索提交、作者或哈希", historyFilter, FilterHistory, "history"),
-            Tool(L.Clock, "引用日志 · Reflog", ShowReflog, "openReflog"),
-            Tool(L.User, "提交身份 · 设置全局和当前仓库的用户名、邮箱", () => PreferencesPage(1), "openIdentity"),
+            Search(NarrowWindow ? Strings.FindCommits : Strings.SearchCommitsAuthorsOrHashes, historyFilter, FilterHistory, "history"),
+            Tool(L.Clock, Strings.Reflog, ShowReflog, "openReflog"),
+            Tool(L.User, Strings.SetGlobalAndRepositoryCommitIdentities, () => PreferencesPage(1), "openIdentity"),
             RailToggle()
         );
 
@@ -276,7 +276,12 @@ public sealed partial class MainPage
                 Splitter(Panel.WorkFiles),
                 editor != null
                     ? DocumentPane(editor)
-                    : Box("empty", Icon(L.FileCode, 30, "muted"), T("选择文件进行编辑", "medium"), Btn("搜索文件内容", () => OpenWorkspaceSearch(false), L.Search, "outline"))
+                    : Box(
+                        "empty",
+                        Icon(L.FileCode, 30, "muted"),
+                        T(Strings.SelectAFileToEdit, "medium"),
+                        Btn(Strings.SearchFileContents, () => OpenWorkspaceSearch(false), L.Search, "outline")
+                    )
             );
         }
         if (InFocusedHistory)
@@ -349,14 +354,14 @@ public sealed partial class MainPage
                 T(
                     filtered
                         ? historySearch != null
-                            ? "正在搜索全部提交"
-                            : $"搜索结果 · {visible.Count}"
-                        : "提交图与说明",
+                            ? Strings.SearchingAllCommits
+                            : Strings.Results(visible.Count)
+                        : Strings.GraphAndMessage,
                     "grow"
                 ),
-                T("作者", "author"),
-                Box("line " + dateClass, T("提交时间"), Icon(L.ArrowDown, 13)),
-                T("哈希", "hash")
+                T(Strings.Author, "author"),
+                Box("line " + dateClass, T(Strings.DateColumn), Icon(L.ArrowDown, 13)),
+                T(Strings.Hash, "hash")
             ),
             visible.Count == 0
                 ? Box(
@@ -365,11 +370,11 @@ public sealed partial class MainPage
                     T(
                         filtered
                             ? historySearch != null
-                                ? "正在搜索全部提交"
-                                : "没有匹配的提交"
-                            : "还没有提交"
+                                ? Strings.SearchingAllCommits
+                                : Strings.NoMatchingCommits
+                            : Strings.NoCommitsYet
                     ),
-                    filtered ? Btn("清除搜索", () => FilterHistory("")) : Btn("查看工作区", OpenWorkView)
+                    filtered ? Btn(Strings.WorkspaceClearSearch, () => FilterHistory("")) : Btn(Strings.ViewWorkingTree, OpenWorkView)
                 )
                 : list,
             resizable ? Splitter(Panel.Details) : null,

@@ -33,8 +33,8 @@ public sealed partial class MainPage
             Icon(L.Terminal, 14),
             T(caption, "tiny progressText")
         );
-        button.AriaLabel = "最近执行 " + caption + "，查看执行日志";
-        return Hint("最近执行 · " + caption, button);
+        button.AriaLabel = Strings.LastRun + caption + Strings.ViewExecutionLog;
+        return Hint(Strings.LiveCommandsLastRun + caption, button);
     }
 
     ExecutionTrace TraceTask()
@@ -79,7 +79,7 @@ public sealed partial class MainPage
             return fallback;
         if (current.Progress == "")
             return current.Command;
-        if (current.Command.StartsWith("git pull ", StringComparison.Ordinal) && current.Progress.StartsWith("变基第", StringComparison.Ordinal))
+        if (current.Command.StartsWith("git pull ", StringComparison.Ordinal) && current.Progress.StartsWith(Strings.LiveCommandsRebasing, StringComparison.Ordinal))
             return "git pull · " + current.Progress;
         if (current.Command.StartsWith("git ", StringComparison.Ordinal) && current.Progress.Contains("objects:", StringComparison.Ordinal))
             return current.Progress;
@@ -96,12 +96,12 @@ public sealed partial class MainPage
         var button = inDialog
             ? Hit("line liveToggle", Toggle, Icon(L.Terminal, 14), T(caption, "tiny progressText"))
             : Hit("line liveToggle", Toggle, ProgressCaption(caption), Icon(L.Terminal, 13));
-        button.AriaLabel = caption + "，查看执行日志";
-        return Hint(trace.Details is { Length: > 0 } command ? command : "查看执行日志", button);
+        button.AriaLabel = caption + Strings.ViewExecutionLog;
+        return Hint(trace.Details is { Length: > 0 } command ? command : Strings.LiveCommandsViewExecutionLog, button);
     }
 
     // Remote diagnostics can echo a URL containing credentials or a signed query.
-    static string SafeDiagnostic(string message) => System.Text.RegularExpressions.Regex.Replace(message, @"(?i)(?:https?|ssh|git)://[^\s'""<>]+", "[远程地址]");
+    static string SafeDiagnostic(string message) => System.Text.RegularExpressions.Regex.Replace(message, @"(?i)(?:https?|ssh|git)://[^\s'""<>]+", Strings.RemoteURL);
 
     static Node TraceLines(ExecutionTrace? trace, string? message = null)
     {
@@ -123,9 +123,9 @@ public sealed partial class MainPage
             Box(
                 "line liveHeading",
                 Icon(L.Terminal, 16, "accent"),
-                T("执行日志", "small strong"),
-                T("最新在上 · 已隐藏敏感参数", "tiny muted grow"),
-                Tool(L.X, "收起执行日志", () => Update(() => expandedTrace = null), "closeLive")
+                T(Strings.ExecutionLog, "small strong"),
+                T(Strings.NewestFirstSensitiveArgumentsHidden, "tiny muted grow"),
+                Tool(L.X, Strings.CollapseLog, () => Update(() => expandedTrace = null), "closeLive")
             ),
             TraceLines(trace)
         );

@@ -67,7 +67,7 @@ public sealed partial class MainPage
 
     Node TabArrow(TabRail group, bool right, bool enabled)
     {
-        var title = right ? "向右滚动标签页" : "向左滚动标签页";
+        var title = right ? Strings.ScrollTabsRight : Strings.ScrollTabsLeft;
         var css = "tool tabStep " + (right ? "tabRight" : "tabLeft");
         var icon = Icon(right ? L.ChevronRight : L.ChevronLeft, 16);
         var arrow = enabled ? Hit(css, () => StepTabs(group.Scroll, right), icon) : Box(css + " atEdge", icon);

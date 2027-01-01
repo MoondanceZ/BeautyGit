@@ -13,9 +13,9 @@ public sealed partial class MainPage
             var comparison = worktree != null ? await repository.CompareWorkingTree(worktree, token) : await repository.CompareBranches(other, label, reference, branch, token);
             token.ThrowIfCancellationRequested();
             var heading =
-                worktree != null ? "与工作区比较"
-                : reference == comparison.Right.Id ? "比较提交"
-                : "比较分支";
+                worktree != null ? Strings.CompareWithWorkingTree
+                : reference == comparison.Right.Id ? Strings.CompareCommits
+                : Strings.CompareBranches;
             ShowComparison(comparison, heading);
         });
 
@@ -88,12 +88,12 @@ public sealed partial class MainPage
                 limit = 150;
                 SelectFile(next.Changes.Files.FirstOrDefault(f => f.Path == previous && Matches(f)) ?? next.Changes.Files.FirstOrDefault(Matches));
             });
-        void Export() => Run("导出补丁", async () =>
+        void Export() => Run(Strings.ExportPatch, async () =>
             {
                 var file = await Platform.Files.SaveFileAsync(
                     new FilePickerOptions
                     {
-                        Title = "导出完整补丁",
+                        Title = Strings.ExportFullPatch,
                         SuggestedFileName = comparison.Left.Short + "-" + comparison.Right.Short + ".patch",
                         DefaultExtension = "patch",
                     }
@@ -118,7 +118,7 @@ public sealed partial class MainPage
                 Icon(icon, 16, "accent"),
                 T(item.Name, "strong grow wrap"),
                 item.WorkingTree ? null : T(item.Short, "mono muted tiny"),
-                working ? null : T($"独有 {count}", "count")
+                working ? null : T(Strings.Unique(count), "count")
             );
         }
         Node FileRow(FileDelta file, int max)
@@ -132,7 +132,7 @@ public sealed partial class MainPage
                 Box(
                     "column grow",
                     T(Path.GetFileName(file.Path), "small medium wrap"),
-                    file.Previous != null ? T("原 " + file.Previous, "tiny muted wrap")
+                    file.Previous != null ? T(Strings.Was + file.Previous, "tiny muted wrap")
                         : directory.Length == 0 ? null
                         : T(directory, "tiny muted wrap")
                 ),
@@ -162,21 +162,26 @@ public sealed partial class MainPage
                     Icon(SwitchIcon, 19, "accent"),
                     T(heading, "headline"),
                     Gap(),
-                    changes.Files.Length == 0 ? null : Btn("导出补丁", Export, L.Download, "outline exportPatch"),
+                    changes.Files.Length == 0 ? null : Btn(Strings.ExportPatch, Export, L.Download, "outline exportPatch"),
                     selectedFile == null ? null : Box("vline"),
                     selectedFile == null
                         ? null
-                        : Tool(hideFiles ? L.Minimize2 : L.Maximize2, hideFiles ? "显示文件列表" : "放大差异", () => Update(() => hideFiles = !hideFiles), "zoomComparison"),
-                    Tool(L.X, "关闭", Dismiss, "closeComparison")
+                        : Tool(
+                            hideFiles ? L.Minimize2 : L.Maximize2,
+                            hideFiles ? Strings.ShowFiles : Strings.ExpandDiff,
+                            () => Update(() => hideFiles = !hideFiles),
+                            "zoomComparison"
+                        ),
+                    Tool(L.X, Strings.Close, Dismiss, "closeComparison")
                 ),
                 Box(
                     "line compareDirection",
                     Side(comparison.Left, comparison.LeftCount),
-                    LabeledTool(SwitchIcon, "交换方向", Swap, "swapRefs", "交换比较方向"),
+                    LabeledTool(SwitchIcon, Strings.Swap, Swap, "swapRefs", Strings.SwapComparisonSides),
                     Side(comparison.Right, comparison.RightCount)
                 ),
                 changes.Files.Length == 0
-                    ? Box("empty grow", Icon(L.CircleCheck, 29, "accent"), T("两个版本的文件内容相同", "medium"))
+                    ? Box("empty grow", Icon(L.CircleCheck, 29, "accent"), T(Strings.BothVersionsHaveTheSameContent, "medium"))
                     : Box(
                         "body",
                         hideFiles
@@ -185,18 +190,18 @@ public sealed partial class MainPage
                                 "column compareFilesPane",
                                 Box(
                                     "line deltaSummary",
-                                    T($"{visible.Length} 个文件", "small strong grow"),
+                                    T(Strings.Files(visible.Length), "small strong grow"),
                                     T("+" + visible.Sum(f => f.Added), "addedText mono"),
                                     T("−" + visible.Sum(f => f.Deleted), "deletedText mono")
                                 ),
-                                Search("搜索文件名或路径", search, Filter, "compareSearch"),
-                                visible.Length == 0 ? Box("empty grow", T("没有匹配的文件", "small muted")) : files
+                                Search(Strings.SearchFilesOrPaths, search, Filter, "compareSearch"),
+                                visible.Length == 0 ? Box("empty grow", T(Strings.NoMatchingFiles, "small muted")) : files
                             ),
                         selectedFile == null || diff == null ? null : DiffView(FileVersion.At(comparison, selectedFile), diff, state: expandedDiff)
                     )
             );
         }
-        Show("比较分支", Content);
+        Show(Strings.CompareBranches, Content, kind: DialogKind.Compare);
         SelectFile(comparison.Changes.Files.FirstOrDefault(f => f.Path == path) ?? comparison.Changes.Files.FirstOrDefault());
     }
 }

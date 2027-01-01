@@ -75,7 +75,7 @@ public sealed partial class MainPage
                     throw new Exception(error);
             }
             if (
-                Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_THEMES") is "switch" or "restart"
+                Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_THEMES") is "switch" or "restart" or "language" or "language-restart"
                 && Projects.Paths.Equals(Path.GetDirectoryName(Path.GetFullPath(output)), Path.GetFullPath(".work/theme-ui"))
                 && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))
             )

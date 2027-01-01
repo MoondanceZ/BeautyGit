@@ -14,7 +14,7 @@ public sealed partial class CommitGenerator
             using var step = ExecutionTrace.Api();
             using var result = await client.SendAsync(request, token);
             if (!result.IsSuccessStatusCode)
-                throw new InvalidOperationException($"获取模型列表失败，HTTP {(int)result.StatusCode}。请检查地址和密钥，或手动输入模型名称。");
+                throw new InvalidOperationException(Strings.CouldNotListModelsHTTPCheckThe((int)result.StatusCode));
             response = await result.Content.ReadAsStringAsync(token);
         }
         else
@@ -27,7 +27,7 @@ public sealed partial class CommitGenerator
             {
                 var result = await RunCli(work.FullName, exe, provider == 1 ? ["debug", "models"] : ["models"], null, token, 25, provider);
                 if (result.Code != 0)
-                    throw new InvalidOperationException($"{Providers[provider]} 无法获取模型列表。请检查版本和登录状态，或手动输入模型名称。");
+                    throw new InvalidOperationException(Strings.CouldNotListModelsCheckTheVersion(Providers[provider]));
                 response = result.Output;
             }
             finally
@@ -44,7 +44,7 @@ public sealed partial class CommitGenerator
         catch (JsonException)
         { /* An API proxy or older CLI may not implement model listing. */
         }
-        throw new InvalidDataException("没有可用的模型列表，请手动输入模型名称。");
+        throw new InvalidDataException(Strings.NoModelsAvailableEnterAModelName);
     }
 
     public static string[] ReadModels(int provider, string response)

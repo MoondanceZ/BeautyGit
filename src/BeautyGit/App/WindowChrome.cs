@@ -35,7 +35,7 @@ public sealed partial class MainPage
         if (editor is { Dirty: true } && (dialog != null || LeaveDocument(() => HostWindow?.Close())))
             e.Cancel = true;
         if (e.Reason is AwAUI.UI.WindowCloseReason.UserClosing or AwAUI.UI.WindowCloseReason.Programmatic && InPreferences)
-            e.Cancel |= busy == "保存设置" || ProtectPreferences(() => HostWindow?.Close());
+            e.Cancel |= SavingSettings || ProtectPreferences(() => HostWindow?.Close());
     }
 
     void OnWindowStateChanged(AwAUI.UI.Window _) => Invalidate();

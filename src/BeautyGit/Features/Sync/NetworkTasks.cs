@@ -18,7 +18,9 @@ public sealed partial class MainPage
             DraftEdited;
         public Task Completion = Task.CompletedTask;
         public ExecutionTrace? Trace;
-        public string Status = "等待中";
+        public string Status = Strings.Queued;
+        public bool Waiting = true;
+        public bool CancelRequested;
         public string? Details;
         public bool Running = true,
             Failed,
@@ -62,7 +64,7 @@ public sealed partial class MainPage
         if (WriteBlocked(path))
         {
             if (!batch)
-                Notify(ToastKind.Info, "此仓库或关联工作树正在执行任务", path: path);
+                Notify(ToastKind.Info, Strings.RepositoryOrLinkedWorktreeIsBusy, path: path);
             return null;
         }
         var job = new Transfer(path, label, CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token)) { CommonDirectory = CommonDirectory(path) };
@@ -86,7 +88,8 @@ public sealed partial class MainPage
             {
                 job.Stop.CancelAfter(TimeSpan.FromMinutes(5));
                 using var trace = job.Trace = TraceTask();
-                job.Status = "正在" + job.Label;
+                job.Waiting = false;
+                job.Status = Strings.ProgressAction(job.Label);
                 Invalidate();
                 job.Status = await execute(job, ct);
             }
@@ -98,12 +101,12 @@ public sealed partial class MainPage
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             job.Failed = true;
-            job.Cancelled = ex is OperationCanceledException && job.Status == "正在取消";
+            job.Cancelled = ex is OperationCanceledException && job.CancelRequested;
             job.Status = ex switch
             {
-                OperationCanceledException when job.FromCommit => job.Cancelled ? "本地提交已成功，推送已取消，请核对远程状态" : "本地提交已成功，推送超时，请核对远程状态",
-                OperationCanceledException => job.Cancelled ? "已取消，请核对仓库状态" : "操作超时，请核对仓库状态",
-                _ when job.FromCommit => "本地提交已成功，推送未完成。" + ex.Message,
+                OperationCanceledException when job.FromCommit => job.Cancelled ? Strings.CommittedLocallyPushCanceledCheckTheRemote : Strings.CommittedLocallyPushTimedOutCheckThe,
+                OperationCanceledException => job.Cancelled ? Strings.CanceledCheckTheRepository : Strings.TimedOutCheckTheRepository,
+                _ when job.FromCommit => Strings.CommittedLocallyPushIncomplete + ex.Message,
                 _ => ex.Message,
             };
             job.Retry = () => StartTransfer(path, job.Label, execute, fetchOnly: fetchOnly, fromCommit: job.FromCommit);
@@ -163,7 +166,7 @@ public sealed partial class MainPage
         if (job == null)
         {
             if (transfers.Any(t => t.Review != null))
-                return Hit("line openTransfers", ShowTransfers, Icon(L.CircleAlert, 14, "scopeWarning"), T("任务待处理", "tiny scopeWarning"));
+                return Hit("line openTransfers", ShowTransfers, Icon(L.CircleAlert, 14, "scopeWarning"), T(Strings.TaskPending, "tiny scopeWarning"));
             return null;
         }
 
@@ -175,11 +178,11 @@ public sealed partial class MainPage
         if (count > 1 || !IsActiveTab(job.Path))
             text = Shorten(projects.DisplayName(job.Path), NarrowWindow ? 12 : 20) + " · " + text;
         if (count > 1)
-            text = $"{count} 个仓库 · " + text;
+            text = Strings.NetworkTasksRepositories(count) + text;
 
         var button = Hit("line openTransfers", ShowTransfers, ProgressCaption(text));
-        button.AriaLabel = text + "，查看仓库任务";
-        return Hint(job.Trace?.Details is { Length: > 0 } command ? command : "查看仓库任务", button);
+        button.AriaLabel = text + Strings.ViewRepositoryTasks;
+        return Hint(job.Trace?.Details is { Length: > 0 } command ? command : Strings.ViewTasks, button);
     }
 
     Func<Node>? retryTransferDialog;
@@ -187,23 +190,23 @@ public sealed partial class MainPage
     static string TransferHint(Transfer item)
     {
         if (item.Running)
-            return item.Status == "正在取消" ? "" : item.Trace?.Current.Progress ?? "";
+            return item.CancelRequested ? "" : item.Trace?.Current.Progress ?? "";
         if (!item.Failed)
-            return item.Status == item.Label + "完成" || item.Status == item.Label + "成功" ? "" : item.Status;
+            return item.Status == Strings.CompletedAction(item.Label) || item.Status == Strings.TaskStatusLabel(item.Label, Strings.Success) ? "" : item.Status;
         if (item.Cancelled)
-            return item.FromCommit ? "本地提交已成功，请核对远程状态。" : "请核对仓库状态。";
+            return item.FromCommit ? Strings.CommittedLocallyCheckTheRemote : Strings.CheckTheRepository;
 
         bool Has(string text) => item.Status.Contains(text, StringComparison.OrdinalIgnoreCase);
         var reason =
-            Has("操作超时") || Has("推送超时") || Has("timed out") ? "操作超时，请核对仓库状态后重试。"
-            : Has("Authentication failed") || Has("Permission denied (publickey)") ? "身份验证失败，请检查登录凭据或 SSH 密钥。"
+            Has(Strings.NetworkTasksTimedOut) || Has(Strings.PushTimedOut) || Has("timed out") ? Strings.TimedOutCheckRepositoryStatusBeforeRetrying
+            : Has("Authentication failed") || Has("Permission denied (publickey)") ? Strings.AuthenticationFailedCheckCredentialsOrSSHKeys
             : Has("does not appear to be a git repository") || Has("repository not found") || Has("could not read from remote repository")
-                ? "无法访问远程仓库，请检查仓库地址和访问权限。"
-            : Has("could not resolve host") || Has("failed to connect") || Has("could not resolve hostname") ? "无法连接远程服务器，请检查网络和代理设置。"
-            : Has("non-fast-forward") || Has("fetch first") ? "远程分支有新提交，请先获取并核对分支差异。"
-            : Has("index.lock") ? "暂存区已被锁定，请稍后重试。"
-            : "请展开详情查看失败原因。";
-        return item.FromCommit ? "本地提交已成功。" + reason : reason;
+                ? Strings.CannotAccessRemoteCheckURLAndPermissions
+            : Has("could not resolve host") || Has("failed to connect") || Has("could not resolve hostname") ? Strings.CannotConnectToRemoteCheckNetworkAnd
+            : Has("non-fast-forward") || Has("fetch first") ? Strings.RemoteHasNewCommitsFetchAndCompare
+            : Has("index.lock") ? Strings.IndexLockedTryAgainLater
+            : Strings.ExpandDetailsToSeeTheCause;
+        return item.FromCommit ? Strings.CommittedLocally + reason : reason;
     }
 
     void ShowTransfers()
@@ -214,9 +217,9 @@ public sealed partial class MainPage
             void Retry()
             {
                 Show(
-                    "重试" + item.Label,
-                    () => Box("form", T(item.Path, "small wrap"), T("请先核对仓库状态，已完成的远程操作无法通过取消撤回。", "small wrap")),
-                    "重试",
+                    Strings.RetryAction(item.Label),
+                    () => Box("form", T(item.Path, "small wrap"), T(Strings.CheckRepositoryStatusFirstCancelingCannotUndo, "small wrap")),
+                    Strings.NetworkTasksRetry,
                     () =>
                     {
                         onDismiss = null;
@@ -229,11 +232,11 @@ public sealed partial class MainPage
                 retryTransferDialog = dialog;
             }
             var (icon, tone, status) =
-                item.Running ? (L.LoaderCircle, "accent", item.Status == "正在" + item.Label ? item.Status : item.Label + " · " + item.Status)
-                : item.Cancelled ? (L.CircleX, "muted", item.Label + "已取消")
-                : item.Failed ? (L.CircleAlert, "error", item.Label + "失败")
-                : item.Warning ? (L.TriangleAlert, "scopeWarning", item.Label + (item.Review == null ? "需注意" : "待处理"))
-                : (L.CircleCheck, "accent", item.Label + "成功");
+                item.Running ? (L.LoaderCircle, "accent", item.Status == Strings.ProgressAction(item.Label) ? item.Status : item.Label + " · " + item.Status)
+                : item.Cancelled ? (L.CircleX, "muted", Strings.TaskStatusLabel(item.Label, Strings.Canceled))
+                : item.Failed ? (L.CircleAlert, "error", Strings.TaskStatusLabel(item.Label, Strings.Failed))
+                : item.Warning ? (L.TriangleAlert, "scopeWarning", Strings.TaskStatusLabel(item.Label, item.Review == null ? Strings.Warning : Strings.Pending))
+                : (L.CircleCheck, "accent", Strings.TaskStatusLabel(item.Label, Strings.Success));
             var name = projects.DisplayName(item.Path);
             var hint = TransferHint(item);
             var open = expanded.Contains(item);
@@ -242,12 +245,13 @@ public sealed partial class MainPage
             var action =
                 item.Running && item.Cancellable && item.Submitting == null
                     ? Btn(
-                        "取消",
+                        Strings.Cancel,
                         () =>
                         {
                             if (item.Running)
                             {
-                                item.Status = "正在取消";
+                                item.CancelRequested = true;
+                                item.Status = Strings.Cancelling;
                                 _ = item.Stop.CancelAsync();
                                 Invalidate();
                             }
@@ -255,8 +259,8 @@ public sealed partial class MainPage
                         null,
                         "flat stopTransfer"
                     )
-                : item.Review != null ? Btn(IsActiveTab(item.Path) ? "处理" : "打开仓库", () => ReviewJob(item), null, "flat accent")
-                : item.Retry != null ? Btn("重试", Retry, L.RotateCcw, "outline retryTransfer")
+                : item.Review != null ? Btn(IsActiveTab(item.Path) ? Strings.Resolve : Strings.OpenRepository, () => ReviewJob(item), null, "flat accent")
+                : item.Retry != null ? Btn(Strings.NetworkTasksRetry, Retry, L.RotateCcw, "outline retryTransfer")
                 : null;
             var toggle = Hit(
                 "btn flat muted syncToggle",
@@ -266,10 +270,10 @@ public sealed partial class MainPage
                         if (!expanded.Remove(item))
                             expanded.Add(item);
                     }),
-                T(open ? "收起" : "详情"),
+                T(open ? Strings.Collapse : Strings.NetworkTasksDetails),
                 Icon(open ? L.ChevronUp : L.ChevronDown, 14)
             );
-            toggle.AriaLabel = (open ? "收起" : "查看") + name + "任务详情";
+            toggle.AriaLabel = Strings.TaskExpandedLabel(open ? Strings.Collapse : Strings.View, name);
             return Box(
                 "column transferRow",
                 Box(
@@ -286,11 +290,16 @@ public sealed partial class MainPage
                 open ? TraceLines(log, message) : null
             );
         }
-        Show("仓库任务", () => ListBox("column scroll syncList", transfers.Select(Row)), footer: () => T($"共 {transfers.Count} 个仓库 · 每个仓库仅显示最近一次操作", "tiny"));
+        Show(
+            Strings.RepositoryTasks,
+            () => ListBox("column scroll syncList", transfers.Select(Row)),
+            footer: () => T(Strings.RepositoriesLatestActionPerRepository(transfers.Count), "tiny"),
+            kind: DialogKind.Tasks
+        );
     }
 
     void NetworkOperation(string label, string description, Func<Repository, CancellationToken, Task> action) =>
-        Show(label, () => Box("form", T(description, "wrap")), label, () => QueueNetwork(label, action));
+        Show(label, () => Box("form", T(description, "wrap")), label, () => QueueNetwork(label, action), kind: DialogKind.Operation);
 
     Task QueueNetwork(string label, Func<Repository, CancellationToken, Task> action)
     {
@@ -298,7 +307,7 @@ public sealed partial class MainPage
         StartTransfer(source.Root, label, async (_, ct) =>
         {
             await action(source, ct);
-            return label + "完成";
+            return Strings.CompletedAction(label);
         });
         return Task.CompletedTask;
     }
@@ -311,19 +320,19 @@ public sealed partial class MainPage
             return null;
         StartTransfer(
             path,
-            "获取",
+            Strings.Fetch,
             async (job, ct) =>
             {
                 var source = current ?? await Repository.Open(path, ct);
                 if (!Projects.Paths.Equals(source.Root, path))
-                    throw new InvalidOperationException("仓库路径已经变化。");
+                    throw new InvalidOperationException(Strings.RepositoryPathChanged);
                 if (transfers.Any(t => t != job && t.Running && Projects.Paths.Equals(t.CommonDirectory, source.CommonDirectory)))
-                    throw new InvalidOperationException("关联工作树正在执行任务，请稍后重试。");
+                    throw new InvalidOperationException(Strings.LinkedWorktreeBusyTryAgainLater);
                 job.CommonDirectory = source.CommonDirectory;
                 if (!IsActiveTab(path) && current == null)
                     source.CommandLogged += RecordCommand;
                 await source.FetchRemote(remote, ct, prune);
-                return "获取完成";
+                return Strings.FetchComplete;
             },
             batch,
             fetchOnly: true
@@ -345,21 +354,21 @@ public sealed partial class MainPage
             return;
         int failed = batch.Count(t => t.Failed && !t.Cancelled),
             cancelled = batch.Count(t => t.Cancelled);
-        var result = $"{name} · 获取成功 {batch.Length - failed - cancelled} 个";
+        var result = Strings.Fetched(name, batch.Length - failed - cancelled);
         if (failed > 0)
-            result += $"，失败 {failed} 个";
+            result += Strings.NetworkTasksFailed(failed);
         if (cancelled > 0)
-            result += $"，已取消 {cancelled} 个";
+            result += Strings.NetworkTasksCanceled(cancelled);
         Notify(failed == 0 ? ToastKind.Info : ToastKind.Warning, result, path: "");
     }
 
     void CloneJob(string url, string destination)
     {
-        StartTransfer(destination, "克隆", async (job, ct) =>
+        StartTransfer(destination, Strings.Clone, async (job, ct) =>
         {
             var clone = await Repository.Clone(url, destination, ct);
             if (!IsMounted)
-                return "克隆完成";
+                return Strings.CloneComplete;
             projects.Register(clone.Root);
             if (!tabs.Contains(clone.Root, Projects.Paths))
                 tabs.Add(clone.Root);
@@ -368,7 +377,7 @@ public sealed partial class MainPage
                 SelectTab(clone.Root);
             else
                 _ = PreloadTabs();
-            return "克隆完成";
+            return Strings.CloneComplete;
         });
     }
 }

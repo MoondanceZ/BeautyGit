@@ -8,7 +8,7 @@ public sealed partial class MainPage
 
     bool DiffKey(KeyEvent e)
     {
-        if (visibleDiff is not { } state || dialog != null && title != "比较分支" || state.Layout == null)
+        if (visibleDiff is not { } state || dialog != null && dialogKind != DialogKind.Compare || state.Layout == null)
             return false;
         var layout = state.Layout;
         var codeFocused = state.ActiveScroll.Element?.IsFocused == true;
@@ -20,7 +20,7 @@ public sealed partial class MainPage
         else if (codeFocused && layout.AllSelected && e.Modifiers == KeyModifiers.Control && e.PhysicalKey == PhysicalKey.KeyC)
         {
             if (layout.SelectedCode() is { } text)
-                RunReadOnly("复制代码", () => CopyToClipboard(text));
+                RunReadOnly(Strings.CopyCode, () => CopyToClipboard(text));
         }
         else if (codeFocused && layout.AllSelected && e.Key == "Escape")
             Update(() => layout.AllSelected = false);
@@ -169,8 +169,8 @@ public sealed partial class MainPage
             Key = "diffLine",
             Ref = state.Input,
             Class = "searchInput grow codeFindInput",
-            Placeholder = "跳转到行",
-            AriaLabel = "跳转到行",
+            Placeholder = Strings.GoToLine,
+            AriaLabel = Strings.GoToLine,
             Value = prompt.Query,
             OnInput = e => Update(() => prompt.Query = e.Value),
             OnKeyDown = e =>
@@ -184,14 +184,14 @@ public sealed partial class MainPage
         };
         var hint =
             prompt.Count is { } count ? $"1 – {count}"
-            : state.Version!.Deleted ? "删除前行号"
-            : "新文件行号";
+            : state.Version!.Deleted ? Strings.OldLineNumber
+            : Strings.NewLineNumber;
         return Box(
             "line diffTools lineSearch",
             input,
             T(hint, !valid && prompt.Query.Length > 0 ? "tiny error" : "tiny muted"),
-            valid ? Tool(L.Check, "跳转 (Enter)", () => JumpToLine(state, prompt), "goToLine") : Box("tool disabledJump", Icon(L.Check, 16)),
-            Tool(L.X, "取消 (Esc)", () => CloseFind(state), "closeLine")
+            valid ? Tool(L.Check, Strings.GoEnter, () => JumpToLine(state, prompt), "goToLine") : Box("tool disabledJump", Icon(L.Check, 16)),
+            Tool(L.X, Strings.CancelEsc, () => CloseFind(state), "closeLine")
         );
     }
 
@@ -259,7 +259,7 @@ public sealed partial class MainPage
             Key = "diffFind",
             Ref = state.Input,
             Class = "searchInput grow codeFindInput",
-            Placeholder = "在代码中查找",
+            Placeholder = Strings.FindInCode,
             Value = state.Query,
             OnInput = e => Update(() => FindCode(state, e.Value)),
         };
@@ -278,13 +278,13 @@ public sealed partial class MainPage
             input,
             T(
                 count > 0 ? $"{state.MatchAt + 1} / {count}"
-                    : state.Query.Length > 0 ? "无结果"
+                    : state.Query.Length > 0 ? Strings.NoResults
                     : "",
                 "tiny muted"
             ),
-            Tool(L.ArrowUp, "上一个匹配", () => StepFind(state, -1), "prevMatch"),
-            Tool(L.ArrowDown, "下一个匹配", () => StepFind(state, 1), "nextMatch"),
-            Tool(L.X, "关闭查找", () => CloseFind(state), "closeFind")
+            Tool(L.ArrowUp, Strings.PreviousMatch, () => StepFind(state, -1), "prevMatch"),
+            Tool(L.ArrowDown, Strings.NextMatch, () => StepFind(state, 1), "nextMatch"),
+            Tool(L.X, Strings.CloseFind, () => CloseFind(state), "closeFind")
         );
     }
 
@@ -391,7 +391,7 @@ public sealed partial class MainPage
             var item = T(text, css + (selectable ? " selectableLine" : ""));
             if (selectable)
             {
-                item.AriaLabel = selected ? "取消选择此行" : "选择此行，Shift 连选";
+                item.AriaLabel = selected ? Strings.DeselectLine : Strings.SelectLineShiftSelectsARange;
                 item.OnClick = e =>
                 {
                     e.StopPropagation();
@@ -429,7 +429,7 @@ public sealed partial class MainPage
     Node LineActions(DiffState state, Change file)
     {
         var reverse = stagedSide;
-        var label = reverse ? "取消暂存选中行" : "暂存选中行";
+        var label = reverse ? Strings.UnstageLines : Strings.StageLines;
         void ApplyLines() => ChangeFiles(label, async source =>
             {
                 await source.StageLines(file, reverse, state.Source!, state.Selected.ToArray(), lifetime.Token);
@@ -438,12 +438,12 @@ public sealed partial class MainPage
             });
         return Box(
             "line diffTools",
-            T($"已选 {state.Selected.Count} 行", "small accent medium"),
+            T(Strings.LinesSelected(state.Selected.Count), "small accent medium"),
             Gap(),
             Btn(label, ApplyLines, reverse ? L.Minus : L.Plus, "flat accent stageLines"),
             Tool(
                 L.X,
-                "取消选中",
+                Strings.Deselect,
                 () =>
                     Update(() =>
                     {

@@ -8,22 +8,22 @@ public sealed partial class MainPage
 
     void ModuleMenu(MenuItems items, SubmoduleInfo[] modules)
     {
-        items.Add("addModule", L.Plus, "添加子模块", AddModule);
+        items.Add("addModule", L.Plus, Strings.AddSubmodule, AddModule);
         if (modules.Length == 0)
             return;
-        items.Add("updateModules", L.Download, FilteringRefs ? "更新匹配的子模块" : "更新子模块", () => ConfirmModules(modules));
+        items.Add("updateModules", L.Download, FilteringRefs ? Strings.UpdateMatchingSubmodules : Strings.UpdateSubmodules, () => ConfirmModules(modules));
         var ready = modules.Where(m => m.Head != null && m.Url != "").ToArray();
-        items.Add("syncModules", L.RefreshCw, FilteringRefs ? "同步匹配的仓库地址" : "同步仓库地址", () => ConfirmModules(ready, true), enabled: ready.Length != 0);
+        items.Add("syncModules", L.RefreshCw, FilteringRefs ? Strings.SyncMatchingURLs : Strings.SyncURLs, () => ConfirmModules(ready, true), enabled: ready.Length != 0);
         if (modules.Any(m => m.Path.Contains('/')))
         {
             items.Divider();
-            items.Add("moduleLayout", moduleTree ? L.List : L.Folder, moduleTree ? "切换为列表" : "按目录显示", ToggleModuleLayout);
+            items.Add("moduleLayout", moduleTree ? L.List : L.Folder, moduleTree ? Strings.ListView : Strings.FolderView, ToggleModuleLayout);
         }
     }
 
     Node ModuleTools(SubmoduleInfo[]? modules, bool expanded)
     {
-        var add = Tool(L.Plus, "添加子模块", AddModule, "addModule");
+        var add = Tool(L.Plus, Strings.AddSubmodule, AddModule, "addModule");
         if (modules is not { Length: > 0 })
             return add;
         var layout = expanded && modules.Any(m => m.Path.Contains('/'));
@@ -41,13 +41,13 @@ public sealed partial class MainPage
                 Icon(L.Ellipsis, 16)
             );
             more.Ref = anchor;
-            more.AriaLabel = "子模块操作";
-            return room < 48 ? Hint("子模块操作", more) : Box("line moduleTools", Hint("子模块操作", more), add);
+            more.AriaLabel = Strings.SubmoduleActions;
+            return room < 48 ? Hint(Strings.SubmoduleActions, more) : Box("line moduleTools", Hint(Strings.SubmoduleActions, more), add);
         }
         return Box(
             "line moduleTools",
-            layout ? Tool(moduleTree ? L.List : L.Folder, moduleTree ? "切换为列表" : "按目录显示", ToggleModuleLayout, "moduleLayout") : null,
-            Tool(L.RefreshCw, FilteringRefs ? "更新匹配的子模块" : "更新子模块", () => ConfirmModules(modules), "updateModules"),
+            layout ? Tool(moduleTree ? L.List : L.Folder, moduleTree ? Strings.ListView : Strings.FolderView, ToggleModuleLayout, "moduleLayout") : null,
+            Tool(L.RefreshCw, FilteringRefs ? Strings.UpdateMatchingSubmodules : Strings.UpdateSubmodules, () => ConfirmModules(modules), "updateModules"),
             add
         );
     }
@@ -60,9 +60,9 @@ public sealed partial class MainPage
         if (!expanded)
             return group;
         if (modules == null)
-            group.Children.Add(T("无法读取子模块，请检查 .gitmodules 后按 F5 重试", "tiny muted navHint wrap"));
+            group.Children.Add(T(Strings.CannotLoadSubmodulesCheckGitmodulesAndPress, "tiny muted navHint wrap"));
         else if (modules.Length == 0)
-            group.Children.Add(T("暂无子模块", "tiny muted navHint emptyModules"));
+            group.Children.Add(T(Strings.NoSubmodules, "tiny muted navHint emptyModules"));
         else if (!moduleTree)
         {
             for (var i = 0; i < modules.Length; i++)
@@ -116,13 +116,13 @@ public sealed partial class MainPage
     int ModuleIndent(int depth) => Math.Min(depth, sidebarWidth < 240 ? 3 : 5) * 12;
 
     static string ModuleStatus(SubmoduleInfo m) =>
-        m.Conflict ? "存在冲突"
-        : m.Broken ? "目录异常"
-        : m.Url == "" ? "缺少地址"
-        : m.Head == null ? "未初始化"
-        : m.Dirty ? "有本地修改"
-        : m.Head != m.Target ? "版本不同"
-        : "已同步";
+        m.Conflict ? Strings.Conflicts
+        : m.Broken ? Strings.InvalidFolder
+        : m.Url == "" ? Strings.MissingURL
+        : m.Head == null ? Strings.NotInitialized
+        : m.Dirty ? Strings.LocalChanges
+        : m.Head != m.Target ? Strings.DifferentRevision
+        : Strings.UpToDate;
 
     Node ModuleRow(SubmoduleInfo item, string name, int depth, bool last)
     {
@@ -132,19 +132,19 @@ public sealed partial class MainPage
         var status = ModuleStatus(item);
         var hint = item.Path + "\n" + status;
         if (!item.Conflict)
-            hint += "\n父仓库记录  " + item.Target;
+            hint += Strings.RecordedInParent + item.Target;
         if (ready)
-            hint += "\n当前版本  " + item.Head;
+            hint += Strings.CurrentRevision + item.Head;
         if (item.Branch != "")
-            hint += "\n跟踪分支  " + item.Branch;
+            hint += Strings.TrackingBranch + item.Branch;
         hint +=
-            ready ? "\n双击打开 · 右键管理"
-            : item.CanUpdate ? "\n双击初始化 · 右键管理"
-            : "\n右键查看操作";
+            ready ? Strings.DoubleClickToOpenRightClickTo
+            : item.CanUpdate ? Strings.DoubleClickToInitializeRightClickTo
+            : Strings.RightClickForActions;
         var path = item.Broken || item.Conflict ? item.Path : repo!.WorkPath(item.Path);
 
-        void Copy(string label, string value) => RunReadOnly("复制" + label, () => CopyToClipboard(value));
-        void CopyPath() => Copy("子模块路径", path);
+        void Copy(string label, string value) => RunReadOnly(Strings.CopyLabel(label), () => CopyToClipboard(value));
+        void CopyPath() => Copy(Strings.SubmodulePath, path);
         void Open()
         {
             if (ready && Directory.Exists(path) && Path.Exists(Path.Combine(path, ".git")))
@@ -152,49 +152,56 @@ public sealed partial class MainPage
             else if (!ready && item.CanUpdate)
                 ConfirmModules([item]);
             else
-                Notify(ToastKind.Info, "请检查子模块状态，按 F5 刷新后重试。");
+                Notify(ToastKind.Info, Strings.CheckSubmoduleStatusAndPressF5To);
         }
         void Menu(MenuItems items)
         {
             if (ready)
             {
-                items.Add("openModule", L.FolderOpen, tabs.Contains(path, Projects.Paths) ? "切换到子模块" : "在新标签页打开", Open, "双击");
-                items.Add("moduleFolderOpen", L.Folder, "在文件资源管理器中打开", () => OpenRepoFolder(path));
+                items.Add("openModule", L.FolderOpen, tabs.Contains(path, Projects.Paths) ? Strings.SwitchToSubmodule : Strings.OpenInNewTab, Open, Strings.DoubleClick);
+                items.Add("moduleFolderOpen", L.Folder, Strings.OpenInFileExplorer, () => OpenRepoFolder(path));
             }
-            items.Add("updateModule", L.Download, ready ? "更新子模块" : "初始化子模块", () => ConfirmModules([item]), ready ? null : "双击", item.CanUpdate);
+            items.Add(
+                "updateModule",
+                L.Download,
+                ready ? Strings.UpdateSubmodules : Strings.InitializeSubmodule,
+                () => ConfirmModules([item]),
+                ready ? null : Strings.DoubleClick,
+                item.CanUpdate
+            );
             if (ready)
-                items.Add("syncModule", L.RefreshCw, "同步仓库地址", () => ConfirmModules([item], true), enabled: item.Url != "");
-            items.Add("moduleHistory", L.Clock, "查看变更历史", () => FileHistory(item.Path));
+                items.Add("syncModule", L.RefreshCw, Strings.SyncURLs, () => ConfirmModules([item], true), enabled: item.Url != "");
+            items.Add("moduleHistory", L.Clock, Strings.ViewChangeHistory, () => FileHistory(item.Path));
             items.Divider();
             if (!item.Conflict && !item.Broken)
             {
-                items.Add("setModuleUrl", L.Link, "修改仓库地址", () => ManageModule(item, ModuleAction.SetUrl));
-                items.Add("setModuleBranch", Graphic("branch"), "设置跟踪分支", () => ManageModule(item, ModuleAction.SetBranch));
+                items.Add("setModuleUrl", L.Link, Strings.EditURL, () => ManageModule(item, ModuleAction.SetUrl));
+                items.Add("setModuleBranch", Graphic("branch"), Strings.SetTrackingBranch, () => ManageModule(item, ModuleAction.SetBranch));
                 if (ready)
-                    items.Add("moveModule", L.Pencil, "移动或重命名", () => ManageModule(item, ModuleAction.Move));
+                    items.Add("moveModule", L.Pencil, Strings.MoveOrRename, () => ManageModule(item, ModuleAction.Move));
                 items.Divider();
             }
-            items.Sub("copyModule", L.Copy, "复制", (add, _) =>
+            items.Sub("copyModule", L.Copy, Strings.TagActionsCopy, (add, _) =>
             {
                 void Field(string key, string label, string value) => add(key, L.Copy, label, () => Copy(label, value));
                 if (!item.Broken && !item.Conflict)
-                    add("copyModulePath", L.Copy, "完整路径", CopyPath, "Ctrl+C");
-                Field("relativePath", "相对路径", item.Path);
+                    add("copyModulePath", L.Copy, Strings.FullPath, CopyPath, "Ctrl+C");
+                Field("relativePath", Strings.RelativePath, item.Path);
                 if (item.Url != "")
-                    Field("url", "仓库地址", item.Url);
+                    Field("url", Strings.RepositoryURL, item.Url);
                 if (item.Branch != "")
-                    Field("branch", "跟踪分支", item.Branch);
+                    Field("branch", Strings.LinkedRepositoriesTrackingBranch, item.Branch);
                 if (!item.Conflict)
-                    Field("target", "父仓库记录的提交", item.Target);
+                    Field("target", Strings.CommitRecordedInParent, item.Target);
                 if (ready)
-                    Field("head", "当前提交", item.Head!);
+                    Field("head", Strings.CurrentCommit, item.Head!);
             });
             if (item.Conflict || item.Broken)
                 return;
             items.Divider();
             if (ready)
-                items.Add("deinitModule", L.Minus, "取消初始化", () => ManageModule(item, ModuleAction.Deinit));
-            items.Add("delete", L.Trash2, "移除子模块", () => ManageModule(item, ModuleAction.Remove));
+                items.Add("deinitModule", L.Minus, Strings.Deinitialize, () => ManageModule(item, ModuleAction.Deinit));
+            items.Add("delete", L.Trash2, Strings.RemoveSubmodule, () => ManageModule(item, ModuleAction.Remove));
         }
 
         var detail = error ? status : status + " · " + (item.Head ?? item.Target)[..8];

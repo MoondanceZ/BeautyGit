@@ -10,7 +10,7 @@ public sealed partial class MainPage
 
         public Task<string> Read(Repository source, CancellationToken ct) =>
             File != null ? ReadPreview(source, File, Index, ct)
-            : Delta!.Binary ? Task.FromResult("二进制文件")
+            : Delta!.Binary ? Task.FromResult(Strings.BinaryFile)
             : source.Patch(Commit!, Delta, ct);
     }
 

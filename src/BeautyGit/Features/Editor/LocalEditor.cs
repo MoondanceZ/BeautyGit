@@ -248,11 +248,11 @@ public sealed partial class MainPage
             resume();
         }
         Show(
-            "要保存文件更改吗？",
+            Strings.SaveChangesToThisFile,
             () => Box("column", T(file.Path, "small wrap"), file.Error == null ? null : T(file.Error, "small error wrap")),
-            "保存",
+            Strings.Save,
             next: () => Finish(true),
-            footer: () => Btn("放弃更改", () => Finish(false), null, "flat error discardDocument"),
+            footer: () => Btn(Strings.DiscardChanges, () => Finish(false), null, "flat error discardDocument"),
             returnTo: () =>
             {
                 file.Prompt = false;
@@ -388,32 +388,32 @@ public sealed partial class MainPage
         var location = wide && dir.Length > 0 ? T(FitLabel(dir, 164, prefs.Fonts.UiSize - 1, path: true).Replace("/", "  /  "), "small muted editorPath") : null;
         var toolbar = Box(
             "line editorBar",
-            Tool(L.ArrowLeft, "返回", Back, "editorBack"),
+            Tool(L.ArrowLeft, Strings.Back, Back, "editorBack"),
             location,
             FileIcon(path),
             FileHint(path, T(name, "small medium editorFilename")),
             file.Dirty ? Box("editorDot") : null,
             change != null ? ExplorerBadge(change) : null,
             Gap(),
-            doc != null ? Tool(L.Save, "保存 (Ctrl + S)", () => SaveDocument(file), "saveDocument" + (file.Dirty ? " accent" : "")) : null,
-            doc != null ? Tool(L.Search, "查找 (Ctrl + F) · 替换 (Ctrl + H)", () => ToggleFind(file, true)) : null,
+            doc != null ? Tool(L.Save, Strings.SaveCtrlS, () => SaveDocument(file), "saveDocument" + (file.Dirty ? " accent" : "")) : null,
+            doc != null ? Tool(L.Search, Strings.FindCtrlFReplaceCtrlH, () => ToggleFind(file, true)) : null,
             historyPath != null
                 ? wide
-                    ? LabeledTool(L.Clock, "文件历史", () => FileHistory(historyPath))
-                    : Tool(L.Clock, "文件历史", () => FileHistory(historyPath))
+                    ? LabeledTool(L.Clock, Strings.FileHistory, () => FileHistory(historyPath))
+                    : Tool(L.Clock, Strings.FileHistory, () => FileHistory(historyPath))
                 : null,
             change != null
                 ? wide
-                    ? LabeledTool(L.FileCode, "查看差异", () => ExplorerDiff(change), "editorDiff")
-                    : Tool(L.FileCode, "查看差异", () => ExplorerDiff(change), "editorDiff")
+                    ? LabeledTool(L.FileCode, Strings.ViewDiff, () => ExplorerDiff(change), "editorDiff")
+                    : Tool(L.FileCode, Strings.ViewDiff, () => ExplorerDiff(change), "editorDiff")
                 : null,
-            Tool(L.ExternalLink, "用记事本打开", () => OpenWorkFile(new(path, ' ', ' '), false))
+            Tool(L.ExternalLink, Strings.OpenInNotepad, () => OpenWorkFile(new(path, ' ', ' '), false))
         );
         var mode = prefs.EditorSave switch
         {
-            FileSaveMode.Manual => "手动保存",
-            FileSaveMode.OnBlur => "失焦保存",
-            _ => "自动保存 · 1 秒",
+            FileSaveMode.Manual => Strings.ManualSave,
+            FileSaveMode.OnBlur => Strings.OnFocusLoss,
+            _ => Strings.AutoSave1s,
         };
         return Box(
             "column grow documentPane",
@@ -422,12 +422,12 @@ public sealed partial class MainPage
                 ? Box(
                     "line editorWarning",
                     T(file.Error, "small wrap error grow"),
-                    file.Dirty ? Tool(L.Copy, "复制编辑内容", () => RunReadOnly("复制编辑内容", () => CopyToClipboard(file.Text))) : null,
-                    Btn("重新加载", () => ReloadDocument(file), L.RefreshCw, "flat reloadDocument")
+                    file.Dirty ? Tool(L.Copy, Strings.CopyEdits, () => RunReadOnly(Strings.CopyEdits, () => CopyToClipboard(file.Text))) : null,
+                    Btn(Strings.Reload, () => ReloadDocument(file), L.RefreshCw, "flat reloadDocument")
                 )
                 : null,
             doc == null
-                ? Box("empty", Icon(L.File, 32), T(name, "medium"), Btn("用记事本打开", () => OpenWorkFile(new(path, ' ', ' '), false), L.ExternalLink))
+                ? Box("empty", Icon(L.File, 32), T(name, "medium"), Btn(Strings.OpenInNotepad, () => OpenWorkFile(new(path, ' ', ' '), false), L.ExternalLink))
                 : Box(
                     "column grow editorSurface",
                     DocumentInput(file),
@@ -440,7 +440,7 @@ public sealed partial class MainPage
                 : Box(
                     "line editorInfo",
                     FileHint(path, T(dir.Length == 0 ? name : dir, "tiny grow")),
-                    T(file.Dirty ? "未保存" : mode, "tiny"),
+                    T(file.Dirty ? Strings.Unsaved : mode, "tiny"),
                     T(doc.EncodingLabel, "tiny"),
                     T(doc.LineEnding, "tiny")
                 )

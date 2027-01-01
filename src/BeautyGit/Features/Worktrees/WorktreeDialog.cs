@@ -54,20 +54,20 @@ public sealed partial class MainPage
             if (branch == "")
                 return null;
             if (mode != TreeSource.Local && s.LocalRefs.ContainsKey(branch))
-                return "本地分支已存在，请选择已有分支或更换名称。";
+                return Strings.LocalBranchExistsSelectItOrChoose;
             if (branch.StartsWith('-') || branch is "HEAD" or "." or ".." || branch.Contains("..") || branch.Any(char.IsWhiteSpace))
-                return "请输入有效的分支名。";
+                return Strings.EnterAValidBranchName;
             var path = Folder();
             if (path.Length > 0 && !Path.IsPathFullyQualified(path))
-                return "请填写完整的工作树目录。";
+                return Strings.EnterTheFullWorktreePath;
             if (s.Worktrees.Any(t => Projects.Paths.Equals(t.Folder, path)))
-                return "该目录已被工作树使用。";
+                return Strings.FolderAlreadyUsedByAWorktree;
             return null;
         }
 
-        void Browse() => Run("选择工作树目录", async () =>
+        void Browse() => Run(Strings.ChooseWorktreeFolder, async () =>
             {
-                var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "选择空目录作为工作树" });
+                var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = Strings.ChooseAnEmptyWorktreeFolder });
                 if (folder?.Path is { Length: > 0 } value)
                     customFolder = value;
             });
@@ -100,9 +100,9 @@ public sealed partial class MainPage
         {
             var description = mode switch
             {
-                TreeSource.Local => "仅可选择尚未在其他工作树检出的本地分支。",
-                TreeSource.Remote => "创建跟踪该远程分支的本地分支，当前工作区保持不变。",
-                _ => "基于 " + (s.Branch == "HEAD" ? s.Head![..8] : s.Branch) + " 的最新提交创建分支，未提交的改动保留在当前工作区。",
+                TreeSource.Local => Strings.OnlyLocalBranchesNotCheckedOutIn,
+                TreeSource.Remote => Strings.CreateATrackingBranchAndLeaveThe,
+                _ => Strings.BranchFromTheTipOf + (s.Branch == "HEAD" ? s.Head![..8] : s.Branch) + Strings.UncommittedChangesStayInTheCurrentWorking,
             };
             return Box(
                 "form opForm",
@@ -110,17 +110,17 @@ public sealed partial class MainPage
                     ? null
                     : Box(
                         "line opMethods",
-                        Method(TreeSource.New, "treeNew", "新建分支"),
-                        locals.Length > 0 ? Method(TreeSource.Local, "treeLocal", "已有本地分支") : null,
-                        remotes.Length > 0 ? Method(TreeSource.Remote, "treeRemote", "远程分支") : null
+                        Method(TreeSource.New, "treeNew", Strings.BranchActionsNewBranch),
+                        locals.Length > 0 ? Method(TreeSource.Local, "treeLocal", Strings.WorktreeDialogExistingBranch) : null,
+                        remotes.Length > 0 ? Method(TreeSource.Remote, "treeRemote", Strings.WorktreeDialogRemoteBranch) : null
                     ),
-                mode == TreeSource.New ? null : Field(mode == TreeSource.Remote ? "远程分支" : "本地分支", BranchPicker()),
+                mode == TreeSource.New ? null : Field(mode == TreeSource.Remote ? Strings.WorktreeDialogRemoteBranch : Strings.IntegrationDialogsLocalBranch, BranchPicker()),
                 mode == TreeSource.Local
                     ? null
                     : Field(
-                        mode == TreeSource.Remote ? "新建本地分支" : "新分支名",
+                        mode == TreeSource.Remote ? Strings.NewLocalBranch : Strings.NewBranch,
                         Txt(
-                            "例如 feature/login",
+                            Strings.EGFeatureLogin,
                             mode == TreeSource.Remote ? trackingName : newName,
                             v =>
                                 Update(() =>
@@ -135,11 +135,11 @@ public sealed partial class MainPage
                         )
                     ),
                 Field(
-                    "工作树目录",
+                    Strings.WorktreeDialogWorktreeFolder,
                     Box(
                         "line",
-                        Box("grow", Txt("选择空目录或填写新目录的完整路径", customFolder ?? Folder(), v => Update(() => customFolder = v), "treeFolder", submit: true)),
-                        Btn("选择目录", Browse, L.FolderOpen, "outline browseTree")
+                        Box("grow", Txt(Strings.EmptyFolderOrFullPathToA, customFolder ?? Folder(), v => Update(() => customFolder = v), "treeFolder", submit: true)),
+                        Btn(Strings.Browse, Browse, L.FolderOpen, "outline browseTree")
                     )
                 ),
                 Issue() is { } issue ? T(issue, "small error wrap") : T(description, "small muted wrap")
@@ -147,15 +147,15 @@ public sealed partial class MainPage
         }
 
         Show(
-            "新建工作树",
+            Strings.NewWorktree,
             Form,
-            "创建",
+            Strings.Create,
             async () =>
             {
                 var name = Branch();
                 var path = Folder();
                 await ChangeRepository(
-                    "新建工作树",
+                    Strings.NewWorktree,
                     async () =>
                     {
                         if (mode == TreeSource.Remote)
@@ -163,7 +163,7 @@ public sealed partial class MainPage
                         else
                             await source.CreateWorktree(name, path, mode == TreeSource.New, lifetime.Token);
                         if (!await source.TryExcludeWorktree(path, s.Worktrees, lifetime.Token))
-                            Notify(ToastKind.Info, "工作树已创建，未能在本地忽略该目录，请检查 Git 忽略规则。", path: source.Root);
+                            Notify(ToastKind.Info, Strings.WorktreeCreatedButTheFolderCouldNot, path: source.Root);
                     },
                     ct =>
                     {
@@ -172,7 +172,7 @@ public sealed partial class MainPage
                         RevealGroup(worktreeGroup);
                         return Task.CompletedTask;
                     },
-                    success: "已创建工作树 " + name
+                    success: Strings.WorktreeCreated + name
                 );
             },
             () => Branch().Length > 0 && Folder().Length > 0 && Issue() == null

@@ -12,6 +12,7 @@ public sealed partial class MainPage
         Project,
         LfsRemote,
         Theme,
+        UiLanguage,
         UiFont,
         CodeFont,
         AvatarSource,
@@ -169,7 +170,17 @@ public sealed partial class MainPage
                 // once there, without closing the preferences page as well.
                 AutoFocus = false,
                 DismissOnPointerDownOutside = false,
-                DismissOnEscape = kind is not (Dropdown.Theme or Dropdown.UiFont or Dropdown.CodeFont or Dropdown.AvatarSource or Dropdown.AvatarStyle or Dropdown.Template),
+                DismissOnEscape =
+                    kind
+                        is not (
+                            Dropdown.Theme
+                            or Dropdown.UiLanguage
+                            or Dropdown.UiFont
+                            or Dropdown.CodeFont
+                            or Dropdown.AvatarSource
+                            or Dropdown.AvatarStyle
+                            or Dropdown.Template
+                        ),
                 IsOpenChanged = open =>
                 {
                     if (!open && dropdown == kind)
@@ -183,7 +194,7 @@ public sealed partial class MainPage
 
     Div RemoteField(Dropdown kind, IEnumerable<string> remotes, string current, Action<string> select, string css = "")
     {
-        static string Label(string name) => name == "." ? "本地" : name;
+        static string Label(string name) => name == "." ? Strings.Local : name;
         return DropdownField(
             kind,
             DropdownButton(kind, "remoteChoice", Label(current), Icon(L.Cloud, 15, "muted")),

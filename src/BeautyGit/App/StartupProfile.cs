@@ -24,15 +24,16 @@ internal sealed record StartupProfile(Preferences Settings, bool Failed, string?
         {
             settings = new();
             failed = true;
-            error = "设置读取失败，已暂停写入。" + ex.Message;
+            error = Strings.CannotReadSettingsSavingPaused + ex.Message;
         }
+        UiLocale.Use(settings.UiLanguage);
         try
         {
             GitInstallation.Use(settings.GitPath);
         }
         catch (ArgumentException)
         {
-            error = "指定的 Git 不可用，暂用系统 PATH。请在偏好设置中检查 Git 路径。";
+            error = Strings.ConfiguredGitUnavailableUsingSystemPATHCheck;
         }
         return new(settings, failed, error);
     }

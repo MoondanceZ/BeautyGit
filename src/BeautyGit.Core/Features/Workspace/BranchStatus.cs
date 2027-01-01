@@ -54,7 +54,7 @@ public sealed partial class Repository
                         if (lightweight)
                             break;
                         if (n < 4)
-                            throw new InvalidDataException("Git 分支状态不完整。");
+                            throw new InvalidDataException(Strings.IncompleteGitBranchStatus);
                         ahead = int.Parse(value, CultureInfo.InvariantCulture);
                         behind = -int.Parse(row[fields[3]], CultureInfo.InvariantCulture);
                         tracking = true;
@@ -75,16 +75,16 @@ public sealed partial class Repository
                 '1' => 8,
                 '2' => 9,
                 'u' => 10,
-                _ => throw new InvalidDataException("无法识别 Git 文件状态。"),
+                _ => throw new InvalidDataException(Strings.UnknownGitFileStatus),
             };
             if (row.Split(fields[..(count + 1)], ' ') != count + 1 || row[fields[1]].Length != 2 || row[fields[count]].IsEmpty)
-                throw new InvalidDataException("Git 文件状态不完整。");
+                throw new InvalidDataException(Strings.IncompleteGitFileStatus);
             var path = row[fields[count]];
             string? from = null;
             if (row[0] == '2')
             {
                 if (!rows.MoveNext() || text[rows.Current].IsEmpty)
-                    throw new InvalidDataException("Git 文件状态不完整。");
+                    throw new InvalidDataException(Strings.IncompleteGitFileStatus);
                 from = text[rows.Current].ToString();
             }
             // Fingerprint the actual index entries reported by this exact status read.
@@ -111,6 +111,6 @@ public sealed partial class Repository
             || live.StagedVersion != expected.StagedVersion
             || live.Changes.Any(c => c.Conflict)
         )
-            throw new InvalidOperationException("分支或暂存内容已变化，已保留草稿。请检查最新差异后重试。");
+            throw new InvalidOperationException(Strings.BranchOrIndexChangedDraftKeptReview);
     }
 }

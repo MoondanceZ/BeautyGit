@@ -88,7 +88,7 @@ public sealed partial class MainPage
         var offset = resume?.DiffY ?? state.Scroll.OffsetY;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         var ct = request.Token;
-        var pending = state.Full = new(new("", "正在读取完整文件…"), offset) { Request = request };
+        var pending = state.Full = new(new("", Strings.LoadingFullFile), offset) { Request = request };
         state.ResetFind();
         FilePreview result;
         try
@@ -105,7 +105,7 @@ public sealed partial class MainPage
         }
         if (!IsMounted || state.Full != pending)
             return;
-        if (result.Message == "空文件" && state.Patch!.Deleted > 0)
+        if (result.Message == Strings.EmptyFile && state.Patch!.Deleted > 0)
             result = new("");
         state.Full = new(result, offset)
         {
@@ -121,9 +121,9 @@ public sealed partial class MainPage
     Node DiffFileName(string path, string caption)
     {
         var name = Path.GetFileName(path);
-        void CopyName() => RunReadOnly("复制文件名", () => CopyToClipboard(name, "已复制文件名"));
+        void CopyName() => RunReadOnly(Strings.CopyFileName, () => CopyToClipboard(name, Strings.FileNameCopied));
         var button = Hit("diffName", CopyName, T(caption, "small strong"));
-        button.AriaLabel = "复制文件名 " + name;
+        button.AriaLabel = Strings.DiffViewerCopyFileName + name;
         button.OnKeyDown += e =>
         {
             if (e.Modifiers != KeyModifiers.Control || e.PhysicalKey != PhysicalKey.KeyC)
@@ -132,7 +132,7 @@ public sealed partial class MainPage
             e.StopPropagation();
             CopyName();
         };
-        return Hint(path + " · 点击复制文件名", button);
+        return Hint(path + Strings.ClickToCopyFileName, button);
     }
 
     static readonly SvgDocument SpaceIcon = BranchIcon(
@@ -318,20 +318,21 @@ public sealed partial class MainPage
         }
         var location = version.Tree switch
         {
-            null => "工作区",
-            FileVersion.Index => "暂存区",
+            null => Strings.WorkingTree,
+            FileVersion.Index => Strings.Index,
             var id => id[..Math.Min(8, id.Length)],
         };
-        var origin = version.Deleted ? "删除前 · " + location : location;
+        var origin = version.Deleted ? Strings.BeforeDeletion + location : location;
         var counts = full == null && diff.Hunks.Length > 0;
         var canJump = diff.Changes.Length > 0 && full?.Message == null;
         var original = state.Original ?? diff;
         var hasDiff = original.Hunks.Length > 0;
         var zoom =
-            file != null ? Tool(focusDiff ? RestoreCodeIcon : FocusCodeIcon, focusDiff ? "退出专注模式" : "放大差异", () => Update(() => focusDiff = !focusDiff), "zoomDiff")
+            file != null
+                ? Tool(focusDiff ? RestoreCodeIcon : FocusCodeIcon, focusDiff ? Strings.ExitFocusMode : Strings.ExpandDiff, () => Update(() => focusDiff = !focusDiff), "zoomDiff")
             : history ? HistoryZoom()
             : null;
-        var copy = file == null ? CopyButton(path, "复制文件路径") : null;
+        var copy = file == null ? CopyButton(path, Strings.CopyFilePath) : null;
         // Reserve the same row for all views, even when the counter or filter changes.
         var width = state.Width > 0 ? state.Width : 600;
         var meta = hasDiff ? 44 + 8 * (original.Added.ToString().Length + original.Deleted.ToString().Length) : 0;
@@ -356,16 +357,16 @@ public sealed partial class MainPage
                 ? Mode(
                     "whitespaceMode",
                     state.IgnoreSpace ? IgnoreSpaceIcon : SpaceIcon,
-                    state.IgnoreSpace ? "已忽略空白变化，点击恢复显示" : "忽略空白变化（仅预览）",
+                    state.IgnoreSpace ? Strings.WhitespaceHiddenClickToShow : Strings.IgnoreWhitespacePreviewOnly,
                     state.IgnoreSpace,
                     () => ToggleSpace(state)
                 )
                 : null;
         var modes = Box(
             "modes",
-            Mode("fullMode", L.FileText, full == null ? "查看完整文件 · " + origin : "返回差异", full != null, ShowFile),
-            Mode("inlineMode", InlineIcon, "行内对比", full == null && !sideBySide, () => ShowDiff(false)),
-            Mode("parallelMode", ParallelIcon, "并排对比", full == null && sideBySide, () => ShowDiff(true))
+            Mode("fullMode", L.FileText, full == null ? Strings.ViewFullFile + origin : Strings.BackToDiff, full != null, ShowFile),
+            Mode("inlineMode", InlineIcon, Strings.Inline, full == null && !sideBySide, () => ShowDiff(false)),
+            Mode("parallelMode", ParallelIcon, Strings.SideBySide, full == null && sideBySide, () => ShowDiff(true))
         );
         var controls = Box(
             "line diffControls",
@@ -390,7 +391,7 @@ public sealed partial class MainPage
             "line grow diffHeading",
             FileIcon(path),
             DiffFileName(path, name),
-            full != null && version.Deleted ? T("删除前", "tiny muted deletedOrigin") : null,
+            full != null && version.Deleted ? T(Strings.DiffViewerBeforeDeletion, "tiny muted deletedOrigin") : null,
             full != null ? T(location, "tiny muted mono") : null,
             counts ? T("+" + diff.Added, "addedText mono") : null,
             counts ? T("−" + diff.Deleted, "deletedText mono") : null
@@ -412,7 +413,15 @@ public sealed partial class MainPage
         if (full == null && diff.Hunks.Length == 0)
         {
             if (state.IgnoreSpace && state.Original is { Hunks.Length: > 0 })
-                return Box("column grow", head, Box("empty", T("忽略空白后没有文本差异", "muted"), Btn("显示空白变化", () => ToggleSpace(state), null, "outline restoreSpace")));
+                return Box(
+                    "column grow",
+                    head,
+                    Box(
+                        "empty",
+                        T(Strings.NoDifferencesWhenIgnoringWhitespace, "muted"),
+                        Btn(Strings.ShowWhitespaceChanges, () => ToggleSpace(state), null, "outline restoreSpace")
+                    )
+                );
             var binary = source.Contains("Binary files") || source.StartsWith("二进制");
             return Box(
                 "column grow",
@@ -422,9 +431,9 @@ public sealed partial class MainPage
                         "empty",
                         Icon(L.File, 28),
                         T(
-                            binary ? "二进制文件，无法显示文本差异"
-                                : prefs.IgnoreCrAtEol ? "忽略 CRLF 与 LF 后没有文本差异"
-                                : "文件没有文本差异",
+                            binary ? Strings.BinaryFileTextDiffUnavailable
+                                : prefs.IgnoreCrAtEol ? Strings.NoDifferencesWhenIgnoringCRLFAndLF
+                                : Strings.NoTextDifferences,
                             "muted"
                         )
                     )

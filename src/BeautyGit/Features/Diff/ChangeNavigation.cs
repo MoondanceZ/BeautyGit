@@ -7,7 +7,7 @@ public sealed partial class MainPage
         var count = state.Patch!.Changes.Length;
         Node Arrow(bool next)
         {
-            var title = next ? "下一个更改" : "上一个更改";
+            var title = next ? Strings.NextChange : Strings.PreviousChange;
             return Tool(
                 next ? L.ArrowDown : L.ArrowUp,
                 title,
@@ -23,7 +23,7 @@ public sealed partial class MainPage
         }
         var position = state.Current < 0 ? count.ToString() : $"{state.Current + 1} / {count}";
         var counter = T(position, "tiny changePosition");
-        return Box("line changeNav", Hint($"共 {count} 处更改", counter), Arrow(false), Arrow(true));
+        return Box("line changeNav", Hint(Strings.Changes(count), counter), Arrow(false), Arrow(true));
     }
 
     static int AdjacentChange(DiffState state, bool next)

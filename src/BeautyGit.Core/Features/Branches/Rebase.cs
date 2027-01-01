@@ -73,10 +73,10 @@ public sealed partial class Repository
             || File.Exists(Path.Combine(gitDirectory, "CHERRY_PICK_HEAD"))
             || File.Exists(Path.Combine(gitDirectory, "REVERT_HEAD"))
         )
-            throw new InvalidOperationException("请先完成或中止当前 Git 操作。");
-        var branch = LocalName(await Optional("symbolic-ref", "-q", "HEAD")) ?? throw new InvalidOperationException("请先检出要变基的本地分支。");
+            throw new InvalidOperationException(Strings.FinishOrAbortTheCurrentGitOperation);
+        var branch = LocalName(await Optional("symbolic-ref", "-q", "HEAD")) ?? throw new InvalidOperationException(Strings.CheckOutTheLocalBranchToRebase);
         if (!remote && branch == target)
-            throw new InvalidOperationException("请选择其他分支作为变基目标。");
+            throw new InvalidOperationException(Strings.ChooseADifferentRebaseTarget);
         async Task<string> Tip(string name, bool remoteRef = false) => (await Run(["show-ref", "--verify", "--hash", BranchReference(name, remoteRef)], ct: ct)).Require().Trim();
         var head = await Tip(branch);
         var onto = await Tip(target, remote);
@@ -87,7 +87,7 @@ public sealed partial class Repository
     public async Task<RebasePlan> PrepareRebase(HistoryTarget target, ReplayAction? prefill = null, CancellationToken ct = default)
     {
         if (target.Branch == "HEAD")
-            throw new InvalidOperationException("请先检出本地分支。");
+            throw new InvalidOperationException(Strings.CheckOutALocalBranchFirst);
         await VerifyTarget(target, ct);
         var head = target.Head!;
         string onto = target.Id,
@@ -95,20 +95,20 @@ public sealed partial class Repository
         if (prefill != null)
         {
             if (target.Commit.Parents.Length > 1 || !await IsAncestor(target.Id, head, ct))
-                throw new InvalidOperationException("只能改写当前分支历史中的普通提交。");
+                throw new InvalidOperationException(Strings.OnlyNonMergeCommitsOnTheCurrent);
             // To fold a commit into its parent the sequence must include both commits.
             var depth = prefill is ReplayAction.Squash or ReplayAction.Fixup ? 2 : 1;
             for (var n = 0; n < depth; n++)
             {
                 var parents = (await Git("show", "-s", "--no-show-signature", "--format=%P", onto, "--")).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (parents.Length > 1)
-                    throw new InvalidOperationException("无法将所选提交压缩到合并提交。");
+                    throw new InvalidOperationException(Strings.CannotSquashIntoAMergeCommit);
                 if (parents.Length == 0)
                 {
                     if (depth == 2 && n == 0)
-                        throw new InvalidOperationException("根提交没有父提交。");
+                        throw new InvalidOperationException(Strings.TheRootCommitHasNoParent);
                     var count = int.Parse(await Git("rev-list", "--count", head, "--"));
-                    return new(target.Branch, head, "从根提交开始", onto, count, 0, RevisionTarget: true, Root: true);
+                    return new(target.Branch, head, Strings.StartAtRootCommit, onto, count, 0, RevisionTarget: true, Root: true);
                 }
                 onto = parents[0];
             }
@@ -138,11 +138,11 @@ public sealed partial class Repository
             await ValidateHead(plan.Branch, plan.Head, ct);
         }
         else if (await PrepareRebase(plan.Target, ct, plan.Remote) != plan)
-            throw new InvalidOperationException("当前分支或目标提交已变化，请刷新并重新确认。");
+            throw new InvalidOperationException(Strings.CurrentBranchOrTargetChangedRefreshAnd);
         if (plan.TargetCount == 0 && replay == null)
             return;
         if (!autoStash && (await Git("status", "--porcelain=v1", "--untracked-files=no")).Length != 0)
-            throw new InvalidOperationException("请先提交或储藏工作区和暂存区的修改，再开始变基。");
+            throw new InvalidOperationException(Strings.CommitOrStashAllChangesBeforeRebasing);
         var stash = autoStash ? "--autostash" : "--no-autostash";
         if (replay == null)
         {
@@ -151,15 +151,15 @@ public sealed partial class Repository
         }
         var expected = await ReplayList(plan, ct);
         if (!expected.Select(c => c.Id).Order().SequenceEqual(replay.Select(c => c.Id).Order()))
-            throw new InvalidOperationException("提交列表已变化，请重新选择。");
+            throw new InvalidOperationException(Strings.TheCommitListChangedSelectAgain);
         var first = replay.FirstOrDefault(c => c.Action != ReplayAction.Drop);
         if (
             first == null && !(plan.RevisionTarget && !plan.Root && replay.Count == 1 && plan.LocalCount == 1 && plan.TargetCount == 0)
             || first?.Action is ReplayAction.Fixup or ReplayAction.Squash
         )
-            throw new InvalidOperationException("请至少保留一个提交，第一条保留的提交不能合并到上一条。");
+            throw new InvalidOperationException(Strings.KeepAtLeastOneCommitTheFirst);
         if (replay.Any(c => c.Action == ReplayAction.Reword && (string.IsNullOrWhiteSpace(c.Message) || c.Message.Contains('\0'))))
-            throw new InvalidOperationException("请填写要改写的提交说明。");
+            throw new InvalidOperationException(Strings.EnterTheRevisedCommitMessage);
         // Only allow validated commit IDs and known verbs in the generated sequence.
         var lines = replay.Select(c =>
             (
@@ -204,18 +204,18 @@ public sealed partial class Repository
     public async Task AmendRebase(RebaseState expected, string head, string message, CancellationToken ct = default)
     {
         if (!expected.Editing || ReadRebase() != expected || await ResolveCommit("HEAD", ct) != head)
-            throw new InvalidOperationException("变基进度已变化，请刷新后重试。");
+            throw new InvalidOperationException(Strings.RebaseProgressChangedRefreshAndTryAgain);
         if (string.IsNullOrWhiteSpace(message))
-            throw new InvalidOperationException("提交说明不能为空。");
+            throw new InvalidOperationException(Strings.EnterACommitMessage);
         (await Run(["commit", "--amend", "-F", "-"], message.Trim() + "\n", ct)).Require();
     }
 
     public async Task ResumeRebase(RebaseState expected, RebaseAction action, CancellationToken ct = default)
     {
         if (ReadRebase() != expected)
-            throw new InvalidOperationException("变基进度已变化，请刷新后重试。");
+            throw new InvalidOperationException(Strings.RebaseProgressChangedRefreshAndTryAgain);
         if (action == RebaseAction.Continue && (await Git("ls-files", "-u", "-z")).Length != 0)
-            throw new InvalidOperationException("请先解决冲突并暂存处理结果。");
+            throw new InvalidOperationException(Strings.ResolveAndStageConflictsFirst);
         var command = action switch
         {
             RebaseAction.Continue => "--continue",

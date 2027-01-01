@@ -16,7 +16,7 @@ public sealed partial class MainPage
     {
         var item = summaries.GetValueOrDefault(path);
         var tech = item?.Technology ?? Technology.Empty;
-        return Hint(item?.Error ?? (item == null ? "正在识别" : tech.Description), Logo(tech.Icon, size));
+        return Hint(item?.Error ?? (item == null ? Strings.Detecting : tech.Description), Logo(tech.Icon, size));
     }
 
     static bool Match(string? s, string q) => s?.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase) == true;
@@ -24,12 +24,12 @@ public sealed partial class MainPage
     static Node? ProjectState(RepoSummary? summary, Snapshot? state)
     {
         if (state?.Changes.Any(c => c.Conflict) ?? summary?.Conflict == true)
-            return Hint("存在冲突", Icon(L.CircleAlert, 14, "error"));
+            return Hint(Strings.Conflicts, Icon(L.CircleAlert, 14, "error"));
         int ahead = state?.Ahead ?? summary?.Ahead ?? 0,
             behind = state?.Behind ?? summary?.Behind ?? 0;
         if (ahead == 0 && behind == 0)
             return null;
-        return Hint($"待推送 {ahead} · 待拉取 {behind}", T((ahead > 0 ? "↑" + ahead : "") + (behind > 0 ? "↓" + behind : ""), "tiny accent"));
+        return Hint(Strings.AheadBehind(ahead, behind), T((ahead > 0 ? "↑" + ahead : "") + (behind > 0 ? "↓" + behind : ""), "tiny accent"));
     }
 
     Node Rail()
@@ -72,13 +72,13 @@ public sealed partial class MainPage
             var header = Box(
                 "groupHead",
                 Hit("line grow", () => Home(g), Mark(g), T(name, "groupName" + (home && selectedGroup == g ? " accent" : "")), CountBadge(members.Count)),
-                Tool(L.Ellipsis, "管理项目", () => GroupEditor(g), "manageProject"),
-                members.Count > 0 ? Tool(folded ? L.ChevronRight : L.ChevronDown, folded ? "展开" : "折叠", Toggle) : null
+                Tool(L.Ellipsis, Strings.ManageProject, () => GroupEditor(g), "manageProject"),
+                members.Count > 0 ? Tool(folded ? L.ChevronRight : L.ChevronDown, folded ? Strings.Expand : Strings.Fixup, Toggle) : null
             );
             AttachActions(header, menu =>
             {
-                menu.Add("projectFetch", L.Cloud, "获取项目中所有仓库的更新", () => FetchProject(g), enabled: members.Count > 0);
-                menu.Add("editProject", L.Settings, "管理项目", () => GroupEditor(g));
+                menu.Add("projectFetch", L.Cloud, Strings.FetchAllRepositoriesInThisProject, () => FetchProject(g), enabled: members.Count > 0);
+                menu.Add("editProject", L.Settings, Strings.ManageProject, () => GroupEditor(g));
             });
             var block = Box("group", header);
             block.Key = name;
@@ -121,16 +121,21 @@ public sealed partial class MainPage
             );
         return Box(
             projectsWidth < 260 + 12 * ExtraFontSize ? "rail slimRail" : "rail",
-            Box("railTitle", T("项目", "headline"), Gap(), canFold ? Tool(anyOpen ? CollapseProjectsIcon : L.ChevronsUpDown, anyOpen ? "全部收起" : "全部展开", ToggleAll) : null),
-            Search("搜索项目、仓库或语言", filter, s => Update(() => filter = s), "railSearch"),
+            Box(
+                "railTitle",
+                T(Strings.Projects, "headline"),
+                Gap(),
+                canFold ? Tool(anyOpen ? CollapseProjectsIcon : L.ChevronsUpDown, anyOpen ? Strings.HomeCollapseAll : Strings.ExpandAll, ToggleAll) : null
+            ),
+            Search(Strings.SearchProjectsReposOrLanguages, filter, s => Update(() => filter = s), "railSearch"),
             ListBox(
                 HostWindow?.IsMaximized == true ? "groupList" : "groupList resizeInset",
-                blocks.Count == 0 && !string.IsNullOrWhiteSpace(filter) ? [T("没有匹配的项目", "muted")] : blocks
+                blocks.Count == 0 && !string.IsNullOrWhiteSpace(filter) ? [T(Strings.NoMatchingProjects, "muted")] : blocks
             ),
             Box(
                 "line projectActions",
-                Btn("从文件夹添加", AddProjectFolder, L.FolderPlus, "outline grow addFolder"),
-                Btn("新建项目", () => GroupEditor(null), L.Plus, "outline grow")
+                Btn(Strings.AddFolder, AddProjectFolder, L.FolderPlus, "outline grow addFolder"),
+                Btn(Strings.NewProject, () => GroupEditor(null), L.Plus, "outline grow")
             )
         );
     }
@@ -138,7 +143,7 @@ public sealed partial class MainPage
     Node HomeView()
     {
         var group = selectedGroup != null || ungroupedOnly;
-        IEnumerable<string> rows = group
+        var rows = group
             ? prefs.Recent.Where(p => projects.For(p) == selectedGroup)
             : homeTab switch
             {
@@ -153,21 +158,21 @@ public sealed partial class MainPage
                 || summaries.GetValueOrDefault(p)?.Technology.Matches(query.Trim()) == true
             )
             .ToArray();
-        var labels = new[] { "最近打开", "已收藏", "全部仓库" };
+        var labels = new[] { Strings.Recent, Strings.Favorites, Strings.AllRepos };
         SvgDocument[] icons = [L.Clock, L.Star, L.Bookmark];
-        Node RootBtn() => Btn("仓库中心", () => Home(), L.House, "flat");
+        Node RootBtn() => Btn(Strings.Repositories, () => Home(), L.House, "flat");
         Node heading = group
             ? Box(
                 "line",
                 RootBtn(),
                 Icon(L.ChevronRight),
                 Mark(selectedGroup),
-                T(selectedGroup?.Name ?? "未分组", "title grow"),
-                selectedGroup?.Folder is { } folder ? Btn("扫描新仓库", () => Rescan(folder), L.RefreshCw, "outline rescan") : null,
-                selectedGroup != null ? Btn("管理项目", () => GroupEditor(selectedGroup), L.Settings) : null,
+                T(selectedGroup?.Name ?? Strings.Ungrouped, "title grow"),
+                selectedGroup?.Folder is { } folder ? Btn(Strings.ScanForRepositories, () => Rescan(folder), L.RefreshCw, "outline rescan") : null,
+                selectedGroup != null ? Btn(Strings.ManageProject, () => GroupEditor(selectedGroup), L.Settings) : null,
                 visible.Length > 0
                     ? Btn(
-                        "打开全部",
+                        Strings.OpenAll,
                         () =>
                         {
                             foreach (var p in visible)
@@ -184,12 +189,12 @@ public sealed partial class MainPage
             )
             : Box(
                 "line",
-                T("仓库中心", "title"),
+                T(Strings.Repositories, "title"),
                 Gap(),
-                prefs.HideProjects && prefs.Recent.Count > 0 ? Btn("从文件夹添加项目", AddProjectFolder, L.FolderPlus) : null,
-                Btn("新建仓库", () => LocationDialog(false), L.Plus),
-                Btn("克隆仓库", () => LocationDialog(true), L.Download),
-                Btn("打开仓库", () => Run("选择仓库", Pick), L.FolderOpen, "primary")
+                prefs.HideProjects && prefs.Recent.Count > 0 ? Btn(Strings.AddProjectFolder, AddProjectFolder, L.FolderPlus) : null,
+                Btn(Strings.NewRepository, () => LocationDialog(false), L.Plus),
+                Btn(Strings.CloneRepository, () => LocationDialog(true), L.Download),
+                Btn(Strings.OpenRepository, () => Run(Strings.SelectRepository, Pick, picking: true), L.FolderOpen, "primary")
             );
         var nav = Box("homeNav");
         if (!group)
@@ -199,23 +204,23 @@ public sealed partial class MainPage
                 nav.Children.Add(Hit("homeTab" + (i == homeTab ? " under" : ""), () => Update(() => homeTab = n), Icon(icons[n]), T(labels[n])));
             }
         else
-            nav.Children.Add(T($"项目仓库    {visible.Length}", "strong"));
+            nav.Children.Add(T(Strings.HomeRepositories(visible.Length), "strong"));
         if (selectedGroup?.Folder is { } root)
             nav.Children.Add(Box("line grow", Icon(L.Folder, 14, "muted"), Hint(root, T(FitLabel(root, 264, prefs.Fonts.UiSize - 1, path: true), "small muted grow"))));
         else
             nav.Children.Add(Gap());
-        nav.Children.Add(Search("搜索名称、路径或语言", query, s => Update(() => query = s), "homeSearch"));
+        nav.Children.Add(Search(Strings.NamePathOrLanguage, query, s => Update(() => query = s), "homeSearch"));
         return Box(
             "home",
             heading,
             nav,
             Box(
                 "tableHead",
-                T("仓库名称", "grow"),
-                T(group ? "项目类型" : "所属项目", "projectCol"),
-                T("当前分支", "branchCol"),
-                T("工作区", "stateCol"),
-                T("上次打开", "timeCol"),
+                T(Strings.HomeRepository, "grow"),
+                T(group ? Strings.ProjectType : Strings.Project, "projectCol"),
+                T(Strings.CurrentBranch, "branchCol"),
+                T(Strings.WorkingTree, "stateCol"),
+                T(Strings.LastOpened, "timeCol"),
                 Box("toolsCol")
             ),
             visible.Length > 0 ? ListBox("scroll grow", visible.Select(p => RepoLine(p, group))) : EmptyHome()
@@ -226,18 +231,22 @@ public sealed partial class MainPage
     {
         Node Empty(string header, string message, Node? action = null) => Box("empty", Icon(L.FolderOpen, 32, "muted"), T(header, "headline"), T(message, "muted"), action);
         if (!string.IsNullOrWhiteSpace(query))
-            return Empty("没有匹配的仓库", "试试其他仓库名、路径或语言。", Btn("清空搜索", () => Update(() => query = ""), L.X));
+            return Empty(Strings.NoMatchingRepositories, Strings.TryAnotherNamePathOrLanguage, Btn(Strings.ClearSearch, () => Update(() => query = ""), L.X));
         if (selectedGroup is { } group)
-            return Empty("项目中还没有仓库", "可以在「管理项目」中选择已添加的仓库。", Btn("选择仓库", () => GroupEditor(group), L.Plus));
+            return Empty(Strings.NoRepositoriesInThisProject, Strings.SelectExistingRepositoriesInManageProject, Btn(Strings.SelectRepository, () => GroupEditor(group), L.Plus));
         if (prefs.Recent.Count == 0 || ungroupedOnly)
             return Empty(
-                prefs.Recent.Count == 0 ? "添加你的第一个项目" : "没有未分组的仓库",
-                "拖入主文件夹自动创建项目，或拖入单个 Git 仓库直接打开。",
-                Box("line", Btn("从文件夹添加项目", AddProjectFolder, L.FolderPlus, "primary addFolder"), Btn("打开单个仓库", () => Run("选择仓库", Pick), L.FolderOpen))
+                prefs.Recent.Count == 0 ? Strings.AddYourFirstProject : Strings.NoUngroupedRepositories,
+                Strings.DropAParentFolderToCreateA,
+                Box(
+                    "line",
+                    Btn(Strings.AddProjectFolder, AddProjectFolder, L.FolderPlus, "primary addFolder"),
+                    Btn(Strings.HomeOpenRepository, () => Run(Strings.SelectRepository, Pick, picking: true), L.FolderOpen)
+                )
             );
         if (homeTab == 1)
-            return Empty("还没有收藏的仓库", "点击仓库右侧的星标即可收藏。", Btn("查看全部仓库", () => Update(() => homeTab = 2)));
-        return Empty("最近还没有打开仓库", "打开过的仓库会按最近访问的时间排列。", Btn("查看全部仓库", () => Update(() => homeTab = 2)));
+            return Empty(Strings.NoFavoritesYet, Strings.ClickTheStarNextToARepository, Btn(Strings.ViewAllRepositories, () => Update(() => homeTab = 2)));
+        return Empty(Strings.NoRecentRepositories, Strings.RepositoriesYouOpenAppearHereMostRecent, Btn(Strings.ViewAllRepositories, () => Update(() => homeTab = 2)));
     }
 
     string DisplayPath(string path)
@@ -281,18 +290,24 @@ public sealed partial class MainPage
                 Box("glyph", BadgeIcon(p, 23)),
                 Box("names", T(projects.DisplayName(p), "strong"), Hint(p, T(FitLabel(DisplayPath(p), nameWidth, size, path: true), "small muted")))
             ),
-            group ? T(Shorten(tech.Kind, 16), "projectCol") : Hit("projectCol line", () => Home(g, g == null), Mark(g, true), T(Shorten(g?.Name ?? "未分组", 12), "small")),
+            group
+                ? T(Shorten(tech.DisplayKind, 16), "projectCol")
+                : Hit("projectCol line", () => Home(g, g == null), Mark(g, true), T(Shorten(g?.Name ?? Strings.Ungrouped, 12), "small")),
             Box("line branchCol", Icon(Graphic("branch"), 14, "muted"), Hint(branch, T(BranchLabel(branch, branchWidth, size), "grow small"))),
             Box(
                 "line stateCol",
-                item == null ? T("读取中", "small muted")
-                    : item.Error != null ? T("不可用", "error small")
-                    : item.Conflict ? Box("line", Icon(L.CircleAlert, 14, "error"), T("有冲突", "small error"))
-                    : item.Changes > 0 ? Box("line", Box("dot"), T(item.Changes + " 项更改", "small"))
-                    : Box("line", Icon(L.Check, 14, "cleanCheck"), T("无更改", "small muted"))
+                item == null ? T(Strings.HomeLoading, "small muted")
+                    : item.Error != null ? T(Strings.Unavailable, "error small")
+                    : item.Conflict ? Box("line", Icon(L.CircleAlert, 14, "error"), T(Strings.HomeConflicts, "small error"))
+                    : item.Changes > 0 ? Box("line", Box("dot"), T(item.Changes + Strings.Changed, "small"))
+                    : Box("line", Icon(L.Check, 14, "cleanCheck"), T(Strings.Clean, "small muted"))
             ),
             T(prefs.LastOpened.TryGetValue(p, out var time) ? Since(time) : "—", "timeCol small muted"),
-            Box("toolsCol line", Tool(L.Star, starred ? "取消收藏" : "收藏", Star, starred ? "gold" : ""), Tool(L.Ellipsis, "仓库信息与分组", () => RepoEditor(p), "manageRepo"))
+            Box(
+                "toolsCol line",
+                Tool(L.Star, starred ? Strings.RemoveFromFavorites : Strings.Favorite, Star, starred ? "gold" : ""),
+                Tool(L.Ellipsis, Strings.RepositoryDetailsAndProject, () => RepoEditor(p), "manageRepo")
+            )
         );
         row.Key = p;
         return row;

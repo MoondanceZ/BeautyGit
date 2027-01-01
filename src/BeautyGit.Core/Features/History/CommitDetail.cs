@@ -24,7 +24,7 @@ public sealed record CommitDetail(string Body, FileDelta[] Files)
         static ReadOnlySpan<char> Read(ref ReadOnlySpan<char> rest)
         {
             if (rest.IsEmpty)
-                throw new InvalidDataException("提交文件信息不完整。");
+                throw new InvalidDataException(Strings.IncompleteCommitFileInformation);
             var end = rest.IndexOf('\0');
             if (end < 0)
                 end = rest.Length;
@@ -45,14 +45,14 @@ public sealed record CommitDetail(string Body, FileDelta[] Files)
             {
                 var start = record.LastIndexOf(' ') + 1;
                 if (start == 0 || start == record.Length)
-                    throw new InvalidDataException("提交文件信息不完整。");
+                    throw new InvalidDataException(Strings.IncompleteCommitFileInformation);
                 var kind = record[start];
                 var previous = kind is 'R' or 'C' ? Read(ref output).ToString() : null;
                 status[Read(ref output).ToString()] = (kind, previous);
                 continue;
             }
             if (record.Split(fields, '\t') != 3)
-                throw new InvalidDataException("无法读取提交的文件统计。");
+                throw new InvalidDataException(Strings.CannotReadCommitFileStatistics);
             var name = record[fields[2]];
             if (name.IsEmpty)
             {
@@ -60,7 +60,7 @@ public sealed record CommitDetail(string Body, FileDelta[] Files)
                 name = Read(ref output);
             }
             if (!paths.TryGetValue(name, out var path, out var meta))
-                throw new InvalidDataException("提交文件信息不完整。");
+                throw new InvalidDataException(Strings.IncompleteCommitFileInformation);
             var added = record[fields[0]];
             var deleted = record[fields[1]];
             var binary = added.SequenceEqual("-") || deleted.SequenceEqual("-");

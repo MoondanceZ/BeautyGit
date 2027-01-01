@@ -36,7 +36,7 @@ public sealed class EditorMatchIndex
         foreach (var hit in pattern.Matches(text, starts[block]))
             if (++n == number)
                 return new(hit.Index, hit.Length, n);
-        throw new InvalidOperationException("匹配结果已变化，请重新搜索。");
+        throw new InvalidOperationException(Strings.MatchesChangedSearchAgain);
     }
 
     int Block(int offset)

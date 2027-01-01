@@ -63,8 +63,8 @@ public sealed partial class MainPage
             await Task.Run(() => source.WriteCommitGraph(lifetime.Token), lifetime.Token);
             if (!IsMounted)
                 return;
-            performance.Record("更新提交图索引", start);
-            Notify(ToastKind.Success, "提交图索引已更新", path: source.Root);
+            performance.Record(Strings.UpdateCommitGraph, start);
+            Notify(ToastKind.Success, Strings.CommitGraphUpdated, path: source.Root);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception ex)
@@ -86,15 +86,15 @@ public sealed partial class MainPage
             return null;
         void Confirm() =>
             Show(
-                "更新提交图索引",
+                Strings.UpdateCommitGraph,
                 () =>
                     Box(
                         "form",
                         T(projects.DisplayName(source.Root), "strong wrap"),
-                        T("Git 将在本地生成或更新 commit-graph，加速历史翻页和分支定位。工作区、暂存区和提交内容保持不变。", "wrap"),
-                        T("索引在后台生成，期间可以继续切换标签。", "small muted")
+                        T(Strings.GitWillUpdateTheLocalCommitGraph, "wrap"),
+                        T(Strings.YouCanSwitchTabsDuringTheUpdate, "small muted")
                     ),
-                "更新索引",
+                Strings.UpdateIndex,
                 () =>
                 {
                     if (indexingRoot == null)
@@ -105,10 +105,14 @@ public sealed partial class MainPage
             );
         return Box(
             "line",
-            Box("column grow", T("提交图索引", "strong"), T("加速当前仓库的历史翻页和分支定位", "small muted")),
+            Box("column grow", T(Strings.CommitGraph, "strong"), T(Strings.SpeedUpHistoryAndBranchNavigation, "small muted")),
             indexingRoot == null
-                ? Btn("更新索引", Confirm, L.RefreshCw, "outline graphUpdate")
-                : Box("line btn blockedAction", Icon(L.LoaderCircle, 14, "actionRing"), T(Projects.Paths.Equals(indexingRoot, source.Root) ? "正在更新索引" : "其他仓库正在更新"))
+                ? Btn(Strings.UpdateIndex, Confirm, L.RefreshCw, "outline graphUpdate")
+                : Box(
+                    "line btn blockedAction",
+                    Icon(L.LoaderCircle, 14, "actionRing"),
+                    T(Projects.Paths.Equals(indexingRoot, source.Root) ? Strings.UpdatingIndex : Strings.AnotherRepositoryIsUpdating)
+                )
         );
     }
 
@@ -144,12 +148,16 @@ public sealed partial class MainPage
             "column listGroup logContent",
             Box(
                 "line logToolbar",
-                Stat("标签缓存命中", Ratio(stats.Hits, stats.Misses)),
-                Stat("提交详情命中", Ratio(stats.DetailHits, stats.DetailMisses)),
-                Stat("合并读取", stats.Shared.ToString()),
-                Stat("跳过差异读取", stats.Skipped.ToString())
+                Stat(Strings.TabCacheHits, Ratio(stats.Hits, stats.Misses)),
+                Stat(Strings.DetailCacheHits, Ratio(stats.DetailHits, stats.DetailMisses)),
+                Stat(Strings.CoalescedReads, stats.Shared.ToString()),
+                Stat(Strings.SkippedDiffReads, stats.Skipped.ToString())
             ),
-            Box("column listGroup logTable", Row("操作", "次数", "中位数", "P95", "≥ 100 ms", "最慢", true), ListBox("column scroll logList", stats.Samples.Select(Sample))),
+            Box(
+                "column listGroup logTable",
+                Row(Strings.Operation, Strings.Count, Strings.Median, "P95", "≥ 100 ms", Strings.Slowest, true),
+                ListBox("column scroll logList", stats.Samples.Select(Sample))
+            ),
             CommitGraphAction()
         );
     }

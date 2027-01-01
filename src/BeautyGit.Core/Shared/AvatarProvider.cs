@@ -34,7 +34,7 @@ public sealed record AvatarProvider(AvatarSource Source, AvatarStyle Style = Ava
     {
         var urls = templates.Split([';', '\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (urls.Length == 0)
-            throw new ArgumentException("请填写自定义头像地址。");
+            throw new ArgumentException(Strings.EnterACustomAvatarURL);
         string Expand(Match match) =>
             match.Groups[1].Value.ToLowerInvariant() switch
             {
@@ -45,7 +45,7 @@ public sealed record AvatarProvider(AvatarSource Source, AvatarStyle Style = Ava
                 "sha1" => Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(mail))),
                 "md5" => Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(mail))),
                 "imagesize" => "96",
-                _ => throw new ArgumentException("不支持的头像变量 " + match.Value),
+                _ => throw new ArgumentException(Strings.UnsupportedAvatarVariable + match.Value),
             };
         var result = new List<Uri>();
         foreach (var template in urls)
@@ -56,7 +56,7 @@ public sealed record AvatarProvider(AvatarSource Source, AvatarStyle Style = Ava
                 || template.Contains('\\')
                 || template.Split(['/', '?'], StringSplitOptions.None)[2].Contains('{')
             )
-                throw new ArgumentException("请使用 HTTPS 地址，变量只能放在路径或查询参数中。");
+                throw new ArgumentException(Strings.UseHTTPSVariablesAreAllowedOnlyIn);
             var expanded = Placeholders.Replace(template, Expand);
             if (
                 expanded.Contains('{')
@@ -67,7 +67,7 @@ public sealed record AvatarProvider(AvatarSource Source, AvatarStyle Style = Ava
                 || url.UserInfo.Length != 0
                 || url.Fragment.Length != 0
             )
-                throw new ArgumentException("请检查头像地址，不要包含账号密码或片段标识。");
+                throw new ArgumentException(Strings.CheckTheAvatarURLRemoveCredentialsAnd);
             result.Add(url);
         }
         return result.ToArray();

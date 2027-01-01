@@ -28,8 +28,8 @@ public static class ExplorerContextMenu
     public const string SubmenuKeyName = "BeautyGit";
     public const string OpenKeyName = "BeautyGitOpen";
     public const string CloneKeyName = "BeautyGitClone";
-    public const string CloneLabel = "使用 BeautyGit 克隆";
-    public const string OpenLabel = "使用 BeautyGit 打开";
+    public static string CloneLabel => Strings.CloneWithBeautyGit;
+    public static string OpenLabel => Strings.OpenWithBeautyGit;
     const string OpenStateId = "{BC8F5F5C-B971-4A09-95EE-6E67336DC423}";
     const string OpenStateDll = "BeautyGit.OpenState.dll";
 
@@ -59,7 +59,7 @@ public static class ExplorerContextMenu
         }
 
         if (string.IsNullOrWhiteSpace(executablePath))
-            throw new InvalidOperationException("无法确定当前 BeautyGit 程序路径。");
+            throw new InvalidOperationException(Strings.CannotLocateTheBeautyGitExecutable);
         var exe = Path.GetFullPath(executablePath.Trim().Trim('"'));
         var icon = exe + ",0";
         var cascade = menu.Submenu && menu.ShowOpen && menu.ShowClone;
@@ -96,7 +96,7 @@ public static class ExplorerContextMenu
     // its own file and publish it atomically before pointing the shell at it.
     static void RegisterOpenState(string root)
     {
-        using var stream = typeof(ExplorerContextMenu).Assembly.GetManifestResourceStream(OpenStateDll) ?? throw new IOException("缺少资源管理器菜单组件。");
+        using var stream = typeof(ExplorerContextMenu).Assembly.GetManifestResourceStream(OpenStateDll) ?? throw new IOException(Strings.FileExplorerMenuComponentMissing);
         var bytes = new byte[stream.Length];
         stream.ReadExactly(bytes);
         var hash = SHA256.HashData(bytes);
@@ -161,14 +161,14 @@ public static class ExplorerContextMenu
                 }
                 if (GetString(open, "CommandStateHandler") != OpenStateId || GetString(open, "CommandStateSync") == null)
                     SetOpenState(open);
-                if (GetString(open, "MUIVerb") == "用 BeautyGit 打开")
+                if (GetString(open, "MUIVerb") != OpenLabel)
                 {
                     if (!submenu)
                         SetString(open, null, OpenLabel);
                     SetString(open, "MUIVerb", OpenLabel);
                 }
             }
-            if (GetString(clone, "MUIVerb") == "在此克隆仓库" && Owned(clone, "clone"))
+            if (GetString(clone, "MUIVerb") != CloneLabel && Owned(clone, "clone"))
             {
                 if (!submenu)
                     SetString(clone, null, CloneLabel);
@@ -359,13 +359,13 @@ public static class ExplorerContextMenu
     {
         var create = RegCreateKeyExW(HkeyCurrentUser, subKey, 0, null, 0, KeyWrite, 0, out var handle, out _);
         if (create != ErrorSuccess)
-            throw new IOException($"无法写入系统右键菜单注册表（错误码 {create}）。");
+            throw new IOException(Strings.CannotRegisterContextMenuError(create));
         try
         {
             var data = Encoding.Unicode.GetBytes(value + '\0');
             var write = RegSetValueExW(handle, valueName, 0, RegSz, data, (uint)data.Length);
             if (write != ErrorSuccess)
-                throw new IOException($"无法更新系统右键菜单值（错误码 {write}）。");
+                throw new IOException(Strings.CannotUpdateContextMenuError(write));
         }
         finally
         {
@@ -377,7 +377,7 @@ public static class ExplorerContextMenu
     {
         var result = RegDeleteTreeW(HkeyCurrentUser, subKey);
         if (result is not (ErrorSuccess or ErrorFileNotFound or ErrorPathNotFound))
-            throw new IOException($"无法清理系统右键菜单注册表（错误码 {result}）。");
+            throw new IOException(Strings.CannotRemoveContextMenuError(result));
     }
 
     public static void DeleteRootForTests(string root)

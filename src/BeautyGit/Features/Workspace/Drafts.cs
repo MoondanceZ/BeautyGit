@@ -21,7 +21,7 @@ public sealed partial class MainPage
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
         {
-            error = "无法读取提交草稿。" + ex.Message;
+            error = Strings.CannotReadCommitDraft + ex.Message;
         }
     }
 
@@ -63,7 +63,7 @@ public sealed partial class MainPage
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            NotifyError("无法清除已提交的草稿。" + ex.Message, job.Path);
+            NotifyError(Strings.CannotClearCommittedDraft + ex.Message, job.Path);
         }
     }
 
@@ -102,7 +102,7 @@ public sealed partial class MainPage
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                error = $"无法保存 {projects.DisplayName(path)} 的提交草稿。" + ex.Message;
+                error = Strings.CannotSaveCommitDraftFor(projects.DisplayName(path)) + ex.Message;
             }
         }
     }

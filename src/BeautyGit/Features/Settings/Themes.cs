@@ -132,18 +132,28 @@ public sealed partial class MainPage
         Invalidate();
     }
 
+    static string ThemeLabel(string mode) =>
+        mode switch
+        {
+            "浅色" => Strings.Light,
+            "深色" => Strings.Dark,
+            "纯黑" => Strings.PureBlack,
+            "跟随系统" => Strings.SystemDefault,
+            _ => Strings.PureWhite,
+        };
+
     Node ThemeMenu()
     {
         var current = AppearanceSettings.Theme;
         var button = Hit("tool dropdown themeMenu" + (dropdown == Dropdown.Theme ? " on" : ""), () => ToggleDropdown(Dropdown.Theme), Icon(L.Palette, 16));
-        button.AriaLabel = "切换主题，当前" + current;
+        button.AriaLabel = Strings.ChangeThemeCurrent + ThemeLabel(current);
         BindDropdownButton(button, Dropdown.Theme);
         return Hint(
             button.AriaLabel,
             DropdownField(Dropdown.Theme, button, () =>
                 ListBox(
                     "picker themeChoices",
-                    Themes.Select((item, i) => DropdownChoice(item.Name, current == item.Name, () => ChooseTheme(item.Name), Icon(item.Icon, 16), "quickTheme" + i))
+                    Themes.Select((item, i) => DropdownChoice(ThemeLabel(item.Name), current == item.Name, () => ChooseTheme(item.Name), Icon(item.Icon, 16), "quickTheme" + i))
                 )
             )
         );
@@ -168,9 +178,9 @@ public sealed partial class MainPage
                         "column grow themeCard themeCard" + i + (selected ? " selectedTheme" : ""),
                         () => change(() => form.Theme = item.Name),
                         item.Name == "跟随系统" ? Box("line miniPair", Preview(1), Preview(2)) : Preview(i),
-                        Box("line themeLabel", Icon(item.Icon, 15), T(item.Name, "small medium grow"), selected ? Icon(L.Check, 15, "accent") : null)
+                        Box("line themeLabel", Icon(item.Icon, 15), T(ThemeLabel(item.Name), "small medium grow"), selected ? Icon(L.Check, 15, "accent") : null)
                     );
-                    tile.AriaLabel = item.Name + (selected ? "，已选中" : "");
+                    tile.AriaLabel = ThemeLabel(item.Name) + (selected ? Strings.AppearanceSelected : "");
                     return tile;
                 }
             )

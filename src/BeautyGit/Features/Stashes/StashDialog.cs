@@ -27,9 +27,9 @@ public sealed partial class MainPage
     {
         var selectedFiles = selectionIndex == index && workSelection.Count > 1 ? group.Where(c => workSelection.Contains(c.Path)).ToArray() : [];
         var label =
-            selectedFiles.Length > 1 ? $"储藏所选 {selectedFiles.Length} 个文件"
-            : index ? "仅储藏已暂存的更改"
-            : "储藏未暂存组的文件";
+            selectedFiles.Length > 1 ? Strings.StashSelectedFiles(selectedFiles.Length)
+            : index ? Strings.StashStagedChangesOnly
+            : Strings.StashFilesWithUnstagedChanges;
         return GroupAction(StashTray, label, "groupStash", () =>
         {
             if (selectedFiles.Length > 1)
@@ -47,9 +47,9 @@ public sealed partial class MainPage
         if (s.Head == null || s.Changes.Length == 0 || s.Rebase != null || s.Merging || s.Pending != null || s.Changes.Any(c => c.Conflict))
         {
             var reason =
-                s.Head == null ? "请先创建首次提交。"
-                : s.Changes.Length == 0 ? "工作区干净，没有可储藏的修改。"
-                : "请先完成当前 Git 操作或解决冲突。";
+                s.Head == null ? Strings.CreateTheInitialCommitFirst
+                : s.Changes.Length == 0 ? Strings.WorkingTreeCleanNothingToStash
+                : Strings.CompleteTheGitOperationOrResolveConflicts;
             if (s.Changes.Length == 0 && s.Stashes.Length > 0)
             {
                 Update(() =>
@@ -59,7 +59,7 @@ public sealed partial class MainPage
                 });
                 return;
             }
-            Show("储藏更改", () => T(reason, "wrap"));
+            Show(Strings.StashChanges, () => T(reason, "wrap"));
             return;
         }
         if (files == null && !staged && InWork && workSelection.Count > 1)
@@ -100,10 +100,10 @@ public sealed partial class MainPage
                             FileIcon(c.Path),
                             T(c.Path, "small grow wrap"),
                             T(
-                                c.Index == '?' ? "未跟踪"
-                                    : c.Staged && c.Unstaged ? "部分暂存"
-                                    : c.Staged ? "已暂存"
-                                    : "未暂存",
+                                c.Index == '?' ? Strings.Untracked
+                                    : c.Staged && c.Unstaged ? Strings.PartlyStaged
+                                    : c.Staged ? Strings.Staged
+                                    : Strings.Unstaged,
                                 "tiny muted"
                             )
                         )
@@ -117,29 +117,29 @@ public sealed partial class MainPage
         {
             var methods = Box(
                 "line opMethods",
-                Strategy("storeAll", "全部更改", !custom && mode == StashMode.All, () => Set(StashMode.All)),
-                s.Changes.Any(c => c.Staged) ? Strategy("storeStaged", "仅已暂存", !custom && mode == StashMode.Staged, () => Set(StashMode.Staged)) : null,
-                s.Changes.Any(c => c.Staged) ? Strategy("storeKeep", "保留暂存", !custom && mode == StashMode.KeepIndex, () => Set(StashMode.KeepIndex)) : null,
-                Strategy("storeCustom", "选择文件", custom, () => Update(() => custom = true))
+                Strategy("storeAll", Strings.AllChanges, !custom && mode == StashMode.All, () => Set(StashMode.All)),
+                s.Changes.Any(c => c.Staged) ? Strategy("storeStaged", Strings.StagedOnly, !custom && mode == StashMode.Staged, () => Set(StashMode.Staged)) : null,
+                s.Changes.Any(c => c.Staged) ? Strategy("storeKeep", Strings.KeepIndex, !custom && mode == StashMode.KeepIndex, () => Set(StashMode.KeepIndex)) : null,
+                Strategy("storeCustom", Strings.SelectFiles, custom, () => Update(() => custom = true))
             );
             var note =
-                custom ? "储藏所选文件的全部改动，包括已暂存和未暂存的部分。"
-                : mode == StashMode.Staged ? "只移走已暂存的修改，其他修改留在工作区。"
-                : mode == StashMode.KeepIndex ? "储藏中包含已暂存的内容，同时在本地保留暂存状态。"
-                : "保存后，从工作区和暂存区移走这些修改。";
+                custom ? Strings.StashAllStagedAndUnstagedChangesIn
+                : mode == StashMode.Staged ? Strings.RemoveStagedChangesOnlyKeepOtherChanges
+                : mode == StashMode.KeepIndex ? Strings.IncludeStagedChangesInTheStashAnd
+                : Strings.RemoveTheseChangesFromTheWorkingTree;
             return Box(
                 "form opForm",
-                Box("line", Logo("branch", 16), T(s.Branch, "grow strong wrap"), T($"{Scope().Length} 个文件", "count")),
-                Txt("储藏说明（可选）", message, v => message = v, "stashMessage", submit: true),
+                Box("line", Logo("branch", 16), T(s.Branch, "grow strong wrap"), T(Strings.Files(Scope().Length), "count")),
+                Txt(Strings.StashMessageOptional, message, v => message = v, "stashMessage", submit: true),
                 methods,
                 custom
                         ? Box(
                             "column listGroup",
                             Box(
                                 "line",
-                                T("文件", "small strong grow"),
+                                T(Strings.StashDialogFiles, "small strong grow"),
                                 Btn(
-                                    chosen.Count == s.Changes.Length ? "取消全选" : "全选",
+                                    chosen.Count == s.Changes.Length ? Strings.DeselectAll : Strings.SelectAll,
                                     () => Update(() => chosen = chosen.Count == s.Changes.Length ? [] : s.Changes.Select(c => c.Path).ToHashSet()),
                                     null,
                                     "flat stashCheckAll"
@@ -147,18 +147,18 @@ public sealed partial class MainPage
                             ),
                             FileList()
                         )
-                    : mode != StashMode.Staged && HasUntracked() ? Option("storeUntracked", "包含未跟踪的文件", untracked, () => Update(() => untracked = !untracked))
+                    : mode != StashMode.Staged && HasUntracked() ? Option("storeUntracked", Strings.IncludeUntrackedFiles, untracked, () => Update(() => untracked = !untracked))
                     : null,
                 T(note, "small muted wrap")
             );
         }
         Show(
-            "储藏更改",
+            Strings.StashChanges,
             Content,
-            "储藏",
+            Strings.Stash,
             () =>
                 ChangeRepository(
-                    "储藏更改",
+                    Strings.StashChanges,
                     () => repo!.PushStash(s, message, custom ? StashMode.All : mode, custom || untracked, custom ? Scope() : null, lifetime.Token),
                     ct =>
                     {

@@ -35,7 +35,7 @@ public sealed partial class MainPage
         catch (Exception ex)
         {
             if (version == saveVersion && IsMounted)
-                NotifyError("无法保存设置。" + ex.Message);
+                NotifyError(Strings.CouldNotSaveSettings + ex.Message);
         }
     }
 

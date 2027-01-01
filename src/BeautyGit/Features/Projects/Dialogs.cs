@@ -26,7 +26,7 @@ public sealed partial class MainPage
             foreach (var path in prefs.Recent)
             {
                 var name = projects.DisplayName(path);
-                var owner = projects.For(path)?.Name ?? "未分组";
+                var owner = projects.For(path)?.Name ?? Strings.Ungrouped;
                 if (!Match(name, search) && !Match(Path.GetFileName(path), search) && !Match(owner, search))
                     continue;
                 var selected = members.Contains(path);
@@ -44,7 +44,7 @@ public sealed partial class MainPage
                     Hint(owner, T(owner, "small muted projectOwner"))
                 );
                 row.Key = path;
-                row.AriaLabel = $"{name}，{owner}，{(selected ? "已选" : "未选")}";
+                row.AriaLabel = $"{name}，{owner}，{(selected ? Strings.Selected : Strings.NotSelected)}";
                 list.Children.Add(row);
             }
             if (list.Children.Count == 0)
@@ -52,39 +52,44 @@ public sealed partial class MainPage
                     Box(
                         "empty grow",
                         Icon(prefs.Recent.Count == 0 ? L.FolderOpen : L.Search, 23),
-                        T(prefs.Recent.Count == 0 ? "打开仓库后，可以在这里添加。" : "没有匹配的仓库", "small muted")
+                        T(prefs.Recent.Count == 0 ? Strings.OpenARepositoryToAddItHere : Strings.NoMatchingRepositories, "small muted")
                     )
                 );
             return Box(
                 "column grow projectSelection",
-                Box("line", T("选择仓库", "medium small"), Gap(), prefs.Recent.Count == 0 ? null : T($"已选 {members.Count} / {prefs.Recent.Count}", "small muted")),
-                prefs.Recent.Count == 0 ? null : Search("搜索仓库或项目", search, s => Update(() => search = s), "projectSearch"),
+                Box(
+                    "line",
+                    T(Strings.SelectRepository, "medium small"),
+                    Gap(),
+                    prefs.Recent.Count == 0 ? null : T(Strings.DialogsSelected(members.Count, prefs.Recent.Count), "small muted")
+                ),
+                prefs.Recent.Count == 0 ? null : Search(Strings.SearchRepositoriesOrProjects, search, s => Update(() => search = s), "projectSearch"),
                 list
             );
         }
         Show(
-            group == null ? "新建项目" : "管理项目",
+            group == null ? Strings.NewProject : Strings.ManageProject,
             () =>
                 Box(
                     "projectForm",
                     Box(
                         "column projectDetails",
-                        Field("项目名称", Box("line", Mark(draft), Txt("输入项目名称", draft.Name, v => Update(() => draft.Name = v), "name", submit: true))),
-                        group?.Folder is { } folder ? Field("项目文件夹", Box("line", Icon(L.Folder, 15, "muted"), Hint(folder, T(folder, "small muted grow")))) : null,
+                        Field(Strings.ProjectName, Box("line", Mark(draft), Txt(Strings.EnterProjectName, draft.Name, v => Update(() => draft.Name = v), "name", submit: true))),
+                        group?.Folder is { } folder ? Field(Strings.ProjectFolder, Box("line", Icon(L.Folder, 15, "muted"), Hint(folder, T(folder, "small muted grow")))) : null,
                         Field(
-                            "项目图标",
+                            Strings.ProjectIcon,
                             ListBox("line", Shapes.Select((svg, i) => Hit("tool" + (draft.Mark == i ? " on" : ""), () => Update(() => draft.Mark = i), Icon(svg, 17))))
                         ),
                         Field(
-                            "图标颜色",
+                            Strings.IconColor,
                             ListBox("line", Colors.Select((c, i) => Hit("mark hue" + i, () => Update(() => draft.Color = i), Icon(draft.Color == i ? L.Check : L.Circle, 17))))
                         ),
                         Gap(),
-                        Box("line", Icon(L.Info, 15, "muted"), T("调整分组不会移动本地文件。", "small muted"))
+                        Box("line", Icon(L.Info, 15, "muted"), T(Strings.GroupingDoesNotMoveFiles, "small muted"))
                     ),
                     Repositories()
                 ),
-            group == null ? "创建项目" : "保存",
+            group == null ? Strings.CreateProject : Strings.Save,
             () =>
             {
                 projects.Set(group, draft.Name, draft.Mark, draft.Color, prefs.Recent.Where(members.Contains));
@@ -98,30 +103,32 @@ public sealed partial class MainPage
                 ? null
                 : () =>
                     Btn(
-                        "解散分组",
+                        Strings.DissolveGroup,
                         () =>
                             Show(
-                                "解散项目",
-                                () => T("仅移除分组，组内仓库将回到未分组。"),
-                                "解散",
+                                Strings.DissolveProject,
+                                () => T(Strings.OnlyTheGroupIsRemovedRepositoriesReturn),
+                                Strings.Dissolve,
                                 () =>
                                 {
                                     prefs.Projects.Remove(group);
                                     Save();
                                     Home();
                                     return Task.CompletedTask;
-                                }
+                                },
+                                destructive: true
                             ),
                         L.Trash,
                         "flat error"
-                    )
+                    ),
+            kind: DialogKind.Project
         );
     }
 
     static Node TechnologyView(RepoSummary? item)
     {
         if (item == null)
-            return T("正在分析", "wrap small muted");
+            return T(Strings.Analyzing, "wrap small muted");
         if (item.Error != null)
             return T(item.Error, "wrap small muted selectable");
         var tech = item.Technology;
@@ -133,19 +140,26 @@ public sealed partial class MainPage
             var percent = 100d * pair.Value / total;
             var fill = Box("meterFill");
             fill.Style = FormattableString.Invariant($"width:{percent:F2}%;background-color:{shade}");
-            return Box("line", Logo(id, 17), T(pair.Key, "langName"), Box("meter grow", fill), T($"{pair.Value} 个", "langCount"), T($"{percent:F1}%", "small muted langCount"));
+            return Box(
+                "line",
+                Logo(id, 17),
+                T(pair.Key, "langName"),
+                Box("meter grow", fill),
+                T(Strings.DialogsCount(pair.Value), "langCount"),
+                T($"{percent:F1}%", "small muted langCount")
+            );
         }
         return Box(
             "stackSummary scroll",
             Box(
                 "line",
-                tech.Kind.Contains("解决方案") ? Logo("sln", 18) : Icon(L.Code, 16),
-                T(tech.Kind, "medium"),
+                tech.IsSolution ? Logo("sln", 18) : Icon(L.Code, 16),
+                T(tech.DisplayKind, "medium"),
                 Gap(),
-                total > 0 ? T($"按源码文件数统计 · 共 {total} 个", "tiny muted") : null
+                total > 0 ? T(Strings.SourceFilesTotal(total), "tiny muted") : null
             ),
             total > 0 ? ListBox("langList", tech.Languages.Select(Part)) : null,
-            tech.Evidence.Length > 0 ? T("识别依据    " + string.Join("   ·   ", tech.Evidence.Take(6)), "small muted wrap") : null
+            tech.Evidence.Length > 0 ? T(Strings.DetectedBy + string.Join("   ·   ", tech.Evidence.Take(6)), "small muted wrap") : null
         );
     }
 
@@ -155,18 +169,18 @@ public sealed partial class MainPage
         var target = projects.For(path);
         var alias = prefs.RepositoryNames.GetValueOrDefault(path) ?? "";
         Show(
-            editTab ? "编辑仓库" : "仓库信息",
+            editTab ? Strings.EditRepository : Strings.RepositoryDetails,
             () =>
                 Box(
                     "form repoEditor",
                     Box("line", BadgeIcon(path, 22), T(path, "grow wrap small muted")),
                     Field(
-                        "显示名称",
+                        Strings.DisplayName,
                         new Input
                         {
                             Key = "repoAlias",
                             Class = alias.Length == 0 ? "edit aliasHint" : "edit",
-                            AriaLabel = "显示名称",
+                            AriaLabel = Strings.DisplayName,
                             Placeholder = Path.GetFileName(path),
                             Value = alias,
                             OnInput = e => Update(() => alias = e.Value),
@@ -174,26 +188,26 @@ public sealed partial class MainPage
                     ),
                     editTab ? null : TechnologyView(item),
                     Field(
-                        "所属项目",
-                        DropdownField(Dropdown.Project, DropdownButton(Dropdown.Project, "projectChoice", target?.Name ?? "未分组", Mark(target, true)), () =>
+                        Strings.Project,
+                        DropdownField(Dropdown.Project, DropdownButton(Dropdown.Project, "projectChoice", target?.Name ?? Strings.Ungrouped, Mark(target, true)), () =>
                             ListBox(
                                 "picker",
                                 prefs
                                     .Projects.Cast<ProjectGroup?>()
                                     .Append(null)
-                                    .Select(g => DropdownChoice(g?.Name ?? "未分组", g == target, () => Update(() => target = g), Mark(g, true), "projectOption"))
+                                    .Select(g => DropdownChoice(g?.Name ?? Strings.Ungrouped, g == target, () => Update(() => target = g), Mark(g, true), "projectOption"))
                             )
                         )
                     ),
                     editTab
                         ? null
                         : Btn(
-                            "从列表移除",
+                            Strings.RemoveFromList,
                             () =>
                                 Show(
-                                    "移除仓库",
-                                    () => T("仅从 BeautyGit 列表中移除，保留本地文件。"),
-                                    "移除",
+                                    Strings.RemoveRepository,
+                                    () => T(Strings.RemoveFromBeautyGitOnlyLocalFilesWill),
+                                    Strings.Remove,
                                     () =>
                                     {
                                         projects.Forget(path);
@@ -202,13 +216,14 @@ public sealed partial class MainPage
                                         EvictSnapshot(path);
                                         Save();
                                         return Task.CompletedTask;
-                                    }
+                                    },
+                                    destructive: true
                                 ),
                             L.Trash,
                             "flat error"
                         )
                 ),
-            "保存",
+            Strings.Save,
             () =>
             {
                 projects.SetDisplayName(path, alias);
@@ -231,15 +246,15 @@ public sealed partial class MainPage
         var path = baseFolder ?? "";
         var autoDerived = clone && baseFolder != null;
         Show(
-            clone ? "克隆仓库" : "新建仓库",
+            clone ? Strings.CloneRepository : Strings.NewRepository,
             () =>
                 Box(
                     "form",
                     clone
                         ? Field(
-                            "仓库地址",
+                            Strings.RepositoryURL,
                             Txt(
-                                "输入仓库 URL 或本地路径",
+                                Strings.RepositoryURLOrLocalPath,
                                 url,
                                 s =>
                                     Update(() =>
@@ -257,11 +272,11 @@ public sealed partial class MainPage
                         )
                         : null,
                     Field(
-                        "目标文件夹",
+                        Strings.DestinationFolder,
                         Box(
                             "line",
                             Txt(
-                                "输入完整的本地路径",
+                                Strings.EnterAnAbsoluteLocalPath,
                                 path,
                                 s =>
                                     Update(() =>
@@ -273,10 +288,10 @@ public sealed partial class MainPage
                                 submit: true
                             ),
                             DialogTask(
-                                "选择文件夹",
+                                Strings.SelectFolder,
                                 async () =>
                                 {
-                                    var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "选择目标文件夹" });
+                                    var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = Strings.SelectDestinationFolder });
                                     if (folder?.Path != null)
                                     {
                                         path = folder.Path;
@@ -288,12 +303,9 @@ public sealed partial class MainPage
                             )
                         )
                     ),
-                    T(
-                        clone && baseFolder != null ? "填写仓库地址后会自动拼接子文件夹名，也可手动修改目标路径。" : "路径需包含仓库文件夹名，例如 D:\\Projects\\my-app。",
-                        "muted small wrap"
-                    )
+                    T(clone && baseFolder != null ? Strings.ASubfolderNameIsSuggestedFromThe : Strings.IncludeTheRepositoryFolderNameEG, "muted small wrap")
                 ),
-            clone ? "克隆" : "创建",
+            clone ? Strings.Clone : Strings.Create,
             async () =>
             {
                 if (clone)

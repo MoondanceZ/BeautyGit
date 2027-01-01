@@ -75,8 +75,8 @@ public sealed partial class MainPage
                 patch = result.Source;
                 stagedSide = index;
                 mainDiff.Prepared = result;
-                performance.Record("工作区差异", started);
-                closedGroups.Remove(index ? "已暂存" : "未暂存");
+                performance.Record(Strings.WorkingTreeDiff, started);
+                closedGroups.Remove(index ? Strings.Staged : Strings.Unstaged);
                 if (zoom)
                     focusDiff = true;
             },
@@ -97,5 +97,5 @@ public sealed partial class MainPage
             SaveNavigation();
         });
 
-    Node ReadingFile(string path) => Box("empty", Icon(L.LoaderCircle, 18, "actionRing muted"), T("正在读取 " + Path.GetFileName(path), "muted small"));
+    Node ReadingFile(string path) => Box("empty", Icon(L.LoaderCircle, 18, "actionRing muted"), T(Strings.Loading + Path.GetFileName(path), "muted small"));
 }

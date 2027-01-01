@@ -16,7 +16,7 @@ public sealed partial class MainPage
             true
         );
 
-    void CopyBranch(string branch) => RunReadOnly("复制分支名", () => CopyToClipboard(branch));
+    void CopyBranch(string branch) => RunReadOnly(Strings.CopyBranchName, () => CopyToClipboard(branch));
 
     void BranchShortcut(KeyEvent e, BranchTarget target)
     {
@@ -32,7 +32,7 @@ public sealed partial class MainPage
         else if (data.Rebase == null && !target.IsRoot)
         {
             if (e.Key == "F2" && (branch == data.Branch || data.LocalRefs[branch].Worktree.Length == 0))
-                command = () => EditBranch(branch, "rename", "重命名分支");
+                command = () => EditBranch(branch, "rename", Strings.RenameBranch);
             if (e.Key is "Delete" or "Backspace" && branch != data.Branch && data.LocalRefs[branch].Worktree.Length == 0)
                 command = () => ConfirmDeleteLocal(branch);
         }
@@ -52,9 +52,9 @@ public sealed partial class MainPage
             token.ThrowIfCancellationRequested();
             var original = text;
             Show(
-                "编辑分支描述",
-                () => Box("form", T(branch, "strong wrap"), Txt("输入分支描述", text, v => text = v, "description", true)),
-                "保存",
+                Strings.BranchToolsEditBranchDescription,
+                () => Box("form", T(branch, "strong wrap"), Txt(Strings.EnterABranchDescription, text, v => text = v, "description", true)),
+                Strings.Save,
                 () => WithRefresh(() => repo.SetBranchDescription(branch, text, remote)),
                 hasEdits: () => text != original
             );
@@ -76,29 +76,29 @@ public sealed partial class MainPage
             void Select((string Name, string Ref, SvgDocument Icon) item)
             {
                 if (track)
-                    BranchOperation("设置上游", $"将 {branch} 的上游设为 {item.Name}。", () => repo.Track(branch, item.Name));
+                    BranchOperation(Strings.BranchToolsSetUpstream, Strings.SetUpstreamOfTo(branch, item.Name), () => repo.Track(branch, item.Name));
                 else
                     CompareRefs(item.Ref, item.Name, sourceRef, branch);
             }
             ShowPicker(
-                track ? "选择上游分支" : "选择比较对象",
+                track ? Strings.SelectUpstream : Strings.SelectComparison,
                 list,
                 Select,
                 (item, active, click) => PickerRow(item.Name, item.Icon, active, click, item.Ref),
                 item => item.Name,
-                track ? "搜索远程分支" : "搜索分支或标签",
+                track ? Strings.SearchRemoteBranches : Strings.SearchBranchesOrTags,
                 branch
             );
         });
 
     void BranchOperation(string title, string message, Func<Task> operation) => Show(title, () => Box("form", T(message, "wrap")), title, () => WithRefresh(operation));
 
-    void ExportBranch(string name, bool remote = false) => Run("导出分支", async () =>
+    void ExportBranch(string name, bool remote = false) => Run(Strings.ExportBranch, async () =>
         {
             var file = await Platform.Files.SaveFileAsync(
                 new FilePickerOptions
                 {
-                    Title = "导出分支存档",
+                    Title = Strings.ExportBranchArchive,
                     SuggestedFileName = name.Replace('/', '-') + ".zip",
                     DefaultExtension = "zip",
                 }

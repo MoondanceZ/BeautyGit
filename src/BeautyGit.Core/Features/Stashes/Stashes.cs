@@ -48,16 +48,16 @@ public sealed partial class Repository
     async Task CheckStash(StashEntry entry)
     {
         if (entry.Index < 0 || await Optional("rev-parse", "--verify", entry.Reference) != CommitId(entry.Id))
-            throw new InvalidOperationException("储藏列表已变化，请刷新后重新选择。");
+            throw new InvalidOperationException(Strings.StashesChangedRefreshAndSelectAgain);
     }
 
     async Task CheckStashHead(Snapshot state, CancellationToken ct)
     {
         if (state.Head == null)
-            throw new InvalidOperationException("请先创建首次提交。");
+            throw new InvalidOperationException(Strings.CreateTheInitialCommitFirst);
         await ValidateHead(state.Branch, state.Head, ct);
         if ((await Git("ls-files", "--unmerged", "-z")).Length != 0)
-            throw new InvalidOperationException("请先解决工作区冲突。");
+            throw new InvalidOperationException(Strings.StashesResolveWorkingTreeConflictsFirst);
     }
 
     async Task VerifyStagedRemoval(string head, CancellationToken ct)
@@ -75,7 +75,7 @@ public sealed partial class Repository
             ).Require();
             var check = await Run(["apply", "--reverse", "--check", "--whitespace=nowarn", patch], ct: ct);
             if (check.Code != 0)
-                throw new InvalidOperationException("已暂存与未暂存的修改重叠，无法单独移走暂存内容。请改用全部储藏或按文件储藏。");
+                throw new InvalidOperationException(Strings.StagedAndUnstagedChangesOverlapStashAll);
         }
         finally
         {
@@ -95,9 +95,9 @@ public sealed partial class Repository
         await CheckStashHead(state, ct);
         var actual = ParseStatus((await Run(["status", "--porcelain=v1", "-z", "--untracked-files=all"], ct: ct)).Require());
         if (!actual.SequenceEqual(state.Changes))
-            throw new InvalidOperationException("工作区已变化，请刷新后重新选择。");
+            throw new InvalidOperationException(Strings.WorkingTreeChangedRefreshAndSelectAgain);
         if (selected != null && mode != StashMode.All)
-            throw new ArgumentException("按文件储藏会保存所选文件的全部修改。");
+            throw new ArgumentException(Strings.StashingByFileIncludesAllChangesIn);
         if (mode == StashMode.Staged)
         {
             includeUntracked = false;
@@ -106,13 +106,13 @@ public sealed partial class Repository
         }
         var scope = (selected ?? actual).Where(c => mode == StashMode.Staged ? c.Staged : includeUntracked || c.Index != '?').ToArray();
         if (scope.Length == 0)
-            throw new InvalidOperationException("当前范围没有可储藏的修改。");
+            throw new InvalidOperationException(Strings.NoChangesToStashInThisScope);
         var available = actual.ToHashSet();
         if (scope.Any(c => !available.Contains(c)))
-            throw new ArgumentException("请选择工作区中有修改的文件。");
+            throw new ArgumentException(Strings.SelectModifiedFilesInTheWorkingTree);
         var removed = selected == null ? [] : scope.Where(c => c.Index is 'D' or 'R').Select(c => c.From ?? c.Path).Distinct().ToArray();
         if (removed.Any(p => File.Exists(Path.Combine(Root, p)) || Directory.Exists(Path.Combine(Root, p))))
-            throw new InvalidOperationException("已删除的路径被重新占用，请先处理同名文件或使用全部储藏。");
+            throw new InvalidOperationException(Strings.ADeletedPathIsInUseAgain);
         var onlyDeletes = selected != null && scope.All(c => c.Index == 'D');
         if (onlyDeletes)
         {
@@ -167,14 +167,14 @@ public sealed partial class Repository
             var after = await ReadStashes(ct);
             var saved = after.Length != 0 && (after.Length != before.Length || after[0].Id != before[0].Id);
             if (result.Code != 0 && saved)
-                throw new InvalidOperationException("储藏已写入，但未能完成工作区清理。请先检查储藏和文件状态。" + result.Error.Trim());
+                throw new InvalidOperationException(Strings.StashSavedButCleanupWasIncompleteCheck + result.Error.Trim());
             result.Require();
             if (!saved)
-                throw new InvalidOperationException("没有生成新的储藏记录，请检查所选文件。");
+                throw new InvalidOperationException(Strings.NoStashWasCreatedCheckTheSelected);
             if (indexTree != null)
             {
                 if (await ResolveCommit("HEAD", ct) != state.Head || (await Git("write-tree")).Trim() != indexTree)
-                    throw new InvalidOperationException("已保存储藏，但暂存区已变化，未重置所选文件。请刷新并检查。");
+                    throw new InvalidOperationException(Strings.StashSavedTheIndexChangedSoSelected);
                 (await Run(["restore", "--staged", "--source=" + state.Head, "--pathspec-from-file=-", "--pathspec-file-nul"], resetPaths, ct)).Require();
                 // checkout-index without --force never overwrites a newly created file.
                 if (removed.Length > 0 && !onlyDeletes)
@@ -194,7 +194,7 @@ public sealed partial class Repository
     public async Task<StashPreview> PreviewStash(StashEntry entry, bool index = false, CancellationToken ct = default)
     {
         if (entry.Parents.Length < 2)
-            throw new InvalidOperationException("储藏的基础版本不可用。");
+            throw new InvalidOperationException(Strings.StashBaseUnavailable);
         string[] opts = ["--no-ext-diff", "--no-textconv", "--raw", "--numstat", "-z", "-M"];
         var summary = Run(["diff", .. opts, entry.Parents[0], index ? entry.Parents[1] : entry.Id, "--"], ct: ct);
         if (index || entry.Parents.Length < 3)
@@ -209,7 +209,7 @@ public sealed partial class Repository
     public async Task<string> StashFile(StashPreview preview, FileDelta file, CancellationToken ct = default)
     {
         if (file.Binary)
-            return "二进制文件";
+            return Strings.BinaryFile;
         var entry = preview.Entry;
         string[] paths = file.Previous == null ? [file.Path] : [file.Previous, file.Path];
         string[] args =
@@ -224,7 +224,7 @@ public sealed partial class Repository
         await CheckStashHead(state, ct);
         await CheckStash(entry);
         if (restoreIndex && (await Git("diff", "--cached", "--name-only", "-z", "--")).Length > 0)
-            throw new InvalidOperationException("当前已有暂存改动。请先保存这些改动，或取消「恢复暂存状态」。");
+            throw new InvalidOperationException(Strings.SaveStagedChangesOrTurnOffRestore);
         string[] options = restoreIndex ? ["--index"] : [];
         (await Run(["stash", "apply", "--quiet", .. options, entry.Id], ct: ct)).Require();
         if (pop)
@@ -242,9 +242,9 @@ public sealed partial class Repository
         branch = branch.Trim();
         await CheckStashHead(state, ct);
         if (branch.StartsWith('-') || branch == "HEAD" || (await Run(["check-ref-format", "refs/heads/" + branch], ct: ct)).Code != 0)
-            throw new ArgumentException("请输入有效的新分支名。");
+            throw new ArgumentException(Strings.EnterAValidNewBranchName);
         if (await HasLocalChanges())
-            throw new InvalidOperationException("请先保存工作区中的修改。");
+            throw new InvalidOperationException(Strings.SaveYourWorkingTreeChangesFirst);
         await CheckStash(entry);
         (await Run(["stash", "branch", branch, entry.Reference], ct: ct)).Require();
     }
@@ -253,7 +253,7 @@ public sealed partial class Repository
     {
         var path = Path.GetFullPath(destination);
         if (File.Exists(path))
-            throw new InvalidOperationException("文件已存在，请选择其他文件名。");
+            throw new InvalidOperationException(Strings.FileAlreadyExistsChooseAnotherName);
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

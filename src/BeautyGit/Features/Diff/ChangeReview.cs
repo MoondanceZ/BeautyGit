@@ -116,22 +116,22 @@ public sealed partial class MainPage
     static string KindName(char kind) =>
         kind switch
         {
-            'A' => "新增",
-            'M' => "修改",
-            'D' => "删除",
-            'R' => "重命名",
-            'C' => "复制",
-            'T' => "类型变更",
+            'A' => Strings.Added,
+            'M' => Strings.Modified,
+            'D' => Strings.Delete,
+            'R' => Strings.Rename,
+            'C' => Strings.TagActionsCopy,
+            'T' => Strings.TypeChanged,
             _ => kind.ToString(),
         };
 
     Node ReviewToolbar(Revision revision, ChangeReview view)
     {
-        var search = Search("筛选文件或路径", view.Query, value => SetReview(view, () => view.Query = value), "reviewQuery");
+        var search = Search(Strings.FilterFilesOrPaths, view.Query, value => SetReview(view, () => view.Query = value), "reviewQuery");
         var input = (Input)search.Children[1];
         input.Ref = reviewSearch;
         input.Class += " reviewInput";
-        input.AriaLabel = "筛选本次变更文件或路径";
+        input.AriaLabel = Strings.FilterChangedFilesOrPaths;
         input.OnKeyDown = e =>
         {
             if (e.IsComposing || e.Modifiers != KeyModifiers.None)
@@ -172,16 +172,18 @@ public sealed partial class MainPage
         {
             void Type(char? kind, string title) =>
                 menu.Add("type" + (kind?.ToString() ?? "All"), view.Kind == kind ? L.Check : L.File, title, () => SetReview(view, () => view.Kind = kind));
-            Type(null, "全部类型");
+            Type(null, Strings.AllTypes);
             foreach (var kind in view.Kinds)
                 Type(kind, KindName(kind));
             menu.Divider();
-            menu.Add("mostChanged", view.Largest ? L.Check : L.ArrowDownWideNarrow, "改动行数从多到少", () => SetReview(view, () => view.Largest = !view.Largest, false));
+            menu.Add("mostChanged", view.Largest ? L.Check : L.ArrowDownWideNarrow, Strings.MostChangedLinesFirst, () =>
+                SetReview(view, () => view.Largest = !view.Largest, false)
+            );
             if (view.Filtered)
-                menu.Add("clearFilter", L.X, "清除筛选", () => SetReview(view, view.Clear));
+                menu.Add("clearFilter", L.X, Strings.ClearFilter, () => SetReview(view, view.Clear));
             menu.Divider();
-            menu.Add("previousFile", L.ArrowUp, "上一个文件", () => ReviewStep(revision, view, -1), "Alt+↑", view.List.Files.Count > 0);
-            menu.Add("nextFile", L.ArrowDown, "下一个文件", () => ReviewStep(revision, view, 1), "Alt+↓", view.List.Files.Count > 0);
+            menu.Add("previousFile", L.ArrowUp, Strings.PreviousFile, () => ReviewStep(revision, view, -1), "Alt+↑", view.List.Files.Count > 0);
+            menu.Add("nextFile", L.ArrowDown, Strings.NextFile, () => ReviewStep(revision, view, 1), "Alt+↓", view.List.Files.Count > 0);
         }
         var anchor = new Ref<Element>();
         var options = Hit(
@@ -194,12 +196,12 @@ public sealed partial class MainPage
             Icon(view.Largest ? L.ArrowDownWideNarrow : L.SlidersHorizontal, 15)
         );
         options.Ref = anchor;
-        options.AriaLabel = "筛选类型、排序与文件跳转";
+        options.AriaLabel = Strings.FilterSortAndJumpToFile;
         return Box(
             "line reviewToolbar",
             search,
-            Tool(view.Tree ? L.List : L.Folder, view.Tree ? "平铺显示" : "按目录分组", () => SetReview(view, () => view.Tree = !view.Tree), "reviewTree"),
-            view.Tree && view.List.Folders.Count > 0 ? Tool(L.ChevronsUpDown, collapsed ? "展开全部目录" : "折叠全部目录", Fold, "reviewFold") : null,
+            Tool(view.Tree ? L.List : L.Folder, view.Tree ? Strings.FlatList : Strings.GroupByFolder, () => SetReview(view, () => view.Tree = !view.Tree), "reviewTree"),
+            view.Tree && view.List.Folders.Count > 0 ? Tool(L.ChevronsUpDown, collapsed ? Strings.ExpandAllFolders : Strings.CollapseAllFolders, Fold, "reviewFold") : null,
             Hint(options.AriaLabel, options)
         );
     }
@@ -208,7 +210,7 @@ public sealed partial class MainPage
     {
         var key = (repo!.Root, revision.Id);
         var marked = reviewedFiles.TryGetValue(key, out var set) && set.Contains(file.Path);
-        var label = marked ? "取消已审阅" : "标记已审阅";
+        var label = marked ? Strings.MarkUnreviewed : Strings.MarkReviewed;
         var btn = Hit(
             "clear reviewMark" + (marked ? " marked" : ""),
             () =>
@@ -234,9 +236,9 @@ public sealed partial class MainPage
         var kind = view.Kind is { } k ? KindName(k) + " " : "";
         var summary = $"{kind}{list.Files.Count} / {count}";
         var left = view.Filtered
-            ? Hint("清除筛选", Hit("line grow clearReview", () => SetReview(view, view.Clear), T(summary, "tiny accent"), Icon(L.X, 12, "accent")))
+            ? Hint(Strings.ClearFilter, Hit("line grow clearReview", () => SetReview(view, view.Clear), T(summary, "tiny accent"), Icon(L.X, 12, "accent")))
             : Hint(
-                $"共 {count} 个文件，新增 {view.Detail.Added} 行，删除 {view.Detail.Deleted} 行",
+                Strings.FilesLinesAddedRemoved(count, view.Detail.Added, view.Detail.Deleted),
                 Box("line grow reviewStats", T("+" + view.Detail.Added, "tiny addedText"), T("−" + view.Detail.Deleted, "tiny deletedText"))
             );
         if (!prefs.ShowReviewMarks)
@@ -245,7 +247,7 @@ public sealed partial class MainPage
         return Box(
             "line reviewSummary",
             left,
-            Hint($"本次运行已审阅 {done} / {count} 个文件，点击行末圆圈标记", T($"已审 {done}/{count}", done > 0 ? "tiny accent" : "tiny muted"))
+            Hint(Strings.ReviewedOfFilesThisSessionClickA(done, count), T(Strings.Reviewed(done, count), done > 0 ? "tiny accent" : "tiny muted"))
         );
     }
 
@@ -321,7 +323,7 @@ public sealed partial class MainPage
         files.Key = r.Id;
         TrackPanel("changes", files);
         if (list.Rows.Count == 0)
-            files.Children.Add(T("没有匹配的变更文件", "tiny muted wrap"));
+            files.Children.Add(T(Strings.NoMatchingChanges, "tiny muted wrap"));
         else if (list.Rows.Count > changeLimit)
             GrowAtEnd(files, () => changeLimit += 100);
         RevealFileRow(files);

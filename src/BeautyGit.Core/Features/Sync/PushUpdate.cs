@@ -18,11 +18,11 @@ public sealed partial class Repository
         var tracking = BranchReference(options.Remote + "/" + options.Destination, true);
         var refs = (await Run(["for-each-ref", "--format=%(refname)%09%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream)", from], ct: ct)).Require();
         if (!Lines(refs).Contains($"{from}\t{options.Remote}\trefs/heads/{options.Destination}\t{tracking}"))
-            throw new InvalidOperationException("推送被拒。只能自动更新当前分支所跟踪的远程分支，请手动核对上游。");
+            throw new InvalidOperationException(Strings.PushRejectedOnlyTheUpstreamOfThe);
         var fetch = Lines((await Run(["remote", "get-url", "--all", "--", options.Remote], ct: ct)).Require());
         var push = Lines((await Run(["remote", "get-url", "--push", "--all", "--", options.Remote], ct: ct)).Require());
         if (fetch.Length != 1 || !fetch.SequenceEqual(push))
-            throw new InvalidOperationException("获取地址与推送地址不同或存在多个地址，请手动更新后再推送。");
+            throw new InvalidOperationException(Strings.FetchAndPushURLsDifferOrMultiple);
         return fetch[0];
     }
 
@@ -37,13 +37,13 @@ public sealed partial class Repository
         async Task Verify(PushOptions expected)
         {
             if (await CheckPushUpstream(expected, ct) != rejected.Address)
-                throw new InvalidOperationException("远程地址已变化，请重新确认推送目标。");
+                throw new InvalidOperationException(Strings.RemoteURLChangedConfirmThePushDestination);
         }
         await Verify(options);
         if (await HasConflicts())
-            throw new InvalidOperationException("请先处理工作区冲突。");
+            throw new InvalidOperationException(Strings.PushUpdateResolveWorkingTreeConflictsFirst);
         if (!autoStash && (await Run(["status", "--porcelain=v1", "--untracked-files=no"], ct: ct)).Require().Length != 0)
-            throw new InvalidOperationException("推送被拒。请先提交或储藏已跟踪文件的修改，或在同步设置中开启自动储藏。");
+            throw new InvalidOperationException(Strings.PushRejectedCommitOrStashTrackedChanges);
 
         // Limit the fetch to the confirmed destination. Use the resulting commit
         // ID, never a shared FETCH_HEAD that another client could replace.
@@ -65,11 +65,11 @@ public sealed partial class Repository
         ).Require();
         var tip = await ResolveCommit(upstream.Reference, ct);
         if (!await IsAncestor(rejected.PreviousTip, tip, ct))
-            throw new InvalidOperationException("远程分支历史已被改写，请比较分支后手动更新。");
+            throw new InvalidOperationException(Strings.RemoteHistoryWasRewrittenCompareBranchesAnd);
         if ((await Run(["merge-base", head, tip], ct: ct)).Code != 0)
-            throw new InvalidOperationException("本地与远程没有可确认的共同祖先，请手动检查分支。");
+            throw new InvalidOperationException(Strings.NoCommonAncestorVerifiedCheckLocalAnd);
         if (mode == PullMode.Rebase && (await Run(["rev-list", "--merges", "-1", tip + ".." + head, "--"], ct: ct)).Require().Length > 0)
-            throw new InvalidOperationException("本地有合并提交，自动变基可能改变合并历史。请手动选择合并或变基。");
+            throw new InvalidOperationException(Strings.LocalMergeCommitsFoundAutoRebaseMay);
 
         await Verify(options);
         var stash = autoStash ? "--autostash" : "--no-autostash";
@@ -84,14 +84,14 @@ public sealed partial class Repository
         var retry = options with { LocalTip = updated };
         await Verify(retry);
         if (!await IsAncestor(tip, updated, ct))
-            throw new InvalidOperationException("更新未包含远程提交，已停止推送。");
+            throw new InvalidOperationException(Strings.PushStoppedTheUpdateDidNotInclude);
         try
         {
             await PushOnce(retry, false, ct, pinCommit: true);
         }
         catch (InvalidOperationException ex)
         {
-            throw new InvalidOperationException("本地分支已更新，重试推送仍未成功。请检查远程状态后再推送。" + ex.Message, ex);
+            throw new InvalidOperationException(Strings.LocalBranchUpdatedButPushRetryFailed + ex.Message, ex);
         }
         return true;
     }

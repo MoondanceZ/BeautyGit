@@ -146,8 +146,8 @@ public sealed partial class MainPage
             if (!read.IsCancellationRequested)
                 search.Error = ex switch
                 {
-                    RegexMatchTimeoutException => "搜索超时，请简化表达式",
-                    RegexParseException => "正则表达式无效",
+                    RegexMatchTimeoutException => Strings.SearchTimedOutSimplifyTheExpression,
+                    RegexParseException => Strings.InvalidRegularExpression,
                     _ => ex.Message,
                 };
         }
@@ -172,7 +172,7 @@ public sealed partial class MainPage
             return;
         if (!file.Matches(active.Text))
         {
-            Notify(ToastKind.Warning, "内容已变化，正在重新搜索");
+            Notify(ToastKind.Warning, Strings.ContentsChangedSearchingAgain);
             ScanWorkspace(tree, search);
             return;
         }
@@ -212,20 +212,20 @@ public sealed partial class MainPage
         var opened = editor;
         if (opened is { Dirty: true } && files.Any(f => Projects.Paths.Equals(f.Path, opened.Path)))
         {
-            Notify(ToastKind.Warning, "请先保存或放弃当前文件的修改，再重新搜索");
+            Notify(ToastKind.Warning, Strings.SaveOrDiscardEditsBeforeSearchingAgain);
             return;
         }
         Show(
-            "替换文件内容",
+            Strings.ReplaceInFiles,
             () =>
                 Box(
                     "column form",
-                    T(hit == null ? $"将修改 {files.Count} 个文件中的 {count} 处匹配" : $"{one!.Path} · 第 {hit.Line} 行", "medium wrap"),
-                    T($"查找  {search.Query}", "small wrap"),
-                    T(replacement.Length == 0 ? "删除匹配内容" : $"替换为  {replacement}", "small wrap"),
-                    T("直接写入工作目录，不自动暂存。搜索后发生变化的文件会跳过。", "small muted wrap")
+                    T(hit == null ? Strings.ReplaceMatchesAcrossFiles(files.Count, count) : Strings.Line(one!.Path, hit.Line), "medium wrap"),
+                    T(Strings.WorkspaceSearchFind(search.Query), "small wrap"),
+                    T(replacement.Length == 0 ? Strings.DeleteMatches : Strings.ReplaceWith(replacement), "small wrap"),
+                    T(Strings.EditsAreWrittenToDiskWithoutStaging, "small muted wrap")
                 ),
-            hit == null ? "全部替换" : "替换",
+            hit == null ? Strings.ReplaceAll : Strings.Replace,
             async () =>
             {
                 var changed = 0;
@@ -262,9 +262,9 @@ public sealed partial class MainPage
                 checkWorkspace = true;
                 ScanWorkspace(tree, search);
                 if (skipped.Count > 0)
-                    Notify(ToastKind.Warning, $"已修改 {changed} 个文件，跳过 {skipped.Count} 个文件", string.Join("\n", skipped.Take(10)));
+                    Notify(ToastKind.Warning, Strings.UpdatedSkipped(changed, skipped.Count), string.Join("\n", skipped.Take(10)));
                 else
-                    Notify(ToastKind.Success, $"已修改 {changed} 个文件");
+                    Notify(ToastKind.Success, Strings.FilesUpdated(changed));
             }
         );
     }
@@ -320,10 +320,10 @@ public sealed partial class MainPage
             SearchOption(label, title, key, active, "workspace" + key, () => ToggleWorkspaceOption(tree, search, key));
         var header = Box(
             "line workspaceSearchBar",
-            T("搜索", "small grow"),
+            T(Strings.Search, "small grow"),
             Tool(
                 L.RefreshCw,
-                searching ? "重新搜索" : "刷新文件树",
+                searching ? Strings.SearchAgain : Strings.RefreshFileTree,
                 () =>
                 {
                     if (searching)
@@ -333,11 +333,16 @@ public sealed partial class MainPage
                 },
                 "workspaceRefresh"
             ),
-            Tool(ClearSearchIcon, "清空搜索 (Esc)", () => CloseWorkspaceSearch(tree), "workspaceClose"),
-            Tool(tree.IncludeIgnored ? L.Eye : L.EyeOff, tree.IncludeIgnored ? "隐藏忽略文件" : "显示忽略文件", ToggleIgnored, tree.IncludeIgnored ? "chosen" : ""),
+            Tool(ClearSearchIcon, Strings.ClearSearchEsc, () => CloseWorkspaceSearch(tree), "workspaceClose"),
+            Tool(
+                tree.IncludeIgnored ? L.Eye : L.EyeOff,
+                tree.IncludeIgnored ? Strings.HideIgnoredFiles : Strings.ShowIgnoredFiles,
+                ToggleIgnored,
+                tree.IncludeIgnored ? "chosen" : ""
+            ),
             Tool(
                 CollapseFoldersIcon,
-                searching && results is { Files.Count: > 0 } && search.Collapsed.Count == results.Files.Count ? "全部展开" : "全部折叠",
+                searching && results is { Files.Count: > 0 } && search.Collapsed.Count == results.Files.Count ? Strings.ExpandAll : Strings.CollapseAll,
                 Collapse,
                 "collapseFolders"
             )
@@ -348,8 +353,8 @@ public sealed partial class MainPage
             {
                 Class = "searchInput",
                 Ref = search.Find,
-                Placeholder = "搜索",
-                AriaLabel = "搜索文件内容 (Ctrl + Shift + F)",
+                Placeholder = Strings.Search,
+                AriaLabel = Strings.SearchInFilesCtrlShiftF,
                 Value = search.Query,
                 OnInput = e =>
                 {
@@ -357,9 +362,9 @@ public sealed partial class MainPage
                     Scan();
                 },
             },
-            Option("Aa", "区分大小写 (Alt + C)", PhysicalKey.KeyC, search.MatchCase),
-            Option("ab", "全字匹配 (Alt + W)", PhysicalKey.KeyW, search.WholeWord),
-            Option(".*", "使用正则表达式 (Alt + R)", PhysicalKey.KeyR, search.UseRegex)
+            Option("Aa", Strings.MatchCaseAltC, PhysicalKey.KeyC, search.MatchCase),
+            Option("ab", Strings.WholeWordAltW, PhysicalKey.KeyW, search.WholeWord),
+            Option(".*", Strings.RegularExpressionAltR, PhysicalKey.KeyR, search.UseRegex)
         );
         var replace = search.Replacing
             ? Box(
@@ -370,7 +375,7 @@ public sealed partial class MainPage
                     {
                         Class = "searchInput",
                         Ref = search.Replace,
-                        Placeholder = search.UseRegex ? "替换 ($1, $2…)" : "替换",
+                        Placeholder = search.UseRegex ? Strings.Replace12 : Strings.Replace,
                         Value = search.Replacement,
                         OnInput = e => search.Replacement = e.Value,
                     },
@@ -386,24 +391,29 @@ public sealed partial class MainPage
         );
         var status = search.Error
             ?? (
-                search.Read != null ? "正在搜索…"
+                search.Read != null ? Strings.WorkspaceSearchSearching
                 : results == null ? ""
-                : results.Truncated ? "仅显示前 2000 处，请缩小范围"
-                : results.Count == 0 ? "无匹配"
-                : $"{results.Count} 处结果，涉及 {results.Files.Count} 个文件"
+                : results.Truncated ? Strings.First2000MatchesNarrowYourSearch
+                : results.Count == 0 ? Strings.WorkspaceSearchNoMatches
+                : Strings.MatchesFiles(results.Count, results.Files.Count)
             );
         var summary = Box(
             "line workspaceSummary",
             T(status, search.Error == null ? "tiny muted grow wrap" : "tiny error grow wrap"),
-            Tool(L.Ellipsis, "切换搜索详细信息", () => Update(() => tree.Details = !tree.Details), "workspaceDetails" + (tree.Details || !tree.Scope.Empty ? " chosen" : ""))
+            Tool(
+                L.Ellipsis,
+                Strings.ToggleSearchDetails,
+                () => Update(() => tree.Details = !tree.Details),
+                "workspaceDetails" + (tree.Details || !tree.Scope.Empty ? " chosen" : "")
+            )
         );
         var details = tree.Details
             ? Box(
                 "column explorerFilter",
-                T("包含的文件", "tiny muted"),
-                Search("文件名或路径，如 *.cs, *.js", tree.Query, q => FilterExplorer(tree, search, q, tree.Exclude), "explorerInclude", icon: L.File),
-                T("排除的文件", "tiny muted"),
-                Search("如 bin/, obj/", tree.Exclude, q => FilterExplorer(tree, search, tree.Query, q), "explorerExclude", icon: L.File)
+                T(Strings.FilesToInclude, "tiny muted"),
+                Search(Strings.NameOrPathEGCsJs, tree.Query, q => FilterExplorer(tree, search, q, tree.Exclude), "explorerInclude", icon: L.File),
+                T(Strings.FilesToExclude, "tiny muted"),
+                Search(Strings.EGBinObj, tree.Exclude, q => FilterExplorer(tree, search, tree.Query, q), "explorerExclude", icon: L.File)
             )
             : null;
         return Box("column grow explorerBody workspaceSearch", header, fields, summary, details, searching ? WorkspaceRows(width, tree, search) : ExplorerRows(width, tree));
@@ -459,7 +469,7 @@ public sealed partial class MainPage
                         () => GoToHit(tree, search, file, hit),
                         T(hit.Line.ToString(), "tiny muted"),
                         FileHint(hit.Preview, preview),
-                        search.Replacing ? Tool(ReplaceIcon, "替换此处", () => ReplaceWorkspace(tree, search, file, hit), "workspaceSingle") : null
+                        search.Replacing ? Tool(ReplaceIcon, Strings.ReplaceHere, () => ReplaceWorkspace(tree, search, file, hit), "workspaceSingle") : null
                     );
                     row.AriaLabel = $"{file.Path} · {hit.Line}";
                     list.Children.Add(row);
@@ -468,7 +478,7 @@ public sealed partial class MainPage
             if (left == 0 && results.Files.Sum(f => search.Collapsed.Contains(f.Path) ? 1 : f.Hits.Count) > search.Limit)
                 GrowAtEnd(list, () => search.Limit += 100);
             if (results.Skipped > 0)
-                list.Children.Add(T($"已跳过 {results.Skipped} 个无法编辑的文件", "tiny muted wrap"));
+                list.Children.Add(T(Strings.NonEditableFilesSkipped(results.Skipped), "tiny muted wrap"));
         }
         return list;
     }

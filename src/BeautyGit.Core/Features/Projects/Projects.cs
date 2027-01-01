@@ -12,6 +12,8 @@ public sealed class ProjectGroup
 
 public sealed class Projects(Preferences config)
 {
+    static bool Reserved(string name) => name is "未分组" or "未分組" || name.Equals("Ungrouped", StringComparison.OrdinalIgnoreCase);
+
     public static readonly StringComparer Paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     public ProjectGroup? For(string path) => config.Projects.FirstOrDefault(p => p.Members.Contains(path, Paths));
@@ -22,7 +24,7 @@ public sealed class Projects(Preferences config)
     {
         var name = value.Trim();
         if (name.Length > 80 || name.Any(char.IsControl))
-            throw new ArgumentException("仓库显示名称限 80 个字符，请使用单行文字。");
+            throw new ArgumentException(Strings.UseASingleLineUpTo80);
         if (name.Length == 0 || name == Path.GetFileName(path))
             config.RepositoryNames.Remove(path);
         else
@@ -52,11 +54,9 @@ public sealed class Projects(Preferences config)
         if (group == null)
         {
             if (paths.Length == 0)
-                throw new InvalidOperationException(
-                    scan.Skipped > 0 ? "没有找到可打开的 Git 仓库，部分目录无法读取。请检查权限或仓库状态。" : "这个文件夹下没有找到 Git 仓库。请选择包含仓库的主文件夹。"
-                );
+                throw new InvalidOperationException(scan.Skipped > 0 ? Strings.NoRepositoriesCouldBeOpenedSomeFolders : Strings.NoGitRepositoriesFoundSelectAParent);
             if (available.Length == 0)
-                throw new InvalidOperationException("找到的仓库都已归入其他项目，原有分组已保留。");
+                throw new InvalidOperationException(Strings.AllRepositoriesAlreadyBelongToOtherProjects);
             group = new ProjectGroup
             {
                 Name = FolderName(scan.Folder),
@@ -89,7 +89,7 @@ public sealed class Projects(Preferences config)
     {
         var stem = Path.GetFileName(folder).Trim();
         if (stem.Length == 0)
-            stem = "本地项目";
+            stem = Strings.LocalProject;
         for (var i = 1; ; i++)
         {
             var suffix = i == 1 ? "" : $" ({i})";
@@ -97,7 +97,7 @@ public sealed class Projects(Preferences config)
             if (char.IsHighSurrogate(stem[length - 1]))
                 length--;
             var name = stem[..length].TrimEnd() + suffix;
-            if (name != "未分组" && !config.Projects.Any(g => g.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            if (!Reserved(name) && !config.Projects.Any(g => g.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 return name;
         }
     }
@@ -105,10 +105,10 @@ public sealed class Projects(Preferences config)
     public void Set(ProjectGroup? existing, string name, int icon, int color, IEnumerable<string> members)
     {
         name = name.Trim();
-        if (name.Length is 0 or > 40 || name == "未分组")
-            throw new ArgumentException("请输入 1 到 40 个字符的项目名，未分组为保留名称。");
+        if (name.Length is 0 or > 40 || Reserved(name))
+            throw new ArgumentException(Strings.Enter1To40CharactersUngroupedIs);
         if (config.Projects.Any(x => x != existing && x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-            throw new ArgumentException("项目名称已存在。");
+            throw new ArgumentException(Strings.ProjectNameAlreadyInUse);
         var selected = members.Distinct(Paths).ToArray();
         var target = existing ?? new ProjectGroup();
         if (existing == null)
@@ -141,7 +141,7 @@ public record RepoSummary(string Branch, int Changes, Technology Technology, str
     {
         var repo = await Repository.Open(path, token);
         if (!Projects.Paths.Equals(repo.Root, path))
-            throw new InvalidOperationException("该目录已不再是仓库根目录。");
+            throw new InvalidOperationException(Strings.ThisFolderIsNoLongerARepository);
         var workspace = repo.ReadWorkspace(token, lightweight: false);
         var technology = TechnologyDetector.Scan(repo, token);
         await Task.WhenAll(workspace, technology);

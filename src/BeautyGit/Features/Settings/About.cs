@@ -117,17 +117,17 @@ public sealed partial class MainPage
         }
         catch (OperationCanceledException)
         {
-            failure = "检查更新超时，请稍后重试。";
+            failure = Strings.UpdateCheckTimedOutTryAgainLater;
         }
         catch (HttpRequestException ex)
         {
             failure = ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests
-                ? "GitHub 暂时限制了访问，请稍后重试。"
-                : "无法连接 GitHub，请检查网络后重试。";
+                ? Strings.GitHubRateLimitReachedTryAgainLater
+                : Strings.CannotReachGitHubCheckYourConnectionAnd;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException)
         {
-            failure = "无法读取版本信息，请稍后重试或查看发布页。";
+            failure = Strings.CannotReadVersionInformationTryAgainOr;
         }
         if (!IsMounted || state.Request != request)
             return;
@@ -161,7 +161,7 @@ public sealed partial class MainPage
         }
         catch (Exception ex)
         {
-            Notify(ToastKind.Error, "无法打开浏览器：" + ex.Message);
+            Notify(ToastKind.Error, Strings.CannotOpenBrowser + ex.Message);
         }
     }
 
@@ -170,7 +170,7 @@ public sealed partial class MainPage
         var release = state.Release;
         if (state.Error == null && release is { IsNewer: true })
             return AvailableUpdate(release);
-        var message = state.Error ?? (release == null ? "GitHub 上暂无正式版。" : $"当前无需更新，最新正式版为 {release.Tag}。");
+        var message = state.Error ?? (release == null ? Strings.NoStableReleaseOnGitHub : Strings.UpToDateLatestStableVersion(release.Tag));
         var status = Box(
             "line aboutUpdateStatus",
             Icon(
@@ -183,7 +183,12 @@ public sealed partial class MainPage
                     : "accent"
             ),
             T(message, "grow small wrap"),
-            Btn(release == null ? "查看发布页" : "更新说明", () => OpenGitHub(release?.ReleaseUrl ?? ReleaseChecker.ReleasesUrl), L.ExternalLink, "flat aboutReleaseLink")
+            Btn(
+                release == null ? Strings.ViewReleases : Strings.ReleaseNotes,
+                () => OpenGitHub(release?.ReleaseUrl ?? ReleaseChecker.ReleasesUrl),
+                L.ExternalLink,
+                "flat aboutReleaseLink"
+            )
         );
         return Box("column aboutUpdate", status);
     }
@@ -192,12 +197,12 @@ public sealed partial class MainPage
     {
         (string Name, string License, string Description, bool HasNotice)[] stacks =
         [
-            (".NET 10 / Native AOT", "MIT", "跨平台运行时与 Windows x64 原生单文件编译", false),
-            ("AwAUI 0.3.32", "桌面界面框架", "提供原生渲染、布局与控件系统（AwAUI.Desktop.App）", false),
-            ("Lucide Icons", "ISC", "简洁统一的矢量界面图标库（AwAUI.Icons.Lucide 0.3.32）", false),
-            ("Devicon 2.18.0", "MIT", "仓库编程语言与框架技术栈图标", true),
-            ("Git", "GPLv2", "底层版本控制引擎，直接调用本机安装的 Git", false),
-            ("WiX Toolset 5", "Ms-RL", "Windows MSI 安装包打包与升级目录记忆支持", false),
+            (".NET 10 / Native AOT", "MIT", Strings.CrossPlatformRuntimeAndNativeWindowsX64, false),
+            ("AwAUI 0.3.32", Strings.DesktopUIFramework, Strings.NativeRenderingLayoutAndControlsAwAUIDesktop, false),
+            ("Lucide Icons", "ISC", Strings.VectorInterfaceIconsAwAUIIconsLucide0, false),
+            ("Devicon 2.18.0", "MIT", Strings.LanguageAndFrameworkIcons, true),
+            ("Git", "GPLv2", Strings.VersionControlUsingTheInstalledGitExecutable, false),
+            ("WiX Toolset 5", "Ms-RL", Strings.WindowsMSIPackagingAndInstallPathRetention, false),
         ];
 
         Node StackRow((string Name, string License, string Description, bool HasNotice) item)
@@ -209,7 +214,9 @@ public sealed partial class MainPage
                     Box("line aboutStackHead", T(item.Name, "medium"), T(item.License, "tiny aboutLicense")),
                     T(item.Description, "small muted wrap")
                 ),
-                item.HasNotice && DeviconLicenseText.Length > 0 ? Btn(showDeviconNotice ? "收起许可" : "查看许可", toggleDeviconNotice, null, "flat aboutLicenseToggle") : null
+                item.HasNotice && DeviconLicenseText.Length > 0
+                    ? Btn(showDeviconNotice ? Strings.HideLicense : Strings.ViewLicense, toggleDeviconNotice, null, "flat aboutLicenseToggle")
+                    : null
             );
             return row;
         }
@@ -227,7 +234,7 @@ public sealed partial class MainPage
             "btn outline checkUpdates" + (checking ? " checkingUpdates" : ""),
             () => _ = CheckForUpdates(),
             checking ? Icon(L.LoaderCircle, 16, "actionRing") : Icon(L.RefreshCw, 16),
-            T(checking ? "检查中…" : "检查更新")
+            T(checking ? Strings.Checking : Strings.CheckForUpdates)
         );
         check.AriaDisabled = checking;
         return Box(
@@ -240,15 +247,15 @@ public sealed partial class MainPage
                     Box(
                         "column grow aboutIdentity",
                         Box("line aboutTitleRow", T("BeautyGit", "strong aboutAppName"), T(AppVersion, "tiny mono aboutVersion")),
-                        T("基于 .NET 10 与 AwAUI 构建的 Windows 轻量级原生 Git 客户端", "small muted wrap"),
+                        T(Strings.ALightweightNativeGitClientForWindows, "small muted wrap"),
                         T(RuntimeSummary(), "tiny muted")
                     ),
                     Box("line aboutHeroActions", updates.Active ? null : check, Btn("GitHub", () => OpenGitHub(ReleaseChecker.RepositoryUrl), L.ExternalLink, "outline openGitHub"))
                 ),
-                Option("autoCheckUpdates", "自动检查更新", autoCheck, toggleAutoCheck),
+                Option("autoCheckUpdates", Strings.CheckForUpdatesAutomatically, autoCheck, toggleAutoCheck),
                 updates.Finished && !checking ? UpdateResult(updates) : null
             ),
-            Box("column appearanceSection", T("开源技术与组件", "strong"), T("BeautyGit 基于以下开源项目与工具构建，感谢所有开源社区贡献者。", "small muted wrap"), list)
+            Box("column appearanceSection", T(Strings.OpenSourceComponents, "strong"), T(Strings.BeautyGitUsesTheFollowingOpenSourceTools, "small muted wrap"), list)
         );
     }
 }

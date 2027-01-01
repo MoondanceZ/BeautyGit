@@ -326,13 +326,13 @@ public sealed partial class MainPage
         if (items.Length > tree.Limit)
             GrowAtEnd(list, () => tree.Limit += 120);
         if (tree.Error != null)
-            list.Children.Add(Btn("读取失败，点击重试", ReloadExplorer, L.RefreshCw, "flat error"));
+            list.Children.Add(Btn(Strings.ReadFailedClickToRetry, ReloadExplorer, L.RefreshCw, "flat error"));
         else if (items.Length == 0)
             list.Children.Add(
                 T(
-                    tree.Loading != null ? "正在读取文件…"
-                        : !tree.Scope.Empty ? "没有匹配的文件"
-                        : "暂无文件",
+                    tree.Loading != null ? Strings.LoadingFile
+                        : !tree.Scope.Empty ? Strings.NoMatchingFiles
+                        : Strings.NoFiles,
                     "small muted"
                 )
             );
@@ -366,26 +366,26 @@ public sealed partial class MainPage
         var file = change ?? new Change(path, ' ', ' ');
         if (!folder)
         {
-            menu.Add("openLocal", L.FileCode, "打开文件", () => OpenDocument(path));
-            menu.Add("editLocal", L.ExternalLink, "用记事本打开", () => OpenWorkFile(file, false));
+            menu.Add("openLocal", L.FileCode, Strings.OpenFile, () => OpenDocument(path));
+            menu.Add("editLocal", L.ExternalLink, Strings.OpenInNotepad, () => OpenWorkFile(file, false));
         }
-        menu.Add("showLocal", L.FolderOpen, "在文件资源管理器中显示", () => OpenWorkFile(file, true));
+        menu.Add("showLocal", L.FolderOpen, Strings.ShowInFileExplorer, () => OpenWorkFile(file, true));
         menu.Divider();
         if (data!.Head is { } head && (folder || file.Index is not ('?' or 'A')))
         {
             var original = file.From ?? path;
-            menu.Add("localHistory", L.Clock, folder ? "目录内容变更历史" : "文件历史", () => FileHistory(original, folder));
+            menu.Add("localHistory", L.Clock, folder ? Strings.FolderHistory : Strings.FileHistory, () => FileHistory(original, folder));
             if (!folder)
-                menu.Add("localBlame", BlameIcon, "逐行追溯 (HEAD)", () => BlameView(head, original));
+                menu.Add("localBlame", BlameIcon, Strings.BlameHEAD, () => BlameView(head, original));
         }
         if (!folder && change != null)
         {
-            menu.Add("localDiff", L.FileCode, change.Conflict ? "解决冲突" : "查看差异", () => ExplorerDiff(change));
+            menu.Add("localDiff", L.FileCode, change.Conflict ? Strings.ResolveConflicts : Strings.ViewDiff, () => ExplorerDiff(change));
             menu.Divider();
             if (change.Unstaged)
             {
-                menu.Add("stageLocal", L.Plus, "暂存", () => StageTarget(new([change], false)), enabled: editor?.Path != path || !editor.Dirty);
-                menu.Add("discardLocal", L.Undo2, change.Index == '?' ? "移至回收站" : "丢弃更改", () =>
+                menu.Add("stageLocal", L.Plus, Strings.Stage, () => StageTarget(new([change], false)), enabled: editor?.Path != path || !editor.Dirty);
+                menu.Add("discardLocal", L.Undo2, change.Index == '?' ? Strings.Recycle : Strings.FileExplorerDiscardChanges, () =>
                 {
                     void Discard() => ReviewFiles([change], WorkAction.Discard);
                     if (editor?.Path != path || !LeaveDocument(Discard))
@@ -393,11 +393,11 @@ public sealed partial class MainPage
                 });
             }
             if (change.Staged)
-                menu.Add("unstageLocal", L.Minus, "取消暂存", () => StageTarget(new([change], true)));
+                menu.Add("unstageLocal", L.Minus, Strings.Unstage, () => StageTarget(new([change], true)));
         }
         menu.Divider();
-        menu.Add("localName", L.Copy, "复制名称", () => RunReadOnly("复制名称", () => CopyToClipboard(Path.GetFileName(path))));
-        menu.Add("localPath", L.Copy, "复制相对路径", () => CopyFilePaths([file], false));
-        menu.Add("localFull", FullPathIcon, "复制完整路径", () => CopyFilePaths([file], true));
+        menu.Add("localName", L.Copy, Strings.CopyName, () => RunReadOnly(Strings.CopyName, () => CopyToClipboard(Path.GetFileName(path))));
+        menu.Add("localPath", L.Copy, Strings.CopyRelativePath, () => CopyFilePaths([file], false));
+        menu.Add("localFull", FullPathIcon, Strings.CopyFullPath, () => CopyFilePaths([file], true));
     }
 }

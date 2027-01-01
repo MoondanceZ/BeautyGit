@@ -50,7 +50,7 @@ public sealed partial class MainPage
             ct
         );
         ct.ThrowIfCancellationRequested();
-        performance.Record("工作区差异", started);
+        performance.Record(Strings.WorkingTreeDiff, started);
         if (tab != null && tab == ActiveSnapshot && tab.Source == source)
             tab.RememberPreview(key, stamp, result, PreviewBudget(tabCacheBudget));
         return result;

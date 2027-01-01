@@ -37,14 +37,14 @@ public sealed partial class CommitGenerator(HttpClient client)
                 Validate(2, c.Agy, c.AgyModel);
                 break;
             default:
-                throw new ArgumentException("请选择生成方式。");
+                throw new ArgumentException(Strings.SelectAGenerationMethod);
         }
     }
 
     public static void Validate(int provider, string address, string model)
     {
         if (string.IsNullOrWhiteSpace(model))
-            throw new ArgumentException("请先选择或输入模型名称。");
+            throw new ArgumentException(Strings.SelectOrEnterAModel);
         ValidateService(provider, address, model);
     }
 
@@ -52,14 +52,14 @@ public sealed partial class CommitGenerator(HttpClient client)
     public static void ValidateService(int provider, string address, string model)
     {
         if (model.Trim().Any(char.IsControl))
-            throw new ArgumentException("模型名称包含无效字符。");
+            throw new ArgumentException(Strings.TheModelNameContainsInvalidCharacters);
         if (provider == 0)
             Endpoint(address);
         else
         {
             var exe = CliCommand(provider, address);
             if (UsesCmd(exe) && model.Trim().Length > 0 && !Regex.IsMatch(model.Trim(), @"\A[a-zA-Z0-9_.:/-]+\z"))
-                throw new ArgumentException("CLI 模型名称格式无效。");
+                throw new ArgumentException(Strings.InvalidCLIModelName);
         }
     }
 
@@ -69,7 +69,7 @@ public sealed partial class CommitGenerator(HttpClient client)
         token.ThrowIfCancellationRequested();
         var message = config.Provider == 0 ? await ViaApi(config, prompt, key, token) : await ViaCli(config, prompt, token);
         if (string.IsNullOrWhiteSpace(message))
-            throw new InvalidDataException("服务未返回提交说明。");
+            throw new InvalidDataException(Strings.TheServiceReturnedNoCommitMessage);
         return message.Trim();
     }
 
@@ -78,7 +78,7 @@ public sealed partial class CommitGenerator(HttpClient client)
     static Uri ServiceEndpoint(string url, string route)
     {
         if (string.IsNullOrWhiteSpace(url))
-            throw new ArgumentException("请填写 OpenAI 兼容地址。");
+            throw new ArgumentException(Strings.EnterAnOpenAICompatibleEndpoint);
         if (
             !Uri.TryCreate(url.Trim().TrimEnd('/'), UriKind.Absolute, out var uri)
             || !(uri.Scheme == "https" || uri.Scheme == "http" && uri.IsLoopback)
@@ -86,7 +86,7 @@ public sealed partial class CommitGenerator(HttpClient client)
             || uri.Query.Length > 0
             || uri.Fragment.Length > 0
         )
-            throw new ArgumentException("使用 HTTPS 地址或本机回环 HTTP 地址，不要在地址中放置凭据。");
+            throw new ArgumentException(Strings.UseHTTPSOrLocalLoopbackHTTPWithout);
         var root = uri.AbsoluteUri.TrimEnd('/');
         const string chat = "/chat/completions";
         if (root.EndsWith(chat, StringComparison.OrdinalIgnoreCase))
@@ -108,11 +108,11 @@ public sealed partial class CommitGenerator(HttpClient client)
         var request = new ChatRequest(c.Model.Trim(), [new("user", prompt)]);
         req.Content = JsonContent.Create(request, RequestJson.Default.ChatRequest);
         using var step = ExecutionTrace.Api(request.Model);
-        step?.Report("等待模型响应");
+        step?.Report(Strings.WaitingForModel);
         using var res = await client.SendAsync(req, token);
         if (!res.IsSuccessStatusCode)
-            throw new InvalidOperationException($"生成失败，HTTP {(int)res.StatusCode}。请核对服务地址、密钥和模型。");
-        step?.Report("解析模型响应");
+            throw new InvalidOperationException(Strings.GenerationFailedHTTPCheckTheEndpointKey((int)res.StatusCode));
+        step?.Report(Strings.ReadingModelResponse);
         using var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync(token));
         return json.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
     }
@@ -132,7 +132,7 @@ public sealed partial class CommitGenerator(HttpClient client)
                 throw new InvalidOperationException(error.GetString());
             return r.GetProperty("response").GetString() ?? "";
         }
-        throw new InvalidDataException("agy 未返回结果，请检查版本与登录状态。");
+        throw new InvalidDataException(Strings.AgyReturnedNoResultCheckTheVersion);
     }
 
     static bool UsesCmd(string exe) => OperatingSystem.IsWindows() && exe is "codex" or "codex.cmd";
@@ -141,9 +141,9 @@ public sealed partial class CommitGenerator(HttpClient client)
     {
         var exe = address.Trim().Trim('"');
         if (string.IsNullOrWhiteSpace(exe))
-            throw new ArgumentException("请填写本地命令。");
+            throw new ArgumentException(Strings.EnterALocalCommand);
         if (OperatingSystem.IsWindows() && !(provider == 1 ? UsesCmd(exe) : exe == "agy") && !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("请使用默认命令，或指定可执行文件的 .exe 路径。");
+            throw new ArgumentException(Strings.UseTheDefaultCommandOrProvideThe);
         return exe;
     }
 
@@ -176,7 +176,7 @@ public sealed partial class CommitGenerator(HttpClient client)
             var input = codex ? prompt : JsonSerializer.Serialize(new AgyRequest("user", new(prompt)), RequestJson.Default.AgyRequest) + "\n";
             var result = await RunCli(work.FullName, exe, args, input, token, 180, c.Provider);
             if (result.Code != 0)
-                throw new InvalidOperationException($"{Providers[c.Provider]} 退出码 {result.Code}，请检查 CLI 登录、模型和版本。");
+                throw new InvalidOperationException(Strings.ExitedWithCodeCheckCLISignIn(Providers[c.Provider], result.Code));
             if (!codex)
                 return ReadAgy(result.Output);
             return await File.ReadAllTextAsync(Path.Combine(work.FullName, "message.txt"), token);

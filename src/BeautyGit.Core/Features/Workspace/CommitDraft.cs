@@ -44,7 +44,7 @@ public sealed class CommitDraftStore(string settingsPath)
         try
         {
             var draft = JsonSerializer.Deserialize(File.ReadAllText(path), DraftJson.Default.CommitDraft);
-            return draft is { Title: not null, Body: not null } ? draft : throw new InvalidDataException("草稿格式无效。");
+            return draft is { Title: not null, Body: not null } ? draft : throw new InvalidDataException(Strings.InvalidDraftFormat);
         }
         catch (FileNotFoundException)
         {

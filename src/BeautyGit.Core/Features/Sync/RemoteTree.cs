@@ -77,7 +77,7 @@ public sealed partial class Repository
         if (cfg.Code == 1)
             return;
         if (Lines(cfg.Require()).Any(m => !TrackingMapping(remote, m)))
-            throw new InvalidOperationException($"{remote} 含自定义获取映射，修剪可能删除本地分支或标签。请关闭自动修剪后重试。");
+            throw new InvalidOperationException(Strings.HasCustomFetchRefspecsPruningMayDelete(remote));
     }
 
     public async Task FetchInBackground(bool prune, CancellationToken ct)
@@ -135,10 +135,10 @@ public sealed partial class Repository
     {
         local = local.Trim();
         if (local.Length == 0 || local.StartsWith('-') || local.StartsWith("@{"))
-            throw new ArgumentException("请输入有效的本地分支名。");
+            throw new ArgumentException(Strings.EnterAValidLocalBranchName);
         await Git("check-ref-format", "--branch", local);
         if (folder != null && Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
-            throw new InvalidOperationException("请选择空目录。");
+            throw new InvalidOperationException(Strings.ChooseAnEmptyFolder);
         // Never reset an existing local ref or check out a remote tip in detached HEAD mode.
         string[] args =
             folder == null
@@ -152,7 +152,7 @@ public sealed partial class Repository
         // Nonstandard fetch mappings may not point to refs/heads/<name> on the server.
         var mappings = Lines(await Git("config", "--get-all", $"remote.{branch.Remote}.fetch"));
         if (!mappings.Any(m => m.TrimStart('+') == "refs/heads/*:refs/remotes/" + branch.Remote + "/*" || m.TrimStart('+') == branch.Source + ":" + branch.Reference))
-            throw new InvalidOperationException("远程分支映射不明确，已取消删除。");
+            throw new InvalidOperationException(Strings.AmbiguousRemoteBranchMappingDeletionCanceled);
         var lease = "--force-with-lease=" + branch.Source + ":" + branch.Tip;
         (await Run(["push", "--no-follow-tags", lease, "--", branch.Remote, ":" + branch.Source], ct: ct)).Require();
     }

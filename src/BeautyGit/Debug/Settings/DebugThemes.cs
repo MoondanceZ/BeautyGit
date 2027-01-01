@@ -50,6 +50,11 @@ public sealed partial class MainPage
         bool Black() => Find("frame").ComputedStyle!.BackgroundColor.Value.Equals(Color.Parse("#000000"));
         bool Dark() => Find("frame").ComputedStyle!.BackgroundColor.Value.Equals(Color.Parse("#182233"));
         Check(!home && data != null && page == "history", "Opened repository history");
+        if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_THEMES") is "language" or "language-restart")
+        {
+            await CheckLanguages(Find, Tap, Key, Check, capture, click);
+            return;
+        }
         var accent = prefs.Accent;
         if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_THEMES") == "restart")
         {

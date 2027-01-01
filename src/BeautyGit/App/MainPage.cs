@@ -95,7 +95,7 @@ public sealed partial class MainPage : Component
         if (startingSession != null)
         {
             restoringSession = true;
-            Run("正在恢复标签页", RestoreTabs);
+            Run(Strings.RestoringTabs, RestoreTabs);
         }
         else
             ScanRecentRepositories();
@@ -192,7 +192,7 @@ public sealed partial class MainPage : Component
         }
         catch (Exception e)
         {
-            error = "无法保存设置。" + e.Message;
+            error = Strings.CouldNotSaveSettings + e.Message;
             return false;
         }
     }
@@ -206,16 +206,18 @@ public sealed partial class MainPage : Component
     }
 
     object? busyButton;
+    static readonly object SaveSettingsKey = new();
+    bool SavingSettings => ReferenceEquals(busyButton, SaveSettingsKey);
 
-    async void Run(string message, Func<Task> action, object? button = null, bool readOnly = false)
+    async void Run(string message, Func<Task> action, object? button = null, bool readOnly = false, bool picking = false)
     {
         if (busy != "")
             return;
-        if (!readOnly && message != "选择仓库" && !InPreferences && AwaitingReferences())
+        if (!readOnly && !picking && !InPreferences && AwaitingReferences())
             return;
-        if (!home && repo != null && WriteBlocked(repo.Root) && !readOnly && !InPreferences && (dialog == null || dialog != retryTransferDialog) && message != "选择仓库")
+        if (!home && repo != null && WriteBlocked(repo.Root) && !readOnly && !InPreferences && (dialog == null || dialog != retryTransferDialog) && !picking)
         {
-            Notify(ToastKind.Info, "当前仓库或关联工作树正在执行任务，请稍后再操作");
+            Notify(ToastKind.Info, Strings.ThisRepositoryOrALinkedWorktreeIs);
             return;
         }
         CancelPreview();
@@ -240,7 +242,7 @@ public sealed partial class MainPage : Component
         }
         catch (OperationCanceledException)
         {
-            Notify(ToastKind.Info, "已取消");
+            Notify(ToastKind.Info, Strings.Canceled);
         }
         catch (Exception e)
         {
@@ -277,6 +279,24 @@ public sealed partial class MainPage : Component
     Func<bool>? hasDialogEdits;
     bool askDiscard;
 
+    enum DialogKind
+    {
+        Standard,
+        Preferences,
+        Compare,
+        CommandLog,
+        Tasks,
+        Reflog,
+        Operation,
+        Remote,
+        Project,
+        FileLog,
+        Replay,
+    }
+
+    DialogKind dialogKind;
+    bool destructiveDialog;
+
     void Show(
         string heading,
         Func<Node> view,
@@ -286,14 +306,18 @@ public sealed partial class MainPage : Component
         Func<Node>? footer = null,
         Action? returnTo = null,
         Func<bool>? hasEdits = null,
-        Action? next = null
+        Action? next = null,
+        DialogKind kind = DialogKind.Standard,
+        bool destructive = false
     )
     {
         if (apply != null && AwaitingReferences())
             return;
-        if (ProtectPreferences(() => Show(heading, view, caption, apply, enabled, footer, returnTo, hasEdits, next)))
+        if (ProtectPreferences(() => Show(heading, view, caption, apply, enabled, footer, returnTo, hasEdits, next, kind, destructive)))
             return;
         preferencesGuard = null;
+        if (themeDraft != null)
+            UiLocale.Use(prefs.UiLanguage);
         themeDraft = null;
         showUpdates = null;
         updates.Popup = false;
@@ -302,6 +326,8 @@ public sealed partial class MainPage : Component
         CancelTabNavigation();
         CancelPreview();
         dropdown = Dropdown.None;
+        dialogKind = kind;
+        destructiveDialog = destructive;
         title = heading;
         dialog = view;
         dialogFooter = footer;
@@ -336,6 +362,8 @@ public sealed partial class MainPage : Component
         if (ProtectPreferences())
             return;
         preferencesGuard = null;
+        if (themeDraft != null)
+            UiLocale.Use(prefs.UiLanguage);
         themeDraft = null;
         showUpdates = null;
         if (dialog != null && tabRead != null && openingTab == null)
@@ -410,7 +438,7 @@ public sealed partial class MainPage : Component
     async Task Open(string path, string? restorePage = null, CancellationToken token = default)
     {
         if (removingWorktrees.Contains(path))
-            throw new InvalidOperationException("正在删除此工作树，暂时无法打开。");
+            throw new InvalidOperationException(Strings.WorktreeRemovalInProgressCannotOpenNow);
         if (LeaveDocument(() => SelectTab(path)) || ProtectPreferences(() => SelectTab(path)))
             return;
         if (InPreferences)
@@ -429,7 +457,7 @@ public sealed partial class MainPage : Component
         if ((token.IsCancellationRequested || removing) && !warm)
             tab.Watch.Dispose();
         if (removing)
-            throw new InvalidOperationException("正在删除此工作树，暂时无法打开。");
+            throw new InvalidOperationException(Strings.WorktreeRemovalInProgressCannotOpenNow);
         token.ThrowIfCancellationRequested();
         RememberTab();
         var next = tab.Source;
@@ -471,7 +499,7 @@ public sealed partial class MainPage : Component
         Root!.RequestAfterLayout(() =>
         {
             if (IsMounted && !home && repo == next)
-                performance.Record(warm ? "缓存切换首帧" : "首次打开首帧", started);
+                performance.Record(warm ? Strings.CachedFirstFrame : Strings.InitialFirstFrame, started);
         });
     }
 
@@ -557,19 +585,19 @@ public sealed partial class MainPage : Component
 
     async Task Pick()
     {
-        var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "打开 Git 仓库" });
+        var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = Strings.OpenGitRepository });
         if (folder?.Path is { Length: > 0 } path)
             RunTabRead(token => Open(path, token: token));
     }
 
-    void AddProjectFolder() => Run("选择项目文件夹", async () =>
+    void AddProjectFolder() => Run(Strings.SelectProjectFolder, async () =>
         {
-            var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = "选择包含 Git 仓库的项目主文件夹" });
+            var folder = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = Strings.SelectTheParentFolderContainingGitRepositories });
             if (folder?.Path is { Length: > 0 } path)
                 await ImportFolder(path);
         });
 
-    void Rescan(string path) => Run("正在查找 Git 仓库", () => ImportFolder(path));
+    void Rescan(string path) => Run(Strings.FindingGitRepositories, () => ImportFolder(path));
 
     Node Header()
     {
@@ -589,25 +617,25 @@ public sealed partial class MainPage : Component
         };
         var maximized = HostWindow?.IsMaximized == true;
         var minBtn = Hit("windowBtn minBtn", () => HostWindow!.WindowState = WindowState.Minimized, Icon(L.Minus, 15));
-        minBtn.AriaLabel = "最小化";
+        minBtn.AriaLabel = Strings.Minimize;
         var maxBtn = Hit("windowBtn maxBtn", () => HostWindow!.ToggleMaximize(), Icon(maximized ? RestoreWindowIcon : L.Square, 12));
-        maxBtn.AriaLabel = maximized ? "还原" : "最大化";
+        maxBtn.AriaLabel = maximized ? Strings.Restore : Strings.Maximize;
         maxBtn.Ref = maxButtonRef;
         var closeBtn = Hit("windowBtn quit", () => HostWindow!.Close(), Icon(L.X, 16));
-        closeBtn.AriaLabel = "关闭";
+        closeBtn.AriaLabel = Strings.Close;
         var top = Box(
             "top",
             Hit("word", () => Home(), Logo("brand", 30), T("BeautyGit", "brand")),
             Box("vline"),
-            Tool(L.House, "仓库中心", () => Home(), home ? "on" : ""),
+            Tool(L.House, Strings.Repositories, () => Home(), home ? "on" : ""),
             TabStrip(),
-            Tool(L.Plus, "打开仓库", () => Run("选择仓库", Pick)),
+            Tool(L.Plus, Strings.OpenRepository, () => Run(Strings.SelectRepository, Pick, picking: true)),
             drag,
             UpdateBadge(),
-            Tool(L.RefreshCw, "刷新", RefreshCurrent),
+            Tool(L.RefreshCw, Strings.Refresh, RefreshCurrent),
             home ? RailToggle() : null,
             ThemeMenu(),
-            Tool(L.Settings, "偏好设置", Settings),
+            Tool(L.Settings, Strings.Preferences, Settings),
             Box("vline"),
             Box("windowControls", minBtn, maxBtn, closeBtn)
         );
@@ -619,7 +647,7 @@ public sealed partial class MainPage : Component
 
     // Keep the active command inside the modal focus scope. The page footer
     // stays behind the veil, even when a slow command starts reporting progress.
-    bool ShowDialogProgress => showProgress && dialog != null && !InPreferences && !askDiscard && title != "比较分支";
+    bool ShowDialogProgress => showProgress && dialog != null && !InPreferences && !askDiscard && dialogKind != DialogKind.Compare;
 
     Node Footer()
     {
@@ -627,38 +655,42 @@ public sealed partial class MainPage : Component
         var status =
             ShowDialogProgress ? null
             : showProgress ? TaskStatus(foregroundTrace, busy)
-            : openingTab != null && !tabs.Contains(openingTab, Projects.Paths) ? TaskStatus(openingTrace, "正在打开仓库")
+            : openingTab != null && !tabs.Contains(openingTab, Projects.Paths) ? TaskStatus(openingTrace, Strings.OpeningRepository)
             : TransferStatus() ?? RecentCommandStatus() ?? (notice.Length > 0 ? T(notice, "tiny accent") : null);
         return Box(
             (status == null ? "foot" : "foot withStatus") + (updating == null ? "" : " withUpdate"),
             Icon(home ? L.Folder : Graphic("branch"), 14),
-            home ? T($"{prefs.Projects.Count} 个项目    ·    {prefs.Recent.Count} 个仓库", "tiny") : Hint(data!.Branch, T(data.Branch, "tiny statusRef")),
+            home ? T(Strings.ProjectsRepositories(prefs.Projects.Count, prefs.Recent.Count), "tiny") : Hint(data!.Branch, T(data.Branch, "tiny statusRef")),
             !home && data?.Upstream is { } upstream ? Box("line", Box("vline"), Icon(L.Cloud, 14), Hint(upstream, T(upstream, "tiny statusRef"))) : null,
             status == null ? null : Box("line footerStatus", Box("vline"), status),
-            folderScan != null ? Btn("取消扫描", () => folderScan?.Cancel(), L.X, "flat cancelScan") : null,
+            folderScan != null ? Btn(Strings.StopScan, () => folderScan?.Cancel(), L.X, "flat cancelScan") : null,
             Gap(),
             updating,
-            !home || transfers.Count > 0 ? Hit("line openCommandLog", ShowCommandLog, Icon(L.Terminal, 14), T("命令日志", "tiny")) : null,
+            !home || transfers.Count > 0 ? Hit("line openCommandLog", ShowCommandLog, Icon(L.Terminal, 14), T(Strings.CommandLog, "tiny")) : null,
             Icon(L.CircleCheck, 14, "accent"),
             T("BeautyGit", "tiny")
         );
     }
 
-    bool InPreferences => dialog != null && title == PreferencesTitle;
+    bool InPreferences => dialog != null && dialogKind == DialogKind.Preferences;
 
     readonly Ref<Element> dialogFrame = new();
     readonly Ref<Element> pickerFrame = new();
 
-    static string PendingCaption(string caption) =>
-        caption switch
-        {
-            "确认丢弃" => "正在丢弃",
-            "开始变基" => "正在变基",
-            "确认删除" or "强制删除" => "正在删除",
-            "选择文件夹" => "正在选择",
-            "恢复检测" or "全部恢复检测" => "正在恢复检测",
-            _ => "正在" + caption,
-        };
+    static string PendingCaption(string caption)
+    {
+        if (caption == Strings.ConfirmDiscard)
+            return Strings.Discarding;
+        if (caption == Strings.StartRebase)
+            return Strings.Rebasing;
+        if (caption == Strings.ConfirmDelete || caption == Strings.ForceDelete)
+            return Strings.Deleting;
+        if (caption == Strings.SelectFolder)
+            return Strings.Selecting;
+        if (caption == Strings.ResumeTracking || caption == Strings.ResumeAllTracking)
+            return Strings.ResumingTracking;
+        return Strings.ProgressAction(caption);
+    }
 
     static Div ActionProgress(string progress, bool loading = true) =>
         Box("line " + (loading ? "actionSpinner" : "actionSizer"), loading ? Icon(L.LoaderCircle, 14, "actionRing") : Box("ringSpace"), T(progress, "actionText"));
@@ -690,16 +722,21 @@ public sealed partial class MainPage : Component
 
     Node Overlay()
     {
-        if (title == "比较分支")
+        if (dialogKind == DialogKind.Compare)
             return DialogScope(dialog!());
         if (askDiscard)
         {
-            var question = "放弃未保存的更改？";
+            var question = Strings.DiscardUnsavedChanges;
             var prompt = Box(
                 "modal",
-                Box("line modalHeader", Box("warningMark", Icon(L.TriangleAlert, 17)), T(question, "headline grow"), Tool(L.X, "继续编辑", RequestDismiss, "modalClose")),
-                Box("modalBody", T($"关闭「{title}」后，本次编辑的内容将丢失。", "small wrap")),
-                Box("line modalFooter", Gap(), Btn("继续编辑", RequestDismiss, null, "outline cancelDialog"), Btn("放弃更改", Dismiss, null, "destructive discardDialog"))
+                Box("line modalHeader", Box("warningMark", Icon(L.TriangleAlert, 17)), T(question, "headline grow"), Tool(L.X, Strings.KeepEditing, RequestDismiss, "modalClose")),
+                Box("modalBody", T(Strings.ClosingWillDiscardTheseEdits(title), "small wrap")),
+                Box(
+                    "line modalFooter",
+                    Gap(),
+                    Btn(Strings.KeepEditing, RequestDismiss, null, "outline cancelDialog"),
+                    Btn(Strings.DiscardChanges, Dismiss, null, "destructive discardDialog")
+                )
             );
             prompt.Ref = dialogFrame;
             prompt.Role = Role.AlertDialog;
@@ -707,11 +744,7 @@ public sealed partial class MainPage : Component
             prompt.TabIndex = -1;
             return DialogScope(prompt);
         }
-        var destructive =
-            accept.StartsWith("删除")
-            || accept.StartsWith("强制删除")
-            || accept is "退出" or "退出并关闭" or "中止" or "跳过" or "中止变基" or "跳过提交" or "中止合并" or "取消初始化"
-            || accept is "安全强推" or "移除远程仓库" or "硬重置" or "确认丢弃" or "移至回收站" or "覆盖并暂存" or "确认删除" or "解散" or "移除";
+        var destructive = destructiveDialog;
         var blocked = busy != "" || canConfirm?.Invoke() == false;
         var primaryKey = (object?)confirm ?? dialogNext;
         var primary =
@@ -726,49 +759,49 @@ public sealed partial class MainPage : Component
                     primaryKey,
                     disabled: blocked
                 );
-        var css = title switch
+        var css = dialogKind switch
         {
-            CommandLogTitle => "modal commandDialog",
-            "仓库任务" => "modal syncDialog",
-            "引用日志 · Reflog" => "modal refLogDialog",
-            "标签详情" or "推送标签" or "删除标签确认" or "删除工作树" => "modal opDialog",
-            "管理项目" or "新建项目" => "modal projectDialog",
-            "文件历史" or "行历史" or "目录内容变更历史" => "modal fileLogDialog",
-            _ when title.StartsWith("逐行追溯", StringComparison.Ordinal) => "modal fileLogDialog",
-            "交互式变基" => "modal replayDialog",
-            "合并分支" or "合并标签" or "获取分支" or "拉取分支" or "推送分支" or "远程仓库" or "编辑远程仓库" or "添加远程仓库" => "modal opDialog",
+            DialogKind.CommandLog => "modal commandDialog",
+            DialogKind.Tasks => "modal syncDialog",
+            DialogKind.Reflog => "modal refLogDialog",
+            DialogKind.Operation or DialogKind.Remote => "modal opDialog",
+            DialogKind.Project => "modal projectDialog",
+            DialogKind.FileLog => "modal fileLogDialog",
+            DialogKind.Replay => "modal replayDialog",
             _ => "modal",
         };
-        var expandable = css == "modal fileLogDialog";
+        var expandable = dialogKind == DialogKind.FileLog;
         if (expandable && dialogExpanded)
             css += " expandedDialog";
         var panel = Box(
             css,
             Box(
                 "line modalHeader",
-                title == CommandLogTitle ? Box("logTitleIcon", Icon(L.Terminal, 17))
-                    : title == "仓库任务" ? Box("logTitleIcon", Icon(L.RefreshCw, 17))
-                    : title == "引用日志 · Reflog" ? Box("logTitleIcon", Icon(L.Clock, 17))
-                    : title == "远程仓库" ? Box("logTitleIcon", Icon(L.Cloud, 17))
+                dialogKind == DialogKind.CommandLog ? Box("logTitleIcon", Icon(L.Terminal, 17))
+                    : dialogKind == DialogKind.Tasks ? Box("logTitleIcon", Icon(L.RefreshCw, 17))
+                    : dialogKind == DialogKind.Reflog ? Box("logTitleIcon", Icon(L.Clock, 17))
+                    : dialogKind == DialogKind.Remote ? Box("logTitleIcon", Icon(L.Cloud, 17))
                     : destructive ? Box("warningMark", Icon(L.TriangleAlert, 17))
                     : null,
                 T(title, "headline grow wrap"),
                 expandable
                     ? Tool(
                         dialogExpanded ? RestoreCodeIcon : FocusCodeIcon,
-                        dialogExpanded ? "还原窗口大小" : "大屏浏览",
+                        dialogExpanded ? Strings.RestoreSize : Strings.ExpandView,
                         () => Update(() => dialogExpanded = !dialogExpanded),
                         "modalExpand"
                     )
                     : null,
-                Tool(L.X, "关闭", RequestDismiss, "modalClose")
+                Tool(L.X, Strings.Close, RequestDismiss, "modalClose")
             ),
             Box("modalBody", dialog!()),
             Box(
                 "line modalFooter",
                 dialogFooter?.Invoke(),
-                ShowDialogProgress && foregroundTrace is { Revision: > 0 } ? Box("line grow dialogProgress", TaskStatus(foregroundTrace, "执行日志", inDialog: true)) : Gap(),
-                Btn(primary == null ? "关闭" : "取消", RequestDismiss, null, "outline cancelDialog"),
+                ShowDialogProgress && foregroundTrace is { Revision: > 0 }
+                    ? Box("line grow dialogProgress", TaskStatus(foregroundTrace, Strings.ExecutionLog, inDialog: true))
+                    : Gap(),
+                Btn(primary == null ? Strings.Close : Strings.Cancel, RequestDismiss, null, "outline cancelDialog"),
                 primary
             )
         );

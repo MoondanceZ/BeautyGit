@@ -110,7 +110,7 @@ public sealed partial class MainPage
         catch (Exception ex)
         {
             if (Current())
-                NotifyError("搜索提交失败。" + ex.Message);
+                NotifyError(Strings.CommitSearchFailed + ex.Message);
         }
         finally
         {

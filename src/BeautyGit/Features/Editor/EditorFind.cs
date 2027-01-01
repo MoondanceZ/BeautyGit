@@ -45,12 +45,12 @@ public sealed partial class MainPage
         catch (ArgumentException)
         {
             if (!read.IsCancellationRequested)
-                file.SearchError = "正则表达式无效";
+                file.SearchError = Strings.InvalidRegularExpression;
         }
         catch (RegexMatchTimeoutException)
         {
             if (!read.IsCancellationRequested)
-                file.SearchError = "搜索超时，请简化表达式";
+                file.SearchError = Strings.SearchTimedOutSimplifyTheExpression;
         }
         finally
         {
@@ -90,7 +90,7 @@ public sealed partial class MainPage
         catch (RegexMatchTimeoutException)
         {
             file.ClearSearch();
-            file.SearchError = "搜索超时，请简化表达式";
+            file.SearchError = Strings.SearchTimedOutSimplifyTheExpression;
             Invalidate();
         }
     }
@@ -105,7 +105,7 @@ public sealed partial class MainPage
         }
         catch (RegexMatchTimeoutException)
         {
-            file.SearchError = "搜索超时，请简化表达式";
+            file.SearchError = Strings.SearchTimedOutSimplifyTheExpression;
         }
         Invalidate();
     }
@@ -113,11 +113,11 @@ public sealed partial class MainPage
     static string MatchLabel(LocalEditor file)
     {
         if (file.Matches is not { } index)
-            return file.FindRead == null ? "" : "搜索中…";
+            return file.FindRead == null ? "" : Strings.Searching;
         if (index.Count == 0)
-            return "共 0 项";
+            return Strings.Count0Matches;
         var number = file.CurrentHit?.Number ?? 1;
-        return index.Count > 9999 ? $"{number} / {index.Count}" : $"第 {number} 项，共 {index.Count} 项";
+        return index.Count > 9999 ? $"{number} / {index.Count}" : Strings.Of(number, index.Count);
     }
 
     void ReplaceMatch(LocalEditor file, bool all, bool keepInputFocus = false)
@@ -140,7 +140,7 @@ public sealed partial class MainPage
             var result = buffer.ApplyEdits(new(buffer.Version, [edit]) { Source = all ? "replaceAll" : "replace" });
             if (!result.Applied)
             {
-                NotifyError(result.Message ?? "无法替换选中内容。");
+                NotifyError(result.Message ?? Strings.CannotReplaceSelection);
                 return;
             }
             RefreshSearch(file, offset: all ? 0 : at + replacement.Length + (hit.Length == 0 ? 1 : 0));
@@ -149,7 +149,7 @@ public sealed partial class MainPage
         }
         catch (RegexMatchTimeoutException)
         {
-            file.SearchError = "替换超时，请简化表达式";
+            file.SearchError = Strings.ReplaceTimedOutSimplifyTheExpression;
             Invalidate();
         }
         catch (InvalidOperationException ex)
@@ -239,16 +239,16 @@ public sealed partial class MainPage
         {
             Ref = file.LineInput,
             Class = "searchInput",
-            Placeholder = "跳转到行",
-            AriaLabel = "跳转到行",
+            Placeholder = Strings.GoToLine,
+            AriaLabel = Strings.GoToLine,
             Value = file.LineQuery!,
             OnInput = e => Update(() => file.LineQuery = e.Value),
         };
         return Box(
             "line editorSearchPanel lineSearch",
             Box("line findShell", input, T($"1 – {file.Buffer!.LineCount}", invalid ? "tiny error" : "tiny")),
-            valid ? Tool(L.Check, "跳转 (Enter)", () => FinishLineSearch(file, true), "goToLine") : Box("tool disabledJump", Icon(L.Check, 16)),
-            Tool(L.X, "取消 (Esc)", () => FinishLineSearch(file, false), "closeLine")
+            valid ? Tool(L.Check, Strings.GoEnter, () => FinishLineSearch(file, true), "goToLine") : Box("tool disabledJump", Icon(L.Check, 16)),
+            Tool(L.X, Strings.CancelEsc, () => FinishLineSearch(file, false), "closeLine")
         );
     }
 
@@ -324,22 +324,22 @@ public sealed partial class MainPage
     static Node ReplaceTool(bool all, bool enabled, Action invoke, string css)
     {
         var icon = all ? ReplaceAllIcon : ReplaceIcon;
-        var title = all ? "全部替换 (Ctrl + Alt + Enter)" : "替换 (Enter)";
+        var title = all ? Strings.ReplaceAllCtrlAltEnter : Strings.ReplaceEnter;
         return enabled ? Tool(icon, title, invoke, css) : Hint(title, Box("tool disabledReplace", Icon(icon, 16)));
     }
 
     static Node ReplaceToggle(bool open, Action toggle, bool workspace)
     {
         var title =
-            open ? "收起替换"
-            : workspace ? "展开替换 (Ctrl + Shift + H)"
-            : "展开替换 (Ctrl + H)";
+            open ? Strings.HideReplace
+            : workspace ? Strings.ShowReplaceCtrlShiftH
+            : Strings.ShowReplaceCtrlH;
         var button = Hit("replaceToggle " + (workspace ? "workspaceToggle" : "toggleReplace"), toggle, Icon(open ? L.ChevronDown : L.ChevronRight, 15));
         button.AriaLabel = title;
         return Hint(title, button);
     }
 
-    static Node PreserveCaseOption(bool active, Action toggle) => SearchOption("AB", "保留大小写 (Alt + P)", PhysicalKey.KeyP, active, "preserveCase", toggle);
+    static Node PreserveCaseOption(bool active, Action toggle) => SearchOption("AB", Strings.PreserveCaseAltP, PhysicalKey.KeyP, active, "preserveCase", toggle);
 
     Node DocumentSearch(LocalEditor file)
     {
@@ -350,7 +350,7 @@ public sealed partial class MainPage
             {
                 Ref = file.Find,
                 Class = "searchInput",
-                Placeholder = "搜索",
+                Placeholder = Strings.Search,
                 Value = file.Query,
                 OnInput = e =>
                     Update(() =>
@@ -359,9 +359,9 @@ public sealed partial class MainPage
                         RefreshSearch(file, offset: 0);
                     }),
             },
-            Option("Aa", "区分大小写 (Alt + C)", PhysicalKey.KeyC, file.MatchCase, "findCase"),
-            Option("ab", "全字匹配 (Alt + W)", PhysicalKey.KeyW, file.WholeWord, "findWord"),
-            Option(".*", "使用正则表达式 (Alt + R)", PhysicalKey.KeyR, file.UseRegex, "findRegex")
+            Option("Aa", Strings.MatchCaseAltC, PhysicalKey.KeyC, file.MatchCase, "findCase"),
+            Option("ab", Strings.WholeWordAltW, PhysicalKey.KeyW, file.WholeWord, "findWord"),
+            Option(".*", Strings.RegularExpressionAltR, PhysicalKey.KeyR, file.UseRegex, "findRegex")
         );
         var replace = file.Replacing
             ? Box(
@@ -370,7 +370,7 @@ public sealed partial class MainPage
                 {
                     Ref = file.Replace,
                     Class = "searchInput",
-                    Placeholder = file.UseRegex ? "替换 ($1, $2…)" : "替换",
+                    Placeholder = file.UseRegex ? Strings.Replace12 : Strings.Replace,
                     Value = file.Replacement,
                     OnInput = e => file.Replacement = e.Value,
                 },
@@ -380,9 +380,9 @@ public sealed partial class MainPage
         var navigation = Box(
             "line editorSearch",
             T(MatchLabel(file), "tiny findCounter" + (file.NoMatches ? " error" : "")),
-            Tool(L.ArrowUp, "上一个 (Shift + F3)", () => FindInDocument(file, -1)),
-            Tool(L.ArrowDown, "下一个 (F3)", () => FindInDocument(file, 1)),
-            Tool(L.X, "关闭查找 (Esc)", () => ToggleFind(file, false), "closeFind")
+            Tool(L.ArrowUp, Strings.PreviousShiftF3, () => FindInDocument(file, -1)),
+            Tool(L.ArrowDown, Strings.NextF3, () => FindInDocument(file, 1)),
+            Tool(L.X, Strings.CloseFindEsc, () => ToggleFind(file, false), "closeFind")
         );
         var edits = file.Replacing
             ? Box(

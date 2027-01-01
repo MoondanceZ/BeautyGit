@@ -58,27 +58,27 @@ public sealed record CommitPatchPlan(
     public (string Summary, string? Details) ToastNote()
     {
         if (!Compacted)
-            return ("已生成提交草稿", null);
+            return (Strings.CommitDraftReady, null);
         string summary;
         if (OmittedCoreFiles > 0 && FocusedFiles > 0)
-            summary = $"已生成提交草稿（已聚焦 {FocusedFiles} 个主要改动文件）";
+            summary = Strings.DraftReadyKeyFiles(FocusedFiles);
         else if (TruncatedFiles == 0 && NoiseFiles > 0)
-            summary = $"已生成提交草稿（已跳过 {NoiseFiles} 个锁文件/生成物差异）";
+            summary = Strings.DraftReadySkippedGeneratedAndLockFiles(NoiseFiles);
         else if (TruncatedFiles + NoiseFiles > 0)
-            summary = $"已生成提交草稿（已精简 {TruncatedFiles + NoiseFiles} 个文件差异）";
+            summary = Strings.DraftReadyShortenedDiffs(TruncatedFiles + NoiseFiles);
         else
-            summary = "已生成提交草稿（已压缩差异上下文）";
+            summary = Strings.DraftReadyCondensedContext;
 
         List<string> parts = [];
         if (FocusedFiles > 0)
-            parts.Add($"已纳入 {FocusedFiles} 个主要文件差异");
+            parts.Add(Strings.KeyFilesIncluded(FocusedFiles));
         if (TruncatedFiles > 0)
-            parts.Add($"其中 {TruncatedFiles} 个长文件已摘要截断");
+            parts.Add(Strings.LongFilesSummarized(TruncatedFiles));
         if (OmittedCoreFiles > 0)
-            parts.Add($"其余 {OmittedCoreFiles} 个次要文件仅保留统计");
+            parts.Add(Strings.OtherFilesWithStatsOnly(OmittedCoreFiles));
         if (NoiseFiles > 0)
-            parts.Add($"{NoiseFiles} 个锁文件/生成物已跳过正文");
-        var details = $"共 {Files.Length} 个文件（+{TotalAdded} / -{TotalDeleted} 行）：" + string.Join("，", parts) + "。";
+            parts.Add(Strings.GeneratedAndLockFilesOmitted(NoiseFiles));
+        var details = Strings.FilesLines(Files.Length, TotalAdded, TotalDeleted) + string.Join(Strings.ListSeparator, parts) + Strings.SentenceEnd;
         return (summary, details);
     }
 }

@@ -448,8 +448,8 @@ public sealed partial class MainPage
                         Icon(folded ? L.ChevronRight : L.ChevronDown, 13),
                         T(diff.Hunks[h].Label, "mono grow")
                     ),
-                    partial ? Btn(stagedSide ? "取消暂存此块" : "暂存此块", () => StageChunk(file!, h), stagedSide ? L.Minus : L.Plus, "flat accent stageChunk")
-                        : canStage ? Btn("仅预览 · 恢复操作", () => ToggleSpace(state), null, "flat accent restoreSpace")
+                    partial ? Btn(stagedSide ? Strings.UnstageHunk : Strings.StageHunk, () => StageChunk(file!, h), stagedSide ? L.Minus : L.Plus, "flat accent stageChunk")
+                        : canStage ? Btn(Strings.PreviewOnlyEnableActions, () => ToggleSpace(state), null, "flat accent restoreSpace")
                         : null
                 );
                 before = new(layout.Path);

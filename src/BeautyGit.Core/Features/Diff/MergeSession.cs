@@ -29,19 +29,19 @@ public sealed class MergeSession
     public static async Task<MergeSession> Open(Repository repo, Change change)
     {
         if (!change.Conflict)
-            throw new InvalidOperationException("该文件没有冲突。");
+            throw new InvalidOperationException(Strings.NoConflictsInThisFile);
         var path = Path.Combine(repo.Root, change.Path);
         var index = await repo.Git("ls-files", "-u", "-z", "--", change.Path);
         var entries = index.Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(row => row.Split('\t')[0].Split(' ')).ToDictionary(x => x[2]);
         if (!entries.ContainsKey("2") || !entries.ContainsKey("3") || entries.Values.Any(x => !x[0].StartsWith("100")))
-            throw new InvalidOperationException("删除、符号链接或子模块冲突请用外部工具处理。");
+            throw new InvalidOperationException(Strings.UseAnExternalToolForDeletionSymlink);
         var info = new FileInfo(path);
         if (info.LinkTarget != null || info.Length > 2_000_000)
-            throw new InvalidOperationException("只支持小于 2 MB 的普通文本文件。");
+            throw new InvalidOperationException(Strings.OnlyPlainTextFilesUnder2MB);
         var bytes = await File.ReadAllBytesAsync(path);
         var content = Utf8.GetString(bytes);
         if (content.Contains('\0') || !content.Contains("<<<<<<<"))
-            throw new InvalidOperationException("未检测到文本冲突标记。请确认外部编辑结果，再手动暂存。");
+            throw new InvalidOperationException(Strings.NoConflictMarkersFoundReviewExternalEdits);
         var temp = Directory.CreateTempSubdirectory("BeautyGit-Merge-");
         try
         {
@@ -49,7 +49,7 @@ public sealed class MergeSession
             {
                 var blob = entries.TryGetValue(n, out var e) ? await repo.Git("cat-file", "blob", e[1]) : "";
                 if (blob.Contains('\0') || blob.Contains('\uFFFD'))
-                    throw new InvalidOperationException("不能自动合并二进制或非 UTF-8 文件。");
+                    throw new InvalidOperationException(Strings.CannotAutoMergeBinaryOrNonUTF);
                 await File.WriteAllTextAsync(Path.Combine(temp.FullName, n), blob, Utf8);
             }
             await Task.WhenAll(WriteStage("1"), WriteStage("2"), WriteStage("3"));
@@ -57,10 +57,10 @@ public sealed class MergeSession
             var args = new[] { "merge-file", "-p", "--diff3", "--marker-size=24", "-L", id + "L", "-L", id + "B", "-L", id + "R", "2", "1", "3" };
             var merged = await Runner.Run(temp.FullName, GitInstallation.Executable, args);
             if (merged.Code > 127 || merged.Output.Contains('\uFFFD'))
-                throw new InvalidOperationException("无法读取三方差异。" + merged.Error);
+                throw new InvalidOperationException(Strings.CannotReadThreeWayDiff + merged.Error);
             var parts = Parse(merged.Output.Replace("\r\n", "\n"), id);
             if (parts.All(p => !p.Conflict))
-                throw new InvalidOperationException("无法匹配暂存区的冲突，请先在外部确认。");
+                throw new InvalidOperationException(Strings.CannotMatchConflictsInTheIndexCheck);
             return new MergeSession(repo, change.Path, index, bytes, parts);
         }
         finally
@@ -81,7 +81,7 @@ public sealed class MergeSession
         {
             var end = text.IndexOf(marker, pos, StringComparison.Ordinal);
             if (end < 0)
-                throw new InvalidDataException("冲突标记不完整。");
+                throw new InvalidDataException(Strings.IncompleteConflictMarkers);
             var part = text[pos..end];
             pos = end + marker.Length;
             return part;
@@ -141,14 +141,14 @@ public sealed class MergeSession
     public async Task Apply()
     {
         if (Pending != 0)
-            throw new InvalidOperationException("还有未处理的冲突。");
+            throw new InvalidOperationException(Strings.SomeConflictsRemainUnresolved);
         var path = Path.Combine(_repo.Root, PathName);
         if (
             new FileInfo(path).LinkTarget != null
             || _index != await _repo.Git("ls-files", "-u", "-z", "--", PathName)
             || !Enumerable.SequenceEqual(_before, await File.ReadAllBytesAsync(path))
         )
-            throw new InvalidOperationException("文件或 Git 索引已被其他程序改动，请刷新后重试。");
+            throw new InvalidOperationException(Strings.AnotherProgramChangedTheFileOrIndex);
         var backup = (await _repo.Git("rev-parse", "--absolute-git-dir")).TrimEnd('\n', '\r');
         var dir = Directory.CreateDirectory(Path.Combine(backup, "beautygit-backups"));
         await File.WriteAllBytesAsync(Path.Combine(dir.FullName, Guid.NewGuid().ToString("N") + "-" + Path.GetFileName(path)), _before);

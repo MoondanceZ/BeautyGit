@@ -13,7 +13,7 @@ public sealed record ProjectFolder(string Folder, string[] Repositories, int Ski
             {
                 var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
                 if (!Directory.Exists(root))
-                    throw new DirectoryNotFoundException($"项目文件夹不存在或无法读取：{root}");
+                    throw new DirectoryNotFoundException(Strings.ProjectFolderMissingOrUnreadable(root));
                 var pending = new Stack<string>();
                 pending.Push(root);
                 var found = new HashSet<string>(Projects.Paths);

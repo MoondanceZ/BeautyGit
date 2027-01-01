@@ -172,14 +172,14 @@ public sealed partial class MainPage
             result =>
             {
                 var text = result.Source;
-                performance.Record("历史文件差异", started);
+                performance.Record(Strings.HistoricalDiff, started);
                 Review(details!).Reveal(f.Path);
                 revealFile = true;
                 mainDiff.Prepared = result;
                 detailVersion = FileVersion.At(r, f);
                 detailTab = 1;
                 detailPath = f.Path;
-                preview = text.Length == 0 && !prefs.IgnoreCrAtEol ? "仅文件属性发生变化" : text;
+                preview = text.Length == 0 && !prefs.IgnoreCrAtEol ? Strings.OnlyFileAttributesChanged : text;
             },
             () => pendingDelta = f.Path
         );
@@ -317,7 +317,7 @@ public sealed partial class MainPage
             var files = await current.Files(head, token);
             token.ThrowIfCancellationRequested();
             if (!files.Contains(path, StringComparer.Ordinal))
-                throw new InvalidOperationException("该提交的文件树中不包含此文件。");
+                throw new InvalidOperationException(Strings.FileMissingFromThisCommitSTree);
             var info = await ReadDetail(current, head, token);
             token.ThrowIfCancellationRequested();
             await GoToCommit(head, token);
@@ -374,11 +374,11 @@ public sealed partial class MainPage
             return Box(
                 "empty",
                 Icon(L.FileText, 22),
-                T("选择文件查看差异", "muted"),
-                Review(d).List.Files.Count == 0 ? Btn("清除筛选", () => SetReview(Review(d), Review(d).Clear)) : null
+                T(Strings.SelectAFileToViewItsDiff, "muted"),
+                Review(d).List.Files.Count == 0 ? Btn(Strings.ClearFilter, () => SetReview(Review(d), Review(d).Clear)) : null
             );
         if (detailPath == null)
-            return Box("empty", Icon(L.FileText, 22), T(detailTab == 2 ? "选择文件预览内容" : "没有文件变更", "muted"));
+            return Box("empty", Icon(L.FileText, 22), T(detailTab == 2 ? Strings.SelectAFileToPreview : Strings.NoFileChanges, "muted"));
         if (detailTab == 1 && detailVersion != null)
             return DiffView(detailVersion, preview, history: true);
         var missing = detailTab == 1 || !treeBlame && preview.Length == 0;
@@ -392,12 +392,12 @@ public sealed partial class MainPage
                 "fileCaption",
                 Hint(detailPath, T(FitLabel(detailPath, width - (canBlame ? 136 : 102), prefs.Fonts.UiSize - 1, 500, true), "grow small medium")),
                 canBlame
-                    ? Tool(BlameIcon, showingBlame ? "退出逐行追溯" : "逐行追溯", () => ToggleTreeBlame(r, detailPath), "treeBlameBtn" + (showingBlame ? " modeOn" : ""))
+                    ? Tool(BlameIcon, showingBlame ? Strings.ExitBlame : Strings.Blame, () => ToggleTreeBlame(r, detailPath), "treeBlameBtn" + (showingBlame ? " modeOn" : ""))
                     : null,
-                CopyButton(detailPath, "复制文件路径"),
+                CopyButton(detailPath, Strings.CopyFilePath),
                 missing ? null : HistoryZoom()
             ),
-            missing ? Box("empty", Icon(L.FileText, 22), T(detailTab == 1 ? "本次提交未修改此文件" : "此文件已从该版本删除", "muted small"))
+            missing ? Box("empty", Icon(L.FileText, 22), T(detailTab == 1 ? Strings.FileUnchangedInThisCommit : Strings.DeletedInThisVersion, "muted small"))
                 : isImage ? ImageTreeBody(new FileVersion(detailPath, r.Id))
                 : showingBlame ? TreeBlameBody(r, detailPath)
                 : TreeDocument(r)
@@ -435,9 +435,9 @@ public sealed partial class MainPage
     Node HistoryZoom() =>
         Tool(
             InFocusedHistory ? RestoreCodeIcon : FocusCodeIcon,
-            InFocusedHistory ? "退出专注模式"
-                : detailTab == 1 ? "放大差异"
-                : "放大预览",
+            InFocusedHistory ? Strings.ExitFocusMode
+                : detailTab == 1 ? Strings.ExpandDiff
+                : Strings.ZoomIn,
             ToggleHistoryFocus,
             "zoomHistory"
         );
@@ -466,11 +466,11 @@ public sealed partial class MainPage
             "inspector" + (expanded ? " tall" : ""),
             Box(
                 "detailHeader",
-                Box("detailTab under", T("提交详情", "accent strong")),
-                Box("detailTab", T("文件变更", "medium")),
-                Box("detailTab", T("文件树", "medium")),
+                Box("detailTab under", T(Strings.Details, "accent strong")),
+                Box("detailTab", T(Strings.InspectorChanges, "medium")),
+                Box("detailTab", T(Strings.FileTree, "medium")),
                 Gap(),
-                Tool(expanded ? L.Minimize2 : L.Maximize2, expanded ? "还原高度" : "展开面板", () => Update(() => expanded = !expanded))
+                Tool(expanded ? L.Minimize2 : L.Maximize2, expanded ? Strings.RestoreHeight : Strings.ExpandPanel, () => Update(() => expanded = !expanded))
             ),
             CommitOverview(r, null)
         );
@@ -494,13 +494,13 @@ public sealed partial class MainPage
                 ),
             Box(
                 "detailHeader",
-                Tab("提交详情", 0),
-                Tab("文件变更", 1),
-                Tab("文件树", 2),
+                Tab(Strings.Details, 0),
+                Tab(Strings.InspectorChanges, 1),
+                Tab(Strings.FileTree, 2),
                 Gap(),
                 detailTab != 1
                     ? Btn(
-                        "查看差异",
+                        Strings.ViewDiff,
                         () =>
                         {
                             expanded = true;
@@ -510,20 +510,20 @@ public sealed partial class MainPage
                         "flat viewDiff"
                     )
                     : Btn(
-                        "完整补丁",
+                        Strings.FullPatch,
                         () =>
                             ReadView(
                                 (source, ct) => source.Patch(r.Id, ct: ct),
                                 text =>
                                 {
-                                    Show("文件变更 · " + r.Short, () => Document(text.Length > 0 ? text : "本次提交没有可显示的差异。"));
+                                    Show(Strings.InspectorChanges2 + r.Short, () => Document(text.Length > 0 ? text : Strings.NoDiffToDisplayForThisCommit));
                                 }
                             ),
                         L.FileText,
                         "flat"
                     ),
                 Box("vline"),
-                Tool(expanded ? L.Minimize2 : L.Maximize2, expanded ? "还原高度" : "展开面板", () => Update(() => expanded = !expanded))
+                Tool(expanded ? L.Minimize2 : L.Maximize2, expanded ? Strings.RestoreHeight : Strings.ExpandPanel, () => Update(() => expanded = !expanded))
             ),
             detailTab == 0
                 ? CommitOverview(r, d)
@@ -540,17 +540,17 @@ public sealed partial class MainPage
         );
         body.Key = r.Id;
         TrackPanel("message", body);
-        var meta = Box("commitMeta", T("提交", "tiny muted"), T(r.Short, "mono"), CopyButton(r.Id, "复制完整提交哈希"));
+        var meta = Box("commitMeta", T(Strings.Commit, "tiny muted"), T(r.Short, "mono"), CopyButton(r.Id, Strings.CopyFullCommitHash));
         if (r.Parents.Length > 0)
         {
             meta.Children.Add(Box("vline"));
-            meta.Children.Add(T("父提交", "tiny muted"));
+            meta.Children.Add(T(Strings.InspectorParent, "tiny muted"));
             foreach (var hash in r.Parents.Take(2))
             {
                 var index = Array.FindIndex(HistoryRows, x => x.Id == hash);
                 meta.Children.Add(
                     Hint(
-                        index >= 0 ? "查看父提交" : "复制父提交哈希",
+                        index >= 0 ? Strings.ViewParent : Strings.CopyParentHash,
                         Hit(
                             "line parentLink",
                             () =>
@@ -565,7 +565,7 @@ public sealed partial class MainPage
                                     PickCommit(hash, KeyModifiers.None, index);
                                 }
                                 else
-                                    RunReadOnly("复制父提交哈希", () => CopyToClipboard(hash, "已复制父提交哈希"));
+                                    RunReadOnly(Strings.CopyParentHash, () => CopyToClipboard(hash, Strings.ParentHashCopied));
                             },
                             T(hash[..8], "accent mono")
                         )
@@ -586,7 +586,7 @@ public sealed partial class MainPage
             Splitter(Panel.Message),
             d != null
                 ? DeltaPane(r, d)
-                : Box("changePane grow", singleRequest != null ? null : Box("empty", Btn("重新读取", () => PickCommit(r.Id, KeyModifiers.None), L.RefreshCw)))
+                : Box("changePane grow", singleRequest != null ? null : Box("empty", Btn(Strings.Retry, () => PickCommit(r.Id, KeyModifiers.None), L.RefreshCw)))
         );
     }
 
@@ -599,7 +599,7 @@ public sealed partial class MainPage
     static Node DeltaMeter(FileDelta f, int max)
     {
         if (f.Binary)
-            return T("二进制", "tiny muted");
+            return T(Strings.Binary, "tiny muted");
         var total = f.Added + f.Deleted;
         var width = total == 0 ? 0 : Math.Clamp((int)Math.Ceiling(6 * Math.Sqrt((double)total / max)), 1, 6);
         if (f.Added > 0 && f.Deleted > 0)
@@ -648,9 +648,9 @@ public sealed partial class MainPage
             var name = unique ?? Path.GetFileName(f.Path);
             var width = available - (f.Binary ? 3 * tiny : Math.Max(compact ? 29 : 46, LabelWidth($"+{f.Added} −{f.Deleted}", tiny, 400)));
             var caption = FitLabel(name, width, size);
-            var path = f.Previous == null ? f.Path : f.Path + "\n原 " + f.Previous;
+            var path = f.Previous == null ? f.Path : f.Path + Strings.InspectorWas + f.Previous;
             var directory =
-                f.Previous != null ? "原 " + f.Previous
+                f.Previous != null ? Strings.Was + f.Previous
                 : duplicate ? ""
                 : Path.GetDirectoryName(f.Path)?.Replace('\\', '/') ?? "";
             var room = width - LabelWidth(caption, size, 400);
@@ -679,10 +679,10 @@ public sealed partial class MainPage
             "changePane grow",
             Box(
                 "deltaSummary",
-                T($"{d.Files.Length} 个文件变更", "strong small grow"),
+                T(Strings.FilesChanged(d.Files.Length), "strong small grow"),
                 T("+" + d.Added, "addedText mono"),
                 T("−" + d.Deleted, "deletedText mono"),
-                d.Files.Length > 1 ? Tool(L.Search, "筛选变更文件", FocusReview, "openReview") : null
+                d.Files.Length > 1 ? Tool(L.Search, Strings.FilterChangedFiles, FocusReview, "openReview") : null
             ),
             files
         );
@@ -818,7 +818,7 @@ public sealed partial class MainPage
         if (visible.Length > treeLimit)
             GrowAtEnd(list, () => treeLimit += 150);
         if (visible.Length == 0)
-            list.Children.Add(T(search ? "当前范围没有匹配项" : "暂无文件", "muted small wrap"));
+            list.Children.Add(T(search ? Strings.NoMatchesInThisScope : Strings.NoFiles, "muted small wrap"));
         RevealFileRow(list);
         void WholeVersion() =>
             Update(() =>
@@ -832,9 +832,9 @@ public sealed partial class MainPage
             "browserPane",
             Box(
                 "line treeTop",
-                treeDir == "" ? null : Tool(L.ArrowLeft, "上级目录", () => Go(treeDir[..(treeDir.TrimEnd('/').LastIndexOf('/') + 1)])),
+                treeDir == "" ? null : Tool(L.ArrowLeft, Strings.ParentFolder, () => Go(treeDir[..(treeDir.TrimEnd('/').LastIndexOf('/') + 1)])),
                 Search(
-                    treeDir == "" ? "搜索版本文件" : treeDir,
+                    treeDir == "" ? Strings.SearchRevisionFiles : treeDir,
                     treeQuery,
                     q =>
                         Update(() =>
@@ -849,7 +849,7 @@ public sealed partial class MainPage
                 ? Box(
                     "column treeScope",
                     Hint(treeDir, T(FitLabel(treeDir, FilesWidth(Panel.Tree) - 30, Math.Max(11, prefs.Fonts.UiSize - 2), path: true), "tiny muted")),
-                    Btn("在整个版本中搜索", WholeVersion, null, "flat accent entireTree")
+                    Btn(Strings.SearchEntireRevision, WholeVersion, null, "flat accent entireTree")
                 )
                 : null,
             list

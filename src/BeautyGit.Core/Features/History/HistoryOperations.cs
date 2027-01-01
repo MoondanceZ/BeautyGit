@@ -36,7 +36,7 @@ public sealed record CommitText(string Message, string Author, string Committer,
 
 public sealed partial class Repository
 {
-    static string CommitId(string id) => id.Length is 40 or 64 && id.All(char.IsAsciiHexDigit) ? id : throw new ArgumentException("提交编号无效。");
+    static string CommitId(string id) => id.Length is 40 or 64 && id.All(char.IsAsciiHexDigit) ? id : throw new ArgumentException(Strings.InvalidCommitID);
 
     public async Task<bool> IsAncestor(string id, string head, CancellationToken ct = default)
     {
@@ -59,7 +59,7 @@ public sealed partial class Repository
     {
         CommitId(target.Id);
         if (target.Head == null)
-            throw new InvalidOperationException("请先检出提交。");
+            throw new InvalidOperationException(Strings.CheckOutACommitFirst);
         await ValidateHead(target.Branch, target.Head, ct);
     }
 
@@ -68,7 +68,7 @@ public sealed partial class Repository
         var id = CommitId(target.Id);
         name = name.Trim();
         if (name.Length == 0 || name.StartsWith('-') || name == "HEAD" || (await Run(["check-ref-format", (tag ? "refs/tags/" : "refs/heads/") + name], ct: ct)).Code != 0)
-            throw new ArgumentException(tag ? "请输入有效的标签名。" : "请输入有效的分支名。");
+            throw new ArgumentException(tag ? Strings.EnterAValidTagName : Strings.EnterAValidBranchName);
         if (tag)
         {
             if (string.IsNullOrWhiteSpace(annotation))
@@ -94,7 +94,7 @@ public sealed partial class Repository
     public async Task ResetAt(HistoryTarget target, ResetMode mode, CancellationToken ct = default)
     {
         if (target.Branch == "HEAD")
-            throw new InvalidOperationException("请先检出本地分支。");
+            throw new InvalidOperationException(Strings.CheckOutALocalBranchFirst);
         var flag = mode switch
         {
             ResetMode.Soft => "--soft",
@@ -131,12 +131,12 @@ public sealed partial class Repository
     {
         await VerifyTarget(target, ct);
         if (await HasStagedChanges(ct))
-            throw new InvalidOperationException("请先提交或取消暂存已有修改，避免混入本次操作。");
+            throw new InvalidOperationException(Strings.CommitOrUnstageExistingChangesFirst);
         var args = new List<string> { Operation(action), "--no-edit" };
         if (target.Commit.Parents.Length > 1)
         {
             if (mainline < 1 || mainline > target.Commit.Parents.Length)
-                throw new ArgumentException("请选择主线父提交。");
+                throw new ArgumentException(Strings.ChooseTheMainlineParent);
             args.AddRange(["-m", mainline.ToString()]);
         }
         if (!autoCommit)
@@ -154,9 +154,9 @@ public sealed partial class Repository
     public async Task ResumeCommit(PendingCommit expected, RebaseAction action, CancellationToken ct = default)
     {
         if (ReadPendingCommit() != expected)
-            throw new InvalidOperationException("操作已变化，请刷新后重试。");
+            throw new InvalidOperationException(Strings.OperationChangedRefreshAndTryAgain);
         if (action == RebaseAction.Continue && await HasConflicts())
-            throw new InvalidOperationException("请先解决冲突并暂存处理结果。");
+            throw new InvalidOperationException(Strings.ResolveAndStageConflictsFirst);
         var flag = action switch
         {
             RebaseAction.Continue => "--continue",
@@ -180,7 +180,7 @@ public sealed partial class Repository
         }
         var path = Path.GetFullPath(destination);
         if (File.Exists(path))
-            throw new InvalidOperationException("文件已存在，请选择其他文件名。");
+            throw new InvalidOperationException(Strings.FileAlreadyExistsChooseAnotherName);
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -211,7 +211,7 @@ public sealed partial class Repository
             || !await IsAncestor(upstream.Tip, target.Id, ct)
             || !await IsAncestor(target.Id, target.Head!, ct)
         )
-            throw new InvalidOperationException("上游已变化或无法快进，请先获取远程更新并重新选择提交。");
+            throw new InvalidOperationException(Strings.UpstreamChangedOrFastForwardUnavailableFetch);
         (await Run(["push", "--no-follow-tags", "--", upstream.Remote, target.Id + ":" + upstream.Source], ct: ct)).Require();
     }
 
@@ -220,13 +220,13 @@ public sealed partial class Repository
         var reference = "refs/tags/" + tag;
         var value = (await Run(["rev-parse", "--verify", "--end-of-options", reference], ct: ct)).Require().Trim();
         if (await ResolveCommit(value, ct) != CommitId(id))
-            throw new InvalidOperationException("标签指向已变化，请刷新后重试。");
+            throw new InvalidOperationException(Strings.TheTagTargetChangedRefreshAndTry);
         if (pushRemote == null)
             await Git("update-ref", "--no-deref", "-d", reference, value);
         else
         {
             if (!Lines(await Git("remote")).Contains(pushRemote))
-                throw new ArgumentException("请选择已配置的远程仓库。");
+                throw new ArgumentException(Strings.SelectAConfiguredRemote);
             (await Run(["push", "--no-follow-tags", "--", pushRemote, value + ":" + reference], ct: ct)).Require();
         }
     }

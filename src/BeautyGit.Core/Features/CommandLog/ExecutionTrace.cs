@@ -117,7 +117,7 @@ public sealed partial class ExecutionTrace : IDisposable
                 if (!trace.running.Remove(this))
                     return;
                 if (ExitCode is not null and not 0)
-                    trace.Append($"退出码 {ExitCode} · {Command}");
+                    trace.Append(Strings.ExecutionTraceExitCode(ExitCode, Command));
                 trace.revision++;
             }
         }
@@ -341,21 +341,21 @@ public sealed partial class ExecutionTrace : IDisposable
             var replay = ReplayProgress().Match(line);
             if (replay.Success)
             {
-                step.Report($"变基第 {replay.Groups[1].Value}/{replay.Groups[2].Value} 步", "rebase");
+                step.Report(Strings.ExecutionTraceRebasing(replay.Groups[1].Value, replay.Groups[2].Value), "rebase");
                 return true;
             }
             // Keep original diagnostics intact. Never copy file names, commit
             // messages, hook output or the contents of a conflict into the trace.
             if (line.StartsWith("Auto-merging ", StringComparison.Ordinal))
-                step.Report("正在自动合并文件");
+                step.Report(Strings.AutoMergingFiles);
             else if (line.StartsWith("CONFLICT (", StringComparison.Ordinal))
-                step.Report("检测到合并冲突");
+                step.Report(Strings.MergeConflictDetected);
             else if (line.StartsWith("Created autostash:", StringComparison.Ordinal))
-                step.Report("已自动储藏本地修改");
+                step.Report(Strings.LocalChangesAutoStashed);
             else if (line.StartsWith("Applied autostash.", StringComparison.Ordinal))
-                step.Report("已恢复自动储藏的修改");
+                step.Report(Strings.AutoStashRestored);
             else if (line == "Fast-forward")
-                step.Report("正在快进");
+                step.Report(Strings.FastForwarding);
         }
         var match = GitProgress().Match(line);
         if (!match.Success)

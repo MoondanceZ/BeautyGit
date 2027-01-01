@@ -4,7 +4,7 @@ public sealed partial class MainPage
 {
     static readonly SvgDocument RebaseIcon = BranchIcon("M6 8v8m0 3h5c5 0 7-3 7-8V5m-4 4 4-4 4 4M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0");
 
-    void ChooseRebaseTarget() => PickBranch("选择变基目标", b => PreviewRebase(b.Name, false, b.Remote != null));
+    void ChooseRebaseTarget() => PickBranch(Strings.SelectRebaseTarget, b => PreviewRebase(b.Name, false, b.Remote != null));
 
     void PreviewRebase(string target, bool interactive, bool remote = false) =>
         QueryRepository(async token =>
@@ -25,14 +25,14 @@ public sealed partial class MainPage
     async Task RebasePreview(RebasePlan plan, bool interactive, CancellationToken token, ReplayAction? action = null, string? id = null)
     {
         if (data!.Branch != plan.Branch || plan.Head != data.Head)
-            throw new InvalidOperationException("当前分支已变化，请刷新后重新选择。");
+            throw new InvalidOperationException(Strings.CurrentBranchChangedRefreshAndSelectAgain);
         var commits = interactive ? (await repo!.ReplayList(plan, token)).ToList() : null;
         token.ThrowIfCancellationRequested();
         if (action is { } preset)
         {
             var index = commits!.FindIndex(c => c.Id == id);
             if (index < 0)
-                throw new InvalidOperationException("所选提交不在重放列表中，请刷新后重试。");
+                throw new InvalidOperationException(Strings.SelectedCommitMissingFromTheReplayList);
             commits[index] = commits[index] with { Action = preset };
         }
         var originalPlan = commits?.ToArray();
@@ -44,47 +44,52 @@ public sealed partial class MainPage
                 Icon(remote ? L.Cloud : Graphic("branch"), 14),
                 T(name, "small strong wrap grow"),
                 T(id[..8], "tiny mono"),
-                T($"独有 {count} 个提交", "tiny muted")
+                T(Strings.UniqueCommits(count), "tiny muted")
             );
         Node Plan()
         {
             var form = Box(
                 "form",
-                Box("column planRefs", Ref("当前分支", plan.Branch, plan.Head, plan.LocalCount), Ref("变基目标", plan.Target, plan.Onto, plan.TargetCount, plan.Remote))
+                Box(
+                    "column planRefs",
+                    Ref(Strings.CurrentBranch, plan.Branch, plan.Head, plan.LocalCount),
+                    Ref(Strings.RebaseRebaseOnto, plan.Target, plan.Onto, plan.TargetCount, plan.Remote)
+                )
             );
             if (commits != null)
             {
                 if (commits.Count == 0)
-                    form.Children.Add(T("没有可重放的独立提交。", "muted small"));
+                    form.Children.Add(T(Strings.NoUniqueCommitsToReplay, "muted small"));
                 else
                 {
-                    form.Children.Add(T("从上到下重放。压缩会保留两条说明，折叠只保留上一条说明。编辑会暂停变基，供你修改文件。", "small wrap muted"));
+                    form.Children.Add(T(Strings.ReplayFromTopToBottomSquashCombines, "small wrap muted"));
                     form.Children.Add(ListBox("column scroll replayList", commits.Select((c, i) => ReplayRow(commits, c, i))));
                 }
             }
             var hint =
-                plan.Root ? "从根提交开始重放，会改写当前分支历史。"
-                : commits == null && plan.TargetCount == 0 ? "当前分支已包含目标分支的全部提交。"
-                : plan.LocalCount == 0 ? "当前分支将快进到目标提交。"
-                : plan.RevisionTarget ? "按上方顺序重放当前分支的提交。变基会改写提交历史。"
-                : "将当前分支的独立提交重放到目标分支上。变基会改写提交历史，目标分支保持不变。";
+                plan.Root ? Strings.ReplayingFromTheRootRewritesBranchHistory
+                : commits == null && plan.TargetCount == 0 ? Strings.CurrentBranchIncludesAllTargetCommits
+                : plan.LocalCount == 0 ? Strings.CurrentBranchWillFastForwardToThe
+                : plan.RevisionTarget ? Strings.ReplayCommitsInThisOrderRebasingRewrites
+                : Strings.ReplayUniqueCommitsOntoTheTargetThis;
             if (commits != null && commits.Count < plan.LocalCount)
-                hint += " 重放列表已省略合并提交或等效修改，将按线性历史重放。";
+                hint += Strings.ReplayIsLinearMergeCommitsOrEquivalent;
             form.Children.Add(T(hint, "wrap small"));
             if (data.Changes.Length > 0)
-                form.Children.Add(Option("rebaseStash", "自动储藏并恢复已跟踪文件的修改", autoStash, () => Update(() => autoStash = !autoStash)));
+                form.Children.Add(Option("rebaseStash", Strings.AutoStashAndRestoreTrackedChanges, autoStash, () => Update(() => autoStash = !autoStash)));
             return form;
         }
-        var title = interactive ? "交互式变基" : "变基 (rebase)";
+        var title = interactive ? Strings.InteractiveRebase : Strings.Rebase;
         if (interactive ? commits!.Count == 0 : plan.TargetCount == 0)
-            Show(title, Plan);
+            Show(title, Plan, kind: interactive ? DialogKind.Replay : DialogKind.Standard);
         else
             Show(
                 title,
                 Plan,
-                "开始变基",
+                Strings.StartRebase,
                 () => ChangeRebase(() => repo!.StartRebase(plan, lifetime.Token, commits, autoStash)),
-                hasEdits: () => commits != null && !commits.SequenceEqual(originalPlan!)
+                hasEdits: () => commits != null && !commits.SequenceEqual(originalPlan!),
+                kind: interactive ? DialogKind.Replay : DialogKind.Standard
             );
     }
 
@@ -115,26 +120,26 @@ public sealed partial class MainPage
             "column replayEntry",
             Box(
                 "line replayRow",
-                index > 0 ? Tool(L.ArrowUp, "上移", () => Move(index - 1)) : Box("tool"),
-                index < items.Count - 1 ? Tool(L.ArrowDown, "下移", () => Move(index + 1)) : Box("tool"),
+                index > 0 ? Tool(L.ArrowUp, Strings.MoveUp, () => Move(index - 1)) : Box("tool"),
+                index < items.Count - 1 ? Tool(L.ArrowDown, Strings.MoveDown, () => Move(index + 1)) : Box("tool"),
                 Hint(item.Id, T(item.Id[..7], "tiny mono")),
                 T(item.Subject, "small grow wrap" + (item.Action == ReplayAction.Drop ? " muted" : "")),
-                Mode("保留", ReplayAction.Pick),
-                Mode("改说明", ReplayAction.Reword),
-                Mode("编辑", ReplayAction.Edit),
-                Mode("压缩", ReplayAction.Squash),
-                Mode("折叠", ReplayAction.Fixup),
-                Mode("丢弃", ReplayAction.Drop)
+                Mode(Strings.Pick, ReplayAction.Pick),
+                Mode(Strings.Reword, ReplayAction.Reword),
+                Mode(Strings.Edit, ReplayAction.Edit),
+                Mode(Strings.RebaseSquash, ReplayAction.Squash),
+                Mode(Strings.Fixup, ReplayAction.Fixup),
+                Mode(Strings.Discard, ReplayAction.Drop)
             ),
             item.Action == ReplayAction.Reword
-                ? Box("rewordBox", Txt("提交标题和正文", item.Message, v => items[index] = items[index] with { Message = v }, "reword-" + item.Id, true))
+                ? Box("rewordBox", Txt(Strings.CommitSubjectAndBody, item.Message, v => items[index] = items[index] with { Message = v }, "reword-" + item.Id, true))
                 : null
         );
         row.Key = item.Id;
         return row;
     }
 
-    Task ChangeRebase(Func<Task> change, bool abort = false) => ChangeRepository(abort ? "中止变基" : "变基", change, async ct =>
+    Task ChangeRebase(Func<Task> change, bool abort = false) => ChangeRepository(abort ? Strings.AbortRebase : Strings.RebaseRebase, change, async ct =>
         {
             focusDiff = false;
             if (data!.Branches.Contains(data.Branch))
@@ -152,9 +157,9 @@ public sealed partial class MainPage
             var original = message;
             var head = data!.Head!;
             Show(
-                "修改暂停的提交",
-                () => Box("form", T("暂存区的修改将一并写入此提交。", "small muted wrap"), Txt("标题和正文", message, v => message = v, "amendStopped", true)),
-                "修补提交",
+                Strings.EditPausedCommit,
+                () => Box("form", T(Strings.StagedChangesWillBeIncludedInThis, "small muted wrap"), Txt(Strings.SubjectAndBody, message, v => message = v, "amendStopped", true)),
+                Strings.AmendCommit,
                 () => WithRefresh(() => repo.AmendRebase(state, head, message, lifetime.Token)),
                 hasEdits: () => message != original
             );
@@ -168,36 +173,35 @@ public sealed partial class MainPage
         {
             var abort = action == RebaseAction.Abort;
             Show(
-                abort ? "中止变基" : "跳过当前提交",
+                abort ? Strings.AbortRebase : Strings.SkipCurrentCommit,
                 () =>
-                    Box(
-                        "form",
-                        T(data.Branch, "strong wrap"),
-                        T(abort ? "恢复到变基开始前的提交。本次变基期间所做的冲突修改会被丢弃。" : "将丢弃当前提交及其冲突处理结果，继续重放后续提交。", "wrap")
-                    ),
-                abort ? "中止变基" : "跳过提交",
-                () => Resume(action)
+                    Box("form", T(data.Branch, "strong wrap"), T(abort ? Strings.ReturnToThePreRebaseCommitConflict : Strings.DiscardThisCommitAndItsConflictResolutions, "wrap")),
+                abort ? Strings.AbortRebase : Strings.SkipCommit,
+                () => Resume(action),
+                destructive: true
             );
         }
         return Box(
             "bar rebaseBar",
             HeadIndicator(),
             Icon(RebaseIcon, 17, "accent"),
-            T("正在变基", "strong"),
+            T(Strings.Rebasing, "strong"),
             state.Total > 0 ? T($"{state.Step} / {state.Total}", "count changeCount") : null,
             state.Stopped.Length >= 8 ? T(state.Stopped[..8], "tiny mono") : null,
             Box("vline"),
             T(
-                conflicts > 0 ? $"剩余 {conflicts} 个冲突"
-                    : state.Editing ? "暂停编辑"
-                    : "确认暂存结果后继续",
+                conflicts > 0 ? Strings.ConflictsLeft(conflicts)
+                    : state.Editing ? Strings.PausedForEdits
+                    : Strings.ReviewStagedChangesBeforeContinuing,
                 "small muted grow"
             ),
-            state.Editing ? Btn("修补提交", () => EditStoppedCommit(state), L.Pencil, "outline amendStopped") : null,
-            InWork ? null : Btn("查看工作区", OpenWorkView, L.FileCode, "flat"),
-            Btn("中止", () => Confirm(RebaseAction.Abort), null, "flat abortRebase"),
-            Btn("跳过此提交", () => Confirm(RebaseAction.Skip), null, "outline skipCommit"),
-            conflicts > 0 ? Box("btn inactive", T("继续变基")) : Btn("继续变基", () => Run("正在继续变基", () => Resume(RebaseAction.Continue)), L.Play, "primary continueRebase"),
+            state.Editing ? Btn(Strings.AmendCommit, () => EditStoppedCommit(state), L.Pencil, "outline amendStopped") : null,
+            InWork ? null : Btn(Strings.ViewWorkingTree, OpenWorkView, L.FileCode, "flat"),
+            Btn(Strings.Abort, () => Confirm(RebaseAction.Abort), null, "flat abortRebase"),
+            Btn(Strings.SkipThisCommit, () => Confirm(RebaseAction.Skip), null, "outline skipCommit"),
+            conflicts > 0
+                ? Box("btn inactive", T(Strings.ContinueRebase))
+                : Btn(Strings.ContinueRebase, () => Run(Strings.ContinuingRebase, () => Resume(RebaseAction.Continue)), L.Play, "primary continueRebase"),
             RailToggle()
         );
     }

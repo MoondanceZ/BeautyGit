@@ -46,7 +46,7 @@ public sealed partial class MainPage
                 if (dialog != Content)
                     return;
                 if (rows.Length == 0 || rows[0].Id != entries[^1].Id)
-                    throw new InvalidOperationException("文件历史已变化，请重新打开。");
+                    throw new InvalidOperationException(Strings.FileHistoryChangedReopenIt);
                 entries.AddRange(rows.Skip(1).Take(limit));
                 more = rows.Length > limit + 1;
             }
@@ -86,22 +86,23 @@ public sealed partial class MainPage
                 GrowAtEnd(list, Next);
             return Box(
                 "column listGroup",
-                FileContext(path, line is { } target ? $"第 {target.Number} 行" : "单击定位到提交", directory),
+                FileContext(path, line is { } target ? Strings.FileTimelineLine(target.Number) : Strings.ClickToLocateCommit, directory),
                 entries.Count == 0
                     ? T(
-                        line != null ? "该行尚未提交，暂无行历史。"
-                            : directory ? "暂无目录变更历史"
-                            : "暂无文件历史",
+                        line != null ? Strings.NoHistoryForThisUncommittedLine
+                            : directory ? Strings.NoFolderHistory
+                            : Strings.NoFileHistory,
                         "muted small"
                     )
                     : list
             );
         }
         Show(
-            line != null ? "行历史"
-                : directory ? "目录内容变更历史"
-                : "文件历史",
-            Content
+            line != null ? Strings.LineHistory
+                : directory ? Strings.FolderHistory
+                : Strings.FileHistory,
+            Content,
+            kind: DialogKind.FileLog
         );
     }
 
@@ -221,13 +222,13 @@ public sealed partial class MainPage
                     "line blameBanner",
                     prefs.Avatars ? AuthorBadge(focused.Author, focused.Mail, 20, prefs.AvatarStyle, Photo(focused.Author, focused.Mail)) : null,
                     T(focused.Id[..Math.Min(8, focused.Id.Length)], "mono small accent"),
-                    T(string.IsNullOrWhiteSpace(focused.Summary) ? "(无提交说明)" : focused.Summary, "small strong grow"),
+                    T(string.IsNullOrWhiteSpace(focused.Summary) ? Strings.NoCommitMessage : focused.Summary, "small strong grow"),
                     T($"{focused.Author} · {BlameStamp(focused)}", "tiny muted"),
-                    openInTree != null ? Btn("在文件树中打开", openInTree, L.FolderOpen, "flat accent openBlameTreeBtn") : null,
-                    Btn("定位到提交", () => jumpToCommit(focused.Id), LocateIcon, "flat accent blameJumpBtn")
+                    openInTree != null ? Btn(Strings.OpenInFileTree, openInTree, L.FolderOpen, "flat accent openBlameTreeBtn") : null,
+                    Btn(Strings.LocateCommit, () => jumpToCommit(focused.Id), LocateIcon, "flat accent blameJumpBtn")
                 );
 
-        return Box("column grow blameCanvas", banner, visible.Length == 0 ? T(allLines.Length == 0 ? "空文件" : "没有匹配的行", "small muted") : list);
+        return Box("column grow blameCanvas", banner, visible.Length == 0 ? T(allLines.Length == 0 ? Strings.EmptyFile : Strings.NoMatchingLines, "small muted") : list);
     }
 
     void BlameView(string head, string path, string? label = null) =>
@@ -252,7 +253,7 @@ public sealed partial class MainPage
                     Box(
                         "line blameFilter",
                         Search(
-                            "搜索代码、作者、提交说明或哈希",
+                            Strings.SearchCodeAuthorMessageOrHash,
                             filter,
                             s =>
                                 Update(() =>
@@ -263,7 +264,7 @@ public sealed partial class MainPage
                             "blameQuery"
                         ),
                         Gap(),
-                        T("单击代码选中提交并可复制 · 单击左侧归属栏定位到提交", "tiny muted")
+                        T(Strings.ClickCodeToSelectAndCopyClick, "tiny muted")
                     ),
                     BlameCanvas(
                         lines,
@@ -288,6 +289,6 @@ public sealed partial class MainPage
                     )
                 );
             }
-            Show($"逐行追溯 ({tag})", Content);
+            Show(Strings.FileTimelineBlame(tag), Content, kind: DialogKind.FileLog);
         });
 }

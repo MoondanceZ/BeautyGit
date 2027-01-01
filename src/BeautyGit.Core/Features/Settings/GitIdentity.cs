@@ -7,7 +7,7 @@ public sealed record GitIdentity(string? UserName = null, string? Email = null)
     public void Validate(GitIdentity original)
     {
         if (UserName != original.UserName && UserName != null && (string.IsNullOrWhiteSpace(UserName) || UserName.Any(char.IsControl)))
-            throw new ArgumentException("请填写有效的提交用户名。");
+            throw new ArgumentException(Strings.EnterAValidCommitAuthorName);
         if (
             Email != original.Email
             && Email is { } address
@@ -18,7 +18,7 @@ public sealed record GitIdentity(string? UserName = null, string? Email = null)
                 || address.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))
             )
         )
-            throw new ArgumentException("请填写正确的邮箱。");
+            throw new ArgumentException(Strings.EnterAValidEmailAddress);
     }
 
     public static async Task<GitIdentity> ReadGlobal(CancellationToken ct = default, string? gitPath = null)
@@ -59,7 +59,7 @@ public sealed record GitIdentity(string? UserName = null, string? Email = null)
             return;
         next.Validate(original);
         if (await ReadGlobal(ct) != original)
-            throw new InvalidOperationException("全局 Git 用户名或邮箱已变化，请重新打开设置后再修改。");
+            throw new InvalidOperationException(Strings.GlobalGitIdentityChangedReopenSettingsBefore);
         var nameChanged = original.UserName != next.UserName;
         if (nameChanged)
             await Write("user.name", next.UserName, ct);
@@ -72,7 +72,7 @@ public sealed record GitIdentity(string? UserName = null, string? Email = null)
         catch (Exception failure) when (nameChanged)
         {
             if ((await ReadGlobal()).UserName != next.UserName)
-                throw new InvalidOperationException("全局用户名已被其他程序修改，请核对 Git 配置。", failure);
+                throw new InvalidOperationException(Strings.AnotherProgramChangedTheGlobalUserName, failure);
             await Write("user.name", original.UserName, CancellationToken.None);
             throw;
         }

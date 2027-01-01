@@ -47,20 +47,59 @@ public sealed partial class MainPage
         "Courier New",
     ];
 
+    static string LanguageName(string mode) =>
+        mode switch
+        {
+            UiLocale.Simplified => "简体中文",
+            UiLocale.Traditional => "繁體中文",
+            UiLocale.English => "English",
+            _ => Strings.SystemLanguage(LanguageName(UiLocale.Current)),
+        };
+
+    Node LanguagePicker(Preferences form, Action<Action> change)
+    {
+        void Choose(string mode) =>
+            change(() =>
+            {
+                form.UiLanguage = mode;
+                UiLocale.Use(mode);
+                title = PreferencesTitle;
+            });
+        return Box(
+            "line languageRow",
+            Icon(L.Globe, 16, "muted"),
+            T(Strings.UiLanguage, "strong grow"),
+            DropdownField(Dropdown.UiLanguage, DropdownButton(Dropdown.UiLanguage, "uiLanguage", LanguageName(form.UiLanguage)), () =>
+                ListBox(
+                    "picker opPicker",
+                    new[] { UiLocale.SystemDefault, UiLocale.English, UiLocale.Simplified, UiLocale.Traditional }.Select(
+                        (mode, index) =>
+                            DropdownChoice(
+                                mode == UiLocale.SystemDefault ? Strings.AutoLanguage : LanguageName(mode),
+                                form.UiLanguage == mode,
+                                () => Choose(mode),
+                                css: "uiLanguage" + index
+                            )
+                    )
+                )
+            )
+        );
+    }
+
     static string FamilyLabel(string family, bool code) =>
         family switch
         {
-            "" => code ? "Consolas（默认）" : "系统默认",
-            "Microsoft YaHei UI" => "微软雅黑 UI",
-            "Microsoft YaHei" => "微软雅黑",
-            "DengXian" => "等线",
-            "Microsoft JhengHei UI" => "微软正黑体 UI",
-            "SimSun" => "宋体",
-            "KaiTi" => "楷体",
-            "FangSong" => "仿宋",
-            "SimHei" => "黑体",
-            "Source Han Sans SC" => "思源黑体",
-            "Sarasa Mono SC" => "等距更纱黑体 SC",
+            "" => code ? Strings.ConsolasDefault : Strings.AppearanceSystemDefault,
+            "Microsoft YaHei UI" => Strings.MicrosoftYaHeiUI,
+            "Microsoft YaHei" => Strings.MicrosoftYaHei,
+            "DengXian" => Strings.DengXian,
+            "Microsoft JhengHei UI" => Strings.MicrosoftJhengHeiUI,
+            "SimSun" => Strings.SimSun,
+            "KaiTi" => Strings.KaiTi,
+            "FangSong" => Strings.FangSong,
+            "SimHei" => Strings.SimHei,
+            "Source Han Sans SC" => Strings.SourceHanSans,
+            "Sarasa Mono SC" => Strings.SarasaMonoSC,
             _ => family,
         };
 
@@ -119,10 +158,10 @@ public sealed partial class MainPage
     {
         var kind = code ? Dropdown.CodeFont : Dropdown.UiFont;
         string key = code ? "codeFont" : "uiFont",
-            label = code ? "代码" : "界面";
+            label = code ? Strings.Code : Strings.UI;
         var current = Family(code ? fonts.CodeFamily : fonts.UiFamily, code);
         var control = DropdownButton(kind, key, FamilyLabel(current, code));
-        control.AriaLabel = label + "字体";
+        control.AriaLabel = label + Strings.Font;
         Node Selector() =>
             DropdownField(
                 kind,
@@ -158,7 +197,7 @@ public sealed partial class MainPage
         {
             var limit = up ? size == max : size == min;
             var icon = up ? L.Plus : L.Minus;
-            var action = (up ? "增大" : "减小") + label + "字号";
+            var action = (up ? Strings.Increase : Strings.Decrease) + label + Strings.Size;
             return limit ? Box("tool sizeLimit", Icon(icon, 15)) : Tool(icon, action, () => Adjust(up ? 1 : -1), key + (up ? "Up" : "Down"));
         }
         var stepper = Box("line sizeStepper", Step(false), T(size + " px", "small medium fontSizeValue"), Step(true));
@@ -170,7 +209,7 @@ public sealed partial class MainPage
             e.StopPropagation();
             Adjust(e.Key == "ArrowUp" ? 1 : -1);
         };
-        return Box("column grow fontField", T(label + "字体", "small medium"), Box("line", Selector(), stepper));
+        return Box("column grow fontField", T(label + Strings.Font, "small medium"), Box("line", Selector(), stepper));
     }
 
     Node Appearance(Preferences form, Action<Action> change, string cacheDays, Action<string> setCacheDays, Action clearAvatars)
@@ -191,7 +230,7 @@ public sealed partial class MainPage
                 Icon(active ? L.Check : L.Circle, 17)
             );
             tile.Style = "color:" + (palette.Dark ? NightColors[index] : color);
-            tile.AriaLabel = (index == 0 ? "默认主题色 " : "主题色 ") + color + (active ? "，已选中" : "");
+            tile.AriaLabel = (index == 0 ? Strings.DefaultAccent : Strings.Accent) + color + (active ? Strings.AppearanceSelected : "");
             return Hint(tile.AriaLabel, tile);
         }
         void Set(FontPreferences value) => change(() => form.Fonts = value);
@@ -218,89 +257,94 @@ public sealed partial class MainPage
             Box(
                 "line sampleCommit",
                 Box("line sampleBranch", Icon(Graphic("branch"), 13, "accent"), T("main", "accent tiny medium")),
-                T("修复窗口布局 · Update layout", "sampleTitle grow"),
-                Box("line sampleAuthor", form.Avatars ? AuthorBadge("林晓", sampleMail, 22, form.AvatarStyle) : null, T("林晓", "tiny muted")),
+                T(Strings.FixWindowLayout, "sampleTitle grow"),
+                Box("line sampleAuthor", form.Avatars ? AuthorBadge(Strings.LinXiao, sampleMail, 22, form.AvatarStyle) : null, T(Strings.LinXiao, "tiny muted")),
                 T(sampleTime, "tiny muted sampleTime")
             ),
             Box(
                 "column sampleCode",
-                Box("line", T("1", "sampleNumber"), SourceLine("const pageSize = 20;  // 每页数量")),
+                Box("line", T("1", "sampleNumber"), SourceLine(Strings.ConstPageSize20ItemsPerPage)),
                 Box("line", T("2", "sampleNumber"), SourceLine("return items.slice(0, pageSize);"))
             )
         );
         sample.Style = FontStyle(fonts);
 
-        var timeHint =
-            form.CommitTimeFormat == CommitTimeFormat.Relative
-                ? "24 小时内显示「几分钟/几小时前」，更早显示日期，悬停可看完整时间"
-                : "统一显示完整日期与时间（精确到秒），例如 2026/12/29 10:50:12";
+        var timeHint = form.CommitTimeFormat == CommitTimeFormat.Relative ? Strings.ShowMinutesOrHoursForTheLast : Strings.FullDateAndTimeEG2026;
 
         return Box(
             "column scroll grow appearance",
+            LanguagePicker(form, change),
             ThemeCards(form, change),
             sample,
             Box(
                 "column appearanceSection firstSection",
                 Box(
                     "line",
-                    T("主题与字体", "strong"),
+                    T(Strings.ThemeAndFonts, "strong"),
                     Gap(),
-                    Btn("恢复默认色", () => change(() => form.Accent = Preferences.DefaultAccent), L.RotateCcw, "flat resetAccent"),
-                    Btn("恢复默认字体", () => Set(new()), L.RotateCcw, "flat resetFonts")
+                    Btn(Strings.ResetColor, () => change(() => form.Accent = Preferences.DefaultAccent), L.RotateCcw, "flat resetAccent"),
+                    Btn(Strings.ResetFonts, () => Set(new()), L.RotateCcw, "flat resetFonts")
                 ),
                 Box(
                     "line accentRow",
-                    T("主题色", "small medium sectionLabel"),
+                    T(Strings.AppearanceAccent, "small medium sectionLabel"),
                     ListBox("line", presets.Select(Swatch)),
-                    custom ? T("自定义", "tiny muted") : null,
+                    custom ? T(Strings.Custom, "tiny muted") : null,
                     Txt(Preferences.DefaultAccent, form.Accent, s => change(() => form.Accent = s), "color")
                 ),
                 Box("line fontFields", FontField(false, fonts, Set), FontField(true, fonts, Set)),
                 Box(
                     "line spacingRow",
-                    T("代码行距", "small medium sectionLabel"),
-                    Box("line opMethods spacingChoices", Spacing(CodeSpacing.Compact, "紧凑"), Spacing(CodeSpacing.Standard, "标准"), Spacing(CodeSpacing.Relaxed, "宽松"))
+                    T(Strings.CodeSpacing, "small medium sectionLabel"),
+                    Box(
+                        "line opMethods spacingChoices",
+                        Spacing(CodeSpacing.Compact, Strings.Compact),
+                        Spacing(CodeSpacing.Standard, Strings.Standard),
+                        Spacing(CodeSpacing.Relaxed, Strings.Relaxed)
+                    )
                 )
             ),
             Box(
                 "column appearanceSection",
-                T("列表与显示", "strong"),
+                T(Strings.Display, "strong"),
                 Box(
                     "column displayCard",
                     Box(
                         "line displayRow timeRow",
-                        Box("column grow timeLabels", T("提交时间格式", "small medium"), T(timeHint, "tiny muted wrap")),
-                        Box("line opMethods timeChoices", TimeChoice(CommitTimeFormat.Relative, "相对时间"), TimeChoice(CommitTimeFormat.Absolute, "绝对时间"))
+                        Box("column grow timeLabels", T(Strings.CommitTime, "small medium"), T(timeHint, "tiny muted wrap")),
+                        Box("line opMethods timeChoices", TimeChoice(CommitTimeFormat.Relative, Strings.Relative), TimeChoice(CommitTimeFormat.Absolute, Strings.Absolute))
                     ),
-                    ToggleRow("在提交历史中显示作者头像", "历史列表", "avatarCheck", form.Avatars, () => form.Avatars = !form.Avatars),
+                    ToggleRow(Strings.ShowAuthorAvatarsInHistory, Strings.AppearanceHistory, "avatarCheck", form.Avatars, () => form.Avatars = !form.Avatars),
                     ToggleRow(
-                        "在提交详情中显示作者头像",
-                        "详情卡片",
+                        Strings.ShowAvatarsInCommitDetails,
+                        Strings.AppearanceDetails,
                         "detailAvatarCheck",
                         form.DetailAvatars,
                         () => form.DetailAvatars = !form.DetailAvatars,
-                        form.DetailAvatars ? AuthorBadge("林晓", sampleMail, 22, form.AvatarStyle) : null
+                        form.DetailAvatars ? AuthorBadge(Strings.LinXiao, sampleMail, 22, form.AvatarStyle) : null
                     ),
-                    ToggleRow("在「文件变更」中显示已审阅标记和进度", "代码审阅", "showReviewMarks", form.ShowReviewMarks, () => form.ShowReviewMarks = !form.ShowReviewMarks)
+                    ToggleRow(Strings.ShowReviewMarksAndProgressInChanges, Strings.Review, "showReviewMarks", form.ShowReviewMarks, () =>
+                        form.ShowReviewMarks = !form.ShowReviewMarks
+                    )
                 )
             ),
             Box(
                 "column appearanceSection",
-                T("文件树编辑器", "strong"),
+                T(Strings.FileEditor, "strong"),
                 Box(
                     "column displayCard",
                     Box(
                         "line displayRow",
-                        T("自动保存", "small medium grow"),
+                        T(Strings.AutoSave, "small medium grow"),
                         Box(
                             "line opMethods saveChoices",
-                            SaveChoice(FileSaveMode.Manual, "关闭"),
-                            SaveChoice(FileSaveMode.Delayed, "延迟 1 秒"),
-                            SaveChoice(FileSaveMode.OnBlur, "失去焦点时")
+                            SaveChoice(FileSaveMode.Manual, Strings.Close),
+                            SaveChoice(FileSaveMode.Delayed, Strings.After1s),
+                            SaveChoice(FileSaveMode.OnBlur, Strings.OnBlur)
                         )
                     )
                 ),
-                T("仅保存到本地文件，不会自动暂存或提交。随时可按 Ctrl + S 保存。", "tiny muted wrap")
+                T(Strings.SavesToDiskWithoutStagingOrCommitting, "tiny muted wrap")
             ),
             AvatarSection(form, change, cacheDays, setCacheDays, clearAvatars)
         );

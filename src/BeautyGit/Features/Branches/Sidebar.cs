@@ -99,7 +99,7 @@ public sealed partial class MainPage
             row.Style = $"padding-left:{left + offset}px;";
             var hint =
                 remote == null && !node.IsFolder && name != data!.Branch && data.LocalRefs.GetValueOrDefault(name)?.Worktree is { Length: > 0 } path
-                    ? $"{name}\n双击打开工作树\n{path}"
+                    ? Strings.DoubleClickToOpenWorktree(name, path)
                     : name;
             var block = Box("column branchBlock", Hint(hint, row));
             block.Key = key;
@@ -158,7 +158,7 @@ public sealed partial class MainPage
             row,
             !expanded ? null
                 : remote.Nodes.Length > 0 ? BranchTree(remote.Nodes, remote)
-                : Hit("branchRow emptyRemote", () => FetchRemote(remote.Name), Icon(L.Download, 13, "muted"), T("获取远程分支", "tiny muted"))
+                : Hit("branchRow emptyRemote", () => FetchRemote(remote.Name), Icon(L.Download, 13, "muted"), T(Strings.FetchRemoteBranch, "tiny muted"))
         );
         group.Key = key;
         return group;
@@ -214,10 +214,10 @@ public sealed partial class MainPage
         }
         var nav = Box(
             "navBlock",
-            Nav("提交历史", "history", L.Clock),
-            Nav("工作区", "work", WorkspaceIcon, s.Changes.Length),
-            Nav("储藏", "stash", StashIcon, s.Stashes.Length),
-            Nav("文件树", "files", L.FolderOpen)
+            Nav(Strings.History, "history", L.Clock),
+            Nav(Strings.WorkingTree, "work", WorkspaceIcon, s.Changes.Length),
+            Nav(Strings.Stash, "stash", StashIcon, s.Stashes.Length),
+            Nav(Strings.FileTree, "files", L.FolderOpen)
         );
         PrepareGraph(s.History);
         Div HeaderRow(string label, SvgDocument icon, bool expanded, Action click, Node? action = null, int count = 0, string css = "") =>
@@ -306,29 +306,29 @@ public sealed partial class MainPage
         var tree = Box(
             "refTree",
             filtering && locals.Length == 0 && remotes.Length == 0 && tags.Length == 0 && trees.Length == 0 && modules is not { Length: > 0 }
-                ? T("没有匹配项", "tiny muted navHint")
+                ? T(Strings.NoMatches, "tiny muted navHint")
                 : null,
             filtering && locals.Length == 0
                 ? null
                 : HeaderRow(
-                    "本地分支",
+                    Strings.LocalBranches,
                     Graphic("branch"),
                     localsOpen,
                     () => Toggle("locals", () => showBranches = !showBranches),
-                    s.Rebase == null ? Tool(L.Plus, "新建分支", () => GitInput("新建并切换", "branch", "新分支名")) : null,
+                    s.Rebase == null ? Tool(L.Plus, Strings.BranchActionsNewBranch, () => GitInput(Strings.SidebarCreateAndSwitch, "branch", Strings.NewBranch)) : null,
                     locals.Sum(x => x.Count)
                 ),
             localsOpen && locals.Length > 0 ? BranchTree(locals) : null,
             filtering && remotes.Length == 0
                 ? null
                 : HeaderRow(
-                    "远程列表",
+                    Strings.Remotes,
                     L.Globe,
                     remotesOpen,
                     () => Toggle("remotes", () => showRemotes = !showRemotes),
                     Tool(
                         s.Remotes.Length == 0 ? L.Plus : L.Ellipsis,
-                        s.Remotes.Length == 0 ? "添加远程仓库" : "管理远程仓库",
+                        s.Remotes.Length == 0 ? Strings.AddRemote : Strings.ManageRemotes,
                         () =>
                         {
                             if (s.Remotes.Length == 0)
@@ -341,25 +341,25 @@ public sealed partial class MainPage
                     remotes.Length
                 ),
             remotesOpen && remotes.Length > 0 ? ListBox("stack", remotes.Select(RemoteGroup))
-                : remotesOpen && !filtering ? Hit("branchRow", () => RemoteEditor(null), Icon(L.Plus, 14, "muted"), T("添加远程仓库", "small muted"))
+                : remotesOpen && !filtering ? Hit("branchRow", () => RemoteEditor(null), Icon(L.Plus, 14, "muted"), T(Strings.AddRemote, "small muted"))
                 : null,
             filtering && tags.Length == 0
                 ? null
                 : HeaderRow(
-                    "标签",
+                    Strings.Tags,
                     L.Tag,
                     tagsOpen,
                     () => Toggle("tags", () => showTags = !showTags),
-                    s.Head != null ? Tool(L.Plus, "新建标签", CreateTagFromHead) : null,
+                    s.Head != null ? Tool(L.Plus, Strings.NewTag, CreateTagFromHead) : null,
                     tags.Length
                 ),
             tagsOpen && tags.Length > 0 ? ListBox("stack", tags.Take(tagLimit).Select(Tag))
-                : tagsOpen && !filtering ? T("暂无标签", "tiny muted navHint")
+                : tagsOpen && !filtering ? T(Strings.NoTags, "tiny muted navHint")
                 : null,
             filtering && modules is not { Length: > 0 }
                 ? null
                 : SubmoduleGroup(
-                    HeaderRow("子模块", L.Package, modulesOpen, ToggleModules, ModuleTools(modules, modulesOpen), modules?.Length ?? 0, "toggleModules"),
+                    HeaderRow(Strings.Submodules, L.Package, modulesOpen, ToggleModules, ModuleTools(modules, modulesOpen), modules?.Length ?? 0, "toggleModules"),
                     modulesOpen,
                     modules
                 ),
@@ -367,11 +367,11 @@ public sealed partial class MainPage
                 ? null
                 : WorktreeGroup(
                     HeaderRow(
-                        "工作树",
+                        Strings.Worktrees,
                         L.Share2,
                         treesOpen,
                         ToggleWorktrees,
-                        s.Head != null ? Tool(L.Plus, "新建工作树", () => CreateWorktreeDialog(), "addTree") : null,
+                        s.Head != null ? Tool(L.Plus, Strings.NewWorktree, () => CreateWorktreeDialog(), "addTree") : null,
                         trees.Length,
                         "toggleTrees"
                     ),
@@ -382,7 +382,7 @@ public sealed partial class MainPage
         if (tagsOpen && tags.Length > tagLimit)
             GrowAtEnd(tree, () => tagLimit += 60);
         TrackPanel("refs", tree);
-        var search = Search("筛选分支、标签等", refQuery, v => Update(() => FilterRefs(v)), "refQuery");
+        var search = Search(Strings.FilterBranchesTags, refQuery, v => Update(() => FilterRefs(v)), "refQuery");
         search.Class += " refSearch";
         // Settings hides the repository toolbar. Keep its branch cell above the same navigation tree.
         var sidebar = Box("sidebar grow", nav, Box("divider"), search, tree);

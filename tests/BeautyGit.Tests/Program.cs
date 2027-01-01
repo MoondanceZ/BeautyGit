@@ -1,6 +1,7 @@
 using System.Net;
 using BeautyGit.Core;
 
+UiLocale.Use(UiLocale.Simplified);
 var checks = 0;
 void Test(bool condition, string name)
 {
@@ -29,6 +30,7 @@ Test(Tech("a.vue", "src/X.java", "src/Y.ts").Languages.Count == 3, "secondary la
 var dir = Directory.CreateTempSubdirectory("BeautyGit.Tests-");
 try
 {
+    LanguageChecks.Run(dir, Test);
     SourceHighlightChecks.Run(Test);
     await WorkingDocumentChecks.Run(dir, Test);
     await ReleaseChecks.Run(Test);

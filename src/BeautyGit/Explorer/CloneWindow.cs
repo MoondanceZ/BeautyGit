@@ -43,6 +43,7 @@ public sealed partial class MainPage
         protected override void OnMount()
         {
             HostWindow!.Host!.EnableSynchronizationContext();
+            HostWindow.Title = Strings.CloneRepositoryBeautyGit;
             palette.Attach(HostWindow, OnSystemTheme);
             ApplyTheme();
             HostWindow.ClosingRequested += Closing;
@@ -155,7 +156,7 @@ public sealed partial class MainPage
         {
             try
             {
-                var picked = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = repository ? "选择本地仓库" : "选择目标目录" });
+                var picked = await Platform.Files.OpenFolderAsync(new FilePickerOptions { Title = repository ? Strings.SelectLocalRepository : Strings.SelectDestination });
                 if (!IsMounted || picked?.Path == null || running != null || cloned != null)
                     return;
                 if (repository)
@@ -200,7 +201,7 @@ public sealed partial class MainPage
                 "line cloneRow",
                 T(label, "small cloneLabel"),
                 Box("grow", input),
-                browse is bool fromDisk ? Tool(L.FolderOpen, fromDisk ? "选择本地仓库" : "选择目标目录", () => _ = Browse(fromDisk)) : null
+                browse is bool fromDisk ? Tool(L.FolderOpen, fromDisk ? Strings.SelectLocalRepository : Strings.SelectDestination, () => _ = Browse(fromDisk)) : null
             );
         }
 
@@ -210,20 +211,20 @@ public sealed partial class MainPage
             var working = running != null;
             var done = cloned != null;
             var ready = destination != null && !string.IsNullOrWhiteSpace(source);
-            var preview = problem ?? destination ?? (folder.Length > 0 ? "请检查目标目录和子目录名称。" : "填写仓库地址后自动生成子目录名。");
+            var preview = problem ?? destination ?? (folder.Length > 0 ? Strings.CheckTheDestinationAndSubfolderName : Strings.TheRepositoryURLSetsTheDefaultSubfolder);
             var content =
                 working || done
                     ? Status(destination!)
                     : Box(
                         "column cloneForm grow",
-                        Row("仓库地址", source, "HTTPS、SSH 地址或本地路径", SetSource, true),
-                        Row("目标目录", parent, "选择存放仓库的目录", s => parent = s, false),
-                        Row("子目录名", folder, "默认使用仓库名", s =>
+                        Row(Strings.RepositoryURL, source, Strings.HTTPSSSHOrLocalPath, SetSource, true),
+                        Row(Strings.Destination, parent, Strings.ChooseWhereToClone, s => parent = s, false),
+                        Row(Strings.Subfolder, folder, Strings.RepositoryNameByDefault, s =>
                         {
                             folder = s;
                             customName = s.Length > 0;
                         }),
-                        Row("分支", branch, "默认分支（可选）", s => branch = s),
+                        Row(Strings.Branch, branch, Strings.DefaultBranchOptional, s => branch = s),
                         Box(
                             "line cloneHint",
                             Icon(problem == null ? L.Folder : L.CircleAlert, 14, problem == null ? "muted" : "error"),
@@ -234,17 +235,17 @@ public sealed partial class MainPage
                 "line modalFooter cloneActions",
                 Gap(),
                 Btn(
-                    done ? "关闭"
-                        : working ? "取消克隆"
-                        : "取消",
+                    done ? Strings.Close
+                        : working ? Strings.CancelClone
+                        : Strings.Cancel,
                     Cancel,
                     css: "outline cloneCancel"
                 ),
-                done ? Btn("打开文件夹", () => OpenResult(false), L.FolderOpen) : null,
-                done ? Btn("打开仓库", () => OpenResult(true), L.ArrowUpRight, "primary cloneOpen")
+                done ? Btn(Strings.OpenFolder, () => OpenResult(false), L.FolderOpen) : null,
+                done ? Btn(Strings.OpenRepository, () => OpenResult(true), L.ArrowUpRight, "primary cloneOpen")
                     : working ? null
-                    : ready ? Btn("克隆", () => _ = StartClone(), L.Download, "primary cloneStart")
-                    : Box("btn blockedAction", Icon(L.Download, 16), T("克隆"))
+                    : ready ? Btn(Strings.Clone, () => _ = StartClone(), L.Download, "primary cloneStart")
+                    : Box("btn blockedAction", Icon(L.Download, 16), T(Strings.Clone))
             );
             var root = Box(palette.Frame + " cloneWindow", content, actions);
             root.Style = palette.Style + fontsStyle;
@@ -263,9 +264,9 @@ public sealed partial class MainPage
                     "line",
                     done ? Icon(L.CircleCheck, 23, "accent") : Icon(L.LoaderCircle, 22, "accent actionRing"),
                     T(
-                        done ? "克隆完成"
-                            : stopping ? "正在取消"
-                            : "正在克隆",
+                        done ? Strings.CloneComplete
+                            : stopping ? Strings.Cancelling
+                            : Strings.Cloning,
                         "headline"
                     ),
                     T(Path.GetFileName(path), "grow medium")
@@ -277,8 +278,8 @@ public sealed partial class MainPage
                     T(
                         problem
                             ?? (
-                                done ? "仓库已保存到本地"
-                                : stopping ? "正在停止 Git 进程"
+                                done ? Strings.RepositorySavedLocally
+                                : stopping ? Strings.StoppingGit
                                 : phase
                             ),
                         problem == null ? "small muted grow" : "small error grow"
@@ -297,15 +298,15 @@ public sealed partial class MainPage
                 return;
             var name = line[..separator] switch
             {
-                "Enumerating objects" => "正在枚举对象",
-                "Counting objects" => "正在统计对象",
-                "Compressing objects" => "正在压缩对象",
-                "Writing objects" => "正在发送对象",
-                "Receiving objects" => "正在接收对象",
-                "Resolving deltas" => "正在解析差异",
-                "Updating files" or "Checking out files" => "正在检出文件",
-                "Updating the index" => "正在更新索引",
-                _ => "正在处理对象",
+                "Enumerating objects" => Strings.EnumeratingObjects,
+                "Counting objects" => Strings.CountingObjects,
+                "Compressing objects" => Strings.CompressingObjects,
+                "Writing objects" => Strings.SendingObjects,
+                "Receiving objects" => Strings.ReceivingObjects,
+                "Resolving deltas" => Strings.ResolvingDeltas,
+                "Updating files" or "Checking out files" => Strings.CheckingOutFiles,
+                "Updating the index" => Strings.UpdatingIndex,
+                _ => Strings.ProcessingObjects,
             };
             var details = line[(separator + 1)..].Trim();
             var end = details.IndexOf('%');
@@ -318,7 +319,7 @@ public sealed partial class MainPage
         {
             // Never remove or rename a pre-existing directory, even if initially empty.
             if (File.Exists(path) || Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any())
-                throw new IOException("目标目录已存在且非空，请更换子目录名。");
+                throw new IOException(Strings.DestinationExistsAndIsNotEmptyChoose);
             if (Directory.Exists(path))
                 return (await Repository.Clone(url, path, token, branch)).Root;
 
@@ -339,7 +340,7 @@ public sealed partial class MainPage
                 catch (DirectoryNotFoundException) { }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    throw new IOException($"克隆未完成，请检查临时目录 {temp}", ex);
+                    throw new IOException(Strings.CloneIncompleteCheckTheTemporaryFolder(temp), ex);
                 }
                 throw;
             }
@@ -350,7 +351,7 @@ public sealed partial class MainPage
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                throw new IOException($"无法使用目标目录，已克隆的仓库保留在 {temp}", ex);
+                throw new IOException(Strings.DestinationUnavailableClonedRepositoryKeptAt(temp), ex);
             }
         }
 
@@ -363,7 +364,7 @@ public sealed partial class MainPage
             var url = source.Trim().Trim('"');
             var selectedBranch = branch;
             problem = null;
-            phase = "正在连接仓库";
+            phase = Strings.Connecting;
             percent = null;
             Invalidate();
             try
@@ -382,17 +383,17 @@ public sealed partial class MainPage
             }
             catch (OperationCanceledException)
             {
-                problem = "已取消克隆。重试前请检查目标目录。";
+                problem = Strings.CloneCanceledCheckDestinationBeforeRetrying;
             }
             catch (Exception ex)
             {
                 problem = ex switch
                 {
-                    TimeoutException => "连接超时，请检查网络后重试。",
-                    InvalidOperationException when ex.Message.Contains("Remote branch") => "找不到指定分支，请检查分支名。",
+                    TimeoutException => Strings.ConnectionTimedOutCheckYourNetworkAnd,
+                    InvalidOperationException when ex.Message.Contains("Remote branch") => Strings.BranchNotFoundCheckTheBranchName,
                     InvalidOperationException when ex.Message.Contains("Authentication failed") || ex.Message.Contains("Permission denied") =>
-                        "身份验证失败，请检查 Git 凭据或仓库权限。",
-                    InvalidOperationException => "克隆失败，请检查仓库地址、访问权限和网络连接。",
+                        Strings.AuthenticationFailedCheckGitCredentialsOrRepository,
+                    InvalidOperationException => Strings.CloneFailedCheckTheURLAccessAnd,
                     _ => ex.Message,
                 };
             }

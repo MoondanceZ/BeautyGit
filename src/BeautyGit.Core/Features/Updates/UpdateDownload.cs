@@ -51,7 +51,7 @@ public sealed class UpdateDownload(HttpClient? client = null)
                 || uri.UserInfo.Length != 0
                 || uri.Host is not ("github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com" or "github-releases.githubusercontent.com")
             )
-                throw new InvalidDataException("更新包下载地址无效。");
+                throw new InvalidDataException(Strings.InvalidDownloadURL);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.UserAgent.ParseAdd("BeautyGit");
             var response = await (client ?? Downloads).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
@@ -60,20 +60,20 @@ public sealed class UpdateDownload(HttpClient? client = null)
             using (response)
             {
                 if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308) || response.Headers.Location is not { } next)
-                    throw new HttpRequestException("无法获取更新包。", null, response.StatusCode);
+                    throw new HttpRequestException(Strings.CannotDownloadUpdate, null, response.StatusCode);
                 uri = new Uri(uri, next);
             }
         }
-        throw new HttpRequestException("更新包重定向次数过多。");
+        throw new HttpRequestException(Strings.TooManyDownloadRedirects);
     }
 
     public async Task<DownloadedUpdate> Download(ReleaseAsset asset, IProgress<UpdateProgress> progress, CancellationToken token)
     {
         if (!asset.CanDownload)
-            throw new InvalidDataException("更新包缺少有效的文件大小或 SHA-256。");
+            throw new InvalidDataException(Strings.MissingOrInvalidUpdateSizeOrSHA);
         using var response = await Open(asset.Url, token).ConfigureAwait(false);
         if (response.Content.Headers.ContentLength is long length && length != asset.Size)
-            throw new InvalidDataException("更新包大小与发布信息不符。");
+            throw new InvalidDataException(Strings.UpdateSizeDiffersFromTheReleaseInformation);
 
         var update = new DownloadedUpdate(asset);
         try
@@ -95,7 +95,7 @@ public sealed class UpdateDownload(HttpClient? client = null)
                     break;
                 received += count;
                 if (received > asset.Size)
-                    throw new InvalidDataException("更新包大小与发布信息不符。");
+                    throw new InvalidDataException(Strings.UpdateSizeDiffersFromTheReleaseInformation);
                 await file.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
                 var now = clock.ElapsedMilliseconds;
                 if (now - last >= 200 && received < asset.Size)
@@ -105,12 +105,12 @@ public sealed class UpdateDownload(HttpClient? client = null)
                 }
             }
             if (received != asset.Size)
-                throw new InvalidDataException("更新包下载不完整。");
+                throw new InvalidDataException(Strings.IncompleteUpdateDownload);
             progress.Report(new(received, asset.Size, 0));
             file.Position = 0;
             var digest = Convert.ToHexString(await SHA256.HashDataAsync(file, token).ConfigureAwait(false));
             if (!digest.Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("更新包 SHA-256 校验失败。");
+                throw new InvalidDataException(Strings.UpdateSHA256VerificationFailed);
             token.ThrowIfCancellationRequested();
             return update;
         }

@@ -35,7 +35,7 @@ public sealed partial class Repository
     {
         var dir = Path.GetFullPath(path.Trim().Trim('"'));
         if (!Directory.Exists(dir))
-            throw new DirectoryNotFoundException($"目录不存在：{dir}");
+            throw new DirectoryNotFoundException(Strings.FolderNotFound(dir));
         var paths = Lines((await new Repository(dir).Run(["rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir"], ct: ct)).Require());
         return new Repository(Path.GetFullPath(paths[0]), Path.GetFullPath(paths[1]), commonDirectory: Path.GetFullPath(paths[2], dir));
     }
@@ -44,7 +44,7 @@ public sealed partial class Repository
     {
         var dir = Directory.CreateDirectory(Path.GetFullPath(path)).FullName;
         if (Directory.Exists(Path.Combine(dir, ".git")) || File.Exists(Path.Combine(dir, ".git")))
-            throw new InvalidOperationException("目录中已有仓库，请直接打开。");
+            throw new InvalidOperationException(Strings.RepositoryAlreadyExistsOpenItDirectly);
         await new Repository(dir).Git("init", "--initial-branch=main");
         return await Open(dir);
     }
@@ -53,7 +53,7 @@ public sealed partial class Repository
     {
         var dir = Path.GetFullPath(destination);
         if (string.IsNullOrWhiteSpace(url))
-            throw new ArgumentException("请输入仓库地址。");
+            throw new ArgumentException(Strings.EnterARepositoryURL);
         string[] selection = string.IsNullOrWhiteSpace(branch) ? [] : ["--branch", branch.Trim()];
         (
             await Runner.Run(
@@ -280,7 +280,7 @@ public sealed partial class Repository
             if (row[0] is 'R' or 'C' || row[1] is 'R' or 'C')
             {
                 if (!records.MoveNext() || text[records.Current].IsEmpty)
-                    throw new InvalidDataException("Git 文件状态不完整。");
+                    throw new InvalidDataException(Strings.IncompleteGitFileStatus);
                 orig = text[records.Current].ToString();
             }
             result.Add(new(row[3..].ToString(), row[0], row[1], orig));
@@ -335,12 +335,12 @@ public sealed partial class Repository
         var header = output.AsSpan(0, end < 0 ? output.Length : end);
         Span<Range> fields = stackalloc Range[4];
         if (header.Split(fields, ' ') != 4 || !int.TryParse(header[fields[1]], out var original))
-            throw new InvalidOperationException("无法确定该行对应的提交位置。");
+            throw new InvalidOperationException(Strings.CannotLocateTheCommitForThisLine);
         var id = header[fields[0]];
         if (id.IndexOfAnyExcept('0') < 0)
             return null;
         if (!id.SequenceEqual(head))
-            throw new InvalidOperationException("当前提交已变化，请刷新后重试。");
+            throw new InvalidOperationException(Strings.CurrentCommitChangedRefreshAndTryAgain);
         return original;
     }
 
@@ -397,7 +397,7 @@ public sealed partial class Repository
         var skip = newer ? offset - count : offset + loaded.Length - 1;
         var page = await History(skip, count: count + 1, ct: ct);
         if (newer ? page.Length != count + 1 || page[^1].Id != loaded[0].Id : page.Length == 0 || page[0].Id != loaded[^1].Id)
-            throw new InvalidOperationException("提交历史已发生变化，请按 F5 刷新。");
+            throw new InvalidOperationException(Strings.HistoryChangedPressF5ToRefresh);
         return newer ? page[..^1] : page[1..];
     }
 
@@ -426,7 +426,7 @@ public sealed partial class Repository
             if (line.IsEmpty || start >= 0 && seen - start == HistoryPageSize)
                 return;
             if (line.Length != tip.Length)
-                throw new InvalidDataException("Git 返回了无效的提交编号。");
+                throw new InvalidDataException(Strings.GitReturnedAnInvalidCommitID);
             line.CopyTo(window.AsSpan(seen % HistoryPageSize * tip.Length));
             if (found < 0 && line.SequenceEqual(tip))
             {
@@ -453,7 +453,7 @@ public sealed partial class Repository
             if (page.Length == ids.Length && page.Select(row => row.Id).SequenceEqual(ids))
                 return (page, start, found - start);
         }
-        throw new InvalidOperationException("找不到该提交，请刷新后重试。");
+        throw new InvalidOperationException(Strings.CommitNotFoundRefreshAndTryAgain);
     }
 
     static string[] DetailArguments(string format, string[] hashes) =>
@@ -501,7 +501,7 @@ public sealed partial class Repository
             var end = record.IndexOf('\0');
             var id = end < 0 ? null : record[..end].ToString();
             if (id == null || !ids.Contains(id))
-                throw new InvalidDataException("提交详情与请求不符。");
+                throw new InvalidDataException(Strings.CommitDetailsDoNotMatchTheRequest);
             result[id] = CommitDetail.Parse(record[(end + 1)..]);
         }
         return result;
@@ -542,9 +542,9 @@ public sealed partial class Repository
     {
         name = name.Trim();
         if (action != "delete" && (name.Length == 0 || name.StartsWith('-') || name.Contains('\n')))
-            throw new ArgumentException("请输入有效名称。");
+            throw new ArgumentException(Strings.EnterAValidName);
         if (remote && action is not ("new" or "tag"))
-            throw new ArgumentException("请选择本地分支。");
+            throw new ArgumentException(Strings.SelectALocalBranch);
         var source = BranchReference(branch, remote);
         switch (action)
         {
@@ -590,12 +590,12 @@ public sealed partial class Repository
     {
         var fresh = await Diff(file, reverse, exact: true);
         if (IgnoreCrAtEol && fresh != displayed)
-            throw new InvalidOperationException("完整差异与预览不同。请关闭忽略换行差异并刷新后再按块操作。");
+            throw new InvalidOperationException(Strings.FullDiffDiffersFromPreviewShowLine);
         if (fresh != displayed)
-            throw new InvalidOperationException("文件已变化，请刷新后重新选择差异块。");
+            throw new InvalidOperationException(Strings.FileChangedRefreshAndSelectTheHunk);
         var patch = PatchView.Parse(fresh);
         if (file.Conflict || (reverse ? file.Index : file.Tree) != 'M' || !patch.SupportsPartial || index < 0 || index >= patch.Hunks.Length)
-            throw new InvalidOperationException("此文件不支持按块暂存。");
+            throw new InvalidOperationException(Strings.HunkStagingIsUnavailableForThisFile);
         List<string> args = ["apply", "--cached", "--whitespace=nowarn"];
         if (reverse)
             args.Add("--reverse");
@@ -609,12 +609,12 @@ public sealed partial class Repository
         if (file == null)
         {
             if ((await Git("ls-files", "-u", "-z")).Length > 0)
-                throw new InvalidOperationException("请先处理冲突。");
+                throw new InvalidOperationException(Strings.ResolveConflictsFirst);
             await Git("add", "-A", "--", ".");
             return;
         }
         if (file.Conflict)
-            throw new InvalidOperationException("请在冲突编辑器处理此文件。");
+            throw new InvalidOperationException(Strings.UseTheConflictEditorForThisFile);
         await Git("add", "--", file.Path);
     }
 
@@ -633,7 +633,7 @@ public sealed partial class Repository
     public async Task Commit(string message, bool amend = false)
     {
         if (string.IsNullOrWhiteSpace(message))
-            throw new InvalidOperationException("提交说明不能为空。");
+            throw new InvalidOperationException(Strings.EnterACommitMessage);
         string[] args = amend ? ["commit", "--amend", "-F", "-"] : ["commit", "-F", "-"];
         (await Run(args, message.Trim() + "\n")).Require();
     }
@@ -641,7 +641,7 @@ public sealed partial class Repository
     public async Task SetIdentity(string name, string email)
     {
         if (string.IsNullOrWhiteSpace(name) || !email.Contains('@'))
-            throw new ArgumentException("请填写姓名与邮箱。");
+            throw new ArgumentException(Strings.EnterYourNameAndEmail);
         await Git("config", "--local", "user.name", name.Trim());
         await Git("config", "--local", "user.email", email.Trim());
     }
@@ -650,7 +650,7 @@ public sealed partial class Repository
     {
         value = value.Trim();
         if (value.StartsWith('-') || value.Contains('\n'))
-            throw new ArgumentException("参数无效。");
+            throw new ArgumentException(Strings.InvalidArguments);
         string[] args = op switch
         {
             "fetch" => ["fetch", "--all", "--prune"],

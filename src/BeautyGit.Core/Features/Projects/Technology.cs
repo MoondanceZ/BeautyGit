@@ -3,7 +3,20 @@ namespace BeautyGit.Core;
 public record Technology(string Icon, string Kind, IReadOnlyDictionary<string, int> Languages, string[] Evidence)
 {
     public static readonly Technology Empty = new("repo", "Git 仓库", new Dictionary<string, int>(), []);
-    public string Summary => string.Join("  ·  ", new[] { Kind }.Concat(Languages.Keys.Where(x => !Kind.Contains(x, StringComparison.Ordinal))));
+    public bool IsSolution => Kind.Contains("解决方案", StringComparison.Ordinal);
+    public string DisplayKind => IsSolution ? Kind.Replace(" 解决方案 · ", Strings.SolutionSuffix, StringComparison.Ordinal) : Localized(Kind);
+
+    static string Localized(string name) =>
+        name switch
+        {
+            "Git 仓库" => Strings.GitRepository,
+            "C# 项目" => Strings.CSharpProject,
+            "汇编" => Strings.AssemblyLanguage,
+            "微信小程序" => Strings.WeChatMiniProgram,
+            _ => name,
+        };
+
+    public string Summary => string.Join("  ·  ", new[] { DisplayKind }.Concat(Languages.Keys.Where(x => !Kind.Contains(x, StringComparison.Ordinal)).Select(Localized)));
 
     public bool Matches(string query)
     {
@@ -19,7 +32,7 @@ public record Technology(string Icon, string Kind, IReadOnlyDictionary<string, i
         if (alias != null && (Languages.ContainsKey(alias) || TechnologyDetector.IconFor(alias) == Icon))
             return true;
         if (q.TrimStart('.').Equals("sln", StringComparison.OrdinalIgnoreCase))
-            return Kind.Contains("解决方案");
+            return IsSolution;
         if (q.TrimStart('.').Equals("slnx", StringComparison.OrdinalIgnoreCase))
             return Kind.EndsWith("SLNX", StringComparison.Ordinal);
         if (alias != null && (q.Length <= 3 || q.StartsWith('.')))
@@ -28,7 +41,12 @@ public record Technology(string Icon, string Kind, IReadOnlyDictionary<string, i
     }
 
     public string Description =>
-        string.Join("\n", new[] { Kind, string.Join("   ", Languages.Take(7).Select(x => $"{x.Key}  {x.Value}")), string.Join("   ", Evidence.Take(5)) }.Where(x => x.Length != 0));
+        string.Join(
+            "\n",
+            new[] { DisplayKind, string.Join("   ", Languages.Take(7).Select(x => $"{Localized(x.Key)}  {x.Value}")), string.Join("   ", Evidence.Take(5)) }.Where(x =>
+                x.Length != 0
+            )
+        );
 }
 
 /// <summary>Scores the Git file list locally. No project or build script is executed.</summary>
@@ -174,7 +192,7 @@ public static class TechnologyDetector
             if (path.Contains("wwwroot/lib/", StringComparison.OrdinalIgnoreCase))
                 return;
             var file = path[start..];
-            Span<char> lower = file.Length <= 256 ? stackalloc char[file.Length] : new char[file.Length];
+            var lower = file.Length <= 256 ? stackalloc char[file.Length] : new char[file.Length];
             var length = file.ToLowerInvariant(lower);
             ReadOnlySpan<char> name = length < 0 ? file.ToString().ToLowerInvariant() : lower[..length];
             var ext = Path.GetExtension(name);

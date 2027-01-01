@@ -108,7 +108,7 @@ public sealed partial class MainPage
     Node BrowseFiles(PreviewBrowser browser, string key, string empty, bool compact)
     {
         Node Info(string? problem) =>
-            Box("empty grow", problem == null ? null : Icon(L.FileText, 23), T(problem ?? "正在读取差异", problem == null ? "small muted" : "small wrap error"));
+            Box("empty grow", problem == null ? null : Icon(L.FileText, 23), T(problem ?? Strings.LoadingDiff, problem == null ? "small muted" : "small wrap error"));
         if (browser.Files is not { } files)
             return Info(browser.Failure);
         var changes = files.Detail;
@@ -117,7 +117,7 @@ public sealed partial class MainPage
         Node Row(FileDelta file)
         {
             var folder = Path.GetDirectoryName(file.Path)?.Replace('\\', '/') ?? "";
-            var secondary = file.Previous != null ? "原 " + file.Previous : folder;
+            var secondary = file.Previous != null ? Strings.Was + file.Previous : folder;
             var untracked = file.Status == 'A' && files.Stash?.Untracked.Contains(file.Path) == true;
             var row = Hit(
                 "line previewFile" + (file == browser.File ? " chosen" : ""),
@@ -126,7 +126,7 @@ public sealed partial class MainPage
                 FileIcon(file.Path),
                 Box("column grow", T(Path.GetFileName(file.Path), "small medium wrap"), secondary == "" ? null : T(secondary, "tiny muted wrap")),
                 compact ? null
-                    : file.Binary ? T("二进制", "tiny muted")
+                    : file.Binary ? T(Strings.Binary, "tiny muted")
                     : Box("line deltaNumbers", file.Added == 0 ? null : T("+" + file.Added, "addedText mono"), file.Deleted == 0 ? null : T("−" + file.Deleted, "deletedText mono"))
             );
             row.Key = file.Status + file.Path;
@@ -144,7 +144,7 @@ public sealed partial class MainPage
                 "browserPane" + (compact ? "" : " storedFiles"),
                 Box(
                     "deltaSummary",
-                    T($"{changes.Files.Length} 个文件变更", "small strong grow"),
+                    T(Strings.FilesChanged(changes.Files.Length), "small strong grow"),
                     T("+" + changes.Added, "addedText mono"),
                     T("−" + changes.Deleted, "deletedText mono")
                 ),

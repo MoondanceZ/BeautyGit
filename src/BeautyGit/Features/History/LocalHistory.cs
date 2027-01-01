@@ -10,22 +10,22 @@ public sealed partial class MainPage
         if (!discardBackups.TryGetValue(path, out var backup))
             return;
         Show(
-            "撤销上次丢弃",
-            () => Box("form", T("恢复以下文件丢弃前的内容和删除状态，保留暂存区。", "small wrap"), WorkNames([.. backup.Files])),
-            "恢复更改",
+            Strings.UndoLastDiscard,
+            () => Box("form", T(Strings.RestoreFileContentsAndDeletionsToTheir, "small wrap"), WorkNames([.. backup.Files])),
+            Strings.RestoreChanges,
             async () =>
             {
                 if (!IsActiveTab(path))
-                    throw new InvalidOperationException("请返回原仓库恢复。");
+                    throw new InvalidOperationException(Strings.ReturnToTheOriginalRepositoryToRestore);
                 await ChangeRepository(
-                    "恢复更改",
+                    Strings.RestoreChanges,
                     async () =>
                     {
                         await backup.Restore(lifetime.Token);
                         discardBackups.Remove(path);
                     },
                     filesOnly: true,
-                    success: "已恢复上次丢弃的更改"
+                    success: Strings.LastDiscardUndone
                 );
             }
         );
@@ -45,7 +45,7 @@ public sealed partial class MainPage
                 return Box(
                     "form",
                     Search(
-                        "筛选最近的提交说明",
+                        Strings.FilterRecentMessages,
                         filter,
                         x =>
                             Update(() =>
@@ -61,14 +61,14 @@ public sealed partial class MainPage
                             Hit("line priorItem" + (m == chosen ? " on" : ""), () => Pick(m), Icon(m == chosen ? L.CircleCheck : L.Clock, 15), T(m.Split('\n')[0], "small grow"))
                         )
                     ),
-                    matches.Length == 0 ? T("没有匹配的提交说明", "muted small") : null,
+                    matches.Length == 0 ? T(Strings.NoMatchingMessages, "muted small") : null,
                     chosen == null ? null : Box("scroll priorText", T(chosen, "small wrap"))
                 );
             }
             Show(
-                "最近提交说明",
+                Strings.RecentMessages,
                 List,
-                string.IsNullOrWhiteSpace(commit) ? "填入草稿" : "替换草稿",
+                string.IsNullOrWhiteSpace(commit) ? Strings.UseAsDraft : Strings.ReplaceDraft,
                 () =>
                 {
                     commit = chosen!;
@@ -99,20 +99,20 @@ public sealed partial class MainPage
             {
                 var branch = "recover/" + item.Id[..8];
                 Show(
-                    "从引用日志恢复分支",
+                    Strings.RestoreBranchFromReflog,
                     () =>
                         Box(
                             "form",
                             T(item.Action, "strong wrap selectable"),
                             T(item.Id, "small mono wrap muted selectable"),
-                            Field("新分支名称", Txt("分支名称", branch, x => branch = x, "recoverBranch", submit: true)),
-                            T("仅创建分支，保留当前分支和工作区。", "muted small")
+                            Field(Strings.NewBranchName, Txt(Strings.LocalHistoryBranchName, branch, x => branch = x, "recoverBranch", submit: true)),
+                            T(Strings.CreateTheBranchWithoutChangingTheCurrent, "muted small")
                         ),
-                    "创建分支",
+                    Strings.CreateBranch,
                     async () =>
                     {
                         onDismiss = null;
-                        await ChangeRepository("恢复分支", () => source.RecoverBranch(item.Id, branch, lifetime.Token), success: "已创建 " + branch.Trim());
+                        await ChangeRepository(Strings.RestoreBranch, () => source.RecoverBranch(item.Id, branch, lifetime.Token), success: Strings.Created + branch.Trim());
                     },
                     () => !string.IsNullOrWhiteSpace(branch),
                     returnTo: List
@@ -158,7 +158,7 @@ public sealed partial class MainPage
                     var reference = split > 0 ? row.Ref[..split] : row.Ref;
                     var name = new RefLabel(reference, false).Name;
                     var when = split > 0 && DateTimeOffset.TryParse(row.Ref[(split + 2)..].TrimEnd('}'), out var date) ? date.ToString("yyyy-MM-dd HH:mm:ss") : "";
-                    var action = row.Action.Length == 0 ? "更新引用" : row.Action;
+                    var action = row.Action.Length == 0 ? Strings.UpdateRef : row.Action;
                     body.Children.Add(
                         Box(
                             "line refLogRow",
@@ -168,26 +168,26 @@ public sealed partial class MainPage
                                 Box(
                                     "line refLogMeta",
                                     Hint(row.Id, T(row.Id[..10], "accent tiny mono")),
-                                    CopyButton(row.Id, "复制提交哈希"),
+                                    CopyButton(row.Id, Strings.CopyCommitHash),
                                     Icon(reference.StartsWith("refs/remotes/") ? L.Cloud : Graphic("branch"), 13, "muted"),
                                     Hint(row.Ref, T(when.Length == 0 ? row.Ref : name, "tiny refLogName")),
                                     Hint(row.Author, T(row.Author, "tiny refLogAuthor")),
                                     when.Length == 0 ? null : T(when, "tiny")
                                 )
                             ),
-                            Btn("恢复分支", () => Recover(row), Graphic("branch"), "flat accent recoverRef")
+                            Btn(Strings.RestoreBranch, () => Recover(row), Graphic("branch"), "flat accent recoverRef")
                         )
                     );
                 }
                 if (rows.Length == 0)
-                    body.Children.Add(Box("empty grow", Icon(L.Search, 22, "muted"), T(filter.Length == 0 ? "暂无引用记录" : "没有匹配的引用记录", "small muted")));
+                    body.Children.Add(Box("empty grow", Icon(L.Search, 22, "muted"), T(filter.Length == 0 ? Strings.NoReflogEntries : Strings.NoMatchingEntries, "small muted")));
                 else if (reading)
-                    body.Children.Add(Box("line refLogMore", Icon(L.LoaderCircle, 14, "muted"), T("正在加载较早记录…", "tiny muted")));
+                    body.Children.Add(Box("line refLogMore", Icon(L.LoaderCircle, 14, "muted"), T(Strings.LoadingEarlierEntries, "tiny muted")));
                 if (more && !reading)
                     GrowAtEnd(body, LoadMore);
-                return Box("form", Box("line", Search("搜索操作、分支、作者或哈希", filter, v => Update(() => filter = v), "reflogSearch")), body);
+                return Box("form", Box("line", Search(Strings.SearchActionsBranchesAuthorsOrHashes, filter, v => Update(() => filter = v), "reflogSearch")), body);
             }
-            void List() => Show("引用日志 · Reflog", Content);
+            void List() => Show(Strings.Reflog, Content, kind: DialogKind.Reflog);
             List();
         });
 }

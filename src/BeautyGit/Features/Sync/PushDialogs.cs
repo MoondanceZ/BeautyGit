@@ -5,9 +5,9 @@ public sealed partial class MainPage
     static string PullLabel(PullMode mode) =>
         mode switch
         {
-            PullMode.Rebase => "变基 Rebase",
-            PullMode.Merge => "合并 Merge",
-            _ => "仅快进 FF-only",
+            PullMode.Rebase => Strings.PushDialogsRebase,
+            PullMode.Merge => Strings.PushDialogsMerge,
+            _ => Strings.FFOnly,
         };
 
     Node UpdateMethods(PullMode mode, Action<PullMode> select, bool retry = false)
@@ -19,25 +19,25 @@ public sealed partial class MainPage
     static string UpdateHint(PullMode mode) =>
         mode switch
         {
-            PullMode.Merge => "能快进时直接快进，分叉时创建合并提交，保留双方历史。",
-            PullMode.Rebase => "把本地独有的提交重放到远程最新提交之后，提交 ID 会改变。",
-            _ => "仅在可以快进时更新本地分支，遇到分叉时停止。",
+            PullMode.Merge => Strings.FastForwardWhenPossibleOnDivergenceCreate,
+            PullMode.Rebase => Strings.ReplayLocalCommitsOntoTheRemoteTip,
+            _ => Strings.FastForwardOnlyStopOnDivergence,
         };
 
     static string RejectionHint(PushRejectionMode mode) =>
         mode switch
         {
-            PushRejectionMode.Rebase => "远程有新提交时，自动变基并重试一次推送。变基会改写本地提交。",
-            PushRejectionMode.Merge => "远程有新提交时，自动合并并重试一次推送。分叉时会生成合并提交。",
-            PushRejectionMode.Stop => "远程有新提交时停止推送，保留本地提交，等待你手动更新。",
-            _ => "远程有新提交时，先询问你要变基、合并还是取消推送。",
+            PushRejectionMode.Rebase => Strings.RebaseOntoNewRemoteCommitsAndRetry,
+            PushRejectionMode.Merge => Strings.MergeNewRemoteCommitsAndRetryOnce,
+            PushRejectionMode.Stop => Strings.StopPushingIfTheRemoteIsAhead,
+            _ => Strings.AskWhetherToRebaseMergeOrCancel,
         };
 
     PushRejectionMode CurrentPushPolicy => prefs.Sync.RejectionFor(prefs.PullFor(repo?.Root));
 
     Task SendPush(PushOptions options)
     {
-        StartTransfer(repo!.Root, "推送", PreparePush(repo, data!, options, CurrentPushPolicy, prefs.Sync.AutoStash));
+        StartTransfer(repo!.Root, Strings.TagActionsPush, PreparePush(repo, data!, options, CurrentPushPolicy, prefs.Sync.AutoStash));
         return Task.CompletedTask;
     }
 
@@ -63,12 +63,12 @@ public sealed partial class MainPage
             else
                 await source.Push(options, ct);
             if (pending == null)
-                return job.FromCommit ? "提交并推送成功" : "推送成功";
+                return job.FromCommit ? Strings.CommittedAndPushed : Strings.PushSucceeded;
             if (mode == PushRejectionMode.Ask)
             {
                 job.Warning = true;
                 job.Review = () => AskPushUpdate(pending, job.FromCommit);
-                return "远程分支有新提交，请选择更新方式";
+                return Strings.RemoteHasNewCommitsChooseHowTo;
             }
             return await UpdatePush(source, job, pending, mode == PushRejectionMode.Merge ? PullMode.Merge : PullMode.Rebase, stash, ct);
         };
@@ -81,27 +81,37 @@ public sealed partial class MainPage
         bool remember = false,
             stash = prefs.Sync.AutoStash;
         Show(
-            "远程分支有新提交",
+            Strings.RemoteHasNewCommits,
             () =>
                 Box(
                     "form opForm",
-                    Box("column planRefs", FlowRef("本地分支", o.Local, o.LocalTip), FlowRef("远程上游", o.Remote + "/" + o.Destination, remote: true)),
-                    T("本地提交已保留。更新成功后会重试一次推送，遇到冲突会停在工作区。", "small wrap"),
-                    Field("更新方式", UpdateMethods(method, v => method = v, true)),
+                    Box(
+                        "column planRefs",
+                        FlowRef(Strings.IntegrationDialogsLocalBranch, o.Local, o.LocalTip),
+                        FlowRef(Strings.Upstream, o.Remote + "/" + o.Destination, remote: true)
+                    ),
+                    T(Strings.LocalCommitsKeptPushRetriesOnceAfter, "small wrap"),
+                    Field(Strings.UpdateMethod, UpdateMethods(method, v => method = v, true)),
                     T(UpdateHint(method), "small wrap muted"),
                     Box(
                         "column opChecks",
-                        Option("retryStash", "本次自动储藏并恢复已跟踪文件的修改", stash, () => Update(() => stash = !stash)),
-                        Option("rememberRetry", "记住更新方式", remember, () => Update(() => remember = !remember), note: "以后所有仓库都会自动更新并重试推送。")
+                        Option("retryStash", Strings.AutoStashAndRestoreTrackedChangesThis, stash, () => Update(() => stash = !stash)),
+                        Option(
+                            "rememberRetry",
+                            Strings.RememberMethod,
+                            remember,
+                            () => Update(() => remember = !remember),
+                            note: Strings.AllRepositoriesWillUpdateAndRetryAutomatically
+                        )
                     )
                 ),
-            "更新并推送",
+            Strings.UpdateAndPush,
             async () =>
             {
                 if (remember)
                 {
                     if (failedSettings)
-                        throw new InvalidOperationException("无法保存设置。请取消勾选「记住更新方式」后重试。");
+                        throw new InvalidOperationException(Strings.CannotSaveSettingsUncheckRememberMethodAnd);
                     var previous = prefs.Sync;
                     prefs.Sync = previous with { RejectedPush = method == PullMode.Merge ? PushRejectionMode.Merge : PushRejectionMode.Rebase };
                     Save();
@@ -119,7 +129,7 @@ public sealed partial class MainPage
     Task RetryPush(RejectedPush rejected, PullMode mode, bool stash, bool committed)
     {
         var source = repo!;
-        StartTransfer(source.Root, "更新并推送", (job, ct) => UpdatePush(source, job, rejected, mode, stash, ct), fromCommit: committed);
+        StartTransfer(source.Root, Strings.UpdateAndPush, (job, ct) => UpdatePush(source, job, rejected, mode, stash, ct), fromCommit: committed);
         return Task.CompletedTask;
     }
 
@@ -131,10 +141,12 @@ public sealed partial class MainPage
         {
             var state = await source.Load(ct);
             job.Details =
-                state.Rebase != null ? "变基遇到冲突。请解决并暂存，继续变基后手动推送，或中止变基。"
-                : state.Merging ? "合并遇到冲突。请解决并提交后手动推送，或中止合并。"
-                : "恢复储藏的修改时遇到冲突，已停止推送。请检查工作区和储藏记录，再手动推送。";
+                state.Rebase != null ? Strings.RebaseConflictResolveStageContinueAndPush
+                : state.Merging ? Strings.MergeConflictResolveCommitAndPushManually
+                : Strings.PushStoppedDueToStashConflictsCheck;
         }
-        return sent ? "已" + (mode == PullMode.Merge ? "合并" : "变基") + "并重新推送" : "推送已暂停，请在工作区处理冲突，检查储藏记录后手动推送";
+        return sent
+            ? Strings.Completed + (mode == PullMode.Merge ? Strings.Merge : Strings.RebaseRebase) + Strings.AndPushedAgain
+            : Strings.PushPausedResolveConflictsCheckStashesAnd;
     }
 }

@@ -142,20 +142,20 @@ public sealed partial class MainPage
         };
     }
 
-    const string CheckoutStashHint = "自动储藏已跟踪文件的修改，切换后恢复。恢复遇到冲突时会保留储藏。";
-    const string CheckoutKeepHint = "保留修改，有覆盖风险时停止切换。";
+    static string CheckoutStashHint => Strings.AutoStashTrackedChangesAndRestoreThem;
+    static string CheckoutKeepHint => Strings.KeepChangesStopIfCheckoutWouldOverwrite;
 
     Node SwitchAfterOption(bool checkout, Action<bool> set) =>
         Option(
             "switchAfter",
-            "创建后切换到新分支",
+            Strings.SwitchToTheNewBranch,
             checkout,
             () =>
                 Update(() =>
                 {
                     var next = !checkout;
                     set(next);
-                    accept = next ? "创建并切换" : "创建";
+                    accept = next ? Strings.CreateAndSwitch : Strings.Create;
                 }),
             note: data!.Changes.Length == 0 ? null
                 : prefs.Sync.AutoStashBranches ? CheckoutStashHint
@@ -168,7 +168,7 @@ public sealed partial class MainPage
         var state = data!;
         Task RunCheckout() => checkout(source);
         return ChangeRepository(
-            "切换分支",
+            Strings.SwitchBranch,
             () => stash ? source.CheckoutWithStash(state, RunCheckout, lifetime.Token) : RunCheckout(),
             async ct =>
             {
@@ -194,7 +194,7 @@ public sealed partial class MainPage
             return;
         if (data.Pending != null)
         {
-            Update(() => error = "请先在工作区完成或中止当前操作。");
+            Update(() => error = Strings.FinishOrAbortTheCurrentOperationIn);
             return;
         }
         if (dialog != null)
@@ -204,7 +204,7 @@ public sealed partial class MainPage
         QueryRepository(async ct =>
         {
             if (data!.Merging || data.Changes.Any(c => c.Conflict))
-                throw new InvalidOperationException("请先完成或中止当前合并。");
+                throw new InvalidOperationException(Strings.FinishOrAbortTheMergeFirst);
             var changed = await repo!.HasLocalChanges();
             ct.ThrowIfCancellationRequested();
             if (changed)
@@ -212,20 +212,20 @@ public sealed partial class MainPage
                 await Refresh(ct);
                 ct.ThrowIfCancellationRequested();
                 Show(
-                    "切换分支",
+                    Strings.SwitchBranch,
                     () =>
                         Box(
                             "form",
                             T(data.Branch + "  →  " + name, "strong wrap"),
                             Option(
                                 "checkoutStash",
-                                "自动储藏并恢复已跟踪文件的修改",
+                                Strings.AutoStashAndRestoreTrackedChanges,
                                 stash,
                                 () => Update(() => stash = !stash),
-                                note: stash ? "未跟踪文件不变，遇到冲突会保留储藏。" : CheckoutKeepHint
+                                note: stash ? Strings.UntrackedFilesStayIntactTheStashIs : CheckoutKeepHint
                             )
                         ),
-                    "切换",
+                    Strings.Switch,
                     Switch
                 );
             }
@@ -242,13 +242,18 @@ public sealed partial class MainPage
             () =>
                 Box(
                     "form",
-                    Box("line", Icon(Graphic("branch"), 15, "muted"), T(action == "rename" ? "原分支名" : "起始分支", "muted small"), T(branch, "medium small grow wrap")),
+                    Box(
+                        "line",
+                        Icon(Graphic("branch"), 15, "muted"),
+                        T(action == "rename" ? Strings.OldBranch : Strings.StartPoint, "muted small"),
+                        T(branch, "medium small grow wrap")
+                    ),
                     Field(
-                        action == "tag" ? "标签名" : "新分支名",
-                        Txt(action == "tag" ? "例如 v1.0.0" : "例如 feature/search", value, s => Update(() => value = s), "branchName", submit: true)
+                        action == "tag" ? Strings.TagName : Strings.NewBranch,
+                        Txt(action == "tag" ? Strings.EGV100 : Strings.EGFeatureSearch, value, s => Update(() => value = s), "branchName", submit: true)
                     )
                 ),
-            action == "rename" ? "重命名" : "创建",
+            action == "rename" ? Strings.Rename : Strings.Create,
             () =>
             {
                 var source = repo!;
@@ -287,13 +292,13 @@ public sealed partial class MainPage
         var upstream = local.TrackingName;
         if (checkedOut)
         {
-            Item("switch", L.FolderOpen, "打开工作树 " + branch, () => OpenWorktree(local.Worktree), "双击");
+            Item("switch", L.FolderOpen, Strings.OpenWorktree + branch, () => OpenWorktree(local.Worktree), Strings.DoubleClick);
             Divider();
         }
         else if (!current && ready)
         {
-            Item("switch", L.Check, "检出 (checkout)  " + branch, () => SwitchBranch(branch), "双击");
-            Item("worktree", L.FolderPlus, "检出 " + branch + " 为新工作树", () => CreateWorktreeDialog(local: branch));
+            Item("switch", L.Check, Strings.CheckOut + branch, () => SwitchBranch(branch), Strings.DoubleClick);
+            Item("worktree", L.FolderPlus, Strings.BranchActionsCheckOut + branch + Strings.InANewWorktree, () => CreateWorktreeDialog(local: branch));
             Divider();
         }
         if (ready && !checkedOut)
@@ -302,67 +307,67 @@ public sealed partial class MainPage
                 Item(
                     "ff",
                     L.ChevronsRight,
-                    "快进 (fast-forward) 到 " + upstream,
+                    Strings.FastForwardTo + upstream,
                     () =>
                         Show(
-                            "快进",
-                            () => T($"将 {branch} 快进到 {upstream}。", "wrap"),
-                            "快进",
+                            Strings.FastForward,
+                            () => T(Strings.BranchActionsFastForwardTo(branch, upstream), "wrap"),
+                            Strings.FastForward,
                             () => ApplyIntegration(() => repo!.FastForward(branch, local, prefs.Sync.AutoStashBranches))
                         ),
                     enabled: local.CanFastForward
                 );
             if (current && (tracking || s.Remotes.Length > 0))
-                Item("pull", L.Download, tracking ? "拉取 (pull)  " + upstream : "拉取 (pull) 到 " + branch, () => PullDialog());
+                Item("pull", L.Download, tracking ? Strings.Pull + upstream : Strings.PullInto + branch, () => PullDialog());
             if (!current && local.TracksRemote)
-                Item("fetch", L.Download, $"获取 (fetch)  {upstream} 至 {branch}", () =>
-                    NetworkOperation("获取分支", $"从 {upstream} 获取更新并快进本地分支 {branch}，不切换工作区。", (source, ct) => source.FetchInto(branch, local, ct))
+                Item("fetch", L.Download, Strings.FetchInto(upstream, branch), () =>
+                    NetworkOperation(Strings.FetchBranch, Strings.FetchFromAndFastForwardLocalBranch(upstream, branch), (source, ct) => source.FetchInto(branch, local, ct))
                 );
             if (s.Remotes.Length > 0)
-                Item("push", L.Upload, "推送 (push)  " + branch, () => PushSelected(branch, local));
+                Item("push", L.Upload, Strings.Push + branch, () => PushSelected(branch, local));
             if (tracking || s.Remotes.Length > 0)
                 Divider();
         }
         if (canIntegrate && !current)
         {
-            Item("merge", MergeIcon, $"合并 (merge)  {branch} 至 {s.Branch}", () => PreviewMerge(branch));
-            Item("rebase", RebaseIcon, $"变基 (rebase)  {s.Branch} 至 {branch}", () => PreviewRebase(branch, false));
+            Item("merge", MergeIcon, Strings.MergeInto(branch, s.Branch), () => PreviewMerge(branch));
+            Item("rebase", RebaseIcon, Strings.RebaseOnto(s.Branch, branch), () => PreviewRebase(branch, false));
             Divider();
-            Item("interactive", L.ArrowUpDown, $"交互式变基  {s.Branch} 至 {branch}", () => PreviewRebase(branch, true));
+            Item("interactive", L.ArrowUpDown, Strings.InteractivelyRebaseOnto(s.Branch, branch), () => PreviewRebase(branch, true));
             Divider();
         }
         else if (current && canIntegrate && s.Branches.Length > 1)
         {
-            Item("rebase", RebaseIcon, "变基 (rebase) 到其他分支", ChooseRebaseTarget);
+            Item("rebase", RebaseIcon, Strings.RebaseOntoAnotherBranch, ChooseRebaseTarget);
             Divider();
         }
         if (!current && s.Head != null)
-            Item("compare", SwitchIcon, "与当前 HEAD 比较", () => CompareBranch(branch, "HEAD", s.Branch));
+            Item("compare", SwitchIcon, Strings.CompareWithHEAD, () => CompareBranch(branch, "HEAD", s.Branch));
         if (tracking)
-            Item("compareUpstream", SwitchIcon, "与 " + upstream + " 比较", () => CompareBranch(branch, local.Upstream, upstream));
-        Item("compareRef", SplitIcon, "与其他分支或标签比较", () => ChooseReference(branch, false));
+            Item("compareUpstream", SwitchIcon, Strings.CompareWithTarget(upstream), () => CompareBranch(branch, local.Upstream, upstream));
+        Item("compareRef", SplitIcon, Strings.CompareWithBranchOrTag, () => ChooseReference(branch, false));
         Divider();
-        Item("pin", L.Pin, (Pinned(branch) ? "取消置顶 " : "置顶 ") + branch, () => PinBranch(branch));
+        Item("pin", L.Pin, (Pinned(branch) ? Strings.Unpin : Strings.Pin) + branch, () => PinBranch(branch));
         if (ready)
         {
-            Item("describe", L.SquarePen, "编辑 " + branch + " 的描述", () => DescribeBranch(branch));
-            Item("rename", L.Pencil, "重命名 " + branch, () => EditBranch(branch, "rename", "重命名分支"), "F2", !checkedOut);
+            Item("describe", L.SquarePen, Strings.EditBranchDescription(branch), () => DescribeBranch(branch));
+            Item("rename", L.Pencil, Strings.BranchActionsRename + branch, () => EditBranch(branch, "rename", Strings.RenameBranch), "F2", !checkedOut);
             if (!current)
-                Item("delete", L.Trash2, "删除 " + branch, () => ConfirmDeleteLocal(branch), "Delete", !checkedOut);
+                Item("delete", L.Trash2, Strings.BranchActionsDelete + branch, () => ConfirmDeleteLocal(branch), "Delete", !checkedOut);
             Divider();
-            Item("new", Graphic("branch"), "新建分支", () => EditBranch(branch, "new", "新建分支"));
-            Item("tag", L.Tag, "新建标签", () => CreateTagDialog(Repository.BranchReference(branch, false), branch, Graphic("branch")));
+            Item("new", Graphic("branch"), Strings.BranchActionsNewBranch, () => EditBranch(branch, "new", Strings.BranchActionsNewBranch));
+            Item("tag", L.Tag, Strings.NewTag, () => CreateTagDialog(Repository.BranchReference(branch, false), branch, Graphic("branch")));
             Divider();
             if (s.Remotes.Length > 0)
-                Item("track", L.Globe, tracking ? "切换上游分支" : "设置上游分支", () => ChooseReference(branch, true));
+                Item("track", L.Globe, tracking ? Strings.ChangeUpstream : Strings.SetUpstream, () => ChooseReference(branch, true));
             if (tracking)
-                Item("untrack", L.Cloud, "取消跟踪 " + upstream, () =>
-                    BranchOperation("取消跟踪", $"取消 {branch} 对 {upstream} 的跟踪。远程分支会保留。", () => repo!.Track(branch, null))
+                Item("untrack", L.Cloud, Strings.StopTracking + upstream, () =>
+                    BranchOperation(Strings.BranchActionsStopTracking, Strings.StopTrackingOnTheRemoteBranchWill(branch, upstream), () => repo!.Track(branch, null))
                 );
         }
-        Item("archive", L.Archive, "存档 (archive)", () => ExportBranch(branch));
+        Item("archive", L.Archive, Strings.Archive, () => ExportBranch(branch));
         Divider();
-        Item("locate", LocateIcon, "定位到提交", () => NavigateBranch(branch));
-        Item("copy", L.Copy, "复制分支名", () => CopyBranch(branch), "Ctrl+C");
+        Item("locate", LocateIcon, Strings.LocateCommit, () => NavigateBranch(branch));
+        Item("copy", L.Copy, Strings.CopyBranchName, () => CopyBranch(branch), "Ctrl+C");
     }
 }

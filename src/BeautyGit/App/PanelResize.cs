@@ -276,17 +276,17 @@ public sealed partial class MainPage
             (
                 panel switch
                 {
-                    Panel.Branches => "调整分支栏宽度",
-                    Panel.Projects => "调整项目栏宽度",
-                    Panel.WorkFiles => "调整工作区文件列表宽度",
-                    Panel.Composer => "调整提交说明输入框高度",
-                    Panel.HistoryFiles => "调整文件变更列表宽度",
-                    Panel.Tree => "调整文件树宽度",
-                    Panel.Message => "调整提交说明和文件变更列表的宽度",
-                    Panel.DiffSplit => "调整并排对比左右栏宽度",
-                    _ => "调整提交详情高度",
+                    Panel.Branches => Strings.ResizeBranches,
+                    Panel.Projects => Strings.ResizeProjects,
+                    Panel.WorkFiles => Strings.ResizeWorkingTreeFiles,
+                    Panel.Composer => Strings.ResizeCommitMessage,
+                    Panel.HistoryFiles => Strings.ResizeChangedFiles,
+                    Panel.Tree => Strings.ResizeFileTree,
+                    Panel.Message => Strings.AdjustCommitMessageAndFileListWidths,
+                    Panel.DiffSplit => Strings.AdjustSplitDiffWidths,
+                    _ => Strings.ResizeCommitDetails,
                 }
-            ) + "，方向键调整，双击或按 Home 恢复默认";
+            ) + Strings.UseArrowsToAdjustDoubleClickOr;
         handle.OnPointerDown = e =>
         {
             if (e.Button != PointerButtons.Left || busy != "" || panelDrag != null || tabPress != null)

@@ -53,10 +53,10 @@ public sealed partial class MainPage
             try
             {
                 using var trace = job.Trace = TraceTask();
-                job.Status = "正在" + label;
+                job.Status = Strings.ProgressAction(label);
                 await change();
                 job.Undo = undo?.Invoke();
-                job.Status = success ?? label + "完成";
+                job.Status = success ?? Strings.CompletedAction(label);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -79,7 +79,7 @@ public sealed partial class MainPage
                     {
                         job.Warning = true;
                         if (!job.Failed)
-                            job.Status = label + "需要在工作区继续处理";
+                            job.Status = label + Strings.ActionRequiredInWorkingTree;
                         await ReviewWorkspace(ct);
                     }
                     else if (!job.Failed && after != null)
@@ -96,7 +96,7 @@ public sealed partial class MainPage
     {
         focusDiff = false;
         closedGroups.Remove(ConflictGroup(data!));
-        closedGroups.Remove("已暂存");
+        closedGroups.Remove(Strings.Staged);
         if (!InWork)
         {
             page = "work";
@@ -105,5 +105,5 @@ public sealed partial class MainPage
     }
 
     // The native path chooser is modal, the actual file export is not.
-    void ExportRepository(string path, Func<Task> save) => _ = ChangeRepository("导出", save, success: "已导出 " + Path.GetFileName(path), refresh: false);
+    void ExportRepository(string path, Func<Task> save) => _ = ChangeRepository(Strings.Export, save, success: Strings.Exported + Path.GetFileName(path), refresh: false);
 }

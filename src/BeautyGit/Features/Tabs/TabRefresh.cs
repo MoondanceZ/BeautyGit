@@ -111,9 +111,9 @@ public sealed partial class MainPage
                     owner.performance.Record(
                         scope switch
                         {
-                            ReadScope.Workspace => "工作区状态",
-                            ReadScope.References => "分支增量刷新",
-                            _ => "完整刷新",
+                            ReadScope.Workspace => Strings.WorkingTreeStatus,
+                            ReadScope.References => Strings.IncrementalRefRefresh,
+                            _ => Strings.FullRefresh,
                         },
                         start
                     );
@@ -138,7 +138,7 @@ public sealed partial class MainPage
         if (home || ActiveSnapshot?.VerifyingRefs != true)
             return false;
         checkWorkspace = true;
-        Notify(ToastKind.Info, "正在核对分支，请稍后重试");
+        Notify(ToastKind.Info, Strings.CheckingBranchesTryAgainShortly);
         return true;
     }
 }

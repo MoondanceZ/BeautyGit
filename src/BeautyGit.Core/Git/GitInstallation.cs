@@ -26,7 +26,7 @@ public static class GitInstallation
         if (path.Length == 0)
             return Discover();
         if (!Path.IsPathFullyQualified(path) || !Path.GetFileName(path).Equals(FileName, StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
-            throw new ArgumentException($"请指定有效的 {FileName} 完整路径，或清空后使用系统 PATH。");
+            throw new ArgumentException(Strings.EnterAValidAbsolutePathToOr(FileName));
         return Path.GetFullPath(path);
     }
 
@@ -37,7 +37,7 @@ public static class GitInstallation
         var result = await Runner.Run(Environment.CurrentDirectory, Resolve(path), ["--version"], ct: ct, timeoutSeconds: 10);
         var text = result.Require().Trim();
         if (!text.StartsWith("git version ", StringComparison.Ordinal))
-            throw new InvalidOperationException("未识别到有效的 Git 版本。");
+            throw new InvalidOperationException(Strings.NoValidGitVersionDetected);
         return text[12..];
     }
 }

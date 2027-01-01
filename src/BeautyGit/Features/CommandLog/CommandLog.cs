@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    const string CommandLogTitle = "Git 命令日志";
+    static string CommandLogTitle => Strings.GitCommandLog;
     const int CommandLimit = 200;
     readonly List<GitCommandEntry> commands = [];
 
@@ -20,7 +20,7 @@ public sealed partial class MainPage
     {
         public string Duration => Entry.Duration.TotalSeconds >= 1 ? $"{Entry.Duration.TotalSeconds:0.00} s" : $"{Entry.Duration.TotalMilliseconds:0} ms";
         public string Command => Entry.Options.Length == 0 ? $"git {Entry.Name}" : $"git {Entry.Name} {Entry.Options}";
-        public string Text => $"{Entry.CompletedAt:yyyy-MM-dd HH:mm:ss}  {RepositoryName}  {Duration}  退出码 {Entry.ExitCode}  {Command}";
+        public string Text => Strings.CommandLogExit(Entry.CompletedAt, RepositoryName, Duration, Entry.ExitCode, Command);
     }
 
     void ShowCommandLog() => ShowCommandLog(false);
@@ -47,7 +47,7 @@ public sealed partial class MainPage
                 if (!newestFirst)
                     Array.Reverse(matches);
             });
-        void Copy(string text, int count) => RunReadOnly("复制日志", () => CopyToClipboard(text, $"已复制 {count} 条日志"));
+        void Copy(string text, int count) => RunReadOnly(Strings.CopyLog, () => CopyToClipboard(text, Strings.LogEntriesCopied(count)));
         Node FilterButton(bool nonzeroOnly, string label, int count) =>
             Hit(
                 "line logFilter " + (nonzeroOnly ? "logNonzero" : "logAll") + (onlyNonzero == nonzeroOnly ? " logFilterActive" : ""),
@@ -81,7 +81,7 @@ public sealed partial class MainPage
                     Box("line logRepo", Logo(tech.Icon, 14), Hint(e.Root, T(row.RepositoryName, "small muted grow"))),
                     T(row.Duration, "logDuration mono"),
                     Box("line logStatus " + status, Icon(icon, 14), T(e.ExitCode.ToString(), "mono")),
-                    Tool(L.Copy, "复制这条日志", () => Copy(row.Text, 1), "copyLogEntry")
+                    Tool(L.Copy, Strings.CopyEntry, () => Copy(row.Text, 1), "copyLogEntry")
                 ),
                 e.Options.Length == 0 ? null : T(e.Options, "logOptions mono wrap")
             );
@@ -98,9 +98,9 @@ public sealed partial class MainPage
                         "empty grow",
                         Icon(L.Terminal, 27),
                         T(
-                            rows.Length == 0 ? "本次会话还没有命令日志"
-                                : onlyNonzero && nonzero == 0 ? "没有非零退出记录"
-                                : "没有找到匹配的日志",
+                            rows.Length == 0 ? Strings.NoCommandsInThisSession
+                                : onlyNonzero && nonzero == 0 ? Strings.NoNonzeroExits
+                                : Strings.NoMatchingCommands,
                             "small"
                         )
                     )
@@ -109,13 +109,13 @@ public sealed partial class MainPage
                 "column listGroup logContent",
                 Box(
                     "line logToolbar",
-                    Box("line logFilters", FilterButton(false, "全部", rows.Length), FilterButton(true, "非零退出码", nonzero)),
+                    Box("line logFilters", FilterButton(false, Strings.All, rows.Length), FilterButton(true, Strings.NonzeroExits, nonzero)),
                     Gap(),
-                    Search("搜索命令、选项或仓库", search, v => Filter(() => search = v), "commandSearch"),
+                    Search(Strings.SearchCommandsFlagsOrRepositories, search, v => Filter(() => search = v), "commandSearch"),
                     matches.Length == 0
-                        ? Box("btn blockedAction", Icon(L.Copy, 15), T("复制日志"))
+                        ? Box("btn blockedAction", Icon(L.Copy, 15), T(Strings.CopyLog))
                         : Btn(
-                            matches.Length == rows.Length ? "复制日志" : "复制结果",
+                            matches.Length == rows.Length ? Strings.CopyLog : Strings.CopyResults,
                             () => Copy(string.Join(Environment.NewLine, matches.Select(r => r.Text)), matches.Length),
                             L.Copy,
                             "outline copyLogs"
@@ -125,11 +125,11 @@ public sealed partial class MainPage
                     "column listGroup logTable",
                     Box(
                         "line logLine logHeading",
-                        Hit("line logTime logSort", () => Filter(() => newestFirst = !newestFirst), T("完成时间"), Icon(newestFirst ? L.ArrowDown : L.ArrowUp, 13)),
-                        T("命令与选项", "grow"),
-                        T("仓库", "logRepo"),
-                        T("耗时", "logDuration"),
-                        T("退出码", "logStatus"),
+                        Hit("line logTime logSort", () => Filter(() => newestFirst = !newestFirst), T(Strings.Finished), Icon(newestFirst ? L.ArrowDown : L.ArrowUp, 13)),
+                        T(Strings.CommandAndOptions, "grow"),
+                        T(Strings.Repository, "logRepo"),
+                        T(Strings.Duration, "logDuration"),
+                        T(Strings.CommandLogExitCode, "logStatus"),
                         Box("logAction")
                     ),
                     list
@@ -144,14 +144,15 @@ public sealed partial class MainPage
                     "line muted",
                     Icon(L.Info, 14),
                     T(
-                        showPerformance ? "本次会话每项保留最近 100 次耗时，P95 表示 95% 的操作在该时间内完成。"
-                            : matches.Length != rows.Length ? $"找到 {matches.Length} 条记录，共 {rows.Length} 条。"
-                            : $"仅显示本次会话最近 {CommandLimit} 条记录，已省略部分命令参数。",
+                        showPerformance ? Strings.ShowsTheLatest100TimingsPerOperation
+                            : matches.Length != rows.Length ? Strings.ShowingOfEntries(matches.Length, rows.Length)
+                            : Strings.ShowingTheLatestEntriesThisSessionSome(CommandLimit),
                         "small"
                     ),
-                    !showPerformance && transfers.Count > 0 ? Btn("仓库任务", ShowTransfers, null, "flat accent transferHistory") : null,
-                    Btn(showPerformance ? "返回日志" : "性能统计", () => Update(() => showPerformance = !showPerformance), null, "flat accent perfToggle")
-                )
+                    !showPerformance && transfers.Count > 0 ? Btn(Strings.RepositoryTasks, ShowTransfers, null, "flat accent transferHistory") : null,
+                    Btn(showPerformance ? Strings.BackToLog : Strings.Performance, () => Update(() => showPerformance = !showPerformance), null, "flat accent perfToggle")
+                ),
+            kind: DialogKind.CommandLog
         );
     }
 }

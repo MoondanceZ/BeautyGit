@@ -2,6 +2,11 @@
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../tools/BeautyGit.Localization/BeautyGit.Localization.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false"
+                      GlobalPropertiesToRemove="PublishAot;RuntimeIdentifier;SelfContained;PublishSingleFile;IsAotCompatible" />
+    <AdditionalFiles Include="Shared/Localization/Locales/*.json" />
+  </ItemGroup>
   <Target Name="BuildExplorerOpenState" BeforeTargets="PrepareForBuild" Condition="'$(OS)' == 'Windows_NT'"
           Inputs="Explorer/OpenState.cpp;Explorer/OpenState.def;Explorer/Build.cmd" Outputs="$(IntermediateOutputPath)BeautyGit.OpenState.dll">
     <MakeDir Directories="$(IntermediateOutputPath)" />

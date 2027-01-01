@@ -12,7 +12,7 @@ public sealed partial class Repository
             WorkPath(file.Previous);
         var path = Path.GetFullPath(destination);
         if (File.Exists(path))
-            throw new InvalidOperationException("文件已存在，请选择其他文件名。");
+            throw new InvalidOperationException(Strings.FileAlreadyExistsChooseAnotherName);
         var parent = revision.Parents.Length > 0 ? CommitId(revision.Parents[0]) : await EmptyTreeId(ct);
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -39,7 +39,7 @@ public sealed partial class Repository
             WorkPath(file.Previous);
         var tools = await ReadFileTools();
         if (string.IsNullOrWhiteSpace(tool) || tool != tools.Diff)
-            throw new InvalidOperationException("请检查 Git 的 diff.tool 配置。");
+            throw new InvalidOperationException(Strings.CheckGitSDiffToolSetting);
         var parent = revision.Parents.Length > 0 ? CommitId(revision.Parents[0]) : await EmptyTreeId(ct);
         List<string> args = ["difftool", "--no-prompt", "--tool=" + tool, parent, id, "--"];
         if (file.Previous != null)
@@ -54,7 +54,7 @@ public sealed partial class Repository
         var currentPath = WorkPath(file.Path);
         var previousPath = file.Previous != null ? WorkPath(file.Previous) : null;
         if (await HasConflicts())
-            throw new InvalidOperationException("当前工作区存在未解决的冲突，请先处理冲突。");
+            throw new InvalidOperationException(Strings.ResolveWorkingTreeConflictsFirst);
 
         if (!parentVersion)
         {
@@ -96,7 +96,7 @@ public sealed partial class Repository
         WorkPath(relativePath);
         var path = Path.GetFullPath(destination);
         if (File.Exists(path))
-            throw new InvalidOperationException("文件已存在，请选择其他文件名。");
+            throw new InvalidOperationException(Strings.FileAlreadyExistsChooseAnotherName);
         var spec = id + ":" + relativePath;
         var raw = await Runner.RunBytes(
             Root,
@@ -106,7 +106,7 @@ public sealed partial class Repository
             maxBytes: 128 * 1024 * 1024
         );
         if (raw.Code != 0)
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(raw.Error) ? "导出文件失败。" : raw.Error.Trim());
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(raw.Error) ? Strings.CouldNotExportFile : raw.Error.Trim());
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

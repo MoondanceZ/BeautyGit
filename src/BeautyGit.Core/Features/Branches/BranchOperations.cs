@@ -39,17 +39,17 @@ public sealed partial class Repository
     async Task ValidateHead(string current, string head, CancellationToken ct)
     {
         if (await Optional("symbolic-ref", "-q", "HEAD") != (current == "HEAD" ? null : "refs/heads/" + current) || await ResolveCommit("HEAD", ct) != head)
-            throw new InvalidOperationException("当前分支或提交已经变化，请刷新后重新确认。");
+            throw new InvalidOperationException(Strings.TheCurrentBranchOrCommitChangedRefresh);
         if (ReadRebase() != null || new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD" }.Any(n => File.Exists(Path.Combine(gitDirectory, n))))
-            throw new InvalidOperationException("请先完成或中止当前 Git 操作。");
+            throw new InvalidOperationException(Strings.FinishOrAbortTheCurrentGitOperation);
     }
 
     async Task CheckDestination(string remote, string branch, CancellationToken ct)
     {
         if (remote.Length == 0 || remote.StartsWith('-') || !(Lines(await Git("remote")).Contains(remote)))
-            throw new ArgumentException("请选择已配置的远程仓库。");
+            throw new ArgumentException(Strings.SelectAConfiguredRemote);
         if (branch.Length == 0 || branch.StartsWith('-') || branch == "HEAD" || (await Run(["check-ref-format", "refs/heads/" + branch], ct: ct)).Code != 0)
-            throw new ArgumentException("远程分支名无效，请填写不含远程仓库前缀的分支名。");
+            throw new ArgumentException(Strings.EnterAValidBranchNameWithoutThe);
     }
 
     public Task Push(PushOptions options, CancellationToken ct = default) => PushOnce(options, false, ct);
@@ -65,7 +65,7 @@ public sealed partial class Repository
             to = "refs/heads/" + destination;
         var actual = await ResolveCommit(from, ct);
         if (options.LocalTip != null && actual != options.LocalTip)
-            throw new InvalidOperationException("本地分支已经变化，请重新打开推送窗口。");
+            throw new InvalidOperationException(Strings.TheLocalBranchChangedReopenThePush);
         List<string> args = ["push"];
         if (allowUpdate)
             args.Add("--porcelain");
@@ -77,7 +77,7 @@ public sealed partial class Repository
         if (options.Lease is { } lease)
         {
             if (lease.Remote != options.Remote || lease.Name != destination || lease.Tip.Length == 0 || await ResolveCommit(lease.Reference, ct) != lease.Tip)
-                throw new InvalidOperationException("远程跟踪记录已变化，请获取远程更新后再次确认目标。");
+                throw new InvalidOperationException(Strings.RemoteTrackingRefsChangedFetchAndConfirm);
             args.Add("--force-with-lease=" + to + ":" + lease.Tip);
         }
         args.AddRange(["--", options.Remote, (pinCommit ? actual : from) + ":" + to]);
@@ -146,7 +146,7 @@ public sealed partial class Repository
     {
         await ValidateHead(plan.Current, plan.Head, ct);
         if (await ResolveCommit(plan.Reference, ct) != plan.Tip)
-            throw new InvalidOperationException("合并来源已更新，请重新确认。");
+            throw new InvalidOperationException(Strings.TheMergeSourceChangedConfirmAgain);
         if (plan.Incoming == 0)
             return;
         string[] flags = mode switch
@@ -159,10 +159,10 @@ public sealed partial class Repository
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
         };
         if (mode == MergeMode.FastForward && plan.LocalCount != 0)
-            throw new InvalidOperationException("双方均有独立提交，无法快进。");
+            throw new InvalidOperationException(Strings.BothBranchesHaveUniqueCommitsFastForward);
         var custom = !string.IsNullOrWhiteSpace(message) && mode is MergeMode.NoFastForward or MergeMode.Default;
         if (mode is MergeMode.NoCommit or MergeMode.Squash && await HasStagedChanges(ct))
-            throw new InvalidOperationException("请先提交或取消暂存已有修改，避免与合并结果混在一起。");
+            throw new InvalidOperationException(Strings.CommitOrUnstageYourChangesBeforeMerging);
         var file = custom ? Path.GetTempFileName() : null;
         try
         {
@@ -197,7 +197,7 @@ public sealed partial class Repository
     {
         var reference = "refs/heads/" + name;
         if (await Optional("symbolic-ref", "-q", "HEAD") == reference)
-            throw new InvalidOperationException("无法删除当前分支。");
+            throw new InvalidOperationException(Strings.CannotDeleteTheCurrentBranch);
         var tip = await ResolveCommit(reference, ct);
         var head = await ResolveCommit("HEAD", ct);
         var count = int.Parse((await Run(["rev-list", "--count", head + ".." + tip, "--"], ct: ct)).Require());
@@ -207,9 +207,9 @@ public sealed partial class Repository
     public async Task DeleteLocal(DeletePlan plan, bool force = false, CancellationToken ct = default)
     {
         if (await PrepareDelete(plan.Branch, ct) != plan)
-            throw new InvalidOperationException("分支提交已更新，请重新确认删除。");
+            throw new InvalidOperationException(Strings.TheBranchTipChangedConfirmDeletionAgain);
         if (plan.Unique != 0 && !force)
-            throw new InvalidOperationException("仍有未合并的提交，已保留该分支。");
+            throw new InvalidOperationException(Strings.BranchKeptBecauseItHasUnmergedCommits);
         // Git also refuses -D when the branch is checked out in another worktree.
         (await Run(["branch", force ? "-D" : "-d", "--", plan.Branch], ct: ct)).Require();
     }

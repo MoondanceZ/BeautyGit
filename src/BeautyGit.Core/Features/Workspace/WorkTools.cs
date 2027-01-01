@@ -22,7 +22,7 @@ public sealed partial class Repository
         foreach (var c in text)
         {
             if (c is '\n' or '\r' or '\0')
-                throw new ArgumentException("文件名包含换行，无法写入忽略规则。");
+                throw new ArgumentException(Strings.AFileNameContainsANewlineCannot);
             if (c is '[' or ']' or '*' or '?' or '\\' or ' ')
                 sb.Append('\\');
             sb.Append(c);
@@ -33,7 +33,7 @@ public sealed partial class Repository
     public static string[] IgnoreRules(Change[] files, IgnoreScope scope)
     {
         if (files.Length == 0 || files.Any(c => c.Index != '?'))
-            throw new ArgumentException("只能忽略尚未跟踪的文件。");
+            throw new ArgumentException(Strings.OnlyUntrackedFilesCanBeIgnored);
         var path = files[0].Path;
         var dir = IgnoreLiteral(path[..(path.LastIndexOf('/') + 1)]);
         var ext = IgnoreLiteral(Path.GetExtension(path));
@@ -43,7 +43,7 @@ public sealed partial class Repository
             IgnoreScope.Folder when dir != "" && files.Length == 1 => ["/" + dir],
             IgnoreScope.Extension when ext != "" && files.Length == 1 => ["*" + ext],
             IgnoreScope.ExtensionInFolder when ext != "" && files.Length == 1 => ["/" + dir + "*" + ext],
-            _ => throw new ArgumentException("无法按此范围生成忽略规则。"),
+            _ => throw new ArgumentException(Strings.CannotCreateAnIgnoreRuleForThis),
         };
     }
 
@@ -59,12 +59,12 @@ public sealed partial class Repository
         var utf8 = new UTF8Encoding(false, true);
         await using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
         if (stream.Length > 4_194_304)
-            throw new InvalidOperationException($"{Path.GetFileName(path)} 过大，请手动编辑。");
+            throw new InvalidOperationException(Strings.IsTooLargeEditItManually(Path.GetFileName(path)));
         var bytes = new byte[stream.Length];
         await stream.ReadExactlyAsync(bytes, ct);
         var old = utf8.GetString(bytes);
         if (old.Contains('\0'))
-            throw new InvalidOperationException($"请先将 {Path.GetFileName(path)} 保存为 UTF-8。");
+            throw new InvalidOperationException(Strings.SaveAsUTF8First(Path.GetFileName(path)));
         var ending = old.Contains("\r\n") ? "\r\n" : "\n";
         var last = old.TrimStart('\uFEFF').TrimEnd('\r', '\n').Split('\n').Select(x => x.TrimEnd('\r')).TakeLast(rules.Length);
         if (last.SequenceEqual(rules))
@@ -82,7 +82,7 @@ public sealed partial class Repository
     public async Task SetAssumed(string[] files, bool hide, CancellationToken ct = default)
     {
         if (files.Length == 0)
-            throw new ArgumentException("请选择文件。");
+            throw new ArgumentException(Strings.SelectAFile);
         foreach (var name in files)
             WorkPath(name);
         var actual = hide
@@ -92,7 +92,7 @@ public sealed partial class Repository
                 .ToHashSet()
             : (await AssumedFiles(ct)).ToHashSet();
         if (files.Any(f => !actual.Contains(f)))
-            throw new InvalidOperationException("文件状态已变化，请刷新。");
+            throw new InvalidOperationException(Strings.FileStatusChangedRefresh);
         (await Run(["update-index", hide ? "--assume-unchanged" : "--no-assume-unchanged", "-z", "--stdin"], PathsInput(files), ct)).Require();
     }
 
@@ -148,7 +148,7 @@ public sealed partial class Repository
         WorkPath(path);
         var raw = (await Run(["blame", "--porcelain", "--encoding=UTF-8", CommitId(head), "--", path], ct: ct)).Require();
         if (raw.Contains('\0'))
-            throw new InvalidOperationException("二进制文件不支持逐行追溯。");
+            throw new InvalidOperationException(Strings.BlameIsUnavailableForBinaryFiles);
         var authors = new Dictionary<string, string>();
         var mails = new Dictionary<string, string>();
         var dates = new Dictionary<string, string>();
@@ -207,7 +207,7 @@ public sealed partial class Repository
         await VerifyFiles([file], ct);
         var tools = await ReadFileTools();
         if (string.IsNullOrWhiteSpace(tool) || tool != (file.Conflict ? tools.Merge : tools.Diff))
-            throw new InvalidOperationException("请检查 Git 的 diff.tool 或 merge.tool 配置。");
+            throw new InvalidOperationException(Strings.CheckGitSDiffToolOrMerge);
         string[] opts =
             file.Conflict ? []
             : staged ? ["--cached"]
@@ -222,7 +222,7 @@ public sealed partial class Repository
         CheckedFile(file.Path);
         var ext = Path.GetExtension(file.Path);
         if (extension && (ext.Length < 2 || ext.Any(c => !char.IsLetterOrDigit(c) && c is not ('.' or '_' or '-'))))
-            throw new ArgumentException("该扩展名不适合生成通配规则，请按文件跟踪。");
+            throw new ArgumentException(Strings.ThisExtensionCannotFormAWildcardRule);
         string[] args = extension ? ["--", "*" + ext] : ["--filename", "--", file.Path];
         (await Run(["lfs", "track", .. args], ct: ct)).Require();
     }
@@ -231,7 +231,7 @@ public sealed partial class Repository
     {
         await VerifyFiles([file], ct);
         if (!Lines(await Git("remote")).Contains(remote))
-            throw new ArgumentException("请选择有效的远程仓库。");
+            throw new ArgumentException(Strings.ChooseAValidRemote);
         (await Run(["lfs", unlock ? "unlock" : "lock", "--remote=" + remote, "--", file.Path], ct: ct)).Require();
     }
 }

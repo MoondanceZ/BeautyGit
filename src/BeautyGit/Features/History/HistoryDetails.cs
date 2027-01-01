@@ -76,7 +76,7 @@ public sealed partial class MainPage
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         var detail = await Task.Run(() => source.Detail(id, ct), ct);
         ct.ThrowIfCancellationRequested();
-        performance.Record("读取提交详情", start);
+        performance.Record(Strings.LoadingCommitDetails, start);
         cache?.Add(id, detail);
         return detail;
     }

@@ -34,8 +34,8 @@ public sealed partial class MainPage
 
     void NotifyError(string message, string? path = null)
     {
-        var caption = message.Contains("index.lock", StringComparison.OrdinalIgnoreCase) ? "Git 无法锁定暂存区，请稍后重试。" : message.Trim().Split(['\r', '\n'], 2)[0];
-        caption = caption.Length == 0 ? "操作失败，请检查命令日志。" : Shorten(caption, 80);
+        var caption = message.Contains("index.lock", StringComparison.OrdinalIgnoreCase) ? Strings.GitCannotLockTheIndexTryAgain : message.Trim().Split(['\r', '\n'], 2)[0];
+        caption = caption.Length == 0 ? Strings.OperationFailedCheckTheCommandLog : Shorten(caption, 80);
         Notify(ToastKind.Error, caption, caption == message ? null : message, path);
     }
 
@@ -183,7 +183,7 @@ public sealed partial class MainPage
             },
             Icon(L.X, 14)
         );
-        close.AriaLabel = "关闭提示";
+        close.AriaLabel = Strings.Dismiss;
         void PauseOnHover(ElementNode node)
         {
             node.OnPointerEnter = _ => PauseToast(item);
@@ -207,7 +207,7 @@ public sealed partial class MainPage
         bool CanUndo() => item.Undo != null && InWork && dialog == null && repo != null && discardBackups.GetValueOrDefault(repo.Root) == item.Undo;
         var undo = CanUndo()
             ? Btn(
-                "撤销",
+                Strings.Undo,
                 () =>
                 {
                     if (!CanUndo())
@@ -229,7 +229,7 @@ public sealed partial class MainPage
             && item.Kind is ToastKind.Warning or ToastKind.Error
         )
             undo = Btn(
-                "查看",
+                Strings.View,
                 () =>
                 {
                     if (dialog == null && merge == null && tabs.Contains(target, Projects.Paths))
@@ -250,7 +250,7 @@ public sealed partial class MainPage
                     return;
                 e.PreventDefault();
                 e.StopPropagation();
-                _ = CopyToClipboard(item.Details ?? item.Message, "已复制完整错误信息");
+                _ = CopyToClipboard(item.Details ?? item.Message, Strings.FullErrorCopied);
             };
         PauseOnHover(view);
         view.Role = item.Kind is ToastKind.Error or ToastKind.Warning ? Role.Alert : Role.Status;
@@ -258,8 +258,9 @@ public sealed partial class MainPage
         return view;
     }
 
-    async Task CopyToClipboard(string text, string success = "已复制到剪贴板")
+    async Task CopyToClipboard(string text, string? success = null)
     {
+        success ??= Strings.CopiedToClipboard;
 #if DEBUG
         if (testClipboard != null)
         {
@@ -270,6 +271,6 @@ public sealed partial class MainPage
         if (await Platform.Clipboard.SetTextAsync(text))
             Notify(ToastKind.Success, success);
         else
-            Notify(ToastKind.Error, "剪贴板不可用");
+            Notify(ToastKind.Error, Strings.ClipboardUnavailable);
     }
 }

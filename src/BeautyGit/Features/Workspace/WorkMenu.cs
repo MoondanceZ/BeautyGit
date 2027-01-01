@@ -107,7 +107,8 @@ public sealed partial class MainPage
         return true;
     }
 
-    void StageTarget(FileTarget target) => ChangeFiles(target.Staged ? "取消暂存" : "暂存文件", source => source.StageFiles(target.Files, target.Staged, lifetime.Token));
+    void StageTarget(FileTarget target) =>
+        ChangeFiles(target.Staged ? Strings.Unstage : Strings.StageFiles, source => source.StageFiles(target.Files, target.Staged, lifetime.Token));
 
     void BuildFileMenu(MenuItems menu, FileTarget target)
     {
@@ -129,41 +130,53 @@ public sealed partial class MainPage
             if (!conflict && (file != picked || stagedSide != staged))
                 ViewChange(file, staged);
         }
-        string Count(string verb) => single ? verb : $"{verb} {files.Length} 个文件";
+        string Count(string verb) => single ? verb : Strings.WorkMenuFiles(verb, files.Length);
         if (single)
         {
             if (!conflict)
-                menu.Add("viewDiff", L.FileCode, "放大查看差异", () => ViewChange(file, staged, true));
+                menu.Add("viewDiff", L.FileCode, Strings.WorkMenuExpandDiff, () => ViewChange(file, staged, true));
             if (exists)
-                menu.Add("editFile", L.SquarePen, "用记事本打开", () => OpenWorkFile(file, false));
-            menu.Add("revealFile", L.FolderOpen, "在文件资源管理器中显示", () => OpenWorkFile(file, true));
+                menu.Add("editFile", L.SquarePen, Strings.OpenInNotepad, () => OpenWorkFile(file, false));
+            menu.Add("revealFile", L.FolderOpen, Strings.ShowInFileExplorer, () => OpenWorkFile(file, true));
             var tool = conflict ? s.Tools.Merge : s.Tools.Diff;
             if (!string.IsNullOrWhiteSpace(tool) && file.Index != '?')
-                menu.Add("externalDiff", SwitchIcon, conflict ? "使用外部合并工具" : "使用外部差异工具", () => ExternalWork(file, staged, tool), "Ctrl+Shift+D");
+                menu.Add(
+                    "externalDiff",
+                    SwitchIcon,
+                    conflict ? Strings.UseExternalMergeTool : Strings.WorkMenuUseExternalDiffTool,
+                    () => ExternalWork(file, staged, tool),
+                    "Ctrl+Shift+D"
+                );
             menu.Divider();
         }
         if (conflict)
         {
             if (single && exists && file.Index != 'D' && file.Tree != 'D')
-                menu.Add("resolve", MergeIcon, "打开冲突编辑器", () => QueryRepository(token => PreviewChange(file, token: token)), "Enter");
+                menu.Add("resolve", MergeIcon, Strings.OpenConflictEditor, () => QueryRepository(token => PreviewChange(file, token: token)), "Enter");
             menu.Add("ours", L.ArrowLeft, SideCaption(true), () => ReviewFiles(files, WorkAction.Ours));
             menu.Add("theirs", L.ChevronsRight, SideCaption(false), () => ReviewFiles(files, WorkAction.Theirs));
-            menu.Add("resolved", L.CircleCheck, Count("标记为已解决并暂存"), () => ReviewFiles(files, WorkAction.MarkResolved));
+            menu.Add("resolved", L.CircleCheck, Count(Strings.MarkResolvedAndStage), () => ReviewFiles(files, WorkAction.MarkResolved));
         }
         else
         {
-            menu.Add("stageFile", staged ? L.Minus : L.Plus, Count(staged ? "取消暂存" : "暂存"), () => StageTarget(target), "Space");
+            menu.Add("stageFile", staged ? L.Minus : L.Plus, Count(staged ? Strings.Unstage : Strings.Stage), () => StageTarget(target), "Space");
             if (!staged)
-                menu.Add("discardFile", L.Undo2, Count(files.All(f => f.Index == '?') ? "移至回收站" : "丢弃更改"), () => ReviewFiles(files, WorkAction.Discard), "Delete");
+                menu.Add(
+                    "discardFile",
+                    L.Undo2,
+                    Count(files.All(f => f.Index == '?') ? Strings.Recycle : Strings.FileExplorerDiscardChanges),
+                    () => ReviewFiles(files, WorkAction.Discard),
+                    "Delete"
+                );
             if (s.Head != null && !s.Merging && s.Pending == null && s.Rebase == null && !s.Changes.Any(x => x.Conflict))
-                menu.Add("stashFiles", StashIcon, single ? "储藏此文件" : $"储藏所选 {files.Length} 个文件", () => StashDialog(files));
-            menu.Add("saveFilePatch", L.Save, "另存为补丁", () => ExportFiles(target));
+                menu.Add("stashFiles", StashIcon, single ? Strings.StashFile : Strings.StashSelectedFiles(files.Length), () => StashDialog(files));
+            menu.Add("saveFilePatch", L.Save, Strings.SaveAsPatch, () => ExportFiles(target));
             if (staged)
-                menu.Add("fileAI", L.Sparkles, "为所选文件生成提交说明", () => GenerateMessage(files));
+                menu.Add("fileAI", L.Sparkles, Strings.GenerateMessageForSelectedFiles, () => GenerateMessage(files));
             if (!staged && files.All(f => f.Index == '?'))
-                menu.Sub("ignoreFiles", IgnoreFileIcon, "添加到 .gitignore", (add, divider) => IgnoreMenu(files, add, divider));
+                menu.Sub("ignoreFiles", IgnoreFileIcon, Strings.AddToGitignore, (add, divider) => IgnoreMenu(files, add, divider));
             if (!staged && files.All(c => c is { Index: ' ', Tree: 'M' }))
-                menu.Add("assume", IgnoreFileIcon, "暂时忽略本地修改", () => AssumeFiles(files));
+                menu.Add("assume", IgnoreFileIcon, Strings.IgnoreLocalChangesTemporarily, () => AssumeFiles(files));
             if (single && exists && s.Tools.Lfs && (!staged || s.Remotes.Length > 0) && file.Path != ".gitattributes")
                 menu.Sub("fileLfs", L.Package, "Git LFS", (add, divider) => LfsMenu(file, staged, add, divider));
         }
@@ -171,44 +184,44 @@ public sealed partial class MainPage
         {
             menu.Divider();
             var path = file.Index == 'R' ? file.From ?? file.Path : file.Path;
-            menu.Add("fileHistory", L.Clock, "文件历史", () => FileHistory(path));
-            menu.Add("fileBlame", BlameIcon, "逐行追溯 (HEAD)", () => BlameView(s.Head, path));
+            menu.Add("fileHistory", L.Clock, Strings.FileHistory, () => FileHistory(path));
+            menu.Add("fileBlame", BlameIcon, Strings.BlameHEAD, () => BlameView(s.Head, path));
         }
         menu.Divider();
-        menu.Add("copyPath", L.Copy, "复制相对路径", () => CopyFilePaths(files, false), "Ctrl+C");
-        menu.Add("copyFull", FullPathIcon, "复制完整路径", () => CopyFilePaths(files, true), "Ctrl+Shift+C");
+        menu.Add("copyPath", L.Copy, Strings.CopyRelativePath, () => CopyFilePaths(files, false), "Ctrl+C");
+        menu.Add("copyFull", FullPathIcon, Strings.CopyFullPath, () => CopyFilePaths(files, true), "Ctrl+Shift+C");
     }
 
-    void CopyFilePaths(Change[] files, bool full) => RunReadOnly("复制路径", async () =>
+    void CopyFilePaths(Change[] files, bool full) => RunReadOnly(Strings.CopyPath, async () =>
         {
             var paths = string.Join(Environment.NewLine, files.Select(c => full ? repo!.WorkPath(c.Path) : c.Path));
             await CopyToClipboard(paths);
         });
 
-    void OpenWorkFile(Change file, bool reveal) => RunReadOnly(reveal ? "定位文件" : "打开文件", () =>
+    void OpenWorkFile(Change file, bool reveal) => RunReadOnly(reveal ? Strings.LocateFile : Strings.OpenFile, () =>
         {
             var path = repo!.WorkPath(file.Path);
             var exists = File.Exists(path) || Directory.Exists(path);
             if (!exists && !reveal)
-                throw new FileNotFoundException("找不到文件，请刷新工作区。");
+                throw new FileNotFoundException(Strings.FileMissingRefreshTheWorkingTree);
             var folder = Environment.GetFolderPath(reveal ? Environment.SpecialFolder.Windows : Environment.SpecialFolder.System);
             var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(folder, reveal ? "explorer.exe" : "notepad.exe")) { UseShellExecute = false };
             if (reveal && exists)
                 start.ArgumentList.Add("/select,");
             if (reveal && !exists)
                 while (!Directory.Exists(path))
-                    path = Path.GetDirectoryName(path) ?? throw new DirectoryNotFoundException("找不到所在目录。");
+                    path = Path.GetDirectoryName(path) ?? throw new DirectoryNotFoundException(Strings.CommitFileMenuFolderNotFound);
             start.ArgumentList.Add(path);
             System.Diagnostics.Process.Start(start)?.Dispose();
             return Task.CompletedTask;
         });
 
-    void ExportFiles(FileTarget target) => Run("导出所选文件", async () =>
+    void ExportFiles(FileTarget target) => Run(Strings.ExportSelectedFiles, async () =>
         {
             var file = await Platform.Files.SaveFileAsync(
                 new FilePickerOptions
                 {
-                    Title = "另存为补丁",
+                    Title = Strings.SaveAsPatch,
                     SuggestedFileName = (target.Single ? target.Files[0].Name : repo!.Name) + (target.Staged ? "-staged" : "-work") + ".patch",
                     DefaultExtension = "patch",
                 }

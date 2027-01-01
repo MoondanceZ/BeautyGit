@@ -7,7 +7,7 @@ public sealed partial class MainPage
         {
             var s = data!;
             if (s.Head == null)
-                throw new InvalidOperationException("请先检出本地分支。");
+                throw new InvalidOperationException(Strings.CheckOutALocalBranchFirst);
             var plan =
                 revision != null ? await repo!.PrepareMerge(revision, token)
                 : isTag ? await repo!.PrepareMergeTag(s.Branch, s.Head, branch, token)
@@ -25,25 +25,29 @@ public sealed partial class MainPage
                 var canEdit = mode == MergeMode.NoFastForward || mode == MergeMode.Default && plan.LocalCount > 0;
                 var hint = mode switch
                 {
-                    MergeMode.FastForward => plan.LocalCount == 0 ? "只移动当前分支指针，不生成合并提交。" : "两个分支已分叉，无法快进。请选择其他方式。",
-                    MergeMode.NoFastForward => "即使可以快进，也会创建一个合并提交。",
-                    MergeMode.Squash => "将所有变更合成一份放到暂存区，由你在工作区提交。不会记录合并关系。",
-                    MergeMode.NoCommit => "保留合并关系并停在提交前。可以在工作区检查、提交或中止合并。",
-                    _ => "按仓库配置执行合并。通常在可快进时直接快进，分叉时创建合并提交。",
+                    MergeMode.FastForward => plan.LocalCount == 0 ? Strings.AdvanceTheBranchPointerWithoutCreatingA : Strings.BranchesDivergedChooseAnotherMergeMethod,
+                    MergeMode.NoFastForward => Strings.CreateAMergeCommitEvenIfA,
+                    MergeMode.Squash => Strings.StageAllChangesAsOneCommitThem,
+                    MergeMode.NoCommit => Strings.PauseBeforeCreatingTheMergeCommitReview,
+                    _ => Strings.UseRepositorySettingsUsuallyFastForwardWhen,
                 };
                 var showPaths = conflicts is { Length: > 0 };
                 return Box(
                     "form opForm mergeForm",
-                    Box("column planRefs", FlowRef("合并来源", branch, plan.Tip, remote, singleLine: showPaths), FlowRef("当前分支", s.Branch, plan.Head, singleLine: showPaths)),
+                    Box(
+                        "column planRefs",
+                        FlowRef(Strings.MergeFrom, branch, plan.Tip, remote, singleLine: showPaths),
+                        FlowRef(Strings.CurrentBranch, s.Branch, plan.Head, singleLine: showPaths)
+                    ),
                     Box(
                         "line",
-                        T($"传入 {plan.Incoming} 个提交", "strong small"),
-                        T($"当前独有 {plan.LocalCount} 个", "small muted"),
+                        T(Strings.Incoming(plan.Incoming), "strong small"),
+                        T(Strings.LocalOnly(plan.LocalCount), "small muted"),
                         Gap(),
                         plan.Incoming == 0
                             ? null
                             : Btn(
-                                "检测冲突",
+                                Strings.CheckConflicts,
                                 () =>
                                     QueryRepository(async ct =>
                                     {
@@ -57,48 +61,49 @@ public sealed partial class MainPage
                             )
                     ),
                     conflicts == null ? null
-                        : conflicts.Length == 0 ? T("未发现提交间的文件冲突。", "small accent")
+                        : conflicts.Length == 0 ? T(Strings.NoFileConflictsDetectedBetweenCommits, "small accent")
                         : Box(
                             "column listGroup conflictForecast",
-                            T($"预计有 {conflicts.Length} 个冲突文件", "small error"),
+                            T(Strings.ExpectedConflicts(conflicts.Length), "small error"),
                             ListBox("column scroll conflictPaths", conflicts.Select(n => T(n, "small wrap")))
                         ),
                     plan.Incoming == 0
-                        ? T("当前分支已包含全部来源提交。", "small muted")
+                        ? T(Strings.CurrentBranchAlreadyIncludesAllIncomingCommits, "small muted")
                         : Field(
-                            "合并方式",
+                            Strings.MergeStrategy,
                             Box(
                                 "line opMethods",
-                                Choice(MergeMode.Default, "默认"),
-                                Choice(MergeMode.FastForward, "仅快进"),
-                                Choice(MergeMode.NoFastForward, "禁止快进"),
-                                Choice(MergeMode.Squash, "压缩合并"),
-                                Choice(MergeMode.NoCommit, "暂不提交")
+                                Choice(MergeMode.Default, Strings.Default),
+                                Choice(MergeMode.FastForward, Strings.FastForwardOnly),
+                                Choice(MergeMode.NoFastForward, Strings.NoFastForward),
+                                Choice(MergeMode.Squash, Strings.Squash),
+                                Choice(MergeMode.NoCommit, Strings.NoCommit)
                             )
                         ),
                     plan.Incoming == 0 ? null : T(hint, "small wrap" + (mode == MergeMode.FastForward && plan.LocalCount > 0 ? " error" : " muted")),
-                    plan.Incoming != 0 ? Option("mergeStash", "自动储藏并恢复已跟踪文件的修改", stash, () => Update(() => stash = !stash)) : null,
-                    plan.Incoming != 0 && canEdit ? Option("mergeEdit", "自定义合并提交说明", custom, () => Update(() => custom = !custom)) : null,
-                    custom && canEdit ? Txt("合并提交说明", message, v => message = v, "mergeMessage", true) : null
+                    plan.Incoming != 0 ? Option("mergeStash", Strings.AutoStashAndRestoreTrackedChanges, stash, () => Update(() => stash = !stash)) : null,
+                    plan.Incoming != 0 && canEdit ? Option("mergeEdit", Strings.CustomMergeCommitMessage, custom, () => Update(() => custom = !custom)) : null,
+                    custom && canEdit ? Txt(Strings.MergeMessage, message, v => message = v, "mergeMessage", true) : null
                 );
             }
-            var heading = isTag ? "合并标签" : "合并分支";
+            var heading = isTag ? Strings.MergeTag : Strings.MergeBranch;
             if (plan.Incoming == 0)
-                Show(heading, Content);
+                Show(heading, Content, kind: DialogKind.Operation);
             else
                 Show(
                     heading,
                     Content,
-                    "合并",
+                    Strings.Merge,
                     () =>
                     {
                         var edit = custom && (mode == MergeMode.NoFastForward || mode == MergeMode.Default && plan.LocalCount > 0);
                         if (edit && string.IsNullOrWhiteSpace(message))
-                            throw new InvalidOperationException("合并提交说明不能为空。");
+                            throw new InvalidOperationException(Strings.EnterAMergeCommitMessage);
                         return ApplyIntegration(() => repo.Merge(plan, mode, edit ? message : null, lifetime.Token, stash), mode is MergeMode.Squash or MergeMode.NoCommit);
                     },
                     () => mode != MergeMode.FastForward || plan.LocalCount == 0,
-                    hasEdits: () => message != original
+                    hasEdits: () => message != original,
+                    kind: DialogKind.Operation
                 );
         });
 
@@ -118,40 +123,40 @@ public sealed partial class MainPage
                 {
                     apply();
                     accept =
-                        removeRemote ? "删除本地和远程分支"
-                        : force ? "强制删除"
-                        : "删除本地分支";
+                        removeRemote ? Strings.DeleteLocalAndRemoteBranches
+                        : force ? Strings.ForceDelete
+                        : Strings.DeleteLocalBranch;
                 });
             Show(
-                "删除本地分支",
+                Strings.DeleteLocalBranch,
                 () =>
                     Box(
                         "form opForm",
-                        Box("column planRefs", FlowRef("本地分支", name, plan.Tip)),
+                        Box("column planRefs", FlowRef(Strings.IntegrationDialogsLocalBranch, name, plan.Tip)),
                         T(
-                            plan.Unique == 0 ? "该分支的提交已全部包含在当前分支中。" : $"当前分支未包含其中的 {plan.Unique} 个提交。请确认是否仍需保留这些提交。",
+                            plan.Unique == 0 ? Strings.AllCommitsAreIncludedInTheCurrent : Strings.CommitsMissingFromTheCurrentBranchCheck(plan.Unique),
                             plan.Unique == 0 ? "small muted wrap" : "small error wrap"
                         ),
                         Box(
                             "column opChecks",
-                            Option("forceDelete", "强制删除未合并的本地分支", force, () => Change(() => force = !force), true),
+                            Option("forceDelete", Strings.ForceDeleteUnmergedLocalBranch, force, () => Change(() => force = !force), true),
                             upstream == null
                                 ? null
                                 : Option(
                                     "alsoRemote",
-                                    "同时删除远程分支 " + upstream.FullName,
+                                    Strings.AlsoDeleteRemoteBranch + upstream.FullName,
                                     removeRemote,
                                     () => Change(() => removeRemote = !removeRemote),
                                     danger: true,
-                                    note: "影响他人，远程有更新则不删"
+                                    note: Strings.AffectsOthersStopsOnRemoteUpdates
                                 )
                         )
                     ),
-                "删除本地分支",
+                Strings.DeleteLocalBranch,
                 () =>
                 {
                     var source = repo;
-                    return ChangeRepository("删除分支", async () =>
+                    return ChangeRepository(Strings.DeleteBranch, async () =>
                     {
                         await source.DeleteLocal(plan, force, lifetime.Token);
                         if (prefs.PinnedBranches.TryGetValue(source.Root, out var pinned) && pinned.Remove(name))
@@ -164,11 +169,12 @@ public sealed partial class MainPage
                         }
                         catch (Exception ex)
                         {
-                            throw new InvalidOperationException("本地分支已删除，远程删除未完成。" + ex.Message, ex);
+                            throw new InvalidOperationException(Strings.LocalBranchDeletedRemoteDeletionIncomplete + ex.Message, ex);
                         }
                     });
                 },
-                () => plan.Unique == 0 || force
+                () => plan.Unique == 0 || force,
+                destructive: true
             );
         });
 }

@@ -23,11 +23,11 @@ public static class CommitTime
                 ? localTime.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture)
                 : localTime.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture);
         if (t.TotalMinutes < 1)
-            return "刚刚";
+            return Strings.JustNow;
         if (t.TotalHours < 1)
-            return $"{(int)t.TotalMinutes} 分钟前";
+            return Strings.MinAgo((int)t.TotalMinutes);
         if (t.TotalDays < 1)
-            return $"{(int)t.TotalHours} 小时前";
+            return Strings.HrAgo((int)t.TotalHours);
         return localTime.Year == current.Year
             ? localTime.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture)
             : localTime.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture);

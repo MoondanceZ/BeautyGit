@@ -123,7 +123,7 @@ public sealed partial class Repository
     {
         path = path.Trim().Replace('\\', '/');
         if (path.StartsWith('-') || path.Contains('\n') || path.Contains('\r') || Path.Exists(CheckedFile(path)))
-            throw new ArgumentException("请指定仓库内尚不存在的目录。");
+            throw new ArgumentException(Strings.SpecifyANewFolderInsideTheRepository);
         return path;
     }
 
@@ -131,13 +131,13 @@ public sealed partial class Repository
     {
         CheckedFile(".gitmodules");
         if ((await Run(["status", "--porcelain=v1", "-z", "--", ".gitmodules"], ct: token)).Require().Split('\0', StringSplitOptions.RemoveEmptyEntries).Any(row => row[1] != ' '))
-            throw new InvalidOperationException("请先处理 .gitmodules 中未暂存的更改。");
+            throw new InvalidOperationException(Strings.ResolveUnstagedChangesInGitmodulesFirst);
     }
 
     async Task CheckModuleBranch(string value, CancellationToken token)
     {
         if (value.StartsWith('-') || value == "HEAD")
-            throw new ArgumentException("请输入有效的分支名。");
+            throw new ArgumentException(Strings.EnterAValidBranchName);
         if (value is not ("" or "."))
             (await Run(["check-ref-format", "refs/heads/" + value], ct: token)).Require();
     }
@@ -155,7 +155,7 @@ public sealed partial class Repository
     {
         var current = (await Submodules(token)).ToHashSet();
         if (expected.Count == 0 || expected.Any(item => item.Conflict || item.Broken || !current.Contains(item)))
-            throw new InvalidOperationException("子模块不可用、存在冲突或状态已变化，请刷新后重试。");
+            throw new InvalidOperationException(Strings.SubmoduleUnavailableConflictedOrChangedRefreshAnd);
     }
 
     public Task UpdateSubmodule(SubmoduleInfo expected, bool sync, CancellationToken token = default) => UpdateSubmodules([expected], sync, token: token);
@@ -166,9 +166,9 @@ public sealed partial class Repository
         foreach (var item in expected)
         {
             if (item.Url.Length == 0 || sync && item.Head == null)
-                throw new InvalidOperationException($"请检查 {item.Path} 的地址和初始化状态。");
+                throw new InvalidOperationException(Strings.CheckTheURLAndInitializationOf(item.Path));
             if (!sync && item.Dirty)
-                throw new InvalidOperationException($"{item.Path} 有未提交的更改，请先处理。");
+                throw new InvalidOperationException(Strings.HasUncommittedChangesResolveThemFirst(item.Path));
         }
         List<string> args = ["submodule", sync ? "sync" : "update"];
         if (!sync)
@@ -214,14 +214,14 @@ public sealed partial class Repository
                 || expected.Dirty
                 || (await child.Run(["status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignored", "--ignore-submodules=none"], ct: token)).Require().Length != 0
             )
-                throw new InvalidOperationException("子模块版本不同，或存在更改、未跟踪或被忽略的文件，请先手动检查。");
+                throw new InvalidOperationException(Strings.ReviewTheSubmoduleVersionAndAnyChanges);
         }
         string[] command = action switch
         {
             ModuleAction.Move when expected.Head != null => ["mv", "--", path, NewModulePath(value)],
             ModuleAction.Deinit when expected.Head != null => ["submodule", "deinit", "--", path],
             ModuleAction.Remove => ["rm", "--", path],
-            _ => throw new InvalidOperationException("当前子模块不支持此操作。"),
+            _ => throw new InvalidOperationException(Strings.ThisSubmoduleDoesNotSupportThisOperation),
         };
         (await Run(command, ct: token)).Require();
     }

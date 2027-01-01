@@ -76,22 +76,22 @@ public sealed partial class MainPage
                 NotifyError(ex.Message);
             }
         }
-        Add("editorUndo", L.Undo2, "撤销", "Ctrl+Z", () => view.Undo(), view.CanUndo);
-        Add("editorRedo", L.Redo2, "重做", "Ctrl+Y", () => view.Redo(), view.CanRedo);
+        Add("editorUndo", L.Undo2, Strings.Undo, "Ctrl+Z", () => view.Undo(), view.CanUndo);
+        Add("editorRedo", L.Redo2, Strings.Redo, "Ctrl+Y", () => view.Redo(), view.CanRedo);
         menu.Divider();
-        Add("editorCut", EditorCutIcon, "剪切", "Ctrl+X", () => ClipboardAction("Cut"));
-        Add("editorCopy", L.Copy, "复制", "Ctrl+C", () => ClipboardAction("Copy"));
-        Add("editorPaste", L.Clipboard, "粘贴", "Ctrl+V", () => ClipboardAction("Paste"));
-        Add("editorSelectAll", EditorSelectIcon, "全选", "Ctrl+A", () => view.SetSelection(new(new(1, 1), buffer.GetPositionAt(buffer.Length))));
+        Add("editorCut", EditorCutIcon, Strings.Cut, "Ctrl+X", () => ClipboardAction("Cut"));
+        Add("editorCopy", L.Copy, Strings.TagActionsCopy, "Ctrl+C", () => ClipboardAction("Copy"));
+        Add("editorPaste", L.Clipboard, Strings.Paste, "Ctrl+V", () => ClipboardAction("Paste"));
+        Add("editorSelectAll", EditorSelectIcon, Strings.SelectAll, "Ctrl+A", () => view.SetSelection(new(new(1, 1), buffer.GetPositionAt(buffer.Length))));
         menu.Divider();
-        Add("editorFind", L.Search, "查找", "Ctrl+F", () => ToggleFind(file, true), focusEditor: false);
-        Add("editorReplace", ReplaceIcon, "替换", "Ctrl+H", () => ToggleFind(file, true, true), focusEditor: false);
-        Add("editorGoToLine", LocateIcon, "跳转到行", "Ctrl+G", () => OpenLineSearch(file), focusEditor: false);
+        Add("editorFind", L.Search, Strings.Find, "Ctrl+F", () => ToggleFind(file, true), focusEditor: false);
+        Add("editorReplace", ReplaceIcon, Strings.Replace, "Ctrl+H", () => ToggleFind(file, true, true), focusEditor: false);
+        Add("editorGoToLine", LocateIcon, Strings.GoToLine, "Ctrl+G", () => OpenLineSearch(file), focusEditor: false);
         menu.Divider();
         var path = EditorHistoryPath(file, data!.Changes.FirstOrDefault(c => c.Path == file.Path));
-        Add("editorFileHistory", L.Clock, "查看文件历史", null, () => FileHistory(path!), path != null);
-        Add("editorLineHistory", BlameIcon, "查看该行历史", null, () => EditorLineHistory(file, path!, line), path != null && file.Blame != null);
+        Add("editorFileHistory", L.Clock, Strings.ViewFileHistory, null, () => FileHistory(path!), path != null);
+        Add("editorLineHistory", BlameIcon, Strings.ViewLineHistory, null, () => EditorLineHistory(file, path!, line), path != null && file.Blame != null);
         menu.Divider();
-        Add("editorSave", L.Save, "保存", "Ctrl+S", () => SaveDocument(file), file.Dirty);
+        Add("editorSave", L.Save, Strings.Save, "Ctrl+S", () => SaveDocument(file), file.Dirty);
     }
 }

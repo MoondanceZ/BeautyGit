@@ -42,7 +42,7 @@ public sealed partial class Repository
                     await input.CopyToAsync(storage, ct);
                     input.Position = 0;
                     if (Convert.ToHexString(await SHA256.HashDataAsync(input, ct)) != review.Fingerprints[i])
-                        throw new WorkReviewChangedException("文件已更改，请重新选择。");
+                        throw new WorkReviewChangedException(Strings.FileChangedSelectAgain);
                 }
                 offsets[i + 1] = storage.Position;
             }
@@ -65,7 +65,7 @@ public sealed partial class Repository
             for (var i = 0; i < Files.Count; i++)
             {
                 if (changed.Contains(Files[i].Path))
-                    throw new InvalidOperationException("丢弃后文件已再次变化，请检查工作区。");
+                    throw new InvalidOperationException(Strings.FileChangedAgainAfterDiscardCheckYour);
                 hashes[i] = await Fingerprint(i, ct);
             }
             restored = hashes;
@@ -73,7 +73,7 @@ public sealed partial class Repository
 
         public async Task Restore(CancellationToken ct = default)
         {
-            var stale = new InvalidOperationException("丢弃后文件或暂存内容已变化，已停止恢复以保护新修改。");
+            var stale = new InvalidOperationException(Strings.FileOrIndexChangedAfterDiscardRestore);
             if (restored.Length != Files.Count)
                 throw stale;
             var index = new System.Text.StringBuilder();
@@ -129,7 +129,7 @@ public sealed partial class Repository
     public async Task<DiscardUndo> DiscardWithUndo(WorkReview review, CancellationToken ct = default)
     {
         if (review.Action != WorkAction.Discard)
-            throw new InvalidOperationException("只能备份丢弃操作。");
+            throw new InvalidOperationException(Strings.OnlyDiscardedChangesCanBeBackedUp);
         var undo = new DiscardUndo(this, review);
         try
         {

@@ -10,6 +10,11 @@ public sealed record UpdateReminder(string Tag, DateTimeOffset Until)
 
 public sealed class Preferences
 {
+    public string UiLanguage
+    {
+        get;
+        set => field = UiLocale.Normalize(value);
+    } = UiLocale.SystemDefault;
     public string Theme
     {
         get;
@@ -126,6 +131,7 @@ public sealed class Preferences
     void ApplySettings(Preferences draft)
     {
         Shortcuts = new(draft.Shortcuts);
+        UiLanguage = draft.UiLanguage;
         Theme = draft.Theme;
         Accent = draft.Accent;
         AutoCheckUpdates = draft.AutoCheckUpdates;

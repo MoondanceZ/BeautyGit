@@ -23,7 +23,7 @@ public sealed partial class MainPage
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            throw new InvalidDataException("头像图片无效。", ex);
+            throw new InvalidDataException(Strings.InvalidAvatarImage, ex);
         }
     }
 
@@ -141,7 +141,7 @@ public sealed partial class MainPage
                 }
             );
         var iconSize = size > 22 ? 25 : 15;
-        Node content = style == AvatarStyle.Initials ? T(Initials(name), "medium") : Icon(LocalFace(style, code), iconSize);
+        var content = style == AvatarStyle.Initials ? T(Initials(name), "medium") : Icon(LocalFace(style, code), iconSize);
         return Box(cls + " hue" + code % Colors.Length, content);
     }
 

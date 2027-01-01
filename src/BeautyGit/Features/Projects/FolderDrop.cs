@@ -37,7 +37,7 @@ public sealed partial class MainPage
             if (!drop)
                 return;
             var paths = LocalPaths(e.Data).ToArray();
-            Run("正在识别拖入的文件夹", () => ImportFolders(ct => FolderDrop.Discover(paths, ct)));
+            Run(Strings.InspectingDroppedFolders, () => ImportFolders(ct => FolderDrop.Discover(paths, ct)));
         }
         main.OnDragEnter = e => Receive(e, false);
         main.OnDragOver = e => Receive(e, false);
@@ -47,7 +47,12 @@ public sealed partial class MainPage
             main.Children.Add(
                 Box(
                     "veil dropVeil",
-                    Box("dropHint", Box("dropIcon", Icon(L.FolderPlus, 24)), T("松开以添加文件夹", "headline"), T("主文件夹会创建项目，Git 仓库会直接打开。", "muted"))
+                    Box(
+                        "dropHint",
+                        Box("dropIcon", Icon(L.FolderPlus, 24)),
+                        T(Strings.DropToAddFolders, "headline"),
+                        T(Strings.ParentFoldersBecomeProjectsRepositoriesOpenDirectly, "muted")
+                    )
                 )
             );
     }
@@ -58,7 +63,7 @@ public sealed partial class MainPage
     {
         using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         folderScan = source;
-        busy = "正在查找 Git 仓库…";
+        busy = Strings.FolderDropFindingGitRepositories;
         Invalidate();
         FolderDrop drop;
         try
@@ -72,7 +77,7 @@ public sealed partial class MainPage
         }
 
         if (drop.Groups.Length == 0 && drop.Repositories.Length == 0)
-            throw new InvalidOperationException("没有找到可打开的 Git 仓库。请拖入仓库文件夹或包含仓库的主文件夹。");
+            throw new InvalidOperationException(Strings.NoRepositoriesFoundDropAGitRepository);
 
         int added = 0,
             taken = 0,
@@ -96,7 +101,7 @@ public sealed partial class MainPage
             }
         }
         if (imported.Count == 0 && drop.Repositories.Length == 0)
-            throw new InvalidOperationException("找到的仓库都已归入其他项目，原有分组已保留。");
+            throw new InvalidOperationException(Strings.AllRepositoriesAlreadyBelongToOtherProjects);
 
         var messages = new List<string>();
         var refresh = new HashSet<string>(Projects.Paths);
@@ -108,8 +113,8 @@ public sealed partial class MainPage
             foreach (var group in imported)
                 refresh.UnionWith(group.Members);
             if (imported.Count > 1)
-                messages.Add($"已导入 {imported.Count} 个项目");
-            messages.Add(added == 0 ? "没有发现新仓库" : $"已添加 {added} 个仓库");
+                messages.Add(Strings.ProjectsImported(imported.Count));
+            messages.Add(added == 0 ? Strings.NoNewRepositories : Strings.RepositoriesAdded(added));
         }
         else
         {
@@ -136,14 +141,14 @@ public sealed partial class MainPage
                     projects.Register(path);
                     refresh.Add(path);
                 }
-                messages.Add($"已打开 {drop.Repositories.Length} 个仓库");
+                messages.Add(Strings.RepositoriesOpened(drop.Repositories.Length));
             }
             if (taken > 0)
-                messages.Add($"{taken} 个已归入其他项目");
+                messages.Add(Strings.AlreadyInOtherProjects(taken));
             if (unreadable > 0)
-                messages.Add($"{unreadable} 个目录无法读取");
+                messages.Add(Strings.UnreadableFolders(unreadable));
             if (ignored > 0)
-                messages.Add($"已跳过 {ignored} 项");
+                messages.Add(Strings.Skipped(ignored));
             if (imported.Count > 0 || drop.Repositories.Length > 1)
                 Save();
             if (drop.Repositories.Length > 1 || imported.Count > 0)

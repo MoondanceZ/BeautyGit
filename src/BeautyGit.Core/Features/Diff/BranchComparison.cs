@@ -16,7 +16,7 @@ public sealed partial class Repository
         : [left.Id, right.Id];
 
     public Task<BranchComparison> CompareWorkingTree(HistoryTarget target, CancellationToken ct = default) =>
-        CompareBranches(new(target.Caption, target.Id, CommitId(target.Id)), new("工作区 · 已跟踪文件", "", ""), ct);
+        CompareBranches(new(target.Caption, target.Id, CommitId(target.Id)), new(Strings.WorkingTreeTrackedFiles, "", ""), ct);
 
     public async Task<BranchComparison> CompareBranches(string left, string leftName, string right, string rightName, CancellationToken ct = default)
     {
@@ -45,7 +45,7 @@ public sealed partial class Repository
     public async Task<string> FileComparison(BranchComparison comparison, FileDelta file, CancellationToken ct = default)
     {
         if (file.Binary)
-            return "二进制文件";
+            return Strings.BinaryFile;
         string[] paths = file.Previous == null ? [file.Path] : [file.Previous, file.Path];
         return (
             await Run(["diff", DiffAlgorithmFlag, .. PreviewFlags, "--no-ext-diff", "--no-textconv", "-M", .. DiffRange(comparison.Left, comparison.Right), "--", .. paths], ct: ct)
@@ -56,7 +56,7 @@ public sealed partial class Repository
     {
         var path = Path.GetFullPath(destination);
         if (File.Exists(path))
-            throw new InvalidOperationException("文件已存在，请选择其他文件名。");
+            throw new InvalidOperationException(Strings.FileAlreadyExistsChooseAnotherName);
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

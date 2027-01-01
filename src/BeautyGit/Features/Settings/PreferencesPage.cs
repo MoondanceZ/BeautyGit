@@ -2,7 +2,7 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    const string PreferencesTitle = "偏好设置";
+    static string PreferencesTitle => Strings.Preferences;
     Func<Action?, bool>? preferencesGuard;
     Func<Node>? preferencesPrompt;
     Action? showUpdates;
@@ -13,17 +13,17 @@ public sealed partial class MainPage
 
     Node ConfirmPreferencesExit(Action discard, Action save)
     {
-        const string question = "要保存设置更改吗？";
+        var question = Strings.SaveSettingsChanges;
         var panel = Box(
             "modal",
-            Box("line modalHeader", T(question, "headline grow wrap"), Tool(L.X, "继续编辑", StayInPreferences, "modalClose")),
-            Box("modalBody", T("放弃后，所有分类中未保存的更改都会丢失。", "wrap")),
+            Box("line modalHeader", T(question, "headline grow wrap"), Tool(L.X, Strings.KeepEditing, StayInPreferences, "modalClose")),
+            Box("modalBody", T(Strings.DiscardingLosesUnsavedChangesInAllSections, "wrap")),
             Box(
                 "line modalFooter",
-                Btn("放弃更改", discard, null, "flat error discardPrefs"),
+                Btn(Strings.DiscardChanges, discard, null, "flat error discardPrefs"),
                 Gap(),
-                Btn("继续编辑", StayInPreferences, null, "outline cancelDialog"),
-                Btn("保存并退出", save, L.Check, "primary saveAndExitPrefs")
+                Btn(Strings.KeepEditing, StayInPreferences, null, "outline cancelDialog"),
+                Btn(Strings.SaveAndExit, save, L.Check, "primary saveAndExitPrefs")
             )
         );
         panel.Ref = dialogFrame;
@@ -48,7 +48,8 @@ public sealed partial class MainPage
             section = 0;
         if (section == 3)
             section = 2;
-        string[] labels = ["外观设置", "Git 配置", "AI 提交", "提交模板", "Git 同步", "作者头像", "快捷键", "关于软件"];
+        static string[] SectionLabels() =>
+            [Strings.Appearance, Strings.GitSettings, Strings.AICommit, Strings.Templates, Strings.GitSync, Strings.AuthorAvatars, Strings.Shortcuts, Strings.About];
         SvgDocument[] icons = [L.Palette, Graphic("branch"), L.Sparkles, L.SquarePen, L.RefreshCw, L.User, ShortcutIcon, L.Info];
         var aiCommitScroll = new Ref<Element>();
         var showDeviconNotice = false;
@@ -57,11 +58,11 @@ public sealed partial class MainPage
         var syncRoot = git.Source?.Root;
         var interval = form.Sync.FetchMinutes.ToString();
         var cacheDays = form.AvatarCacheDays.ToString();
-        void ClearAvatars() => Run("正在清除头像缓存", async () =>
+        void ClearAvatars() => Run(Strings.ClearingAvatarCache, async () =>
             {
                 ResetPhotos();
                 await Task.Run(avatarCache.Clear, lifetime.Token);
-                Notify(ToastKind.Success, "已清除头像缓存");
+                Notify(ToastKind.Success, Strings.AvatarCacheCleared);
             });
         var draft = new TemplateDraft(form);
         (string[] Paths, string[] Models) SavedServices() => ([prefs.ApiBase, prefs.Codex, prefs.Agy], [prefs.Model, prefs.CodexModel, prefs.AgyModel]);
@@ -99,7 +100,8 @@ public sealed partial class MainPage
         bool Changed(int id) =>
             id switch
             {
-                0 => form.Theme != prefs.Theme
+                0 => form.UiLanguage != prefs.UiLanguage
+                    || form.Theme != prefs.Theme
                     || form.Accent != prefs.Accent
                     || form.EditorSave != prefs.EditorSave
                     || form.Fonts != prefs.Fonts
@@ -122,7 +124,7 @@ public sealed partial class MainPage
                 7 => form.AutoCheckUpdates != prefs.AutoCheckUpdates,
                 _ => false,
             };
-        bool HasChanges() => Enumerable.Range(0, labels.Length).Any(Changed);
+        bool HasChanges() => Enumerable.Range(0, icons.Length).Any(Changed);
         void Insert(string variable)
         {
             var text = draft.Current.Prompt;
@@ -131,7 +133,7 @@ public sealed partial class MainPage
             Edit(() => draft.Current = draft.Current with { Prompt = text[..a] + variable + text[b..] });
             start = end = a + variable.Length;
         }
-        void PreviewPrompt() => Run("预览提示词", async () =>
+        void PreviewPrompt() => Run(Strings.PreviewPrompt, async () =>
             {
                 if (promptPreview != null)
                 {
@@ -143,106 +145,111 @@ public sealed partial class MainPage
                 var diff = example ? "diff --git a/src/search.ts b/src/search.ts\n@@ -3 +3 @@\n-const limit = 10\n+const limit = 25" : await repo!.StagedPatch();
                 promptPreview = draft.Current.Expand(example ? "main" : data!.Branch, example ? ["src/search.ts"] : files, diff, form.Language);
             });
-        void SaveAll(Action? saved = null) => Run("保存设置", async () =>
-            {
-                if (!HasChanges())
+        void SaveAll(Action? saved = null) =>
+            Run(
+                Strings.SaveSettings,
+                async () =>
                 {
-                    Notify(ToastKind.Info, "没有需要保存的更改");
-                    return;
-                }
-                Snapshot? refreshed;
-                string? warning;
-                var tab = 0;
-                try
-                {
-                    if (failedSettings)
-                        throw new IOException("无法读取原设置，已暂停写入。");
-                    var pending = form.SettingsDraft();
-                    if (Changed(0) && !ValidAccent(form.Accent))
-                        throw new ArgumentException("请输入 #RRGGBB 格式的颜色。");
-                    pending.AvatarUrls = form.AvatarUrls.Trim();
-                    if (form.AvatarSource == AvatarSource.Custom)
-                        AvatarProvider.Validate(pending.AvatarUrls);
-                    if (!int.TryParse(cacheDays, out var days) || days is < 1 or > 365)
-                        throw new ArgumentException("头像缓存时长请输入 1 到 365 之间的整数天数。");
-                    pending.AvatarCacheDays = days;
-                    tab = 4;
-                    if (!int.TryParse(interval, out var minutes) || minutes is < 1 or > 1440)
+                    if (!HasChanges())
                     {
-                        if (form.Sync.AutoFetch)
-                            throw new ArgumentException("请输入 1 到 1440 之间的整数分钟数。");
-                        minutes = prefs.Sync.FetchMinutes;
+                        Notify(ToastKind.Info, Strings.NoChangesToSave);
+                        return;
                     }
-                    pending.Sync = form.Sync with { FetchMinutes = minutes };
-                    tab = 2;
-                    if (ServicesChanged())
+                    Snapshot? refreshed;
+                    string? warning;
+                    var tab = 0;
+                    try
                     {
-                        if (string.IsNullOrWhiteSpace(form.Language))
-                            throw new ArgumentException("请填写生成语言。");
-                        for (var i = 0; i < paths.Length; i++)
+                        if (failedSettings)
+                            throw new IOException(Strings.CannotReadExistingSettingsSavingPaused);
+                        var pending = form.SettingsDraft();
+                        if (Changed(0) && !ValidAccent(form.Accent))
+                            throw new ArgumentException(Strings.EnterAColorInRRGGBBFormat);
+                        pending.AvatarUrls = form.AvatarUrls.Trim();
+                        if (form.AvatarSource == AvatarSource.Custom)
+                            AvatarProvider.Validate(pending.AvatarUrls);
+                        if (!int.TryParse(cacheDays, out var days) || days is < 1 or > 365)
+                            throw new ArgumentException(Strings.EnterAWholeNumberOfDaysFrom);
+                        pending.AvatarCacheDays = days;
+                        tab = 4;
+                        if (!int.TryParse(interval, out var minutes) || minutes is < 1 or > 1440)
                         {
-                            var active = i == form.Provider;
-                            if (!ServiceChanged(i) && !(active && (form.Provider != prefs.Provider || i == 0 && key != apiKey)))
-                                continue;
-                            try
-                            {
-                                if (active)
-                                    CommitGenerator.Validate(i, paths[i], models[i]);
-                                else
-                                    CommitGenerator.ValidateService(i, paths[i], models[i]);
-                            }
-                            catch
-                            {
-                                form.Provider = i;
-                                availableModels = [];
-                                throw;
-                            }
+                            if (form.Sync.AutoFetch)
+                                throw new ArgumentException(Strings.EnterAWholeNumberOfMinutesFrom);
+                            minutes = prefs.Sync.FetchMinutes;
                         }
-                        pending.Language = form.Language.Trim();
-                        (pending.ApiBase, pending.Codex, pending.Agy) = (paths[0].Trim(), paths[1].Trim(), paths[2].Trim());
-                        (pending.Model, pending.CodexModel, pending.AgyModel) = (models[0].Trim(), models[1].Trim(), models[2].Trim());
+                        pending.Sync = form.Sync with { FetchMinutes = minutes };
+                        tab = 2;
+                        if (ServicesChanged())
+                        {
+                            if (string.IsNullOrWhiteSpace(form.Language))
+                                throw new ArgumentException(Strings.EnterAnOutputLanguage);
+                            for (var i = 0; i < paths.Length; i++)
+                            {
+                                var active = i == form.Provider;
+                                if (!ServiceChanged(i) && !(active && (form.Provider != prefs.Provider || i == 0 && key != apiKey)))
+                                    continue;
+                                try
+                                {
+                                    if (active)
+                                        CommitGenerator.Validate(i, paths[i], models[i]);
+                                    else
+                                        CommitGenerator.ValidateService(i, paths[i], models[i]);
+                                }
+                                catch
+                                {
+                                    form.Provider = i;
+                                    availableModels = [];
+                                    throw;
+                                }
+                            }
+                            pending.Language = form.Language.Trim();
+                            (pending.ApiBase, pending.Codex, pending.Agy) = (paths[0].Trim(), paths[1].Trim(), paths[2].Trim());
+                            (pending.Model, pending.CodexModel, pending.AgyModel) = (models[0].Trim(), models[1].Trim(), models[2].Trim());
+                        }
+                        if (TemplatesChanged())
+                            draft.SaveTo(pending);
+                        tab = 1;
+                        if (git.ConfirmationNeeded && !git.ConfirmInsecure)
+                            throw new ArgumentException(Strings.AcknowledgeTheRiskOfDisablingHTTPSVerification);
+                        pending.GitPath = form.GitPath.Trim().Trim('"');
+                        if (pending.WorktreeDirectory != prefs.WorktreeDirectory)
+                            Repository.ResolveWorktreeDirectory(
+                                data?.Worktrees.FirstOrDefault(t => t.Main && !t.Bare)?.Folder ?? git.Source?.Root ?? Environment.CurrentDirectory,
+                                pending.WorktreeDirectory
+                            );
+                        if (pending.GitPath != prefs.GitPath)
+                            git.Version = await GitInstallation.Version(pending.GitPath, lifetime.Token);
+                        if (git.Source != null && git.Source != repo)
+                            throw new InvalidOperationException(Strings.RepositoryChangedReopenSettings);
+                        (refreshed, warning) = await SavePreferences(pending, git, key.Trim());
                     }
-                    if (TemplatesChanged())
-                        draft.SaveTo(pending);
-                    tab = 1;
-                    if (git.ConfirmationNeeded && !git.ConfirmInsecure)
-                        throw new ArgumentException("请先确认关闭 HTTPS 证书验证的风险。");
-                    pending.GitPath = form.GitPath.Trim().Trim('"');
-                    if (pending.WorktreeDirectory != prefs.WorktreeDirectory)
-                        Repository.ResolveWorktreeDirectory(
-                            data?.Worktrees.FirstOrDefault(t => t.Main && !t.Bare)?.Folder ?? git.Source?.Root ?? Environment.CurrentDirectory,
-                            pending.WorktreeDirectory
-                        );
-                    if (pending.GitPath != prefs.GitPath)
-                        git.Version = await GitInstallation.Version(pending.GitPath, lifetime.Token);
-                    if (git.Source != null && git.Source != repo)
-                        throw new InvalidOperationException("当前仓库已切换，请重新打开设置。");
-                    (refreshed, warning) = await SavePreferences(pending, git, key.Trim());
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    if (InPreferences && ex is not IOException)
-                        Edit(() => section = tab);
-                    throw;
-                }
-                // Keep the current page and selection while adopting the normalized values.
-                themeDraft = form = prefs.SettingsDraft();
-                git = git.AfterSave(form, refreshed);
-                interval = form.Sync.FetchMinutes.ToString();
-                cacheDays = form.AvatarCacheDays.ToString();
-                savedServices = SavedServices();
-                paths = [.. savedServices.Paths];
-                models = [.. savedServices.Models];
-                key = apiKey;
-                var selected = draft.Selected;
-                draft = new TemplateDraft(form);
-                draft.Select(selected);
-                if (warning == null)
-                    Notify(ToastKind.Success, "保存成功");
-                else
-                    Notify(ToastKind.Warning, "设置已保存，但仓库刷新失败", warning);
-                saved?.Invoke();
-            });
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        if (InPreferences && ex is not IOException)
+                            Edit(() => section = tab);
+                        throw;
+                    }
+                    // Keep the current page and selection while adopting the normalized values.
+                    themeDraft = form = prefs.SettingsDraft();
+                    git = git.AfterSave(form, refreshed);
+                    interval = form.Sync.FetchMinutes.ToString();
+                    cacheDays = form.AvatarCacheDays.ToString();
+                    savedServices = SavedServices();
+                    paths = [.. savedServices.Paths];
+                    models = [.. savedServices.Models];
+                    key = apiKey;
+                    var selected = draft.Selected;
+                    draft = new TemplateDraft(form);
+                    draft.Select(selected);
+                    if (warning == null)
+                        Notify(ToastKind.Success, Strings.SettingsSaved);
+                    else
+                        Notify(ToastKind.Warning, Strings.PreferencesPageSettingsSavedRepositoryRefreshFailed, warning);
+                    saved?.Invoke();
+                },
+                button: SaveSettingsKey
+            );
         void Leave(Action? resume)
         {
             preferencesGuard = null;
@@ -277,7 +284,7 @@ public sealed partial class MainPage
                 dropdown = Dropdown.None;
                 filterModels = false;
             });
-        void FetchModels() => RunAi("正在获取模型列表", async ct =>
+        void FetchModels() => RunAi(Strings.FetchingModels, async ct =>
             {
                 dropdown = Dropdown.None;
                 filterModels = false;
@@ -297,8 +304,8 @@ public sealed partial class MainPage
             {
                 Key = "model" + id,
                 Class = "modelPicker dropdown",
-                AriaLabel = "模型名称",
-                Watermark = "选择或手动输入模型名称",
+                AriaLabel = Strings.Model,
+                Watermark = Strings.PreferencesPageSelectOrEnterAModel,
                 Text = models[id],
                 ItemsSource = availableModels,
                 MaxDropDownHeight = 170,
@@ -330,7 +337,9 @@ public sealed partial class MainPage
             var modelRow = Box(
                 "line modelRow",
                 picker,
-                aiRequest == null ? Btn("获取模型列表", FetchModels, L.RefreshCw, "outline fetchModels") : Btn("取消获取", () => aiRequest?.Cancel(), L.X, "outline cancelAi")
+                aiRequest == null
+                    ? Btn(Strings.FetchModels, FetchModels, L.RefreshCw, "outline fetchModels")
+                    : Btn(Strings.CancelRequest, () => aiRequest?.Cancel(), L.X, "outline cancelAi")
             );
             modelRow.OnClickCapture = e =>
             {
@@ -360,7 +369,7 @@ public sealed partial class MainPage
                     }),
                 "service" + id
             );
-            var languageInput = Txt("简体中文", form.Language, v => Change(() => form.Language = v), "language");
+            var languageInput = Txt(Strings.SimplifiedChinese, form.Language, v => Change(() => form.Language = v), "language");
 
             var serviceFields =
                 id == 0
@@ -368,17 +377,17 @@ public sealed partial class MainPage
                     {
                         Box(
                             "line aiFieldRow",
-                            Box("column field aiFieldWide", T("OpenAI 兼容地址", "medium small"), addressInput),
+                            Box("column field aiFieldWide", T(Strings.OpenAICompatibleURL, "medium small"), addressInput),
                             Box(
                                 "column field grow",
-                                Box("line aiLabelRow", T("API 密钥", "medium small"), T("· 仅本次会话有效", "tiny muted")),
-                                Txt("输入 API 密钥", key, v => ChangeSource(() => key = v), "key", secret: true)
+                                Box("line aiLabelRow", T(Strings.APIKey, "medium small"), T(Strings.ThisSessionOnly, "tiny muted")),
+                                Txt(Strings.EnterAPIKey, key, v => ChangeSource(() => key = v), "key", secret: true)
                             )
                         ),
                         Box(
                             "line aiFieldRow",
-                            Box("column field aiFieldWide", T("模型名称", "medium small"), modelRow),
-                            Box("column field aiFieldLang", T("生成语言", "medium small"), languageInput)
+                            Box("column field aiFieldWide", T(Strings.Model, "medium small"), modelRow),
+                            Box("column field aiFieldLang", T(Strings.OutputLanguage, "medium small"), languageInput)
                         ),
                     }
                     : new Node[]
@@ -387,19 +396,19 @@ public sealed partial class MainPage
                             "line aiFieldRow",
                             Box(
                                 "column field aiFieldWide",
-                                Box("line aiLabelRow", T("本地命令", "medium small"), T($"· {CommitGenerator.Providers[id]} 可执行文件", "tiny muted")),
+                                Box("line aiLabelRow", T(Strings.LocalCommand, "medium small"), T(Strings.Executable(CommitGenerator.Providers[id]), "tiny muted")),
                                 addressInput
                             ),
-                            Box("column field aiFieldLang", T("生成语言", "medium small"), languageInput)
+                            Box("column field aiFieldLang", T(Strings.OutputLanguage, "medium small"), languageInput)
                         ),
-                        Box("column field", T("模型名称", "medium small"), modelRow),
+                        Box("column field", T(Strings.Model, "medium small"), modelRow),
                     };
 
             var serviceSection = Box(
                 "column appearanceSection firstSection aiServiceSection",
                 Box(
                     "line aiSectionHead",
-                    T("AI 服务", "strong"),
+                    T(Strings.AIProvider, "strong"),
                     Gap(),
                     ListBox("line opMethods aiProviderChoices", CommitGenerator.Providers.Select((s, i) => Strategy($"serviceOption serviceOption{i}", s, i == id, () =>
                                 {
@@ -413,9 +422,9 @@ public sealed partial class MainPage
 
             var current = draft.Current;
             var isDefault = draft.Selected == draft.Default;
-            var defaultLabel = draft.Items[draft.Default].Name.Trim();
+            var defaultLabel = draft.Items[draft.Default].DisplayName.Trim();
             if (defaultLabel.Length == 0)
-                defaultLabel = "未命名";
+                defaultLabel = Strings.Untitled;
             void SetText(CommitTemplate value) => Change(() => draft.Current = value);
             var prompt = ScrollEditor(
                 "edit promptEditor",
@@ -424,7 +433,7 @@ public sealed partial class MainPage
                     Class = "editorText",
                     Key = "prompt" + editVersion,
                     Value = current.Prompt,
-                    Placeholder = "写下你的提交规范和格式要求…",
+                    Placeholder = Strings.DescribeTheFormatAndConventionsForCommits,
                     OnInput = e => SetText(draft.Current with { Prompt = e.Value }),
                     OnSelectionChange = e =>
                     {
@@ -433,8 +442,8 @@ public sealed partial class MainPage
                     },
                 }
             );
-            var selectorButton = DropdownButton(Dropdown.Template, "templateSelect", current.Name, trailing: isDefault ? T("默认", "accent small") : null);
-            selectorButton.AriaLabel = "选择模板";
+            var selectorButton = DropdownButton(Dropdown.Template, "templateSelect", current.DisplayName, trailing: isDefault ? T(Strings.Default, "accent small") : null);
+            selectorButton.AriaLabel = Strings.ChooseTemplate;
             var selector = DropdownField(
                 Dropdown.Template,
                 selectorButton,
@@ -450,36 +459,41 @@ public sealed partial class MainPage
                                         CloseDropdown();
                                         Edit(() => draft.Select(i));
                                     },
-                                    T(t.Name, "grow"),
-                                    i == draft.Default ? T("默认", "small muted") : null
+                                    T(t.DisplayName, "grow"),
+                                    i == draft.Default ? T(Strings.Default, "small muted") : null
                                 )
                         )
                     ),
                 "grow templatePicker"
             );
-            var nameInput = Txt("填写模板名称", current.Name, v => SetText(draft.Current with { Name = v }), "tplName" + editVersion);
+            var nameInput = Txt(Strings.EnterTemplateName, current.DisplayName, v => SetText(draft.Current with { Name = v }), "tplName" + editVersion);
             if (nameInput is Input tplInput)
-                tplInput.AriaLabel = "模板名称";
+                tplInput.AriaLabel = Strings.TemplateName;
             var defaultToggle = Hit(
                 "line prefCheck defaultCheck" + (isDefault ? " isDefault" : ""),
                 () => Edit(draft.SetDefault),
                 Icon(isDefault ? L.CircleCheck : L.Circle, 15, isDefault ? "accent" : "muted"),
-                T(isDefault ? "当前默认" : "设为默认", "small")
+                T(isDefault ? Strings.PreferencesPageDefault : Strings.SetDefault, "small")
             );
-            defaultToggle.AriaLabel = isDefault ? "当前默认模板" : "设为默认模板";
+            defaultToggle.AriaLabel = isDefault ? Strings.DefaultTemplate : Strings.SetAsDefaultTemplate;
 
             var promptCard = Box(
                 "column promptCard",
                 Box(
                     "line promptCardTop",
                     T(
-                        promptPreview == null ? "提示词"
-                            : example ? "完整提示词 · 示例数据"
-                            : "完整提示词 · 暂存差异",
+                        promptPreview == null ? Strings.Prompt
+                            : example ? Strings.FullPromptExample
+                            : Strings.FullPromptStagedDiff,
                         "small medium"
                     ),
                     Gap(),
-                    Btn(promptPreview == null ? "预览完整提示词" : "返回编辑", PreviewPrompt, promptPreview == null ? L.Eye : L.Pencil, "flat accent promptPreview")
+                    Btn(
+                        promptPreview == null ? Strings.PreviewFullPrompt : Strings.BackToEditing,
+                        PreviewPrompt,
+                        promptPreview == null ? L.Eye : L.Pencil,
+                        "flat accent promptPreview"
+                    )
                 ),
                 promptPreview == null ? prompt : Box("promptDisplay scroll", T(promptPreview, "code wrap")),
                 Box(
@@ -487,12 +501,12 @@ public sealed partial class MainPage
                     promptPreview == null
                         ? Box(
                             "line varChips",
-                            T("插入变量", "tiny muted"),
+                            T(Strings.InsertVariable, "tiny muted"),
                             ListBox("line varChipList", new[] { "{{diff}}", "{{files}}", "{{branch}}", "{{language}}" }.Select(v => Btn(v, () => Insert(v), null, "variable")))
                         )
-                        : Box("line", Icon(L.Info, 13, "muted"), T("预览仅在本机生成。", "tiny muted")),
+                        : Box("line", Icon(L.Info, 13, "muted"), T(Strings.PreviewIsGeneratedLocally, "tiny muted")),
                     Gap(),
-                    promptPreview == null ? T("未含 {{diff}} 时自动附在末尾", "tiny muted promptCardHint") : null
+                    promptPreview == null ? T(Strings.AppendedAutomaticallyIfIsMissing, "tiny muted promptCardHint") : null
                 )
             );
 
@@ -500,16 +514,16 @@ public sealed partial class MainPage
                 "column appearanceSection aiTemplateSection",
                 Box(
                     "line aiSectionHead",
-                    T("提交模板", "strong"),
-                    T("默认：" + defaultLabel, "tiny aiDefaultPill"),
+                    T(Strings.Templates, "strong"),
+                    T(Strings.PreferencesPageDefault2 + defaultLabel, "tiny aiDefaultPill"),
                     Gap(),
                     Box(
                         "line aiTemplateActions",
-                        Btn("新建", () => Edit(() => draft.Add(false)), L.Plus, "outline newTemplate"),
-                        Btn("复制", () => Edit(() => draft.Add(true)), L.Copy, "outline copyTemplate"),
+                        Btn(Strings.PreferencesPageNew, () => Edit(() => draft.Add(false)), L.Plus, "outline newTemplate"),
+                        Btn(Strings.TagActionsCopy, () => Edit(() => draft.Add(true)), L.Copy, "outline copyTemplate"),
                         draft.IsPreset
-                            ? Btn("还原预设", () => Edit(draft.ResetOrRemove), L.RotateCcw, "outline resetTemplate")
-                            : Btn("删除模板", () => Edit(draft.ResetOrRemove), L.Trash, "outline error removeTemplate")
+                            ? Btn(Strings.RestorePresets, () => Edit(draft.ResetOrRemove), L.RotateCcw, "outline resetTemplate")
+                            : Btn(Strings.DeleteTemplate, () => Edit(draft.ResetOrRemove), L.Trash, "outline error removeTemplate")
                     )
                 ),
                 Box("line aiTemplateControls", selector, Box("grow templateName", nameInput), defaultToggle),
@@ -522,6 +536,7 @@ public sealed partial class MainPage
         }
         Node Page()
         {
+            var labels = SectionLabels();
             var sidebar = Box("prefsNav");
             foreach (var i in new[] { 0, 1, 4, 2, 6, 7 })
             {
@@ -571,13 +586,13 @@ public sealed partial class MainPage
                 sidebar,
                 Box(
                     "prefsContent grow",
-                    Box("line", T(labels[section], "prefTitle"), Gap(), Tool(L.X, "关闭设置", Dismiss, "closePrefs")),
+                    Box("line", T(labels[section], "prefTitle"), Gap(), Tool(L.X, Strings.CloseSettings, Dismiss, "closePrefs")),
                     content,
                     Box(
                         "line prefsActions",
-                        T(dirty ? "有未保存的更改" : "修改后可统一保存", "small muted grow"),
-                        Btn("取消", Dismiss, null, "outline cancelPrefs"),
-                        Btn(busy == "保存设置" ? "保存中…" : "保存设置", () => SaveAll(), L.Check, "primary savePrefs")
+                        T(dirty ? Strings.UnsavedChanges : Strings.SaveChangesTogether, "small muted grow"),
+                        Btn(Strings.Cancel, Dismiss, null, "outline cancelPrefs"),
+                        Btn(SavingSettings ? Strings.Saving : Strings.SaveSettings, () => SaveAll(), L.Check, "primary savePrefs")
                     )
                 )
             );
@@ -608,7 +623,7 @@ public sealed partial class MainPage
                 },
             };
         }
-        Show(PreferencesTitle, Page);
+        Show(PreferencesTitle, Page, kind: DialogKind.Preferences);
         themeDraft = form;
         showUpdates = () => Edit(() => section = 7);
         preferencesGuard = ConfirmLeave;

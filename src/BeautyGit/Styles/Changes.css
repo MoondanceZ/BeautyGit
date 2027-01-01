@@ -51,13 +51,14 @@
 .draftActions {gap:8px}
 .submitBtn,.pushBtn {height:33px;gap:6px;padding:0 6px;font-weight:500;border-radius:6px}
 .submitBtn {flex:1}
-.pushBtn {width:43%}
+.pushBtn {width:49%}
 .frame .draftActions .actionSpinner {gap:5px;padding:0}
 .frame .draftActions .pushBtn.pendingAction {color:var(--green);border-color:var(--accent);background-color:var(--tint)}
 .submitBtn.unavailable,.submitBtn.unavailable:hover {background-color:var(--low);color:var(--muted-text);cursor:default}
 .pushBtn.unavailable,.pushBtn.unavailable:hover {background-color:var(--surface);border-color:var(--line);color:var(--muted-text);cursor:default}
 .inactive {background-color:var(--low);color:var(--muted-text)}
 @media (max-width:1250px) {
+    .pushBtn .draftActionIcon {display:none}
     .composer {padding:8px 10px 10px;gap:6px}
     .draftScroll {height:82px}
     .currentRef {max-width:94px}

@@ -144,7 +144,7 @@ public sealed partial class MainPage
             batch = await source.AdjacentHistory(historyOffset, rows, newer, ct, buffer ? 8 : 1);
             ct.ThrowIfCancellationRequested();
             if (watch != null && watch.MetadataVersion != version)
-                throw new InvalidOperationException("提交历史已发生变化，请按 F5 刷新。");
+                throw new InvalidOperationException(Strings.HistoryChangedPressF5ToRefresh);
         }
         if (batch.Count <= size)
             return batch.ToArray();

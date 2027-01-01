@@ -65,15 +65,15 @@ public sealed partial class Repository
     public async Task<FilePreview> ReadFile(FileVersion version, CancellationToken ct = default)
     {
         const int limit = 1_048_576;
-        const string tooLarge = "文件超过 1 MiB，已跳过内容预览。";
+        var tooLarge = Strings.PreviewSkippedFileExceeds1MiB;
         if (version.Binary)
-            return new("", "二进制文件");
+            return new("", Strings.BinaryFile);
         string text;
         if (version.Tree != null)
         {
             var spec = version.Tree + ":" + version.Path;
             if (spec.Contains('\0'))
-                throw new ArgumentException("文件路径不能包含空字符。");
+                throw new ArgumentException(Strings.FilePathsCannotContainNullCharacters);
             // Size filtering and content now refer to the very same object,
             // even when another application updates the index during a read.
             var git = GitInstallation.Executable;
@@ -89,10 +89,10 @@ public sealed partial class Repository
                     {
                         var body = raw[5..^1];
                         if (body.Contains('\0'))
-                            return new("", "二进制文件");
+                            return new("", Strings.BinaryFile);
                         if (!body.IsEmpty && body[0] == '\uFEFF')
                             body = body[1..];
-                        return body.IsEmpty ? new("", "空文件") : new(body.ToString());
+                        return body.IsEmpty ? new("", Strings.EmptyFile) : new(body.ToString());
                     }
                     if (raw.EndsWith(" excluded\0"))
                         return new("", tooLarge);
@@ -123,7 +123,7 @@ public sealed partial class Repository
                 var bytes = buffer.AsMemory(0, (int)size);
                 await file.ReadExactlyAsync(bytes, ct).ConfigureAwait(false);
                 if (bytes.Span.Contains((byte)0))
-                    return new("", "二进制文件");
+                    return new("", Strings.BinaryFile);
                 var preamble = Encoding.UTF8.Preamble;
                 text = Encoding.UTF8.GetString(bytes.Span.StartsWith(preamble) ? bytes.Span[preamble.Length..] : bytes.Span);
             }
@@ -132,8 +132,8 @@ public sealed partial class Repository
                 ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
             }
         }
-        return text.Contains('\0') ? new("", "二进制文件")
-            : text.Length == 0 ? new("", "空文件")
+        return text.Contains('\0') ? new("", Strings.BinaryFile)
+            : text.Length == 0 ? new("", Strings.EmptyFile)
             : new(text);
     }
 }

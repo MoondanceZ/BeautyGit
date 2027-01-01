@@ -58,7 +58,7 @@ public sealed class EditorSearch
             return replacement;
         var match = pattern.Match(text, at);
         if (!match.Success || match.Index != at)
-            throw new InvalidOperationException("匹配已变化，请重新查找。");
+            throw new InvalidOperationException(Strings.MatchChangedSearchAgain);
         var result = expand ? Expand(match, replacement) : replacement;
         return preserveCase ? PreserveCase(match.ValueSpan, result) : result;
     }
@@ -119,7 +119,7 @@ public sealed class EditorSearch
     static void Append(StringBuilder output, ReadOnlySpan<char> part)
     {
         if (part.Length > WorkingDocument.MaxBytes - output.Length)
-            throw new InvalidOperationException("替换结果超过 4 MiB。");
+            throw new InvalidOperationException(Strings.ReplacementExceeds4MiB);
         output.Append(part);
     }
 
@@ -132,7 +132,7 @@ public sealed class EditorSearch
         foreach (var hit in pattern.EnumerateMatches(text))
         {
             if (timer.ElapsedMilliseconds > 750)
-                throw new InvalidOperationException("替换耗时过长，请缩小匹配范围。");
+                throw new InvalidOperationException(Strings.ReplacementTimedOutNarrowTheSearch);
             Append(output, text.AsSpan(start, hit.Index - start));
             var value = expand ? Replacement(text, hit.Index, replacement) : replacement;
             Append(output, preserveCase ? PreserveCase(text.AsSpan(hit.Index, hit.Length), value) : value);

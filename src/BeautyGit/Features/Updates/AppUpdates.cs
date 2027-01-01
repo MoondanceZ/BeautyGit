@@ -32,15 +32,15 @@ public sealed partial class MainPage
         catch (OperationCanceledException)
         {
             if (!request.IsCancellationRequested)
-                updates.DownloadError = "下载超时，请检查网络后重试。";
+                updates.DownloadError = Strings.DownloadTimedOutCheckYourConnectionAnd;
         }
         catch (Exception ex)
         {
             updates.DownloadError = ex switch
             {
                 InvalidDataException => ex.Message,
-                IOException or UnauthorizedAccessException => "无法保存更新包，请检查磁盘空间和写入权限。",
-                _ => "下载失败，请检查网络后重试。",
+                IOException or UnauthorizedAccessException => Strings.CannotSaveUpdateCheckDiskSpaceAnd,
+                _ => Strings.DownloadFailedCheckYourConnectionAndRetry,
             };
         }
         finally
@@ -65,7 +65,7 @@ public sealed partial class MainPage
     {
         if (busy != "" || transfers.Any(t => t.Running) || aiRequest != null || merge != null || (dialog != null && !InPreferences))
         {
-            Notify(ToastKind.Info, "请先完成当前操作，再重启更新。");
+            Notify(ToastKind.Info, Strings.FinishTheCurrentOperationBeforeRestartingTo);
             return false;
         }
         return !ProtectPreferences(RestartForUpdate);
@@ -103,7 +103,7 @@ public sealed partial class MainPage
             file.Dispose();
             UpdateInstaller.Cleanup(file.Id);
             updates.Ready = null;
-            updates.DownloadError = "无法准备更新。" + ex.Message;
+            updates.DownloadError = Strings.CouldNotPrepareUpdate + ex.Message;
         }
         finally
         {
@@ -158,9 +158,9 @@ public sealed partial class MainPage
         var downloading = updates.Download != null;
         var ready = updates.Ready != null;
         var title =
-            ready ? $"{release.Tag} 已下载并通过校验"
-            : downloading ? (updates.Progress.Verifying ? "正在校验 " : "正在下载 ") + release.Tag
-            : $"发现新版本 {release.Tag}";
+            ready ? Strings.DownloadedAndVerified(release.Tag)
+            : downloading ? (updates.Progress.Verifying ? Strings.Verifying : Strings.Downloading) + release.Tag
+            : Strings.UpdateAvailable(release.Tag);
         var panel = Box(
             "column aboutUpdate",
             Box(
@@ -173,7 +173,7 @@ public sealed partial class MainPage
                     "accent"
                 ),
                 T(title, "small strong grow wrap"),
-                Btn("更新说明", () => OpenGitHub(release.ReleaseUrl), L.ExternalLink, "flat aboutReleaseLink")
+                Btn(Strings.ReleaseNotes, () => OpenGitHub(release.ReleaseUrl), L.ExternalLink, "flat aboutReleaseLink")
             )
         );
         if (updates.Active)
@@ -185,20 +185,20 @@ public sealed partial class MainPage
             panel.Children.Add(
                 Box(
                     "line aboutDownloads",
-                    Btn(updates.DownloadError == null ? "立即更新" : "重新下载", () => _ = DownloadUpdate(asset), L.Download, "primary startUpdate"),
-                    T($"{(asset.IsInstaller ? "MSI 安装版" : "ZIP 便携版")} · {UpdateSize(asset.Size)}", "tiny muted grow"),
-                    updates.DownloadError == null ? null : Btn("手动下载", () => OpenGitHub(asset.Url), L.ExternalLink, "flat aboutReleaseLink")
+                    Btn(updates.DownloadError == null ? Strings.UpdateNow : Strings.DownloadAgain, () => _ = DownloadUpdate(asset), L.Download, "primary startUpdate"),
+                    T($"{(asset.IsInstaller ? Strings.MSIInstaller : Strings.PortableZIP)} · {UpdateSize(asset.Size)}", "tiny muted grow"),
+                    updates.DownloadError == null ? null : Btn(Strings.ManualDownload, () => OpenGitHub(asset.Url), L.ExternalLink, "flat aboutReleaseLink")
                 )
             );
         }
         else
         {
-            panel.Children.Add(T("当前版本暂无可自动安装的更新包。", "small muted wrap"));
+            panel.Children.Add(T(Strings.NoAutomaticUpdateAvailableForThisVersion, "small muted wrap"));
             var manual = Box("line aboutDownloads");
             if (release.InstallerUrl is { } msi)
-                manual.Children.Add(Btn("下载 MSI 安装包", () => OpenGitHub(msi), L.Download, "outline downloadInstaller"));
+                manual.Children.Add(Btn(Strings.DownloadMSI, () => OpenGitHub(msi), L.Download, "outline downloadInstaller"));
             if (release.PortableUrl is { } zip)
-                manual.Children.Add(Btn("下载 ZIP 便携版", () => OpenGitHub(zip), L.Download, "outline downloadPortable"));
+                manual.Children.Add(Btn(Strings.DownloadPortableZIP, () => OpenGitHub(zip), L.Download, "outline downloadPortable"));
             if (manual.Children.Count > 0)
                 panel.Children.Add(manual);
         }
@@ -212,8 +212,13 @@ public sealed partial class MainPage
             panel.Children.Add(
                 Box(
                     "line aboutDownloads",
-                    Btn(updates.Preparing ? "准备中…" : "重启并更新", RestartForUpdate, updates.Preparing ? L.LoaderCircle : L.RefreshCw, "primary restartUpdate"),
-                    updates.Preparing ? null : Btn("取消更新", CancelUpdate, null, "flat cancelUpdate")
+                    Btn(
+                        updates.Preparing ? Strings.Preparing : Strings.RestartAndUpdate,
+                        RestartForUpdate,
+                        updates.Preparing ? L.LoaderCircle : L.RefreshCw,
+                        "primary restartUpdate"
+                    ),
+                    updates.Preparing ? null : Btn(Strings.CancelUpdate, CancelUpdate, null, "flat cancelUpdate")
                 )
             );
             return;
@@ -227,7 +232,7 @@ public sealed partial class MainPage
                 T($"{progress.Percent}%", "small strong accent"),
                 T($"{UpdateSize(progress.Received)} / {UpdateSize(progress.Total)}", "tiny muted"),
                 T(speed, "tiny muted grow"),
-                Btn("取消", CancelUpdate, null, "outline cancelUpdate")
+                Btn(Strings.Cancel, CancelUpdate, null, "outline cancelUpdate")
             )
         );
     }
@@ -240,10 +245,10 @@ public sealed partial class MainPage
         var ready = updates.Ready != null;
         var failed = updates.DownloadError != null;
         var label =
-            failed ? "更新失败"
-            : updates.Preparing ? "准备中…"
-            : ready ? "重启并更新"
-            : progress.Verifying ? "校验中…"
+            failed ? Strings.UpdateFailed
+            : updates.Preparing ? Strings.Preparing
+            : ready ? Strings.RestartAndUpdate
+            : progress.Verifying ? Strings.AppUpdatesVerifying
             : $"{progress.Percent}%";
         var link = Hit(
             "line footerUpdate " + (failed ? "error" : "accent"),
@@ -257,7 +262,7 @@ public sealed partial class MainPage
             updates.Download == null ? null : UpdateMeter(progress.Percent, true),
             T(label, "tiny " + (failed ? "error" : "accent"))
         );
-        link.AriaLabel = ready ? label : "查看更新进度 " + label;
+        link.AriaLabel = ready ? label : Strings.ShowUpdateProgress + label;
         return link;
     }
 }

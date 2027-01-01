@@ -6,24 +6,28 @@ public sealed partial class MainPage
 
     void RemoteMenu(string remote, MenuItem Item, Action Divider)
     {
-        Item("fetch", L.Download, "获取 (fetch)  " + remote, () => FetchRemote(remote));
-        Item("prune", L.Trash2, "清理失效的远程引用", () =>
-            NetworkOperation("清理远程引用", $"清理本机记录中已经在 {remote} 删除的分支。远程仓库保持不变。", (source, ct) => source.PruneRemote(remote, ct))
+        Item("fetch", L.Download, Strings.RemoteActionsFetch + remote, () => FetchRemote(remote));
+        Item("prune", L.Trash2, Strings.PruneStaleRefs, () =>
+            NetworkOperation(Strings.PruneRemoteRefs, Strings.RemoveLocalTrackingRefsForBranchesDeleted(remote), (source, ct) => source.PruneRemote(remote, ct))
         );
         Divider();
-        Item("editRemote", L.Pencil, "编辑 " + remote + " 的名称和地址", () => RemoteEditor(remote));
-        Item("addRemote", L.Plus, "添加远程仓库", () => RemoteEditor(null));
-        Item("delete", L.Trash2, "移除远程仓库 " + remote, () => RemoveRemote(remote));
+        Item("editRemote", L.Pencil, Strings.EditRemoteAddress(remote), () => RemoteEditor(remote));
+        Item("addRemote", L.Plus, Strings.AddRemote, () => RemoteEditor(null));
+        Item("delete", L.Trash2, Strings.RemoteActionsRemoveRemote + remote, () => RemoveRemote(remote));
         Divider();
-        Item("address", L.Globe, "查看远程地址", () =>
+        Item("address", L.Globe, Strings.ViewRemoteURL, () =>
             QueryRepository(async token =>
             {
                 var address = await repo!.RemoteAddress(remote);
                 token.ThrowIfCancellationRequested();
-                Show("远程仓库", () => Box("form", T(remote, "strong wrap"), Box("line", T(address, "wrap grow"), CopyButton(address, "复制地址"))));
+                Show(
+                    Strings.Remote,
+                    () => Box("form", T(remote, "strong wrap"), Box("line", T(address, "wrap grow"), CopyButton(address, Strings.CopyURL))),
+                    kind: DialogKind.Remote
+                );
             })
         );
-        Item("copy", L.Copy, "复制远程名称", () => CopyBranch(remote), "Ctrl+C");
+        Item("copy", L.Copy, Strings.CopyRemoteName, () => CopyBranch(remote), "Ctrl+C");
     }
 
     void RemoteBranchMenu(RemoteRef branch, MenuItem Item, Action Divider)
@@ -36,53 +40,54 @@ public sealed partial class MainPage
         if (ready)
         {
             var checkout =
-                local == null ? "检出 (checkout)  " + name
-                : local == s.Branch ? "当前分支已跟踪 " + name
-                : s.LocalRefs[local].Worktree.Length > 0 ? "打开工作树 " + local
-                : "检出 (checkout)  " + local + "  ←  " + name;
-            Item("switch", L.Check, checkout, () => CheckoutRemote(branch), "双击", local != s.Branch);
-            Item("worktree", L.FolderPlus, "检出 " + name + " 为新工作树", () => CreateWorktreeDialog(remote: branch));
+                local == null ? Strings.CheckOut + name
+                : local == s.Branch ? Strings.AlreadyTracking + name
+                : s.LocalRefs[local].Worktree.Length > 0 ? Strings.OpenWorktree + local
+                : Strings.CheckOut + local + "  ←  " + name;
+            Item("switch", L.Check, checkout, () => CheckoutRemote(branch), Strings.DoubleClick, local != s.Branch);
+            Item("worktree", L.FolderPlus, Strings.BranchActionsCheckOut + name + Strings.InANewWorktree, () => CreateWorktreeDialog(remote: branch));
             Divider();
         }
         if (integrate)
         {
-            Item("pull", L.Download, $"拉取 (pull)  {name} 至 {s.Branch}", () => PullDialog(branch));
-            Item("merge", MergeIcon, $"合并 (merge)  {name} 至 {s.Branch}", () => PreviewMerge(name, true));
-            Item("rebase", RebaseIcon, $"变基 (rebase)  {s.Branch} 至 {name}", () => PreviewRebase(name, false, true));
+            Item("pull", L.Download, Strings.RemoteActionsPullInto(name, s.Branch), () => PullDialog(branch));
+            Item("merge", MergeIcon, Strings.MergeInto(name, s.Branch), () => PreviewMerge(name, true));
+            Item("rebase", RebaseIcon, Strings.RebaseOnto(s.Branch, name), () => PreviewRebase(name, false, true));
             Divider();
-            Item("interactive", L.ArrowUpDown, $"交互式变基  {s.Branch} 至 {name}", () => PreviewRebase(name, true, true), enabled: branch.Tip != s.Head);
+            Item("interactive", L.ArrowUpDown, Strings.InteractivelyRebaseOnto(s.Branch, name), () => PreviewRebase(name, true, true), enabled: branch.Tip != s.Head);
             Divider();
         }
         if (s.Head != null)
-            Item("compare", SwitchIcon, "与当前 HEAD 比较", () => CompareBranch(name, "HEAD", s.Branch, true));
-        Item("compareRef", SplitIcon, "与其他分支或标签比较", () => ChooseReference(name, false, true));
+            Item("compare", SwitchIcon, Strings.CompareWithHEAD, () => CompareBranch(name, "HEAD", s.Branch, true));
+        Item("compareRef", SplitIcon, Strings.CompareWithBranchOrTag, () => ChooseReference(name, false, true));
         Divider();
-        Item("describe", L.SquarePen, "编辑 " + name + " 的描述", () => DescribeBranch(name, true));
+        Item("describe", L.SquarePen, Strings.EditBranchDescription(name), () => DescribeBranch(name, true));
         if (ready)
         {
-            Item("delete", L.Trash2, "删除远程分支 " + name, () => DeleteRemote(branch), "Delete");
+            Item("delete", L.Trash2, Strings.DeleteRemoteBranch + name, () => DeleteRemote(branch), "Delete");
             Divider();
-            Item("new", Graphic("branch"), "新建分支", () => EditBranch(name, "new", "新建分支", true));
-            Item("tag", L.Tag, "新建标签", () => CreateTagDialog(Repository.BranchReference(name, true), name, L.Cloud));
+            Item("new", Graphic("branch"), Strings.BranchActionsNewBranch, () => EditBranch(name, "new", Strings.BranchActionsNewBranch, true));
+            Item("tag", L.Tag, Strings.NewTag, () => CreateTagDialog(Repository.BranchReference(name, true), name, L.Cloud));
         }
         Divider();
-        Item("archive", L.Archive, "存档 (archive)", () => ExportBranch(name, true));
+        Item("archive", L.Archive, Strings.Archive, () => ExportBranch(name, true));
         Divider();
-        Item("copy", L.Copy, "复制分支名", () => CopyBranch(name), "Ctrl+C");
+        Item("copy", L.Copy, Strings.CopyBranchName, () => CopyBranch(name), "Ctrl+C");
     }
 
     void DeleteRemote(RemoteRef branch) =>
         Show(
-            "删除远程分支",
+            Strings.RemoteActionsDeleteRemoteBranch,
             () =>
                 Box(
                     "form",
                     T(branch.FullName, "strong wrap"),
-                    T($"将从服务器 {branch.Remote} 删除分支 {branch.Name}，其他成员也会受影响。本地分支会保留。", "wrap"),
-                    T("如果服务器上的分支已更新，Git 会拒绝此次删除。", "small muted wrap")
+                    T(Strings.DeleteBranchOnThisAffectsOthersThe(branch.Remote, branch.Name), "wrap"),
+                    T(Strings.GitWillRefuseDeletionIfTheBranch, "small muted wrap")
                 ),
-            "删除远程分支",
-            () => QueueNetwork("删除远程分支", (source, ct) => source.DeleteRemoteBranch(branch, ct))
+            Strings.RemoteActionsDeleteRemoteBranch,
+            () => QueueNetwork(Strings.RemoteActionsDeleteRemoteBranch, (source, ct) => source.DeleteRemoteBranch(branch, ct)),
+            destructive: true
         );
 
     void CheckoutRemote(RemoteRef branch)
@@ -114,24 +119,24 @@ public sealed partial class MainPage
         var exists = s.LocalRefs.ContainsKey(branch.Name);
         var name = TrackingName(branch);
         Show(
-            "检出远程分支",
+            Strings.CheckOutRemoteBranch,
             () =>
                 Box(
                     "form",
                     Box("line", Icon(L.Cloud, 16), T(branch.FullName, "strong grow wrap")),
-                    Field("本地分支名", Txt("输入本地分支名", name, v => Update(() => name = v), "trackingName", submit: true)),
-                    exists ? T("已存在同名本地分支，请为新分支使用其他名称。", "small wrap") : null,
-                    T("创建并切换到跟踪该远程分支的本地分支。", "muted small wrap"),
-                    s.Changes.Length > 0 ? T(prefs.Sync.AutoStashBranches ? CheckoutStashHint : "工作区有未提交的改动。遇到覆盖风险时 Git 会停止检出。", "wrap") : null
+                    Field(Strings.LocalBranchName, Txt(Strings.EnterLocalBranchName, name, v => Update(() => name = v), "trackingName", submit: true)),
+                    exists ? T(Strings.LocalBranchExistsGiveTheNewBranch, "small wrap") : null,
+                    T(Strings.CreateAndSwitchToALocalBranch, "muted small wrap"),
+                    s.Changes.Length > 0 ? T(prefs.Sync.AutoStashBranches ? CheckoutStashHint : Strings.UncommittedChangesGitStopsIfCheckoutWould, "wrap") : null
                 ),
-            "检出",
+            Strings.HistoryDialogsCheckOut,
             async () =>
             {
                 var local = name.Trim();
                 if (data!.LocalRefs.ContainsKey(local))
-                    throw new InvalidOperationException("本地分支已存在，请更换名称。");
+                    throw new InvalidOperationException(Strings.LocalBranchAlreadyExistsChooseAnotherName);
                 if (data.Merging || data.Changes.Any(c => c.Conflict))
-                    throw new InvalidOperationException("请先完成或中止当前合并。");
+                    throw new InvalidOperationException(Strings.FinishOrAbortTheMergeFirst);
                 await ApplyCheckout(source => source.CheckoutRemote(branch, local, lifetime.Token), prefs.Sync.AutoStashBranches, local);
             },
             () => !string.IsNullOrWhiteSpace(name)

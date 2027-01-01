@@ -376,7 +376,7 @@ public sealed partial class MainPage
         {
             detailVersion = FileVersion.At(row, file);
             var prepared = ActiveSnapshot?.TakePatch(row.Id, file.Path, false);
-            var text = cache?.Preview ?? prepared?.Source ?? (file.Binary ? "二进制文件" : await repo!.Patch(row.Id, file, token));
+            var text = cache?.Preview ?? prepared?.Source ?? (file.Binary ? Strings.BinaryFile : await repo!.Patch(row.Id, file, token));
             token.ThrowIfCancellationRequested();
             if (mainDiff.Source != text)
             {
@@ -387,7 +387,7 @@ public sealed partial class MainPage
             }
             preview = text;
             if (preview.Length == 0 && !prefs.IgnoreCrAtEol)
-                preview = "仅文件属性发生变化";
+                preview = Strings.OnlyFileAttributesChanged;
             detailPath = path;
             detailTab = 1;
         }

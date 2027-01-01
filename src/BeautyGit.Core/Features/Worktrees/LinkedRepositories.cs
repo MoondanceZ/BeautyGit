@@ -64,13 +64,13 @@ public sealed partial class Repository
     {
         var path = NormalizeWorktreeDirectory(directory);
         if (Path.IsPathRooted(path) && !Path.IsPathFullyQualified(path))
-            throw new ArgumentException("请使用相对路径或包含盘符的完整路径。");
+            throw new ArgumentException(Strings.UseARelativePathOrAnAbsolute);
         var full = Path.GetFullPath(path, root);
         var parts = full[Path.GetPathRoot(full)!.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Any(p => p.Equals(".git", StringComparison.OrdinalIgnoreCase) || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || p.EndsWith('.') || p.EndsWith(' ')))
-            throw new ArgumentException("工作树目录包含无效名称或位于 .git 内，请更换目录。");
+            throw new ArgumentException(Strings.InvalidWorktreeNameOrPathInsideGit);
         if (File.Exists(Path.TrimEndingDirectorySeparator(full)))
-            throw new ArgumentException("工作树目录指向了文件，请选择文件夹。");
+            throw new ArgumentException(Strings.WorktreePathPointsToAFileChoose);
         return full;
     }
 
@@ -119,10 +119,10 @@ public sealed partial class Repository
     {
         branch = branch.Trim();
         if (!Path.IsPathFullyQualified(folder))
-            throw new ArgumentException("请选择工作树的绝对路径。");
+            throw new ArgumentException(Strings.SelectAnAbsoluteWorktreePath);
         (await Run(["check-ref-format", "refs/heads/" + branch], ct: token)).Require();
         if (branch.StartsWith('-') || branch == "HEAD")
-            throw new ArgumentException("请输入有效的本地分支名。");
+            throw new ArgumentException(Strings.EnterAValidLocalBranchName);
         if (!createBranch)
         {
             (await Run(["show-ref", "--verify", "--quiet", "refs/heads/" + branch], ct: token)).Require();
@@ -141,18 +141,18 @@ public sealed partial class Repository
         }
         var current = (await Worktrees(token)).SingleOrDefault(w => Projects.Paths.Equals(w.Folder, expected.Folder));
         if (current != expected || expected.Main || action is not ("lock" or "unlock" or "prune"))
-            throw new InvalidOperationException("工作树状态已变化或不支持此操作，请刷新后重试。");
+            throw new InvalidOperationException(Strings.WorktreeChangedOrActionUnavailableRefreshAnd);
         if (action == "prune")
         {
             // Remove only the missing entry the user confirmed. A global prune can also
             // unregister unrelated worktrees on temporarily disconnected drives.
             if (!current.Missing || !current.Prunable || current.Current || current.Locked || Path.Exists(current.Folder))
-                throw new InvalidOperationException("只能清理 Git 确认已失效且未锁定的工作树记录。");
+                throw new InvalidOperationException(Strings.OnlyUnlockedWorktreesMarkedAsStaleBy);
             (await Run(["worktree", "remove", "--", current.Folder], ct: token)).Require();
             return;
         }
         if (current.Missing)
-            throw new InvalidOperationException("工作树目录不可用，请检查路径或重新连接设备。");
+            throw new InvalidOperationException(Strings.WorktreeUnavailableCheckThePathOrReconnect);
         (await Run(["worktree", action, "--", current.Folder], ct: token)).Require();
     }
 }

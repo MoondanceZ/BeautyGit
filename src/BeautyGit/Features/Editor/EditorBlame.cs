@@ -100,7 +100,7 @@ public sealed partial class MainPage
         {
             var local = row.Id.All(c => c == '0');
             var stamp = row.When is { } when ? Since(when.LocalDateTime) : row.Date;
-            var label = local ? "尚未提交" : $"{row.Author}，{stamp}  ·  {row.Summary}";
+            var label = local ? Strings.Uncommitted : $"{row.Author}，{stamp}  ·  {row.Summary}";
             Hint = new(new(row.Number, doc.GetLineMaxColumn(row.Number)), "   " + Shorten(label, 78), PaddingLeft: true, Tooltip: local ? label : BlameTooltip(row));
             Changed?.Invoke();
         }

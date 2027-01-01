@@ -202,7 +202,7 @@ public sealed partial class MainPage
         }
         var clear = value.Length > 0 ? Hit("clear", Clear, Icon(L.X, 13)) : null;
         if (clear != null)
-            clear.AriaLabel = "清空搜索";
+            clear.AriaLabel = Strings.ClearSearch;
         return Box("find", Icon(icon ?? L.Search, 15), input, clear);
     }
 
@@ -211,9 +211,9 @@ public sealed partial class MainPage
     static string Since(DateTime when)
     {
         var t = DateTime.Now - when;
-        return t.TotalMinutes < 1 ? "刚刚"
-            : t.TotalHours < 1 ? $"{(int)t.TotalMinutes} 分钟前"
-            : t.TotalDays < 1 ? $"{(int)t.TotalHours} 小时前"
+        return t.TotalMinutes < 1 ? Strings.JustNow
+            : t.TotalHours < 1 ? Strings.MinAgo((int)t.TotalMinutes)
+            : t.TotalDays < 1 ? Strings.HrAgo((int)t.TotalHours)
             : when.ToString("MM-dd HH:mm");
     }
 }

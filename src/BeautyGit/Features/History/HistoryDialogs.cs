@@ -18,7 +18,7 @@ public sealed partial class MainPage
         );
     }
 
-    Task UpdateHistory(Func<Task> task, string? reveal = null, bool review = false) => ChangeRepository(dialog == null ? "继续操作" : title, task, async ct =>
+    Task UpdateHistory(Func<Task> task, string? reveal = null, bool review = false) => ChangeRepository(dialog == null ? Strings.ContinueOperation : title, task, async ct =>
         {
             var snapshot = data!;
             if (review && snapshot.Changes.Any(c => c.Staged))
@@ -66,13 +66,13 @@ public sealed partial class MainPage
             Box(
                 "form opForm",
                 CommitCard(target),
-                Field("分支名", Txt("例如 feature/search", name, v => Update(() => name = v), "createName", submit: true)),
+                Field(Strings.BranchName, Txt(Strings.EGFeatureSearch, name, v => Update(() => name = v), "createName", submit: true)),
                 canCheckout ? SwitchAfterOption(checkout, value => checkout = value) : null
             );
         Show(
-            "新建分支",
+            Strings.BranchActionsNewBranch,
             Form,
-            "创建",
+            Strings.Create,
             async () =>
             {
                 var local = name.Trim();
@@ -81,7 +81,7 @@ public sealed partial class MainPage
                     await ApplyCheckout(Create, prefs.Sync.AutoStashBranches, local);
                 else
                     await ChangeRepository(
-                        "新建分支",
+                        Strings.BranchActionsNewBranch,
                         () => Create(repo!),
                         ct =>
                         {
@@ -102,49 +102,46 @@ public sealed partial class MainPage
                 Update(() =>
                 {
                     mode = value;
-                    accept = mode == ResetMode.Hard ? "硬重置" : "重置";
+                    destructiveDialog = mode == ResetMode.Hard;
+                    accept = mode == ResetMode.Hard ? Strings.HardReset : Strings.Reset;
                 })
             );
         Show(
-            "重置分支",
+            Strings.ResetBranch,
             () =>
                 Box(
                     "form opForm",
-                    Box("column planRefs", FlowRef("当前分支", target.Branch, target.Head)),
-                    Field("重置到", CommitCard(target)),
+                    Box("column planRefs", FlowRef(Strings.CurrentBranch, target.Branch, target.Head)),
+                    Field(Strings.ResetTo, CommitCard(target)),
                     Field(
-                        "重置方式",
-                        Box("line opMethods", Choice(ResetMode.Soft, "Soft · 软重置"), Choice(ResetMode.Mixed, "Mixed · 混合"), Choice(ResetMode.Hard, "Hard · 硬重置"))
+                        Strings.ResetMode,
+                        Box("line opMethods", Choice(ResetMode.Soft, Strings.Soft), Choice(ResetMode.Mixed, Strings.Mixed), Choice(ResetMode.Hard, Strings.Hard))
                     ),
                     mode == ResetMode.Hard
                         ? Box(
                             "column conflictForecast",
-                            T("未提交的已跟踪修改将丢失，阻碍检出的未跟踪文件也可能被删除。", "small wrap error"),
-                            data!.Changes.Length > 0 ? T($"工作区有 {data.Changes.Length} 个文件变更。", "small wrap") : null
+                            T(Strings.UncommittedTrackedChangesWillBeLostUntracked, "small wrap error"),
+                            data!.Changes.Length > 0 ? T(Strings.WorkingTreeChanges(data.Changes.Length), "small wrap") : null
                         )
-                        : T(
-                            mode == ResetMode.Soft ? "只移动分支指针，保留暂存区和工作区中的内容。" : "移动分支指针并重置暂存区。保留工作区文件，差异将显示为未暂存或未跟踪。",
-                            "small muted wrap"
-                        )
+                        : T(mode == ResetMode.Soft ? Strings.MoveOnlyTheBranchPointerKeepThe : Strings.MoveTheBranchPointerAndResetThe, "small muted wrap")
                 ),
-            "重置",
-            () => UpdateHistory(() => repo!.ResetAt(target, mode, lifetime.Token), target.Branch)
+            Strings.Reset,
+            () => UpdateHistory(() => repo!.ResetAt(target, mode, lifetime.Token), target.Branch),
+            destructive: mode == ResetMode.Hard
         );
     }
 
     void DetachDialog(HistoryTarget target) =>
         Show(
-            "检出此提交",
+            Strings.CheckOutThisCommit,
             () =>
                 Box(
                     "form opForm",
                     CommitCard(target),
-                    T("将进入分离 HEAD 状态，现有分支保持原位。要保留后续提交，可以从提交历史新建分支。", "small wrap"),
-                    data!.Changes.Length > 0
-                        ? T(prefs.Sync.AutoStashBranches ? CheckoutStashHint : "工作区有未提交修改。遇到覆盖风险时 Git 会停止检出。", "small muted wrap")
-                        : null
+                    T(Strings.HEADWillBeDetachedExistingBranchesStay, "small wrap"),
+                    data!.Changes.Length > 0 ? T(prefs.Sync.AutoStashBranches ? CheckoutStashHint : Strings.YouHaveUncommittedChangesGitWillStop, "small muted wrap") : null
                 ),
-            "检出",
+            Strings.HistoryDialogsCheckOut,
             () =>
                 prefs.Sync.AutoStashBranches ? ApplyCheckout(source => source.DetachAt(target, lifetime.Token), true) : UpdateHistory(() => repo!.DetachAt(target, lifetime.Token))
         );
@@ -154,7 +151,7 @@ public sealed partial class MainPage
         bool pick = action == CommitAction.CherryPick,
             auto = true,
             append = true;
-        var label = pick ? "挑选" : "回滚";
+        var label = pick ? Strings.CherryPick : Strings.Revert;
         var parents = target.Commit.Parents;
         var mainline = parents.Length > 1 ? 1 : 0;
         Node Parent(string id, int index)
@@ -164,35 +161,35 @@ public sealed partial class MainPage
                 "line parentOption" + (mainline == index + 1 ? " parentActive" : ""),
                 () => Update(() => mainline = index + 1),
                 Icon(mainline == index + 1 ? L.CircleCheck : L.Circle, 15, mainline == index + 1 ? "accent" : "muted"),
-                T("父提交 " + (index + 1), "tiny muted"),
+                T(Strings.Parent + (index + 1), "tiny muted"),
                 T(id[..8], "mono small"),
                 T(title ?? id, "small wrap grow")
             );
         }
         Show(
-            label + "提交",
+            Strings.CommitOperation(label),
             () =>
                 Box(
                     "form opForm",
                     CommitCard(target),
-                    Box("column planRefs", FlowRef("当前分支", target.Branch, target.Head)),
-                    T(pick ? "把这次提交的修改应用到当前检出版本。" : "将这次提交的反向修改应用到当前检出版本，保留原提交。", "small muted wrap"),
-                    parents.Length > 1 ? Field("选择主线父提交，以它为基准计算差异", ListBox("column", parents.Select(Parent))) : null,
+                    Box("column planRefs", FlowRef(Strings.CurrentBranch, target.Branch, target.Head)),
+                    T(pick ? Strings.ApplyThisCommitSChangesToThe : Strings.ApplyTheInverseChangesWhileKeepingThe, "small muted wrap"),
+                    parents.Length > 1 ? Field(Strings.SelectTheMainlineParentForCalculatingThe, ListBox("column", parents.Select(Parent))) : null,
                     Box(
                         "column opChecks",
                         Option(
                             "autoCommit",
-                            "自动创建提交",
+                            Strings.CommitAutomatically,
                             auto,
                             () =>
                                 Update(() =>
                                 {
                                     auto = !auto;
-                                    accept = auto ? label : "应用到暂存区";
+                                    accept = auto ? label : Strings.ApplyToIndex;
                                 }),
-                            note: "不勾选时，修改会留在暂存区，可检查后手动提交。"
+                            note: Strings.LeaveUncheckedToReviewStagedChangesBefore
                         ),
-                        pick && auto ? Option("appendSHA", "在提交说明中附加来源哈希", append, () => Update(() => append = !append)) : null
+                        pick && auto ? Option("appendSHA", Strings.AppendSourceHashToCommitMessage, append, () => Update(() => append = !append)) : null
                     )
                 ),
             label,
@@ -202,40 +199,46 @@ public sealed partial class MainPage
 
     Node PendingBanner(PendingCommit operation)
     {
-        var label = operation.Action == CommitAction.CherryPick ? "挑选" : "回滚";
+        var label = operation.Action == CommitAction.CherryPick ? Strings.CherryPick : Strings.Revert;
         var conflict = data!.Changes.Any(c => c.Conflict);
         Task Resume(RebaseAction action) => UpdateHistory(() => repo!.ResumeCommit(operation, action, lifetime.Token));
         void Confirm(RebaseAction action)
         {
-            var verb = action == RebaseAction.Abort ? "中止" : "跳过";
-            Show(verb + label, () => Box("form", T(verb + "对 " + operation.Id[..8] + " 的" + label + "，将丢弃这一步的冲突处理结果。", "small wrap")), verb, () => Resume(action));
+            var verb = action == RebaseAction.Abort ? Strings.Abort : Strings.Skip;
+            Show(
+                Strings.OperationTitle(verb, label),
+                () => Box("form", T(Strings.DropOperationStep(verb, label, operation.Id[..8]), "small wrap")),
+                verb,
+                () => Resume(action),
+                destructive: true
+            );
         }
         return Box(
             "column pendingBanner",
-            Box("line", Icon(PickCommitIcon, 16, "accent"), T("正在" + label, "small strong grow"), T(operation.Id[..8], "tiny mono")),
-            T(conflict ? "解决并暂存冲突后继续。" : "确认暂存结果后继续。没有变更时可跳过。", "small muted wrap"),
+            Box("line", Icon(PickCommitIcon, 16, "accent"), T(Strings.ProgressAction(label), "small strong grow"), T(operation.Id[..8], "tiny mono")),
+            T(conflict ? Strings.ResolveAndStageConflictsBeforeContinuing : Strings.ReviewStagedChangesBeforeContinuingSkipIf, "small muted wrap"),
             Box(
                 "line",
-                Btn("中止", () => Confirm(RebaseAction.Abort), null, "flat abortPending"),
-                Btn("跳过", () => Confirm(RebaseAction.Skip), null, "flat skipPending"),
+                Btn(Strings.Abort, () => Confirm(RebaseAction.Abort), null, "flat abortPending"),
+                Btn(Strings.Skip, () => Confirm(RebaseAction.Skip), null, "flat skipPending"),
                 Gap(),
                 conflict
-                    ? Box("btn inactive blockedAction", T("继续" + label))
-                    : Btn("继续" + label, () => Run("继续" + label, () => Resume(RebaseAction.Continue)), L.Play, "primary")
+                    ? Box("btn inactive blockedAction", T(Strings.ContinueAction(label)))
+                    : Btn(Strings.ContinueAction(label), () => Run(Strings.ContinueAction(label), () => Resume(RebaseAction.Continue)), L.Play, "primary")
             )
         );
     }
 
-    void ExportRevision(Revision revision, bool archive) => Run(archive ? "导出存档" : "导出补丁", async () =>
+    void ExportRevision(Revision revision, bool archive) => Run(archive ? Strings.ExportArchive : Strings.ExportPatch, async () =>
         {
             var extension = archive ? "zip" : "patch";
             var file = await Platform.Files.SaveFileAsync(
                 new FilePickerOptions
                 {
                     Title =
-                        archive ? "导出此提交的 ZIP 存档"
-                        : revision.Parents.Length > 1 ? "导出相对第一父提交的差异"
-                        : "另存为补丁",
+                        archive ? Strings.ExportThisCommitAsZIP
+                        : revision.Parents.Length > 1 ? Strings.ExportDiffAgainstFirstParent
+                        : Strings.SaveAsPatch,
                     SuggestedFileName = repo!.Name + "-" + revision.Short + "." + extension,
                     DefaultExtension = extension,
                 }

@@ -208,7 +208,7 @@ public sealed partial class MainPage
     void ExpandRevisionPair()
     {
         if (revisionBrowser?.Files?.Pair is { } pair)
-            ShowComparison(pair, "比较提交", revisionBrowser.File?.Path);
+            ShowComparison(pair, Strings.CompareCommits, revisionBrowser.File?.Path);
     }
 
     void SelectEndpoints()
@@ -226,23 +226,23 @@ public sealed partial class MainPage
     void CopySelection(bool subjects = false)
     {
         var lines = string.Join(Environment.NewLine, SelectedRows().Select(r => subjects ? r.Subject : r.Id));
-        RunReadOnly("复制提交", () => CopyToClipboard(lines));
+        RunReadOnly(Strings.CopyCommit, () => CopyToClipboard(lines));
     }
 
     void SelectionMenu(MenuItems menu)
     {
         if (selectedCommits.Count == 2)
         {
-            menu.Add("openPair", L.Maximize2, "展开提交对比", ExpandRevisionPair, enabled: revisionBrowser?.Files != null);
-            menu.Add("reversePair", SwitchIcon, "交换比较方向", FlipRevisionPair);
+            menu.Add("openPair", L.Maximize2, Strings.ExpandComparison, ExpandRevisionPair, enabled: revisionBrowser?.Files != null);
+            menu.Add("reversePair", SwitchIcon, Strings.SwapComparisonSides, FlipRevisionPair);
         }
         else
-            menu.Add("endpoints", SwitchIcon, "比较首尾两次提交", SelectEndpoints);
+            menu.Add("endpoints", SwitchIcon, Strings.CompareFirstAndLast, SelectEndpoints);
         menu.Divider();
-        menu.Add("copyIds", HashIcon, "复制所选提交哈希", () => CopySelection(), "Ctrl+C");
-        menu.Add("copyTitles", L.Copy, "复制所选提交标题", () => CopySelection(true));
+        menu.Add("copyIds", HashIcon, Strings.CopySelectedCommitHashes, () => CopySelection(), "Ctrl+C");
+        menu.Add("copyTitles", L.Copy, Strings.CopySelectedSubjects, () => CopySelection(true));
         menu.Divider();
-        menu.Add("endSelection", L.X, "取消多选", EndSelection, "Esc");
+        menu.Add("endSelection", L.X, Strings.ClearSelection, EndSelection, "Esc");
     }
 
     Node SelectionInspector()
@@ -251,11 +251,11 @@ public sealed partial class MainPage
             return Box(
                 "detailHeader manyCommits",
                 Icon(PickCommitIcon, 16, "accent"),
-                T($"已选 {selectedCommits.Count} 个提交", "medium"),
+                T(Strings.SelectedCommits(selectedCommits.Count), "medium"),
                 Gap(),
-                Btn("比较首尾提交", SelectEndpoints, SwitchIcon, "flat compareEnds"),
-                Tool(L.Copy, "复制所选提交哈希", () => CopySelection()),
-                Tool(L.X, "取消多选", EndSelection)
+                Btn(Strings.CompareEndpoints, SelectEndpoints, SwitchIcon, "flat compareEnds"),
+                Tool(L.Copy, Strings.CopySelectedCommitHashes, () => CopySelection()),
+                Tool(L.X, Strings.ClearSelection, EndSelection)
             );
         var (left, right) = ComparisonOrder();
         Node Ref(Revision revision) => Hint(revision.Short + "  " + revision.Subject, Box("line pairRef", Icon(PickCommitIcon, 15), T(revision.Short, "mono medium")));
@@ -263,15 +263,15 @@ public sealed partial class MainPage
             "inspector pairInspector" + (expanded ? " tall" : " extended"),
             Box(
                 "detailHeader pairHeader",
-                T("提交对比", "accent strong"),
+                T(Strings.HistorySelectionCompareCommits, "accent strong"),
                 Ref(left),
-                LabeledTool(SwitchIcon, "交换方向", FlipRevisionPair, "flipPair", "交换比较方向"),
+                LabeledTool(SwitchIcon, Strings.Swap, FlipRevisionPair, "flipPair", Strings.SwapComparisonSides),
                 Ref(right),
                 Gap(),
-                revisionBrowser?.Files == null ? null : Btn("展开对比", ExpandRevisionPair, L.Maximize2, "flat expandPair"),
-                Tool(L.X, "取消多选", EndSelection, "endPair")
+                revisionBrowser?.Files == null ? null : Btn(Strings.HistorySelectionExpandComparison, ExpandRevisionPair, L.Maximize2, "flat expandPair"),
+                Tool(L.X, Strings.ClearSelection, EndSelection, "endPair")
             ),
-            BrowseFiles(revisionBrowser!, left.Id + right.Id, "两个提交的文件内容相同", true)
+            BrowseFiles(revisionBrowser!, left.Id + right.Id, Strings.IdenticalFilesInBothCommits, true)
         );
     }
 }

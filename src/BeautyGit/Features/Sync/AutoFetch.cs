@@ -43,7 +43,7 @@ public sealed partial class MainPage
         var prune = prefs.Sync.Prune;
         StartTransfer(
             source.Root,
-            "定时获取",
+            Strings.AutoFetch,
             async (job, ct) =>
             {
                 job.Quiet = true;
@@ -55,9 +55,9 @@ public sealed partial class MainPage
                 {
                     if (IsActiveTab(source.Root))
                         notice = "";
-                    throw new InvalidOperationException("定时获取失败，请手动获取以查看详情", ex);
+                    throw new InvalidOperationException(Strings.AutoFetchFailedFetchManuallyForDetails, ex);
                 }
-                return "定时获取完成";
+                return Strings.AutoFetchComplete;
             },
             fetchOnly: true
         );

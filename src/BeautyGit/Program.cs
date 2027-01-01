@@ -46,7 +46,7 @@ internal static class Program
                 .Create()
                 .Run<MainPage.CloneWindow>([], w =>
                 {
-                    w.Title = "克隆仓库 · BeautyGit";
+                    w.Title = Strings.CloneRepositoryBeautyGit;
                     w.Icon = icon;
                     w.Size = InitialSize(new Size(600, 338), new Size(480, 326));
                     w.MinWidth = 480;

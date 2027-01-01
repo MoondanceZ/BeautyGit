@@ -49,13 +49,13 @@ public sealed partial class Repository
     public static string? RemoteAddressIssue(string url)
     {
         if (url.Length == 0 || url.StartsWith('-') || url.Any(char.IsControl) || System.Text.RegularExpressions.Regex.IsMatch(url, @"^[\w+.-]+::"))
-            return "请填写有效的 Git 地址或本地仓库路径。";
+            return Strings.EnterAValidGitURLOrLocal;
         if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && url.Contains("://"))
         {
             if (uri.Scheme is not ("https" or "ssh" or "git" or "file" or "http"))
-                return "请选择 HTTPS、SSH、Git 或本地文件地址。";
+                return Strings.UseHTTPSSSHGitOrALocal;
             if (url != DisplayAddress(url))
-                return "请移除地址中的凭据或查询参数，使用本机 Git 的认证配置。";
+                return Strings.RemoveCredentialsOrQueryParametersFromThe;
         }
         return null;
     }
@@ -72,19 +72,19 @@ public sealed partial class Repository
         url = url.Trim();
         pushUrl = pushUrl.Trim();
         if (name.Length == 0 || name == "." || name.StartsWith('-') || (await Run(["check-ref-format", "refs/remotes/" + name + "/test"], ct: ct)).Code != 0)
-            throw new ArgumentException("远程名称无效。");
+            throw new ArgumentException(Strings.InvalidRemoteName);
         if (original != null && await GetRemote(original.Name) != original)
-            throw new InvalidOperationException("远程仓库配置已变化，请重新打开窗口。");
+            throw new InvalidOperationException(Strings.RemoteSettingsChangedReopenTheDialog);
         var changeUrl = original?.Url != url;
         var changePush = (original?.PushUrl ?? "") != pushUrl;
         if (original?.Multiple == true && (changeUrl || changePush))
-            throw new InvalidOperationException("该远程仓库包含多个地址，请用 Git 分别维护。");
+            throw new InvalidOperationException(Strings.ThisRemoteHasMultipleURLsManageThem);
         if (changeUrl)
             ValidateUrl(url);
         if (changePush && pushUrl.Length > 0)
             ValidateUrl(pushUrl);
         if (name != original?.Name && Lines(await Git("remote")).Contains(name))
-            throw new ArgumentException("远程仓库名称已存在。");
+            throw new ArgumentException(Strings.RemoteNameAlreadyInUse);
         if (original == null)
             await Git("remote", "add", "--", name, url);
         else
@@ -106,7 +106,7 @@ public sealed partial class Repository
     public async Task RemoveRemote(RemoteConfig expected, CancellationToken ct = default)
     {
         if (await GetRemote(expected.Name) != expected)
-            throw new InvalidOperationException("远程仓库配置已变化，请重新确认。");
+            throw new InvalidOperationException(Strings.RemoteSettingsChangedConfirmAgain);
         (await Run(["remote", "remove", "--", expected.Name], ct: ct)).Require();
     }
 }

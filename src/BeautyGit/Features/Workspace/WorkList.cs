@@ -89,9 +89,9 @@ public sealed partial class MainPage
     Div WorkToolbar() =>
         Box(
             "line workToolbar",
-            Search("查找文件或路径", fileQuery, v => FilterFiles(v, fileTree), "fileQuery"),
-            Tool(fileTree ? FileListIcon : L.Folder, fileTree ? "切换到平铺列表" : "按文件夹显示", () => FilterFiles(fileQuery, !fileTree), "fileTree"),
-            discardBackups.ContainsKey(repo!.Root) ? Tool(L.Undo2, "撤销上次丢弃", OfferUndo, "undoDiscard") : null
+            Search(Strings.FindFileOrPath, fileQuery, v => FilterFiles(v, fileTree), "fileQuery"),
+            Tool(fileTree ? FileListIcon : L.Folder, fileTree ? Strings.WorkListFlatList : Strings.WorkListGroupByFolder, () => FilterFiles(fileQuery, !fileTree), "fileTree"),
+            discardBackups.ContainsKey(repo!.Root) ? Tool(L.Undo2, Strings.UndoLastDiscard, OfferUndo, "undoDiscard") : null
         );
 
     Node FileGroups(Snapshot s, WorkList list)
@@ -102,7 +102,11 @@ public sealed partial class MainPage
                 "fileGroups grow scroll",
                 s.Pending is { } pending ? PendingBanner(pending) : null,
                 s.Merging && s.Rebase == null
-                    ? Box("line mergeBanner", T("正在合并", "accent grow"), Btn("中止", () => ConfirmGit("中止合并", "放弃本次合并中的冲突编辑。", "abort")))
+                    ? Box(
+                        "line mergeBanner",
+                        T(Strings.Merging, "accent grow"),
+                        Btn(Strings.Abort, () => ConfirmGit(Strings.AbortMerge, Strings.DiscardConflictResolutionsForThisMerge, "abort"))
+                    )
                     : null
             )
         );
@@ -131,8 +135,8 @@ public sealed partial class MainPage
         }
         if (list.Conflicts.Files.Length > 0)
             Add(ConflictGroup(s), list.Conflicts, false, true);
-        Add("未暂存", list.Changes, false);
-        Add("已暂存", list.Index, true);
+        Add(Strings.Unstaged, list.Changes, false);
+        Add(Strings.Staged, list.Index, true);
         if (windowed)
             panel.OnScroll = e =>
             {

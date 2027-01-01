@@ -45,7 +45,7 @@ public sealed class ReleaseChecker(HttpClient? client = null)
     static Version NumericVersion(string number)
     {
         if (number.Any(c => !char.IsAsciiDigit(c) && c != '.') || !Version.TryParse(number, out var version) || version.Build < 0)
-            throw new InvalidDataException("版本号格式无法识别，请查看发布页。");
+            throw new InvalidDataException(Strings.UnrecognizedVersionCheckTheReleasesPage);
         return new Version(version.Major, version.Minor, version.Build, Math.Max(0, version.Revision));
     }
 
@@ -61,18 +61,18 @@ public sealed class ReleaseChecker(HttpClient? client = null)
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
         if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden)
-            throw new HttpRequestException("GitHub 暂时限制了访问，请稍后重试。", null, response.StatusCode);
+            throw new HttpRequestException(Strings.GitHubRateLimitReachedTryAgainLater, null, response.StatusCode);
         response.EnsureSuccessStatusCode();
 
         using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false));
         var release = json.RootElement;
         if (release.ValueKind != JsonValueKind.Object || !release.TryGetProperty("draft", out var draft) || !release.TryGetProperty("prerelease", out var preview))
-            throw new InvalidDataException("GitHub 返回的版本信息不完整。");
+            throw new InvalidDataException(Strings.IncompleteVersionInformationFromGitHub);
         if (draft.ValueKind != JsonValueKind.False || preview.ValueKind != JsonValueKind.False)
             return null;
         var tag = Text(release, "tag_name");
         if (tag == null || !tag.StartsWith('v'))
-            throw new InvalidDataException("无法识别发布标签，请查看发布页。");
+            throw new InvalidDataException(Strings.UnrecognizedReleaseTagCheckTheReleasesPage);
         var number = tag[1..];
         var latest = NumericVersion(number);
         var local = installedVersion.Split('+', 2)[0].Split('-', 2);

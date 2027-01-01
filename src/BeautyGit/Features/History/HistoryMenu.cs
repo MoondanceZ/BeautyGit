@@ -160,68 +160,68 @@ public sealed partial class MainPage
         if (idle)
         {
             menu.Divider();
-            menu.Add("new", NewBranchIcon, "新建分支", () => NewAt(target, false), "Ctrl+Shift+B");
-            menu.Add("tag", L.Tag, "新建标签", () => NewAt(target, true), "Ctrl+Shift+T");
+            menu.Add("new", NewBranchIcon, Strings.BranchActionsNewBranch, () => NewAt(target, false), "Ctrl+Shift+B");
+            menu.Add("tag", L.Tag, Strings.NewTag, () => NewAt(target, true), "Ctrl+Shift+T");
         }
         if (ready)
         {
             menu.Divider();
             if (!head && attached)
             {
-                menu.Add("reset", L.RotateCcw, $"重置 (reset)  {s.Branch} 到 {name}", () => ResetDialog(target));
+                menu.Add("reset", L.RotateCcw, Strings.HistoryMenuResetTo(s.Branch, name), () => ResetDialog(target));
                 if (!inCurrent)
                 {
-                    menu.Add("rebase", RebaseIcon, $"变基 (rebase)  {s.Branch} 至 {name}", () => RebaseRevision(target, false));
-                    menu.Add("merge", MergeIcon, $"合并 (merge)  {name} 至 {s.Branch}", () => PreviewMerge(name, revision: target));
+                    menu.Add("rebase", RebaseIcon, Strings.RebaseOnto(s.Branch, name), () => RebaseRevision(target, false));
+                    menu.Add("merge", MergeIcon, Strings.MergeInto(name, s.Branch), () => PreviewMerge(name, revision: target));
                 }
             }
             if (!head)
-                menu.Add("pick", PickCommitIcon, "挑选 (cherry-pick) 此提交", () => ApplyDialog(target, CommitAction.CherryPick));
-            menu.Add("revert", L.Undo2, "回滚 (revert) 此提交", () => ApplyDialog(target, CommitAction.Revert));
+                menu.Add("pick", PickCommitIcon, Strings.CherryPickThisCommit, () => ApplyDialog(target, CommitAction.CherryPick));
+            menu.Add("revert", L.Undo2, Strings.RevertThisCommit, () => ApplyDialog(target, CommitAction.Revert));
             if (!head)
-                menu.Add("detach", DetachIcon, "检出此提交", () => DetachDialog(target));
+                menu.Add("detach", DetachIcon, Strings.CheckOutThisCommit, () => DetachDialog(target));
             if (attached)
             {
                 menu.Divider();
                 if (!inCurrent)
-                    menu.Add("interactive", L.ArrowUpDown, $"交互式变基  {s.Branch} 至 {name}", () => RebaseRevision(target, true));
+                    menu.Add("interactive", L.ArrowUpDown, Strings.InteractivelyRebaseOnto(s.Branch, name), () => RebaseRevision(target, true));
                 else if (r.Parents.Length < 2)
-                    menu.Sub("interactive", L.ArrowUpDown, "交互式变基 (rebase -i)", (add, divider) =>
+                    menu.Sub("interactive", L.ArrowUpDown, Strings.HistoryMenuInteractiveRebase, (add, divider) =>
                     {
                         if (!head)
                         {
-                            add("manual", RebaseIcon, $"将 {s.Branch} 的提交重放到 {name}", () => RebaseRevision(target, true));
+                            add("manual", RebaseIcon, Strings.ReplayCommitsFromOnto(s.Branch, name), () => RebaseRevision(target, true));
                             divider();
                         }
                         void Preset(string key, SvgDocument icon, string title, ReplayAction action) => add(key, icon, title, () => RebaseRevision(target, true, action));
-                        Preset("reword", L.SquarePen, "修改提交说明 (reword)", ReplayAction.Reword);
-                        Preset("edit", L.Pencil, "暂停编辑此提交 (edit)", ReplayAction.Edit);
+                        Preset("reword", L.SquarePen, Strings.RewordThisCommit, ReplayAction.Reword);
+                        Preset("edit", L.Pencil, Strings.PauseToEditThisCommit, ReplayAction.Edit);
                         if (r.Parents.Length > 0)
                         {
-                            Preset("squash", L.Layers, "压缩到父提交 (squash)", ReplayAction.Squash);
-                            Preset("fixup", L.Wrench, "折叠到父提交 (fixup)", ReplayAction.Fixup);
+                            Preset("squash", L.Layers, Strings.SquashIntoParent, ReplayAction.Squash);
+                            Preset("fixup", L.Wrench, Strings.FixupIntoParent, ReplayAction.Fixup);
                         }
                         if (!head || r.Parents.Length > 0)
-                            Preset("drop", L.CircleX, "丢弃此提交 (drop)", ReplayAction.Drop);
+                            Preset("drop", L.CircleX, Strings.DropThisCommit, ReplayAction.Drop);
                     });
                 else if (!head)
-                    menu.Add("interactive", L.ArrowUpDown, "从此提交开始交互式变基", () => RebaseRevision(target, true));
+                    menu.Add("interactive", L.ArrowUpDown, Strings.InteractivelyRebaseFromHere, () => RebaseRevision(target, true));
             }
         }
         if (ready && pushThrough is { } upstream)
         {
             menu.Divider();
-            menu.Add("pushThrough", L.Upload, $"推送至此提交  {r.Short} → {upstream.FullName}", () =>
+            menu.Add("pushThrough", L.Upload, Strings.PushThroughThisCommit(r.Short, upstream.FullName), () =>
                 Show(
-                    "推送至此提交",
+                    Strings.HistoryMenuPushThroughThisCommit,
                     () =>
                         Box(
                             "form",
                             CommitCard(target),
-                            Box("column planRefs", FlowRef("远程目标", upstream.FullName, upstream.Tip, true)),
-                            T("仅推送到所选提交，不包含其后的本地提交。远程分支必须能够快进。", "small wrap")
+                            Box("column planRefs", FlowRef(Strings.HistoryMenuDestination, upstream.FullName, upstream.Tip, true)),
+                            T(Strings.PushUpToTheSelectedCommitOnly, "small wrap")
                         ),
-                    "推送",
+                    Strings.TagActionsPush,
                     () => WithRefresh(() => repo!.PushThrough(target, upstream, lifetime.Token))
                 )
             );
@@ -229,32 +229,32 @@ public sealed partial class MainPage
         if (!head && s.Head != null)
         {
             menu.Divider();
-            menu.Add("compare", SwitchIcon, "与当前 HEAD 比较", () => CompareRevision(target));
+            menu.Add("compare", SwitchIcon, Strings.CompareWithHEAD, () => CompareRevision(target));
         }
         if (s.Changes.Any(c => c.Index != '?') && !s.Changes.Any(c => c.Conflict))
         {
             if (head)
                 menu.Divider();
-            menu.Add("compareWork", SplitIcon, "与工作区比较", () => CompareRevision(target, true));
+            menu.Add("compareWork", SplitIcon, Strings.CompareWithWorkingTree, () => CompareRevision(target, true));
         }
         menu.Divider();
-        menu.Add("patch", L.Save, "另存为补丁", () => ExportRevision(r, false));
-        menu.Add("archive", L.Archive, "存档 (archive)", () => ExportRevision(r, true));
+        menu.Add("patch", L.Save, Strings.SaveAsPatch, () => ExportRevision(r, false));
+        menu.Add("archive", L.Archive, Strings.Archive, () => ExportRevision(r, true));
         menu.Divider();
-        menu.Sub("copy", L.Copy, "复制", (add, divider) =>
+        menu.Sub("copy", L.Copy, Strings.TagActionsCopy, (add, divider) =>
         {
             void Copy(string key, SvgDocument icon, string label, string? shortcut = null) => add(key, icon, label, () => CopyRevision(r, key), shortcut);
-            Copy("info", L.Clipboard, "短哈希和标题");
-            Copy("sha", HashIcon, "完整哈希", "Ctrl+C");
-            Copy("short", HashIcon, "短哈希");
+            Copy("info", L.Clipboard, Strings.ShortHashAndSubject);
+            Copy("sha", HashIcon, Strings.FullHash, "Ctrl+C");
+            Copy("short", HashIcon, Strings.ShortHash);
             divider();
-            Copy("subject", L.FileText, "提交标题");
-            Copy("message", L.MessageSquare, "完整提交说明");
+            Copy("subject", L.FileText, Strings.Subject);
+            Copy("message", L.MessageSquare, Strings.FullMessage);
             divider();
-            Copy("author", L.User, "作者和邮箱");
-            Copy("committer", L.User, "提交者和邮箱");
-            Copy("authorDate", L.Calendar, "创作时间");
-            Copy("commitDate", L.Clock, "提交时间");
+            Copy("author", L.User, Strings.AuthorAndEmail);
+            Copy("committer", L.User, Strings.CommitterAndEmail);
+            Copy("authorDate", L.Calendar, Strings.AuthorDate);
+            Copy("commitDate", L.Clock, Strings.CommitDate);
         });
     }
 

@@ -49,7 +49,7 @@ public sealed partial class MainPage
     {
         Node Arrow(bool next)
         {
-            var label = next ? "下一个冲突" : "上一个冲突";
+            var label = next ? Strings.NextConflict : Strings.PreviousConflict;
             var css = "tool conflictJump " + (next ? "nextConflict" : "prevConflict");
             var icon = Icon(next ? L.ArrowDown : L.ArrowUp, 16);
             var button = pending > 0 ? Hit(css, () => JumpConflict(next), icon) : Box(css + " disabled", icon);
@@ -57,7 +57,7 @@ public sealed partial class MainPage
             button.AriaDisabled = pending == 0;
             return pending > 0 ? ToolbarHint(label, button) : button;
         }
-        return Box("line conflictNav", T($"剩余 {pending} 处冲突", pending > 0 ? "pendingConflicts" : "accent"), Arrow(false), Arrow(true), Box("vline"));
+        return Box("line conflictNav", T(Strings.ConflictConflictsLeft(pending), pending > 0 ? "pendingConflicts" : "accent"), Arrow(false), Arrow(true), Box("vline"));
     }
 
     Node MergeView()
@@ -86,14 +86,14 @@ public sealed partial class MainPage
                     Change(current.Choose(left, take, take && modifiers.HasFlag(KeyModifiers.Control)));
                 }
 
-                var label = take ? "采用" : "忽略";
+                var label = take ? Strings.Accept : Strings.Ignore;
                 return Hint(
-                    take ? "采用此侧，按 Ctrl 同时忽略另一侧" : "忽略此侧",
+                    take ? Strings.AcceptThisSideHoldCtrlToIgnore : Strings.IgnoreThisSide,
                     new Div
                     {
                         Class = take ? "pick takeSide" : "pick ignoreSide",
                         TabIndex = 0,
-                        AriaLabel = label + (left ? "左侧" : "右侧"),
+                        AriaLabel = label + (left ? Strings.Left : Strings.Right),
                         Children = [Icon(take ? (left ? L.ChevronsRight : L.ChevronsLeft) : L.X, 16), T(label)],
                         OnClick = e => Choose(e.Modifiers),
                         OnKeyDown = e =>
@@ -111,11 +111,11 @@ public sealed partial class MainPage
             Node Side(bool left)
             {
                 var choice = left ? r.TakeLeft : r.TakeRight;
-                var label = T(left ? (rebasing ? "变基目标侧" : "当前更改") : (rebasing ? "正在重放" : "传入更改"), "small");
+                var label = T(left ? (rebasing ? Strings.RebaseTarget : Strings.CurrentChanges) : (rebasing ? Strings.Replaying : Strings.IncomingChanges), "small");
                 var actions = choice switch
                 {
-                    true => Box("line", Icon(L.Check, 15), T("已采用", "small medium")),
-                    false => Box("line muted", Icon(L.Minus, 15), T("已忽略", "small")),
+                    true => Box("line", Icon(L.Check, 15), T(Strings.Accepted, "small medium")),
+                    false => Box("line muted", Icon(L.Minus, 15), T(Strings.Ignored, "small")),
                     null when left => Box("line", Choice(left, take: false), Choice(left, take: true)),
                     null => Box("line", Choice(left, take: true), Choice(left, take: false)),
                 };
@@ -128,7 +128,7 @@ public sealed partial class MainPage
                 {
                     Key = "resolution" + i,
                     Class = "editorText result",
-                    AriaLabel = "合并结果",
+                    AriaLabel = Strings.MergeResult,
                     Value = r.Result,
                     OnInput = e => Change(m.Ranges[i] with { Result = e.Value, Manual = true }),
                 }
@@ -140,9 +140,9 @@ public sealed partial class MainPage
                     Side(true),
                     Box(
                         i == currentConflict && !r.Resolved ? "mergeSide middle activeConflict" : "mergeSide middle",
-                        T(r.Resolved ? "已处理" : "合并结果", "medium"),
+                        T(r.Resolved ? Strings.Resolved : Strings.MergeResult, "medium"),
                         Gap(),
-                        LabeledTool(L.RotateCcw, "重置此块", () => Change(r.Reset()), "resetRange")
+                        LabeledTool(L.RotateCcw, Strings.ResetHunk, () => Change(r.Reset()), "resetRange")
                     ),
                     Side(false)
                 ),
@@ -155,46 +155,47 @@ public sealed partial class MainPage
             "column grow",
             Box(
                 "sectionTitle",
-                Tool(L.ArrowLeft, "返回工作区", () =>
+                Tool(L.ArrowLeft, Strings.BackToWorkingTree, () =>
                     Show(
-                        "退出冲突编辑",
-                        () => T("丢弃本次编辑，保留工作区原文件。"),
-                        "退出",
+                        Strings.ExitMergeEditor,
+                        () => T(Strings.DiscardTheseEditsAndKeepTheOriginal),
+                        Strings.Exit,
                         () =>
                         {
                             merge = null;
                             return Task.CompletedTask;
-                        }
+                        },
+                        destructive: true
                     )
                 ),
-                T("解决冲突", "headline"),
+                T(Strings.ResolveConflicts, "headline"),
                 T(m.PathName, "small muted grow"),
                 ConflictNavigation(m.Pending),
-                Tool(L.Undo2, "撤销", () => Update(m.Undo)),
-                Tool(L.Redo2, "重做", () => Update(m.Redo))
+                Tool(L.Undo2, Strings.Undo, () => Update(m.Undo)),
+                Tool(L.Redo2, Strings.Redo, () => Update(m.Redo))
             ),
             Box(
                 "mergeLine",
-                T(rebasing ? "变基目标与已重放的提交" : data.Branch + "   当前分支", "mergeLabel"),
-                T("合并结果   可编辑", "mergeLabel"),
-                T(rebasing ? data.Branch + "   正在重放的提交" : "传入更改", "mergeLabel")
+                T(rebasing ? Strings.RebaseTargetAndReplayedCommits : data.Branch + Strings.ConflictCurrentBranch, "mergeLabel"),
+                T(Strings.MergeResultEditable, "mergeLabel"),
+                T(rebasing ? data.Branch + Strings.CommitBeingReplayed : Strings.IncomingChanges, "mergeLabel")
             ),
             rows,
             Box(
                 "sectionTitle",
-                Btn("其余采用左侧", () => Update(() => m.ChooseRest(true)), L.ChevronsRight),
-                Btn("其余采用右侧", () => Update(() => m.ChooseRest(false)), L.ChevronsLeft),
+                Btn(Strings.UseLeftForRest, () => Update(() => m.ChooseRest(true)), L.ChevronsRight),
+                Btn(Strings.UseRightForRest, () => Update(() => m.ChooseRest(false)), L.ChevronsLeft),
                 Gap(),
-                T("两边都忽略时保留共同版本", "small muted"),
+                T(Strings.IgnoringBothSidesKeepsTheBaseVersion, "small muted"),
                 Btn(
-                    "应用并暂存",
+                    Strings.ApplyAndStage,
                     () =>
                     {
                         if (WriteBlocked(repo!.Root) || AwaitingReferences())
                             return;
                         var mRoot = repo.Root;
                         merge = null;
-                        _ = ChangeRepository("写入合并结果", async () =>
+                        _ = ChangeRepository(Strings.SaveMergeResult, async () =>
                         {
                             try
                             {

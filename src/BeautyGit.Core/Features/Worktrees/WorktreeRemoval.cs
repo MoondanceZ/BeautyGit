@@ -25,12 +25,12 @@ public sealed partial class Repository
     {
         var trees = await Worktrees(ct);
         if (tree.Main || tree.Current || tree.Locked || tree.Missing || tree.Bare || !trees.Contains(tree))
-            throw new InvalidOperationException("工作树状态已变化，或该工作树不可删除。请刷新后重试。");
+            throw new InvalidOperationException(Strings.WorktreeChangedOrCannotBeRemovedRefresh);
         if (trees.Any(t => t.Folder.StartsWith(Path.TrimEndingDirectorySeparator(tree.Folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("此目录中还有其他工作树，请先移走或删除内层工作树。");
+            throw new InvalidOperationException(Strings.MoveOrRemoveNestedWorktreesFirst);
         var linked = await Open(tree.Folder, ct);
         if (!linked.IsLinkedWorktree || !Projects.Paths.Equals(linked.Root, tree.Folder) || !Projects.Paths.Equals(linked.CommonDirectory, CommonDirectory))
-            throw new InvalidOperationException("工作树目录与仓库记录不一致，已停止删除。");
+            throw new InvalidOperationException(Strings.RemovalStoppedWorktreeFolderDiffersFromRepository);
         return linked;
     }
 
@@ -100,7 +100,7 @@ public sealed partial class Repository
         var linked = await CheckCheckout(tree, ct);
         var changes = await linked.CheckoutChanges(ct);
         if (changes.Fingerprint != (approvedChanges ?? ""))
-            throw new InvalidOperationException("工作树的文件或暂存状态已变化，请重新确认删除。");
+            throw new InvalidOperationException(Strings.WorktreeFilesOrIndexChangedConfirmRemoval);
         string[] force = changes.Count == 0 ? [] : ["--force"];
         (await Run(["worktree", "remove", .. force, "--", tree.Folder], ct: ct)).Require();
     }
@@ -108,22 +108,22 @@ public sealed partial class Repository
     public async Task<WorktreeRemovalResult> RemoveWorktree(WorktreeRemovalPlan plan, WorktreeRemovalOptions options, CancellationToken ct = default)
     {
         if (plan.Changes != 0 && !options.ForceChanges)
-            throw new InvalidOperationException("工作树有未提交的更改，请先提交、储藏或勾选强制删除。");
+            throw new InvalidOperationException(Strings.CommitOrStashWorktreeChangesOrSelect);
         if (options.DeleteLocal)
         {
             if (plan.Local == null || plan.Local.Branch != plan.Tree.Branch || await PrepareDelete(plan.Local.Branch, ct) != plan.Local)
-                throw new InvalidOperationException("本地分支状态已变化，请重新确认删除。");
+                throw new InvalidOperationException(Strings.LocalBranchChangedConfirmDeletionAgain);
             if (plan.Local.Unique > 0 && !options.ForceBranch)
-                throw new InvalidOperationException("本地分支有未合并的提交，请确认是否强制删除该分支。");
+                throw new InvalidOperationException(Strings.LocalBranchContainsUnmergedCommitsConfirmForce);
         }
         RemoteRef? target = null;
         if (options.DeleteRemote)
         {
             if (plan.Remote == null || await WorktreeUpstream(plan.Tree.Branch, ct) != (plan.Remote, plan.PushAddress))
-                throw new InvalidOperationException("远程跟踪分支或推送地址已变化，请重新确认删除。");
+                throw new InvalidOperationException(Strings.RemoteTrackingBranchOrPushURLChanged);
             var check = await CheckWorktreeRemote(plan, ct);
             if (!check.CanDelete || check.Tip != (options.ReviewedRemoteTip ?? plan.Remote.Tip))
-                throw new InvalidOperationException("远程分支已变化或无法核实，已停止删除。请重新检查远程状态。");
+                throw new InvalidOperationException(Strings.RemoteBranchChangedOrCouldNotBe);
             target = plan.Remote with { Tip = check.Tip };
         }
 
@@ -140,16 +140,16 @@ public sealed partial class Repository
             if (target != null)
             {
                 if (await SingleRemoteAddress(target.Remote, true, ct) != plan.PushAddress)
-                    throw new InvalidOperationException("推送地址已变化。");
+                    throw new InvalidOperationException(Strings.PushURLChanged);
                 await DeleteRemoteBranch(target, ct);
             }
             return new(localDeleted, null);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            var completed = localDeleted ? "工作树和本地分支已删除" : "工作树已删除";
-            var failed = options.DeleteLocal && !localDeleted ? "本地分支 " + plan.Tree.Branch : "远程分支 " + plan.Remote!.FullName;
-            return new(localDeleted, $"{completed}，删除{failed} 失败。{ex.Message}");
+            var completed = localDeleted ? Strings.WorktreeAndLocalBranchRemoved : Strings.WorktreeRemoved;
+            var failed = options.DeleteLocal && !localDeleted ? Strings.LocalBranch + plan.Tree.Branch : Strings.RemoteBranch + plan.Remote!.FullName;
+            return new(localDeleted, Strings.CouldNotRemove(completed, failed, ex.Message));
         }
     }
 }
