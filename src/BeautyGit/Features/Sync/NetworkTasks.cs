@@ -2,6 +2,13 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
+    enum SyncAction
+    {
+        Fetch,
+        Pull,
+        Push,
+    }
+
     sealed class Transfer(string path, string label, CancellationTokenSource stop)
     {
         public readonly string Path = path;
@@ -14,6 +21,7 @@ public sealed partial class MainPage
         public readonly CancellationTokenSource Stop = stop;
         public readonly DateTime Started = DateTime.Now;
         public SubmitAction? Submitting;
+        public SyncAction? Sync;
         public bool FromCommit,
             DraftEdited;
         public Task Completion = Task.CompletedTask;
@@ -48,7 +56,15 @@ public sealed partial class MainPage
         return transfers.Any(t => t.Running && (Projects.Paths.Equals(t.Path, path) || common != null && Projects.Paths.Equals(common, t.CommonDirectory)));
     }
 
-    void StartTransfer(string path, string label, Func<Transfer, CancellationToken, Task<string>> execute, bool batch = false, bool fetchOnly = false, bool fromCommit = false)
+    void StartTransfer(
+        string path,
+        string label,
+        Func<Transfer, CancellationToken, Task<string>> execute,
+        bool batch = false,
+        bool fetchOnly = false,
+        bool fromCommit = false,
+        SyncAction? sync = null
+    )
     {
         if (IsActiveTab(path) && !fetchOnly && AwaitingReferences())
             return;
@@ -56,6 +72,7 @@ public sealed partial class MainPage
         if (job == null)
             return;
         job.FromCommit = fromCommit;
+        job.Sync = fetchOnly ? SyncAction.Fetch : sync;
         job.Completion = RunTransfer(job, execute, batch, fetchOnly);
     }
 
@@ -109,7 +126,7 @@ public sealed partial class MainPage
                 _ when job.FromCommit => Strings.CommittedLocallyPushIncomplete + ex.Message,
                 _ => ex.Message,
             };
-            job.Retry = () => StartTransfer(path, job.Label, execute, fetchOnly: fetchOnly, fromCommit: job.FromCommit);
+            job.Retry = () => StartTransfer(path, job.Label, execute, fetchOnly: fetchOnly, fromCommit: job.FromCommit, sync: job.Sync);
         }
         FinishTransfer(job, batch, fetchOnly);
     }

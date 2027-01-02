@@ -37,7 +37,7 @@ public sealed partial class MainPage
 
     Task SendPush(PushOptions options)
     {
-        StartTransfer(repo!.Root, Strings.TagActionsPush, PreparePush(repo, data!, options, CurrentPushPolicy, prefs.Sync.AutoStash));
+        StartTransfer(repo!.Root, Strings.TagActionsPush, PreparePush(repo, data!, options, CurrentPushPolicy, prefs.Sync.AutoStash), sync: SyncAction.Push);
         return Task.CompletedTask;
     }
 
@@ -129,7 +129,7 @@ public sealed partial class MainPage
     Task RetryPush(RejectedPush rejected, PullMode mode, bool stash, bool committed)
     {
         var source = repo!;
-        StartTransfer(source.Root, Strings.UpdateAndPush, (job, ct) => UpdatePush(source, job, rejected, mode, stash, ct), fromCommit: committed);
+        StartTransfer(source.Root, Strings.UpdateAndPush, (job, ct) => UpdatePush(source, job, rejected, mode, stash, ct), fromCommit: committed, sync: SyncAction.Push);
         return Task.CompletedTask;
     }
 

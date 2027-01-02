@@ -112,7 +112,55 @@ public sealed partial class MainPage
         : data!.Remotes.Contains("origin") ? "origin"
         : data.Remotes.FirstOrDefault() ?? "";
 
-    void PullDialog(RemoteRef? selectedRemote = null)
+    void PullCurrent()
+    {
+        if (repo == null || data == null || WriteBlocked(repo.Root) || AwaitingReferences())
+            return;
+        if (data.CurrentPull() is not { } upstream)
+        {
+            PullDialog(unavailable: data.LocalRefs.GetValueOrDefault(data.Branch)?.Upstream.Length > 0);
+            return;
+        }
+        StartPull(repo, data, upstream.Remote, upstream.RemoteBranch[11..], prefs.PullFor(repo.Root), prefs.Sync.AutoStash, requireUpstream: true);
+    }
+
+    void StartPull(Repository source, Snapshot s, string remote, string branch, PullMode mode, bool stash, bool requireUpstream = false)
+    {
+        var prune = prefs.Sync.Prune;
+        StartTransfer(
+            source.Root,
+            Strings.SyncDialogsPull,
+            async (job, ct) =>
+            {
+                try
+                {
+                    await source.Pull(s.Branch, s.Head!, remote, branch, mode, stash, ct, prune, requireUpstream);
+                }
+                catch (PullSourceUnavailableException)
+                {
+                    job.Warning = true;
+                    job.Review = () =>
+                    {
+                        if (IsActiveTab(source.Root) && data?.Branch == s.Branch && data.Head == s.Head)
+                            PullDialog(unavailable: true);
+                        else
+                            Notify(ToastKind.Warning, Strings.RepositoryChangedConfirmPullDestinationAgain, path: source.Root);
+                    };
+                    return Strings.PullSourceUnavailable;
+                }
+                var current = await source.ReadWorkspace(ct);
+                if (current.Changes.Any(c => c.Conflict))
+                {
+                    job.Warning = true;
+                    return Strings.ResolvePullConflictsInTheWorkingTree;
+                }
+                return current.Head == s.Head ? Strings.AlreadyUpToDate : Strings.PullSucceeded;
+            },
+            sync: SyncAction.Pull
+        );
+    }
+
+    void PullDialog(RemoteRef? selectedRemote = null, bool unavailable = false)
     {
         var s = data!;
         if (!s.LocalRefs.TryGetValue(s.Branch, out var local) || s.Head == null)
@@ -130,16 +178,18 @@ public sealed partial class MainPage
             RemoteEditor(null);
             return;
         }
+        if (unavailable)
+            target.Branch = "";
         var source = repo!;
         var previous = prefs.RepositoryPull(source.Root);
         var initial = prefs.PullFor(source.Root);
         var mode = initial;
-        bool stash = prefs.Sync.AutoStash,
-            remember = false;
+        var stash = prefs.Sync.AutoStash;
         Node Content() =>
             Box(
                 "form opForm",
                 Box("column planRefs", FlowRef(Strings.SyncDialogsPullInto, s.Branch, s.Head)),
+                unavailable && target.Branch.Length == 0 ? T(Strings.PullSourceUnavailable, "small wrap scopeWarning") : null,
                 TargetFields(target, () => error = null, true),
                 Box(
                     "column opFields",
@@ -156,11 +206,7 @@ public sealed partial class MainPage
                     }),
                     T(UpdateHint(mode), "small muted wrap")
                 ),
-                Box(
-                    "column opChecks",
-                    Option("pullStash", Strings.AutoStashAndRestoreTrackedChanges, stash, () => Update(() => stash = !stash)),
-                    Option("rememberPull", Strings.SyncDialogsRememberMethod, remember, () => Update(() => remember = !remember), note: Strings.SetAsTheDefaultForThisRepository)
-                )
+                Option("pullStash", Strings.AutoStashAndRestoreTrackedChangesThis, stash, () => Update(() => stash = !stash))
             );
         Show(
             Strings.PullBranch,
@@ -170,34 +216,10 @@ public sealed partial class MainPage
             {
                 if (source != repo)
                     throw new InvalidOperationException(Strings.RepositoryChangedConfirmPullDestinationAgain);
-                if (remember && failedSettings)
-                    throw new InvalidOperationException(Strings.SyncDialogsCannotSaveSettingsUncheckRememberMethodAnd);
-                var prune = prefs.Sync.Prune;
-                string remote = target.Remote,
-                    branch = target.Branch.Trim();
-                StartTransfer(source.Root, Strings.SyncDialogsPull, async (job, ct) =>
-                {
-                    await source.Pull(s.Branch, s.Head, remote, branch, mode, stash, ct, prune);
-                    var current = await source.ReadWorkspace(ct);
-                    if (current.Changes.Any(c => c.Conflict))
-                    {
-                        job.Warning = true;
-                        return Strings.ResolvePullConflictsInTheWorkingTree;
-                    }
-                    var result = current.Head == s.Head ? Strings.AlreadyUpToDate : Strings.PullSucceeded;
-                    if (!remember || previous == mode || !IsMounted || prefs.RepositoryPull(source.Root) != previous)
-                        return result;
-                    prefs.SetRepositoryPull(source.Root, mode);
-                    if (!SaveProfile())
-                    {
-                        prefs.SetRepositoryPull(source.Root, previous);
-                        job.Warning = true;
-                        return result + Strings.CouldNotSaveDefaultPullMethod;
-                    }
-                    return result + Strings.SyncDialogsRepoDefault + PullLabel(mode);
-                });
+                StartPull(source, s, target.Remote, target.Branch.Trim(), mode, stash);
                 return Task.CompletedTask;
             },
+            () => !string.IsNullOrWhiteSpace(target.Branch),
             kind: DialogKind.Operation
         );
     }

@@ -61,6 +61,7 @@ public sealed partial class MainPage
             await Wait(() => Started("pre-commit"), "A 正在执行提交钩子");
             var first = RunningTransfer(a.Root);
             check(first?.Submitting == SubmitAction.CommitAndPush && busy == "" && Find("pushBtn").AriaLabel == "提交中", "提交中只有 A 显示等待状态");
+            check(!walk(Find("repoTab", 0)).Any(e => e.HasClass("tabProgress")), "前台提交保留仓库图标");
             Submit(false);
             check(RunningTransfer(a.Root) == first && transfers.Count(t => t.Running) == 1, "禁止重复提交");
             await Switch(b);
@@ -79,6 +80,7 @@ public sealed partial class MainPage
             HostWindow!.Resize(new Size(1080, 660));
             await Switch(a, keyboard: true);
             check(Find("pushBtn").AriaLabel == "推送中" && commit == "", "推送期间切回 A 显示原始进度");
+            check(!walk(Find("repoTab", 0)).Any(e => e.HasClass("tabProgress")) && Find("pushAction").HasClass("pendingAction"), "切回仓库后进度从标签回到推送按钮");
             await capture("push-on-a");
             await Switch(b);
             Release("pre-push");

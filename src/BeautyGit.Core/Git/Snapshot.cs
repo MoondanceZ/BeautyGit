@@ -30,6 +30,16 @@ public sealed record Snapshot(
     public SubmoduleInfo[]? Submodules { get; init; } = [];
     public WorktreeInfo[] Worktrees { get; init; } = [];
 
+    // Never infer an upstream from the branch name or the first available remote.
+    public LocalRef? CurrentPull()
+    {
+        if (Head == null || Branch == "HEAD" || !LocalRefs.TryGetValue(Branch, out var local))
+            return null;
+        if (local.Remote == "." && local.Upstream.StartsWith("refs/heads/") && local.Upstream == local.RemoteBranch)
+            return LocalRefs.ContainsKey(local.TrackingName) ? local : null;
+        return local.TracksRemote && Remotes.Contains(local.Remote) && RemoteByName(local.TrackingName)?.Remote == local.Remote ? local : null;
+    }
+
     public PushOptions? CurrentPush()
     {
         if (Branch == "HEAD" || Rebase != null)

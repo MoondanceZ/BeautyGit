@@ -17,6 +17,30 @@ public sealed partial class MainPage
             if (cls is "applyDialog" or "pushBtn")
                 await WaitForTransfer();
         }
+        async Task OpenPullOptions()
+        {
+            var point = Button("pullAction").BoundingRect.Center;
+            var time = Environment.TickCount64;
+            foreach (var type in new[] { RawPointerEventType.Down, RawPointerEventType.Up })
+                Root!.Input.DispatchPointer(
+                    new RawPointerEvent(
+                        type,
+                        PointerType.Mouse,
+                        1,
+                        point,
+                        PointerButtons.Right,
+                        type == RawPointerEventType.Down ? PointerButtons.Right : PointerButtons.None,
+                        KeyModifiers.None,
+                        TimeSpan.FromMilliseconds(time += 45),
+                        0,
+                        0,
+                        0,
+                        false
+                    )
+                );
+            await Idle();
+            Check(dialog != null && title == Strings.PullBranch && !transfers.Any(t => t.Running), "右键仅打开拉取选项");
+        }
         async Task WaitForTransfer()
         {
             for (
@@ -81,10 +105,76 @@ public sealed partial class MainPage
             return;
         }
         await Open(client.Root);
+        Element Button(string name) => walk(Root!.RootElement).Single(e => e.HasClass(name));
         if (Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_COMMIT_TABS") == "1")
         {
             await CheckCommitTabs(output, client, bare, capture, walk, Check);
             return;
+        }
+        await Idle();
+        foreach (var width in new[] { 1440, 1080 })
+        {
+            HostWindow!.Resize(new Size(width, width == 1440 ? 900 : 660));
+            foreach (var language in new[] { UiLocale.English, UiLocale.Traditional, UiLocale.Simplified })
+            {
+                UiLocale.Use(language);
+                Invalidate();
+                await Idle();
+                Check(Button("pullAction").AriaLabel == Strings.SyncDialogsPull && Button("pushAction").BoundingRect.Right < width, $"同步工具栏 {language} {width}");
+                await OpenPullOptions();
+                await capture($"pull-{language}-{width}");
+                Check(Button("applyDialog").BoundingRect.Bottom <= HostWindow.ClientSize.Height, "拉取按钮在窗口内");
+                await Tap("cancelDialog");
+                Check(dialog == null && !transfers.Any(t => t.Running), "取消临时拉取不执行操作");
+            }
+        }
+        await Git("branch", "--unset-upstream");
+        await Refresh();
+        await Tap("pullAction");
+        Check(dialog != null && title == Strings.PullBranch, "没有上游时要求选择来源");
+        await Tap("cancelDialog");
+        await Git("branch", "--set-upstream-to=origin/main");
+        await Refresh();
+        await Idle();
+        foreach (var action in new[] { "fetchAction", "pullAction", "shortcut" })
+        {
+            var button = action == "shortcut" ? "pullAction" : action;
+            var before = Button(button).BoundingRect;
+            var held = networkSlots.CurrentCount;
+            for (var i = 0; i < held; i++)
+                await networkSlots.WaitAsync();
+            try
+            {
+                if (action == "shortcut")
+                {
+                    foreach (var type in new[] { RawKeyEventType.Down, RawKeyEventType.Up })
+                        Root!.Input.DispatchKey(
+                            new RawKeyEvent(type, PhysicalKey.KeyL, KeyModifiers.Control | KeyModifiers.Alt, false, 0, TimeSpan.FromMilliseconds(Environment.TickCount64)),
+                            "L"
+                        );
+                }
+                else
+                    await Tap(button);
+                await Idle();
+                Check(
+                    dialog == null
+                        && Button(button).HasClass("pendingAction")
+                        && Button(button).BoundingRect == before
+                        && walk(Button(button)).Any(e => e.HasClass("actionRing"))
+                        && !walk(Button("repoTab")).Any(e => e.HasClass("tabProgress"))
+                        && Button("pushAction").HasClass("unavailable"),
+                    action + " 原位显示进度，保留标签图标"
+                );
+                await Tap("pushAction");
+                Check(dialog == null && transfers.Count(t => t.Running) == 1, "禁用互斥的推送操作");
+                await capture(action);
+            }
+            finally
+            {
+                networkSlots.Release(held);
+            }
+            await WaitForTransfer();
+            Check(!transfers[0].Failed && !Button(button).HasClass("pendingAction"), action + " 结束后恢复图标");
         }
         async Task AddRemote(string name, bool uncheck = false)
         {
@@ -145,7 +235,6 @@ public sealed partial class MainPage
         commit = "补充项目介绍";
         await Refresh();
         await Idle();
-        Element Button(string name) => walk(Root!.RootElement).Single(e => e.HasClass(name));
         var pushButton = Button("pushBtn");
         var pushBounds = pushButton.BoundingRect;
         // Holding all network slots must not block the local commit.
@@ -312,9 +401,8 @@ public sealed partial class MainPage
         Invalidate();
         var localTip = data.Head;
         await Task.Delay(180);
-        await Tap("pullAction");
+        await OpenPullOptions();
         await Tap("pullFF");
-        await Tap("rememberPull");
         try
         {
             await Tap("applyDialog");
@@ -326,20 +414,24 @@ public sealed partial class MainPage
         );
         Dismiss();
         await Task.Delay(180);
-        await Tap("pullAction");
+        await OpenPullOptions();
         await Tap("pullMerge");
-        await Tap("rememberPull");
         await capture("pull-merge");
         await Tap("applyDialog");
         Check(
             dialog == null
                 && await Git("rev-parse", "HEAD^1") == localTip
                 && await Git("rev-parse", "HEAD^2") == remoteTip
-                && Preferences.Load(SettingsPath).RepositoryPull(client.Root) == PullMode.Merge
+                && Preferences.Load(SettingsPath).RepositoryPull(client.Root) == null
                 && prefs.Sync.DefaultPull == PullMode.Rebase,
-            "工具栏拉取生成合并提交，成功后仅记住本仓库的选择"
+            "临时合并不改写全局和本仓库的默认方式"
         );
         await client.Push(new("main", "origin", "main"));
+        PreferencesPage(4);
+        await Idle();
+        await Tap("repoPullMerge");
+        await Tap("savePrefs");
+        await Tap("closePrefs");
         PreferencesPage(4);
         await Idle();
         await Tap("repoPullInherit");
@@ -398,13 +490,11 @@ public sealed partial class MainPage
         await client.Commit("显示筛选项");
         await Refresh();
         localTip = data.Head;
-        PullDialog(data.RemoteByName("origin/main")!);
-        await Task.Delay(220);
-        await capture("pull-rebase");
-        await Tap("applyDialog");
+        await Tap("pullAction");
+        await WaitForTransfer();
         Check(
-            data.Head != localTip && await Git("rev-parse", "HEAD^") == remoteTip && await Git("rev-list", "--count", remoteTip + "..HEAD") == "1",
-            "从远程分支拉取时直接使用全局变基方式"
+            dialog == null && data.Head != localTip && await Git("rev-parse", "HEAD^") == remoteTip && await Git("rev-list", "--count", remoteTip + "..HEAD") == "1",
+            "从上游一键拉取直接使用全局变基方式"
         );
         PushCurrent();
         await Task.Delay(220);

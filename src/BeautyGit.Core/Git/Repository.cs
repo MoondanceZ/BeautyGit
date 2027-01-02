@@ -101,7 +101,7 @@ public sealed partial class Repository
             keepCommitMessage: args is ["rebase", "--continue"] or ["rebase", "--skip"] || todo != null,
             rebaseTodoFile: todo,
             indexFile: indexFile,
-            invariantOutput: args is ["push", "--porcelain", ..],
+            invariantOutput: args is ["push", "--porcelain", ..] or ["pull", ..],
             background: preload || background,
             localOnly: preload || background && args[0] is "show" or "log" or "commit-graph",
             stdoutSpan: stdoutLine,

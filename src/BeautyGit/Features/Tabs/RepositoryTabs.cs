@@ -119,8 +119,8 @@ public sealed partial class MainPage
         var changes = state?.Changes.Length ?? summary?.Changes ?? 0;
         var task = RunningTransfer(path);
         var icon =
-            Projects.Paths.Equals(openingTab, path) ? Icon(L.LoaderCircle, 16, "actionRing openingTab accent")
-            : task != null ? Icon(L.LoaderCircle, 16, "actionRing tabProgress accent")
+            !active && Projects.Paths.Equals(openingTab, path) ? Icon(L.LoaderCircle, 16, "actionRing openingTab accent")
+            : !active && task != null ? Icon(L.LoaderCircle, 16, "actionRing tabProgress accent")
             : Logo(tech.Icon, 16);
         if (summary?.IsLinkedWorktree == true)
             icon = Box("worktreeLogo", icon, Box("worktreeBadge", Icon(L.Share2, 10)));

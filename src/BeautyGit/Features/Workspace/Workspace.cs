@@ -242,13 +242,60 @@ public sealed partial class MainPage
 
     Node RailToggle() => Tool(L.PanelRight, RailVisible ? Strings.HideProjects : Strings.ShowProjects, ToggleRail, "toggleRail");
 
-    Node Bar() =>
-        Box(
+    Node Bar()
+    {
+        var path = repo!.Root;
+        var task = RunningTransfer(path);
+        var blocked = WriteBlocked(path);
+        Div SyncButton(SyncAction action, string css, string label, SvgDocument icon, Action click)
+        {
+            var pending = task?.Sync == action;
+            var style = "btn flat " + css;
+            var button = blocked
+                ? Box(style + (pending ? " pendingAction" : " unavailable"), pending ? Icon(L.LoaderCircle, 16, "actionRing accent") : Icon(icon), T(label))
+                : Hit(style, click, Icon(icon), T(label));
+            button.AriaDisabled = blocked;
+            button.AriaLabel = pending ? task!.Status : label;
+            return button;
+        }
+
+        var pull = SyncButton(SyncAction.Pull, "pullAction", Strings.SyncDialogsPull, L.Download, PullCurrent);
+        if (!blocked)
+        {
+            var key = pull.OnKeyDown;
+            pull.OnPointerDown = e =>
+            {
+                if (e.Button != PointerButtons.Right)
+                    return;
+                e.PreventDefault();
+                e.StopPropagation();
+                PullDialog();
+            };
+            pull.OnKeyDown = e =>
+            {
+                if (e.Key == "ContextMenu" || e.Key == "F10" && e.Modifiers.HasFlag(KeyModifiers.Shift))
+                {
+                    e.PreventDefault();
+                    e.StopPropagation();
+                    PullDialog();
+                }
+                else
+                    key?.Invoke(e);
+            };
+        }
+        var hint = Strings.PullOptions;
+        if (data!.CurrentPull() is { } upstream)
+        {
+            var name = upstream.Remote == "." ? upstream.TrackingName : upstream.Remote + "/" + upstream.RemoteBranch[11..];
+            var method = PullLabel(prefs.PullFor(path));
+            hint = prefs.Sync.AutoStash ? Strings.PullHintAutoStash(name, method) : Strings.PullHint(name, method);
+        }
+        return Box(
             "bar",
             HeadIndicator(),
-            Btn(Strings.Fetch, () => FetchJob(repo!.Root), L.Cloud, "flat"),
-            Hint(Strings.DefaultPullMethod + PullLabel(prefs.PullFor(repo?.Root)), Btn(Strings.SyncDialogsPull, () => PullDialog(), L.Download, "flat pullAction")),
-            Btn(Strings.TagActionsPush, PushCurrent, L.Upload, "flat"),
+            SyncButton(SyncAction.Fetch, "fetchAction", Strings.Fetch, L.Cloud, () => FetchJob(path)),
+            ToolbarHint(hint, pull),
+            SyncButton(SyncAction.Push, "pushAction", Strings.TagActionsPush, L.Upload, PushCurrent),
             Box("vline"),
             Btn(Strings.Branch, () => GitInput(Strings.SidebarCreateAndSwitch, "branch", Strings.NewBranch), Graphic("branch"), "flat"),
             Btn(Strings.Merge, SelectMergeBranch, L.Share2, "flat"),
@@ -260,6 +307,7 @@ public sealed partial class MainPage
             Tool(L.User, Strings.SetGlobalAndRepositoryCommitIdentities, () => PreferencesPage(1), "openIdentity"),
             RailToggle()
         );
+    }
 
     Node RepositoryView()
     {

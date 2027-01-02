@@ -159,6 +159,27 @@ static class BranchWorkflowChecks
             "push to named remote destination, tags, upstream"
         );
         var lease = pushed.RemoteByName("origin/release/latest")!;
+        test(pushed.CurrentPull() is { Remote: "origin", RemoteBranch: "refs/heads/release/latest" }, "quick pull follows differently named upstream");
+        await repo.Pull("main", second, "origin", "release/latest", PullMode.FastForward, requireUpstream: true);
+        await repo.Track("main", null);
+        test((await repo.Load()).CurrentPull() == null, "quick pull does not guess a branch without tracking");
+        test(await Refused(() => repo.Pull("main", second, "origin", "release/latest", PullMode.FastForward, requireUpstream: true)), "queued pull refuses a changed upstream");
+        await repo.Track("main", "origin/release/latest");
+        await Git("update-ref", "-d", "refs/remotes/origin/release/latest");
+        test((await repo.Load()).CurrentPull() == null, "quick pull requests a source after upstream pruning");
+        await Git("update-ref", "refs/remotes/origin/release/latest", second);
+        await Git("--git-dir", remote, "update-ref", "-d", "refs/heads/release/latest");
+        var missing = false;
+        try
+        {
+            await repo.Pull("main", second, "origin", "release/latest", PullMode.FastForward, requireUpstream: true);
+        }
+        catch (PullSourceUnavailableException)
+        {
+            missing = true;
+        }
+        test(missing && await Git("rev-parse", "HEAD") == second, "server-side deletion requests a new source without changing HEAD");
+        await Git("--git-dir", remote, "update-ref", "refs/heads/release/latest", second);
         await repo.Push(new("staged", "origin", "release/latest", Lease: lease));
         test(await Git("--git-dir", remote, "rev-parse", "refs/heads/release/latest") == first, "force-with-lease permits reviewed non-fast-forward");
         var old = (await repo.Load()).RemoteByName("origin/release/latest")!;

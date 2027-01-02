@@ -110,6 +110,7 @@ public sealed partial class MainPage
 
         // Keep the same repository reservation. A network retry must never repeat the commit.
         job.Label = Strings.TagActionsPush;
+        job.Sync = SyncAction.Push;
         job.FromCommit = true;
         job.Waiting = true;
         job.Status = Strings.Queued;

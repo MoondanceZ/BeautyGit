@@ -12,7 +12,7 @@ public sealed partial class MainPage
         ("stash", static () => Strings.Stash, "Alt+3"),
         ("files", static () => Strings.FileTree, "Alt+4"),
         ("fetch", static () => Strings.Fetch, "Ctrl+Alt+F"),
-        ("pull", static () => Strings.PullOptions, "Ctrl+Alt+L"),
+        ("pull", static () => Strings.SyncDialogsPull, "Ctrl+Alt+L"),
         ("push", static () => Strings.PushOptions, "Ctrl+Alt+P"),
         ("branch", static () => Strings.BranchActionsNewBranch, "Ctrl+Alt+B"),
         ("reflog", static () => Strings.ShortcutsReflog, "Ctrl+Alt+R"),
@@ -123,6 +123,8 @@ public sealed partial class MainPage
     {
         if (repo == null || home)
             return;
+        if (id is "fetch" or "pull" or "push" && WriteBlocked(repo.Root))
+            return;
         if (id is "history" or "work" or "stash" or "recent")
             HideExplorer();
         switch (id)
@@ -150,7 +152,7 @@ public sealed partial class MainPage
                 FetchJob(repo.Root);
                 break;
             case "pull":
-                PullDialog();
+                PullCurrent();
                 break;
             case "push":
                 PushCurrent();

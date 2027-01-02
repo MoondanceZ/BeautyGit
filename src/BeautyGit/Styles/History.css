@@ -34,6 +34,7 @@
 .tagRow:hover,.treeEntry:hover,.deltaRow:hover {background-color:var(--hover)}
 .bar {gap:6px}
 .bar .btn {gap:8px}
+.bar .btn.unavailable,.bar .btn.unavailable:hover {color:var(--disabled);background-color:transparent;cursor:default}
 .bar .headLocator {gap:3px}
 .bar .locateHead:hover,.bar .locateHead:focus-visible {color:var(--accent);background-color:var(--tint)}
 .bar .find {width:220px;flex-shrink:1}

@@ -31,6 +31,12 @@ public sealed record MergePlan(string Current, string Head, string Source, strin
 
 public sealed record DeletePlan(string Branch, string Tip, string Head, int Unique);
 
+public sealed class PullSourceUnavailableException : InvalidOperationException
+{
+    public PullSourceUnavailableException()
+        : base(Strings.PullSourceUnavailable) { }
+}
+
 public sealed partial class Repository
 {
     async Task<string> ResolveCommit(string reference, CancellationToken ct) =>
@@ -95,8 +101,25 @@ public sealed partial class Repository
         return null;
     }
 
-    public async Task Pull(string current, string head, string remote, string branch, PullMode mode, bool autoStash = false, CancellationToken ct = default, bool prune = false)
+    public async Task Pull(
+        string current,
+        string head,
+        string remote,
+        string branch,
+        PullMode mode,
+        bool autoStash = false,
+        CancellationToken ct = default,
+        bool prune = false,
+        bool requireUpstream = false
+    )
     {
+        // A queued pull or retry may outlive the upstream shown when it was requested.
+        if (requireUpstream)
+        {
+            var tracking = await Run(["for-each-ref", "--format=%(refname)%09%(upstream:remotename)%09%(upstream:remoteref)", "refs/heads/" + current], ct: ct);
+            if (tracking.Require().TrimEnd() != $"refs/heads/{current}\t{remote}\trefs/heads/{branch}")
+                throw new PullSourceUnavailableException();
+        }
         if (remote != ".")
             await CheckDestination(remote, branch, ct);
         else
@@ -116,6 +139,8 @@ public sealed partial class Repository
             await ValidateHead(current, head, ct);
         }
         var result = await Run(["pull", "--no-edit", "--no-prune", .. strategy, autoStash ? "--autostash" : "--no-autostash", "--", remote, "refs/heads/" + branch], ct: ct);
+        if (requireUpstream && result.Code != 0 && result.Error.Contains("couldn't find remote ref refs/heads/" + branch, StringComparison.Ordinal))
+            throw new PullSourceUnavailableException();
         await FinishIntegration(result);
     }
 
