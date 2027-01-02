@@ -62,18 +62,7 @@ public sealed partial class MainPage
             SetForegroundWindow(hwnd);
     }
 
-    internal static bool HasGitAncestor(string path)
-    {
-        if (!Directory.Exists(path))
-            return false;
-        for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent)
-        {
-            var marker = Path.Combine(dir.FullName, ".git");
-            if (Directory.Exists(marker) || File.Exists(marker))
-                return true;
-        }
-        return false;
-    }
+    internal static bool HasGitAncestor(string path) => ExplorerContextMenu.FindGitCheckoutRoot(path) != null;
 
     void HandleLaunchCommand(LaunchCommand command)
     {
@@ -97,9 +86,9 @@ public sealed partial class MainPage
             NotifyError(Strings.ShellActionsFolderNotFound + path);
             return;
         }
-        if (HasGitAncestor(path))
+        if (ExplorerContextMenu.FindGitCheckoutRoot(path) is { } checkoutRoot)
         {
-            RunTabRead(token => Open(path, token: token));
+            RunTabRead(token => Open(checkoutRoot, token: token));
             return;
         }
         NotGitRepositoryDialog(path);

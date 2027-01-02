@@ -97,7 +97,7 @@ The desktop app, core library, and tests share feature directory names such as `
 
 ## Settings and data locations
 
-- Enable the File Explorer context menu under **Preferences → Git settings**. **Open with BeautyGit** appears only at the root of a Git repository or worktree. **Clone with BeautyGit** is also available in regular folders.
+- Enable the File Explorer context menu under **Preferences → Git settings**. **Open with BeautyGit** appears inside Git repositories and worktrees (including subdirectories). **Clone with BeautyGit** is also available in regular folders.
 - Under **Preferences → Git settings → Worktree folder**, enter a relative or absolute path. The default is `.worktrees` under the main repository root. For example, `feature/login` checks out to `.worktrees/feature-login` by default. Changing this setting leaves existing worktrees in place.
 - When BeautyGit creates a worktree inside the repository, it adds the new subdirectory to the local exclusion list (`.git/info/exclude`). Sibling files stay visible and the project's `.gitignore` stays unchanged.
 - Settings are stored in `%LOCALAPPDATA%\BeautyGit\settings.json` by default. Set the `BEAUTYGIT_SETTINGS` environment variable to use a different path.

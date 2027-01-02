@@ -233,6 +233,39 @@ public static class ExplorerContextMenu
 
     public static string BuildCommand(string exePath, string verb, string placeholder) => $"\"{exePath}\" {verb} \"{placeholder}\"";
 
+    public static string? FindGitCheckoutRoot(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+            return null;
+        for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent)
+        {
+            if (string.Equals(dir.Name, ".git", StringComparison.OrdinalIgnoreCase))
+                return null;
+            if (IsCheckoutDirectory(dir.FullName))
+                return dir.FullName;
+        }
+        return null;
+    }
+
+    static bool IsCheckoutDirectory(string directory)
+    {
+        var marker = Path.Combine(directory, ".git");
+        if (Directory.Exists(marker))
+            return File.Exists(Path.Combine(marker, "HEAD"));
+        if (!File.Exists(marker))
+            return false;
+        try
+        {
+            using var stream = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            Span<byte> prefix = stackalloc byte[8];
+            return stream.Read(prefix) == prefix.Length && prefix.SequenceEqual("gitdir: "u8);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     static void WriteSubCommand(string keyPath, string label, string icon, string command)
     {
         SetString(keyPath, "MUIVerb", label);

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using BeautyGit.Core;
 using Microsoft.Win32;
 
@@ -81,15 +82,15 @@ static class ExplorerMenuChecks
 
             var submenu = $@"{testRoot}\Directory\shell\BeautyGit\shell\02_Clone";
             string stateId;
+            string openStateDllPath;
             using (var key = Registry.CurrentUser.OpenSubKey($@"{testRoot}\Directory\shell\BeautyGit\shell\01_Open")!)
             {
                 stateId = (string)key.GetValue("CommandStateHandler")!;
                 using var server = Registry.CurrentUser.OpenSubKey($@"{testRoot}\CLSID\{stateId}\InprocServer32");
-                test(
-                    key.GetValue("MUIVerb") as string == "使用 BeautyGit 打开" && File.Exists(server?.GetValue(null) as string),
-                    "open submenu uses installed Git directory check"
-                );
+                openStateDllPath = server?.GetValue(null) as string ?? "";
+                test(key.GetValue("MUIVerb") as string == "使用 BeautyGit 打开" && File.Exists(openStateDllPath), "open submenu uses installed Git directory check");
             }
+            VerifyOpenStateHandler(dir, openStateDllPath, test);
             using (var key = Registry.CurrentUser.OpenSubKey(submenu, true)!)
             {
                 test(key.GetValue("CommandStateHandler") == null, "clone remains available in ordinary folders");
@@ -156,4 +157,123 @@ static class ExplorerMenuChecks
             ExplorerContextMenu.DeleteRootForTests(testRoot);
         }
     }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    static void VerifyOpenStateHandler(DirectoryInfo dir, string dllPath, Action<bool, string> test)
+    {
+        var probeRoot = Directory.CreateDirectory(Path.Combine(dir.FullName, "open-state-probe")).FullName;
+        var plainDir = Directory.CreateDirectory(Path.Combine(probeRoot, "plain", "nested")).FullName;
+
+        var repoRoot = Directory.CreateDirectory(Path.Combine(probeRoot, "repo")).FullName;
+        var gitDir = Directory.CreateDirectory(Path.Combine(repoRoot, ".git")).FullName;
+        File.WriteAllText(Path.Combine(gitDir, "HEAD"), "ref: refs/heads/main\n");
+        var gitObjects = Directory.CreateDirectory(Path.Combine(gitDir, "objects")).FullName;
+        var repoSub = Directory.CreateDirectory(Path.Combine(repoRoot, "src", "Features", "Explorer")).FullName;
+
+        var wtRoot = Directory.CreateDirectory(Path.Combine(probeRoot, "worktree")).FullName;
+        File.WriteAllText(Path.Combine(wtRoot, ".git"), "gitdir: ../repo/.git/worktrees/wt\n");
+        var wtSub = Directory.CreateDirectory(Path.Combine(wtRoot, "packages", "ui")).FullName;
+
+        var fakeRoot = Directory.CreateDirectory(Path.Combine(probeRoot, "fake-gitfile")).FullName;
+        File.WriteAllText(Path.Combine(fakeRoot, ".git"), "not a valid gitdir pointer\n");
+        var fakeSub = Directory.CreateDirectory(Path.Combine(fakeRoot, "child")).FullName;
+
+        // C# FindGitCheckoutRoot parity checks
+        test(Projects.Paths.Equals(ExplorerContextMenu.FindGitCheckoutRoot(repoRoot) ?? "", repoRoot), "FindGitCheckoutRoot matches repo root");
+        test(Projects.Paths.Equals(ExplorerContextMenu.FindGitCheckoutRoot(repoSub) ?? "", repoRoot), "FindGitCheckoutRoot resolves repo root from nested subdirectory");
+        test(Projects.Paths.Equals(ExplorerContextMenu.FindGitCheckoutRoot(wtSub) ?? "", wtRoot), "FindGitCheckoutRoot resolves linked worktree root from subdirectory");
+        test(ExplorerContextMenu.FindGitCheckoutRoot(gitDir) == null && ExplorerContextMenu.FindGitCheckoutRoot(gitObjects) == null, "FindGitCheckoutRoot ignores .git internals");
+        test(
+            ExplorerContextMenu.FindGitCheckoutRoot(plainDir) == null && ExplorerContextMenu.FindGitCheckoutRoot(fakeSub) == null,
+            "FindGitCheckoutRoot rejects plain and malformed .git folders"
+        );
+
+        // Native COM BeautyGit.OpenState.dll checks via IExplorerCommandState.GetState
+        const uint ecsEnabled = 0;
+        const uint ecsHidden = 2;
+        var lib = NativeLibrary.Load(dllPath);
+        var getClassObject = Marshal.GetDelegateForFunctionPointer<DllGetClassObjectDelegate>(NativeLibrary.GetExport(lib, "DllGetClassObject"));
+        var clsid = new Guid("BC8F5F5C-B971-4A09-95EE-6E67336DC423");
+        var iidClassFactory = new Guid("00000001-0000-0000-C000-000000000046");
+        var iidCommandState = new Guid("BDDACB60-7657-47AE-8445-D23E1ACF82AE");
+        var hr = getClassObject(in clsid, in iidClassFactory, out var factoryPtr);
+        test(hr == 0 && factoryPtr != 0, "load BeautyGit.OpenState.dll class factory");
+        var factory = (IClassFactory)Marshal.GetObjectForIUnknown(factoryPtr);
+        Marshal.Release(factoryPtr);
+        hr = factory.CreateInstance(0, in iidCommandState, out var statePtr);
+        test(hr == 0 && statePtr != 0, "instantiate native IExplorerCommandState");
+        var commandState = (IExplorerCommandState)Marshal.GetObjectForIUnknown(statePtr);
+        Marshal.Release(statePtr);
+
+        uint QueryFolderState(string folderPath)
+        {
+            var iidShellItem = new Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE");
+            var iidShellItemArray = new Guid("B63EA76D-1F85-456F-A19C-48159EFA858B");
+            var itemHr = SHCreateItemFromParsingName(folderPath, 0, in iidShellItem, out var itemPtr);
+            if (itemHr != 0 || itemPtr == 0)
+                throw new COMException("SHCreateItemFromParsingName failed", itemHr);
+            try
+            {
+                var arrHr = SHCreateShellItemArrayFromShellItem(itemPtr, in iidShellItemArray, out var arrPtr);
+                if (arrHr != 0 || arrPtr == 0)
+                    throw new COMException("SHCreateShellItemArrayFromShellItem failed", arrHr);
+                try
+                {
+                    var stateHr = commandState.GetState(arrPtr, 1, out var cmdState);
+                    if (stateHr != 0)
+                        throw new COMException("IExplorerCommandState.GetState failed", stateHr);
+                    return cmdState;
+                }
+                finally
+                {
+                    Marshal.Release(arrPtr);
+                }
+            }
+            finally
+            {
+                Marshal.Release(itemPtr);
+            }
+        }
+
+        try
+        {
+            test(QueryFolderState(repoRoot) == ecsEnabled, "OpenState enables Open verb at Git repo root");
+            test(QueryFolderState(repoSub) == ecsEnabled, "OpenState enables Open verb inside nested Git repo subdirectory");
+            test(QueryFolderState(wtRoot) == ecsEnabled && QueryFolderState(wtSub) == ecsEnabled, "OpenState enables Open verb at linked worktree root and subdirectory");
+            test(QueryFolderState(gitDir) == ecsHidden && QueryFolderState(gitObjects) == ecsHidden, "OpenState hides Open verb inside .git metadata folders");
+            test(QueryFolderState(plainDir) == ecsHidden, "OpenState hides Open verb in plain non-Git directory");
+            test(QueryFolderState(fakeRoot) == ecsHidden && QueryFolderState(fakeSub) == ecsHidden, "OpenState hides Open verb for malformed .git file and its subdirectory");
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(commandState);
+            Marshal.FinalReleaseComObject(factory);
+        }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    delegate int DllGetClassObjectDelegate(in Guid clsid, in Guid iid, out nint result);
+
+    [ComImport, Guid("00000001-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IClassFactory
+    {
+        [PreserveSig]
+        int CreateInstance(nint outer, in Guid riid, out nint instance);
+
+        [PreserveSig]
+        int LockServer([MarshalAs(UnmanagedType.Bool)] bool fLock);
+    }
+
+    [ComImport, Guid("BDDACB60-7657-47AE-8445-D23E1ACF82AE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IExplorerCommandState
+    {
+        [PreserveSig]
+        int GetState(nint psiItemArray, int fOkToBeSlow, out uint pCmdState);
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
+    static extern int SHCreateItemFromParsingName(string pszPath, nint pbc, in Guid riid, out nint ppv);
+
+    [DllImport("shell32.dll", PreserveSig = true)]
+    static extern int SHCreateShellItemArrayFromShellItem(nint psi, in Guid riid, out nint ppv);
 }

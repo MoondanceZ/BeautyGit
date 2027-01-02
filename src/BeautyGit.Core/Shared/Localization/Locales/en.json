@@ -1165,7 +1165,7 @@
   "OneDayLess": "One day less",
   "OneDayMore": "One day more",
   "OnlineOnly1365Days": "· Online only, 1–365 days",
-  "OnlyAtTheRootOfARepository": "Only at the root of a repository or worktree",
+  "OnlyAtTheRootOfARepository": "Inside a Git repository or worktree",
   "OnlyDiscardedChangesCanBeBackedUp": "Only discarded changes can be backed up.",
   "OnlyFileAttributesChanged": "Only file attributes changed",
   "OnlyLocalBranchesNotCheckedOutIn": "Only local branches not checked out in other worktrees are available.",

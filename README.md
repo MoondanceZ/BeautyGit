@@ -95,7 +95,7 @@ MSI、便携版 ZIP 和 SHA256 校验文件保存在 `artifacts/`。给 `Publish
 
 ## 配置与数据目录
 
-- 在「偏好设置 → Git 配置」中可开启资源管理器右键菜单。「使用 BeautyGit 打开」仅在 Git 仓库和工作树根目录显示，「使用 BeautyGit 克隆」也可在普通文件夹使用。
+- 在「偏好设置 → Git 配置」中可开启资源管理器右键菜单。「使用 BeautyGit 打开」在 Git 仓库和工作树目录内（含子目录）显示，「使用 BeautyGit 克隆」也可在普通文件夹使用。
 - 在「偏好设置 → Git 配置 → 工作树默认目录」中可填写相对路径或绝对路径。默认目录为主仓库根目录下的 `.worktrees`。例如，分支 `feature/login` 默认检出到 `.worktrees/feature-login`。更改设置不会移动已有工作树。
 - BeautyGit 会将仓库内新建的工作树子目录加入本地忽略规则（`.git/info/exclude`），保留同级文件的可见性，不修改项目的 `.gitignore`。
 - 设置文件默认位于 `%LOCALAPPDATA%\BeautyGit\settings.json`，可通过环境变量 `BEAUTYGIT_SETTINGS` 指定独立路径。

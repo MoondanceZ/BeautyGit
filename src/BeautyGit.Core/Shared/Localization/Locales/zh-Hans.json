@@ -1165,7 +1165,7 @@
   "OneDayLess": "减少一天",
   "OneDayMore": "增加一天",
   "OnlineOnly1365Days": "· 仅联网头像，1–365 天",
-  "OnlyAtTheRootOfARepository": "仅在 Git 仓库或工作树根目录显示",
+  "OnlyAtTheRootOfARepository": "在 Git 仓库或工作树目录内显示",
   "OnlyDiscardedChangesCanBeBackedUp": "只能备份丢弃操作。",
   "OnlyFileAttributesChanged": "仅文件属性发生变化",
   "OnlyLocalBranchesNotCheckedOutIn": "仅可选择尚未在其他工作树检出的本地分支。",

@@ -97,7 +97,7 @@ MSI、免安裝版 ZIP 和 SHA-256 校驗碼檔案會存放在 `artifacts/`。�
 
 ## 設定與資料目錄
 
-- 在「偏好設定 → Git 配置」中可啟用檔案總管右鍵選單。「使用 BeautyGit 開啟」只會出現在 Git 儲存庫和工作樹的根目錄。「使用 BeautyGit 複製」也可以在一般資料夾中使用。
+- 在「偏好設定 → Git 配置」中可啟用檔案總管右鍵選單。「使用 BeautyGit 開啟」會在 Git 儲存庫與工作樹目錄內（含子目錄）顯示。「使用 BeautyGit 複製」也可以在一般資料夾中使用。
 - 在「偏好設定 → Git 配置 → 工作樹預設目錄」中可填入相對或絕對路徑。預設目錄為主要儲存庫根目錄下的 `.worktrees`。例如，分支 `feature/login` 預設會簽出至 `.worktrees/feature-login`。變更設定不會移動現有的工作樹。
 - BeautyGit 會將儲存庫內新建的工作樹子目錄加入本機排除清單（`.git/info/exclude`）。同層檔案仍會顯示，專案的 `.gitignore` 也會保持不變。
 - 設定檔預設位於 `%LOCALAPPDATA%\BeautyGit\settings.json`，可透過環境變數 `BEAUTYGIT_SETTINGS` 指定其他路徑。
