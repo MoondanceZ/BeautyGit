@@ -87,6 +87,12 @@
 .opMethod.modeOn {background-color:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 4px #1721321c}
 .chunkHead {height:30px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:0 10px 0 16px;color:var(--subtle);background-color:var(--soft)}
 .stageChunk {height:28px;font-size:12px}
+.chunkHead .contextAction {height:26px;margin-right:5px;color:var(--subtle)}
+.chunkHead .contextAction:hover,.contextEdge:hover {background-color:var(--tint);color:var(--green)}
+.chunkHead .contextAction.disabled,.chunkHead .contextAction.disabled:hover {background-color:transparent;color:var(--disabled);cursor:default}
+.contextEdge {height:26px;gap:5px;justify-content:center;cursor:pointer;color:var(--subtle);background-color:var(--soft);user-select:none}
+.contextEdge:focus-visible,.chunkHead .contextAction:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
+.contextCode .lineNo {background-color:var(--soft)}
 .diffBody,.splitStage {position:relative;overflow:hidden}
 .codeScroll {overflow-x:hidden;overflow-y:auto}
 .codeScroll.allCode .sourceLine,.codeScroll.allLeft .leftCell .sourceLine,.codeScroll.allRight .rightCell .sourceLine {background-color:rgba(60,130,245,.27)}

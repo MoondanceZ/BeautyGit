@@ -2,9 +2,17 @@ namespace BeautyGit;
 
 public sealed partial class MainPage
 {
-    readonly record struct CodeRow(int Hunk, DiffLine? Left = null, DiffLine? Right = null, string? File = null)
+    enum ContextRow
     {
-        public bool Header => Left == null && Right == null && File == null;
+        None,
+        Extra,
+        Above,
+        Below,
+    }
+
+    readonly record struct CodeRow(int Hunk, DiffLine? Left = null, DiffLine? Right = null, string? File = null, ContextRow Context = ContextRow.None)
+    {
+        public bool Header => Context == ContextRow.None && Left == null && Right == null && File == null;
         public int Change => (Left ?? Right)?.ChangeIndex ?? -1;
     }
 
@@ -146,9 +154,9 @@ public sealed partial class MainPage
         }
 
         public DiffRows(DiffState state, bool parallel, FontPreferences fonts)
-            : this(state.Version!, state.Patch!, state.Full, state.Collapsed, parallel, fonts) { }
+            : this(state.Version!, state.Patch!, state.Full, state.Collapsed, parallel, fonts, state.Context) { }
 
-        public DiffRows(FileVersion version, PatchView patch, FullFile? full, HashSet<int>? collapsed, bool parallel, FontPreferences fonts)
+        public DiffRows(FileVersion version, PatchView patch, FullFile? full, HashSet<int>? collapsed, bool parallel, FontPreferences fonts, HunkContext? context = null)
         {
             Path = version.Path;
             Fonts = fonts;
@@ -162,6 +170,24 @@ public sealed partial class MainPage
                 Rows.Add(row);
                 TrackCandidate(leftCandidates, row.Left?.Text ?? row.File);
                 TrackCandidate(rightCandidates, row.Right?.Text);
+            }
+            var lastContextLine = 0;
+            void AddContext(int index, DiffHunk hunk, bool above)
+            {
+                if (File != null || context == null)
+                    return;
+                var bounds = context.Bounds(hunk);
+                if (!bounds.Expanded)
+                    return;
+                if (above && bounds.AvailableAbove > 0)
+                    Rows.Add(new(index, Context: ContextRow.Above));
+                foreach (var line in context.Lines(hunk, above))
+                {
+                    lastContextLine = Math.Max(lastContextLine, Math.Max(line.Before ?? 0, line.After ?? 0));
+                    Add(new(index, line, Split ? line : null, Context: ContextRow.Extra));
+                }
+                if (!above && bounds.AvailableBelow > 0)
+                    Rows.Add(new(index, Context: ContextRow.Below));
             }
             if (File != null)
             {
@@ -186,6 +212,7 @@ public sealed partial class MainPage
                         continue;
                     }
                 }
+                AddContext(i, hunk, above: true);
                 if (Split || patch.Added > 0 && patch.Deleted > 0)
                     foreach (var pair in hunk.SideBySide())
                     {
@@ -197,10 +224,11 @@ public sealed partial class MainPage
                 if (!Split && File == null)
                     foreach (var line in hunk.Lines)
                         Add(new(i, line));
+                AddContext(i, hunk, above: false);
             }
             Top = new double[Rows.Count + 1];
             var last = File != null ? Rows.Count : patch.Hunks.SelectMany(h => h.Lines.TakeLast(3)).Select(l => Math.Max(l.After ?? 0, l.Before ?? 0)).DefaultIfEmpty(0).Max();
-            var digits = Digits = last.ToString().Length;
+            var digits = Digits = Math.Max(last, lastContextLine).ToString().Length;
             NumberWidth = Math.Max(fonts.CodeSize * 5 / 2 + 9, (int)Math.Ceiling(fonts.CodeSize * .66 * digits) + 13);
             var height = Math.Round(
                 fonts.CodeSize
@@ -215,7 +243,13 @@ public sealed partial class MainPage
             );
             // Keep virtual scroll offsets in sync with .chunkHead in Changes.css.
             for (var i = 0; i < Rows.Count; i++)
-                Top[i + 1] = Top[i] + (Rows[i].Header ? 30 : height);
+                Top[i + 1] =
+                    Top[i]
+                    + (
+                        Rows[i].Header ? 30
+                        : Rows[i].Context is ContextRow.Above or ContextRow.Below ? 26
+                        : height
+                    );
         }
 
         public (SourceHighlighter, SourceHighlighter) SyntaxAt(int first)
@@ -429,6 +463,8 @@ public sealed partial class MainPage
             {
                 view = Box("codePair", Box("codeCell fileLine", T((i + 1).ToString(), "lineNo"), Box("codeClip", MarkedLine(state, text, after, i, 0))));
             }
+            else if (row.Context is ContextRow.Above or ContextRow.Below)
+                view = ContextEdge(state, row.Hunk, row.Context);
             else if (row.Header)
             {
                 var h = row.Hunk;
@@ -448,6 +484,7 @@ public sealed partial class MainPage
                         Icon(folded ? L.ChevronRight : L.ChevronDown, 13),
                         T(diff.Hunks[h].Label, "mono grow")
                     ),
+                    folded ? null : ContextButtons(state, h),
                     partial ? Btn(stagedSide ? Strings.UnstageHunk : Strings.StageHunk, () => StageChunk(file!, h), stagedSide ? L.Minus : L.Plus, "flat accent stageChunk")
                         : canStage ? Btn(Strings.PreviewOnlyEnableActions, () => ToggleSpace(state), null, "flat accent restoreSpace")
                         : null
@@ -458,6 +495,8 @@ public sealed partial class MainPage
             else
             {
                 var style = row.Change >= 0 && row.Change == state.Current ? "codePair currentChange" : "codePair";
+                if (row.Context == ContextRow.Extra)
+                    style += " contextCode";
                 if (layout.Split)
                     view = Box(style, Cell(row.Left, false, before), Cell(row.Right, true, after));
                 else

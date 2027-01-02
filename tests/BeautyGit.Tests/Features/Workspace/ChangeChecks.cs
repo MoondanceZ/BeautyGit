@@ -81,6 +81,9 @@ static class ChangeChecks
             whole.Header == "" && whole.Hunks.Single().Raw == large && whole.Hunks[0].Lines[^1].After == 12000 && whole.Changes is [{ Added: 12000, Deleted: 0 }],
             "large added file parses as one contiguous change without a synthetic header"
         );
+        var around = await HunkContext.Read(repo, FileVersion.At(change, false, (await repo.Load()).Head), patch);
+        around.Expand(patch.Hunks[1]);
+        test(around.Bounds(patch.Hunks[1]).Above == 10 && around.Bounds(patch.Hunks[1]).Below == 0, "working hunk context stops at EOF before staging");
         await repo.StageHunk(change, false, source, 1);
         var staged = await repo.StagedPatch();
         test(staged.Contains("+end") && !staged.Contains("+two") && File.ReadAllText(path) == updated, "stage only second hunk without modifying file");
@@ -103,7 +106,16 @@ static class ChangeChecks
             "branch location preserves head, index and working tree"
         );
         var dual = current.Changes.Single();
-        await repo.StageHunk(dual, true, await repo.Diff(dual, true), 0);
+        var indexSource = await repo.Diff(dual, true);
+        var indexPatch = PatchView.Parse(indexSource);
+        var stagedContext = await HunkContext.Read(repo, FileVersion.At(dual, true, current.Head), indexPatch);
+        for (var i = 0; i < 3; i++)
+            stagedContext.Expand(indexPatch.Hunks[0]);
+        test(
+            stagedContext.Lines(indexPatch.Hunks[0], true).ElementAt(1).Text == "item 2" && await repo.StagedPatch() == staged,
+            "expanded staged view reads the index, excluding unrelated working edits"
+        );
+        await repo.StageHunk(dual, true, indexSource, 0);
         test(string.IsNullOrEmpty(await repo.StagedPatch()) && File.ReadAllText(path) == updated, "reverse just the staged hunk");
         test(await repo.HeadMessage() == "初始提交\n\n详情", "amend message read");
         var multi = HistoryGraph.Trace([new("a", ["b", "c"], "", "", default, "", ""), new("b", ["c"], "", "", default, "", ""), new("c", [], "", "", default, "", "")]);

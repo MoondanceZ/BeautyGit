@@ -219,6 +219,16 @@ public sealed partial class MainPage
                 return;
             }
             if (
+                Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_HUNK_CONTEXT") == "1"
+                && Projects.Paths.Equals(Path.GetDirectoryName(Path.GetFullPath(output)), Path.GetFullPath(".work/hunk-ui"))
+                && Projects.Paths.Equals(repo?.Root, Path.Combine(output, "fixture"))
+                && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))
+            )
+            {
+                await CheckHunkContext(output, Click, Capture, Walk);
+                return;
+            }
+            if (
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_DIFF_SCROLL") == "1"
                 && repo != null
                 && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))

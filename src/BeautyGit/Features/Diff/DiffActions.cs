@@ -61,6 +61,8 @@ public sealed partial class MainPage
                 state.Selected.Clear();
                 state.Anchor = -1;
             });
+        else if (e.Key == "Escape" && DismissContext(state))
+            Invalidate();
         else if (state.FindOpen && e.Key == "F3")
             StepFind(state, e.Modifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
         else

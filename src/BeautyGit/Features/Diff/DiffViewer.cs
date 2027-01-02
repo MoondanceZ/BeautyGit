@@ -16,6 +16,9 @@ public sealed partial class MainPage
         public bool IgnoreSpace;
         public PreparedDiff? Prepared;
         public DiffRows? Layout;
+        public HunkContext? Context;
+        public CancellationTokenSource? ContextRequest;
+        public int LoadingHunk = -1;
         public readonly HashSet<int> Selected = [];
         public int Anchor = -1;
         public readonly Ref<Element> Input = new();
@@ -235,6 +238,11 @@ public sealed partial class MainPage
         var bookmark = state.Resume?.File == version ? state.Resume : null;
         if (changed)
         {
+            if (state.ContextRequest != null)
+                _ = state.ContextRequest.CancelAsync();
+            state.ContextRequest = null;
+            state.LoadingHunk = -1;
+            state.Context = null;
             state.Repository = repo;
             state.Version = version;
             state.CloseFull();
