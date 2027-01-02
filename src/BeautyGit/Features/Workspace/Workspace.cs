@@ -392,7 +392,7 @@ public sealed partial class MainPage
             : selected < 0 || visible.BinarySearch(selected) < 0 ? null
             : details != null ? Inspector(revisions[selected], details)
             : PendingInspector(revisions[selected]);
-        var resizable = inspector != null && selectedCommits.Count <= 2;
+        var resizable = inspector != null && !inspectorCollapsed && selectedCommits.Count <= 2;
         if (resizable && inspector is Div pane)
             SizeInspector(pane);
         return Box(

@@ -43,7 +43,7 @@ public sealed partial class MainPage
             Folders = [.. searchFolders],
             Closed = [.. closedGroups],
             Files = [.. workSelection],
-            Detail = new(detailTab, detailPath, expanded, changeLimit),
+            Detail = new(detailTab, detailPath, expanded, changeLimit, inspectorCollapsed),
             Tree = new(treeDir, treeQuery, treeLimit),
             Work = new(picked?.Path, stagedSide, focusDiff, workRail, sideBySide),
             FileSelection = new(selectionIndex, selectionConflict, workAnchor),
@@ -127,6 +127,7 @@ public sealed partial class MainPage
         stagedSide = false;
         focusDiff = false;
         expanded = view?.Detail.Expanded ?? false;
+        inspectorCollapsed = view?.Detail.Collapsed ?? false;
         historyFilter = view?.History.Filter ?? "";
         showBranches = view?.Refs.Local ?? true;
         showRemotes = view?.Refs.Remote ?? true;

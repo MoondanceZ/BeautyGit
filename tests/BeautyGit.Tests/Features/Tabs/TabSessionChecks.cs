@@ -67,7 +67,7 @@ static class TabSessionChecks
             Top = new(321.5, hash),
             History = new("窗口", "feat/search", false),
             BranchFolders = ["feat", "/folder/origin/topic"],
-            Detail = new(1, "src/窗口.cs", true, 70),
+            Detail = new(1, "src/窗口.cs", true, 70, Collapsed: true),
         };
         var work = new TabPosition
         {

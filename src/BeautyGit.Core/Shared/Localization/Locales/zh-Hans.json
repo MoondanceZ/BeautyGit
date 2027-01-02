@@ -299,6 +299,7 @@
   "CollapseAll": "全部折叠",
   "CollapseAllFolders": "折叠全部目录",
   "CollapseLog": "收起执行日志",
+  "CollapsePanel": "收起面板",
   "CommandAndOptions": "命令与选项",
   "CommandExitCode": "命令退出码 {0}",
   "CommandLog": "命令日志",

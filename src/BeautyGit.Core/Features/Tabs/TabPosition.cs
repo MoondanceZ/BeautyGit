@@ -14,7 +14,7 @@ public sealed record TabPosition
 
     public sealed record Branches(bool Local, bool Remote, bool Tags, string Query, int Limit, bool Worktrees = false, bool Submodules = false, bool ModuleTree = false);
 
-    public sealed record Inspector(int Tab, string? Path, bool Expanded, int Limit);
+    public sealed record Inspector(int Tab, string? Path, bool Expanded, int Limit, bool Collapsed = false);
 
     public sealed record FileTree(string Dir, string Query, int Limit);
 

@@ -5,6 +5,7 @@ public sealed partial class MainPage
     CommitDetail? details;
     int detailTab;
     bool expanded,
+        inspectorCollapsed,
         focusHistory;
     bool InFocusedHistory => focusHistory && !home && page == "history" && selected >= 0 && details != null && detailPath != null && detailTab != 0;
     DiffState? treeDiff;
@@ -184,6 +185,12 @@ public sealed partial class MainPage
 
     void InspectTab(int tab, Revision r, CommitDetail detail)
     {
+        if (inspectorCollapsed)
+        {
+            Update(() => inspectorCollapsed = false);
+            if (detailTab == tab)
+                return;
+        }
         CancelPreview();
         if (tab != 2)
             ClearTreeBlame(disable: true);
@@ -464,20 +471,47 @@ public sealed partial class MainPage
         return Box("column grow", treeDiff.FindOpen ? FindBar(treeDiff) : null, CodeBody(treeDiff, null));
     }
 
+    Node InspectorToggle() =>
+        Tool(
+            inspectorCollapsed ? L.ChevronUp : L.ChevronDown,
+            inspectorCollapsed ? Strings.ExpandPanel : Strings.CollapsePanel,
+            () => Update(() => inspectorCollapsed = !inspectorCollapsed),
+            "toggleInspector"
+        );
+
+    Node InspectorSize() =>
+        Tool(
+            expanded && !inspectorCollapsed ? L.Minimize2 : L.Maximize2,
+            expanded && !inspectorCollapsed ? Strings.RestoreHeight : Strings.Maximize,
+            () =>
+                Update(() =>
+                {
+                    expanded = inspectorCollapsed || !expanded;
+                    inspectorCollapsed = false;
+                }),
+            "resizeInspector"
+        );
+
     // Keep the lower pane mounted while Git reads the file statistics. Showing
     // only metadata from the selected row avoids displaying the previous commit.
     Node PendingInspector(Revision r) =>
         Box(
-            "inspector" + (expanded ? " tall" : ""),
+            "inspector"
+                + (
+                    inspectorCollapsed ? " foldedInspector"
+                    : expanded ? " tall"
+                    : ""
+                ),
             Box(
                 "detailHeader",
                 Box("detailTab under", T(Strings.Details, "accent strong")),
                 Box("detailTab", T(Strings.InspectorChanges, "medium")),
                 Box("detailTab", T(Strings.FileTree, "medium")),
                 Gap(),
-                Tool(expanded ? L.Minimize2 : L.Maximize2, expanded ? Strings.RestoreHeight : Strings.ExpandPanel, () => Update(() => expanded = !expanded))
+                InspectorSize(),
+                InspectorToggle()
             ),
-            CommitOverview(r, null)
+            inspectorCollapsed ? null : CommitOverview(r, null)
         );
 
     Node Inspector(Revision r, CommitDetail d)
@@ -492,7 +526,8 @@ public sealed partial class MainPage
         return Box(
             "inspector"
                 + (
-                    expanded ? " tall"
+                    inspectorCollapsed ? " foldedInspector"
+                    : expanded ? " tall"
                     : detailTab == 1 ? " extended codeInspector"
                     : detailTab != 0 ? " extended"
                     : ""
@@ -521,10 +556,11 @@ public sealed partial class MainPage
                         "flat openFullPatch"
                     ),
                 Box("vline"),
-                Tool(expanded ? L.Minimize2 : L.Maximize2, expanded ? Strings.RestoreHeight : Strings.ExpandPanel, () => Update(() => expanded = !expanded))
+                InspectorSize(),
+                InspectorToggle()
             ),
-            detailTab == 0
-                ? CommitOverview(r, d)
+            inspectorCollapsed ? null
+                : detailTab == 0 ? CommitOverview(r, d)
                 : Box("body", detailTab == 1 ? DeltaPane(r, d) : TreePane(r), Splitter(detailTab == 1 ? Panel.HistoryFiles : Panel.Tree), HistoryFile(r))
         );
     }

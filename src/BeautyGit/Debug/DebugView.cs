@@ -201,6 +201,15 @@ public sealed partial class MainPage
                 return;
             }
             if (
+                Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_INSPECTOR") is "toggle" or "restore"
+                && repo != null
+                && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))
+            )
+            {
+                await CheckInspector(Click, Capture, Walk);
+                return;
+            }
+            if (
                 Environment.GetEnvironmentVariable("BEAUTYGIT_TEST_PATCH_READER") == "1"
                 && repo != null
                 && Projects.Paths.Equals(Path.GetFullPath(SettingsPath), Path.Combine(output, "profile.json"))

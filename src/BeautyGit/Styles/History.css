@@ -112,6 +112,8 @@
     .inspector.codeInspector {height:62%}
 }
 .inspector.tall {height:73%}
+.frame .inspector.foldedInspector {height:auto;min-height:0}
+.foldedInspector .detailHeader {border-bottom:0}
 .detailHeader,.detailTab,.commitMeta,.deltaSummary,.deltaRow,.deltaMeter,.fileCaption,.treeEntry {flex-direction:row;align-items:center}
 .detailHeader {gap:7px;color:var(--mute)}
 .detailHeader .btn {height:30px;font-size:var(--ui-tiny)}

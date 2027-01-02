@@ -66,6 +66,7 @@ public sealed partial class MainPage
         CancelPreview();
         Update(() =>
         {
+            inspectorCollapsed = false;
             if (detailTab != 1)
             {
                 // The overview can still hold a file-tree preview, not a patch.
@@ -91,6 +92,7 @@ public sealed partial class MainPage
             dialog != null
             || home
             || page != "history"
+            || inspectorCollapsed
             || details == null
             || ViewedCommit == null
             || tabRead != null

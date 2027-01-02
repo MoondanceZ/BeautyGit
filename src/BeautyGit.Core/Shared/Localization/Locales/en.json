@@ -299,6 +299,7 @@
   "CollapseAll": "Collapse all",
   "CollapseAllFolders": "Collapse all folders",
   "CollapseLog": "Collapse log",
+  "CollapsePanel": "Collapse panel",
   "CommandAndOptions": "Command and options",
   "CommandExitCode": "Command exit code {0}",
   "CommandLog": "Command log",

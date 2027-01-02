@@ -260,7 +260,12 @@ public sealed partial class MainPage
         var (left, right) = ComparisonOrder();
         Node Ref(Revision revision) => Hint(revision.Short + "  " + revision.Subject, Box("line pairRef", Icon(PickCommitIcon, 15), T(revision.Short, "mono medium")));
         return Box(
-            "inspector pairInspector" + (expanded ? " tall" : " extended"),
+            "inspector pairInspector"
+                + (
+                    inspectorCollapsed ? " foldedInspector"
+                    : expanded ? " tall"
+                    : " extended"
+                ),
             Box(
                 "detailHeader pairHeader",
                 T(Strings.HistorySelectionCompareCommits, "accent strong"),
@@ -269,9 +274,10 @@ public sealed partial class MainPage
                 Ref(right),
                 Gap(),
                 revisionBrowser?.Files == null ? null : Btn(Strings.HistorySelectionExpandComparison, ExpandRevisionPair, L.Maximize2, "flat expandPair"),
+                InspectorToggle(),
                 Tool(L.X, Strings.ClearSelection, EndSelection, "endPair")
             ),
-            BrowseFiles(revisionBrowser!, left.Id + right.Id, Strings.IdenticalFilesInBothCommits, true)
+            inspectorCollapsed ? null : BrowseFiles(revisionBrowser!, left.Id + right.Id, Strings.IdenticalFilesInBothCommits, true)
         );
     }
 }
