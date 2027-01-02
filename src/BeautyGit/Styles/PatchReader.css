@@ -1,0 +1,41 @@
+.frame .modal.patchDialog {
+    width:60%;height:70%;min-width:840px;min-height:480px;padding:0;gap:0;overflow:hidden;
+}
+@media (max-width:894px) {
+    .frame .modal.patchDialog {width:94%;min-width:0}
+}
+@media (max-height:534px) {
+    .frame .modal.patchDialog {height:90%;min-height:0}
+}
+.frame .modal.patchDialog.expandedDialog {width:94%;height:92%;max-height:92%}
+.patchTitle,.patchTools {border-bottom:1px solid var(--line);gap:9px}
+.patchTitle {height:54px;padding:0 13px 0 18px}
+.patchTitle .headline,.patchTitle .patchHash {flex-shrink:0}
+.patchHash {color:var(--subtle);font-size:var(--ui-small);padding:1px 7px;background-color:var(--hover);border-radius:5px}
+.patchTools {height:47px;padding:0 16px;gap:12px}
+.patchTools .dropdownField {width:180px}
+.patchFilePicker {height:31px;padding:0 10px;gap:8px;font-size:var(--ui-small)}
+.patchMenu .find {width:100%;height:32px}
+.patchOptions {gap:4px;max-height:224px}
+.patchMenu .patchChoice {padding:5px 6px;gap:5px;font-size:var(--ui-small)}
+.patchMenu .patchChoice .wrap {line-height:18px}
+.patchStats {gap:7px;font-size:var(--ui-small)}
+.patchTools .opMethods {padding:2px}
+.patchTools .patchMode {height:27px;padding:0 12px}
+.patchTools .activeWrap,.patchTitle .patchFind:hover {color:var(--green);background-color:var(--tint)}
+.patchViewport {position:relative;overflow:hidden}
+.patchScroll {overflow:auto;scrollbar-width:thin;--patch-width:0px}
+.patchFile {height:36px;padding:0 12px;gap:8px;background-color:var(--soft);border-bottom:1px solid var(--line);width:100%}
+.patchName {cursor:pointer;gap:8px;overflow:hidden}
+.patchName:hover text {color:var(--green)}
+.patchName:focus-visible,.patchMode:focus-visible {outline:1px solid var(--accent);outline-offset:-1px}
+.patchPosition {margin-left:12px}
+.patchFile .tool {height:25px;width:25px}
+.patchRow {height:var(--code-row);width:var(--patch-width);min-width:100%;align-items:flex-start;gap:0;color:var(--code-ink);padding-right:10px}
+.frame .patchRow .sourceLine {margin-left:0;user-select:text}
+.frame .patchRow .lineNo {width:var(--file-number-width)}
+.patchOriginal {padding-left:15px}
+.patchMeta,.patchChunk {color:var(--subtle);background-color:var(--soft)}
+.patchMeta .sourceLine,.patchChunk .sourceLine {color:var(--subtle)}
+.frame .patchWrapped .patchRow {width:100%;height:auto}
+.frame .patchWrapped .sourceLine {flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}

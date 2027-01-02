@@ -516,16 +516,9 @@ public sealed partial class MainPage
                     )
                     : Btn(
                         Strings.FullPatch,
-                        () =>
-                            ReadView(
-                                (source, ct) => source.Patch(r.Id, ct: ct),
-                                text =>
-                                {
-                                    Show(Strings.InspectorChanges2 + r.Short, () => Document(text.Length > 0 ? text : Strings.NoDiffToDisplayForThisCommit));
-                                }
-                            ),
+                        () => ReadView(async (source, ct) => FullPatch.Parse(await source.Patch(r.Id, ct: ct), d.Files, ct), patch => OpenPatch(r, patch, detailPath)),
                         L.FileText,
-                        "flat"
+                        "flat openFullPatch"
                     ),
                 Box("vline"),
                 Tool(expanded ? L.Minimize2 : L.Maximize2, expanded ? Strings.RestoreHeight : Strings.ExpandPanel, () => Update(() => expanded = !expanded))

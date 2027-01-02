@@ -6,6 +6,7 @@ public sealed partial class MainPage
     {
         None,
         Template,
+        PatchFile,
         Remote,
         Destination,
         LocalBranch,
@@ -181,6 +182,7 @@ public sealed partial class MainPage
                             or Dropdown.CodeFont
                             or Dropdown.AvatarSource
                             or Dropdown.AvatarStyle
+                            or Dropdown.PatchFile
                             or Dropdown.Template
                         ),
                 IsOpenChanged = open =>

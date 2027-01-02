@@ -195,6 +195,32 @@ public sealed partial class MainPage
         );
     }
 
+    static void ScanCode(DiffState state, ReadOnlySpan<char> source, int row, int side)
+    {
+        var query = state.Query;
+        if (query.Length == 0)
+            return;
+        // Columns are displayed with four spaces per tab. For ordinary
+        // searches only count tabs preceding a hit, without expanding lines.
+        var tabs = source.Contains('\t');
+        if (tabs && (query.Contains(' ') || query.Contains('\t')))
+        {
+            source = source.ToString().Replace("\t", "    ");
+            tabs = false;
+        }
+        var column = 0;
+        while (source.Length >= query.Length)
+        {
+            var found = source.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+            if (found < 0)
+                break;
+            column += found + (tabs ? 3 * source[..found].Count('\t') : 0);
+            state.Hits.Add(new(row, side, column));
+            column += query.Length;
+            source = source[(found + query.Length)..];
+        }
+    }
+
     void FindCode(DiffState state, string query)
     {
         state.Query = query;
@@ -204,37 +230,15 @@ public sealed partial class MainPage
         if (string.IsNullOrEmpty(query) || state.Layout == null)
             return;
         var rows = state.Layout.Rows;
-        void Scan(ReadOnlySpan<char> source, int row, int side)
-        {
-            // Columns are displayed with four spaces per tab. For ordinary
-            // searches only count tabs preceding a hit, without expanding lines.
-            var tabs = source.Contains('\t');
-            if (tabs && (query.Contains(' ') || query.Contains('\t')))
-            {
-                source = source.ToString().Replace("\t", "    ");
-                tabs = false;
-            }
-            var column = 0;
-            while (source.Length >= query.Length)
-            {
-                var found = source.IndexOf(query, StringComparison.OrdinalIgnoreCase);
-                if (found < 0)
-                    break;
-                column += found + (tabs ? 3 * source[..found].Count('\t') : 0);
-                state.Hits.Add(new(row, side, column));
-                column += query.Length;
-                source = source[(found + query.Length)..];
-            }
-        }
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
             if (row.File != null)
-                Scan(row.File, i, 0);
+                ScanCode(state, row.File, i, 0);
             else if (row.Left != null)
-                Scan(row.Left.Characters, i, 0);
+                ScanCode(state, row.Left.Characters, i, 0);
             if (row.Right != null && row.Right != row.Left)
-                Scan(row.Right.Characters, i, 1);
+                ScanCode(state, row.Right.Characters, i, 1);
         }
         if (state.Hits.Count > 0)
             state.FindJump = state.Hits[0].Row;
@@ -250,7 +254,7 @@ public sealed partial class MainPage
             state.FindJump = state.Hits[state.MatchAt].Row;
         });
 
-    Node FindBar(DiffState state)
+    Node FindBar(DiffState state, Action<string>? searchPatch = null)
     {
         if (state.GoTo != null)
             return DiffLineBar(state, state.GoTo);
@@ -259,9 +263,16 @@ public sealed partial class MainPage
             Key = "diffFind",
             Ref = state.Input,
             Class = "searchInput grow codeFindInput",
-            Placeholder = Strings.FindInCode,
+            Placeholder = searchPatch == null ? Strings.FindInCode : Strings.PatchSearch,
             Value = state.Query,
-            OnInput = e => Update(() => FindCode(state, e.Value)),
+            OnInput = e =>
+                Update(() =>
+                {
+                    if (searchPatch == null)
+                        FindCode(state, e.Value);
+                    else
+                        searchPatch(e.Value);
+                }),
         };
         input.OnKeyDown = e =>
         {

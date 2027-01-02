@@ -35,6 +35,7 @@ try
     SourceHighlightChecks.Run(Test);
     await WorkingDocumentChecks.Run(dir, Test);
     await ReleaseChecks.Run(Test);
+    FullPatchChecks.Run(Test);
     ChangeListingChecks.Run(Test);
     ReviewChecks.Run(Test);
     TabCacheBudgetChecks.Run(Test);

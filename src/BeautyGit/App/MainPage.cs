@@ -53,6 +53,8 @@ public sealed partial class MainPage : Component
         + "\n"
         + Resource("BeautyGit.Operations.css")
         + "\n"
+        + Resource("BeautyGit.PatchReader.css")
+        + "\n"
         + Resource("BeautyGit.CommandLog.css")
         + "\n"
         + Resource("BeautyGit.Notifications.css")
@@ -284,6 +286,7 @@ public sealed partial class MainPage : Component
         Standard,
         Preferences,
         Compare,
+        FullPatch,
         CommandLog,
         Tasks,
         Reflog,
@@ -722,7 +725,7 @@ public sealed partial class MainPage : Component
 
     Node Overlay()
     {
-        if (dialogKind == DialogKind.Compare)
+        if (dialogKind is DialogKind.Compare or DialogKind.FullPatch)
             return DialogScope(dialog!());
         if (askDiscard)
         {
@@ -843,6 +846,7 @@ public sealed partial class MainPage : Component
         palette.Resolve(AppearanceSettings, HostWindow);
         MeasurePanels();
         visibleDiff = null;
+        visiblePatch = null;
         // Keep the repository sidebar at the same depth when leaving settings.
         var restoringHome = restoringTabs && home;
         var showRail = !InPreferences && !restoringHome && RailVisible;

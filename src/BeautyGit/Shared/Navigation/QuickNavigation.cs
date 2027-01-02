@@ -94,6 +94,12 @@ public sealed partial class MainPage
             DropdownKey(e);
             return;
         }
+        if (dialog != null && visiblePatch?.Key(e) == true)
+        {
+            e.PreventDefault();
+            e.StopPropagation();
+            return;
+        }
         if (WorkspaceSearchKey(e) || EditorKey(e) || CustomKey(e) || QuickKey(e))
             return;
         // When a zoom button unmounts there may no longer be a focused control.
