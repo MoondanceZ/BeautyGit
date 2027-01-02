@@ -2,10 +2,12 @@ using BeautyGit.Core;
 
 static class ImagePreviewChecks
 {
-    // Valid minimal 1x1 PNG fixtures with distinct pixel payloads.
+    // Valid minimal 1x1 PNG & WebP fixtures with distinct pixel payloads.
     static readonly byte[] PngA = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
     static readonly byte[] PngB = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
     static readonly byte[] PngC = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+    static readonly byte[] WebpLossless = Convert.FromBase64String("UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=");
+    static readonly byte[] WebpLossy = Convert.FromBase64String("UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=");
 
     public static async Task Run(DirectoryInfo dir, Action<bool, string> test)
     {
@@ -106,7 +108,30 @@ static class ImagePreviewChecks
         var delImg = await repo.ReadImageDiff(delVer);
         test(delVer.Deleted && delImg.Before?.Bytes?.SequenceEqual(PngC) == true && delImg.After == null, "deleted image reads previous blob for preview");
 
-        // 6. Safety checks: size cap, empty file, missing blob
+        // 6. Working-tree File Tree single-file WebP preview reads exact binary bytes
+        const string webpPath = "public/template-library/sample.webp";
+        WriteBytes(webpPath, WebpLossless);
+        var treeWebp = await repo.ReadImageDiff(new FileVersion(webpPath, null));
+        test(treeWebp.Before == null && treeWebp.After?.Bytes?.SequenceEqual(WebpLossless) == true, "working-tree lossless WebP reads exact binary bytes for file tree preview");
+        WriteBytes(webpPath, WebpLossy);
+        var treeWebpLossy = await repo.ReadImageDiff(new FileVersion(webpPath, null));
+        test(
+            treeWebpLossy.Before == null && treeWebpLossy.After?.Bytes?.SequenceEqual(WebpLossy) == true,
+            "working-tree lossy WebP reads exact binary bytes for file tree preview"
+        );
+
+        // 7. ImageActualSize zoom preference persists across reloads
+        var zoomSettingsPath = Path.Combine(dir.FullName, "image-zoom-settings.json");
+        var zoomPrefs = new Preferences();
+        test(!zoomPrefs.ImageActualSize, "ImageActualSize defaults to Fit mode");
+        zoomPrefs.ImageActualSize = true;
+        zoomPrefs.Save(zoomSettingsPath);
+        test(Preferences.Load(zoomSettingsPath).ImageActualSize, "ImageActualSize=true persists across reloads");
+        zoomPrefs.ImageActualSize = false;
+        zoomPrefs.Save(zoomSettingsPath);
+        test(!Preferences.Load(zoomSettingsPath).ImageActualSize, "ImageActualSize=false persists across reloads");
+
+        // 8. Safety checks: size cap, empty file, missing blob
         var tooBig = await repo.ReadBinary(pic, secondCommit.Id, maxBytes: 16);
         test(tooBig.Bytes == null && tooBig.Message != null && tooBig.Message.Contains("超过"), "oversized image is skipped safely with message");
         WriteBytes("empty.png", []);

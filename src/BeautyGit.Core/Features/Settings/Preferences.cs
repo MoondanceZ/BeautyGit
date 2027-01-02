@@ -43,6 +43,7 @@ public sealed class Preferences
     public double? DiffSplitRatio { get; set; }
     public bool FullFileDiff { get; set; }
     public bool? ParallelDiff { get; set; }
+    public bool ImageActualSize { get; set; }
     List<CommitTemplate>? templates;
 
     // Read full lists from legacy profiles. New profiles only persist edits and custom templates.

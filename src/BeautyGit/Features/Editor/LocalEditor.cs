@@ -6,7 +6,10 @@ public sealed partial class MainPage
 {
     sealed class LocalEditor(string path)
     {
+        static long nextRevision;
         public readonly string Path = path;
+        public readonly bool IsImage = ImageFiles.IsRasterImage(path);
+        public readonly long Revision = Interlocked.Increment(ref nextRevision);
         public readonly Ref<Element> Find = new();
         public readonly Ref<Element> Replace = new();
         public readonly Ref<Element> LineInput = new();
@@ -134,26 +137,29 @@ public sealed partial class MainPage
             ShowExplorer();
         CancelPreview();
         editor = new(path);
-        try
+        if (!editor.IsImage)
         {
-            editor.Document = repo!.OpenDocument(path);
-            var file = editor;
-            file.Wrap = !LocalEditor.HasLongLine(file.Document.Text);
-            file.Buffer = new(new Uri(repo.WorkPath(path)), file.Document.Text, EditorLanguage(path));
-            file.Saved = file.Buffer.CaptureTextSnapshot();
-            if (
-                data!.Head != null
-                && !data.Changes.Any(c => c.Path == path && c.Index is '?' or 'A')
-                && file.Document.EncodingLabel.StartsWith("utf-8", StringComparison.OrdinalIgnoreCase)
-                && file.Document.LineEnding != "CR"
-            )
-                file.Blame = new(repo, file, () => data?.Head);
-            file.Buffer.ContentChanged += change => EditDocument(file, change);
-        }
-        catch (Exception ex)
-        {
-            editor.Close();
-            editor.Error = ex.Message;
+            try
+            {
+                editor.Document = repo!.OpenDocument(path);
+                var file = editor;
+                file.Wrap = !LocalEditor.HasLongLine(file.Document.Text);
+                file.Buffer = new(new Uri(repo.WorkPath(path)), file.Document.Text, EditorLanguage(path));
+                file.Saved = file.Buffer.CaptureTextSnapshot();
+                if (
+                    data!.Head != null
+                    && !data.Changes.Any(c => c.Path == path && c.Index is '?' or 'A')
+                    && file.Document.EncodingLabel.StartsWith("utf-8", StringComparison.OrdinalIgnoreCase)
+                    && file.Document.LineEnding != "CR"
+                )
+                    file.Blame = new(repo, file, () => data?.Head);
+                file.Buffer.ContentChanged += change => EditDocument(file, change);
+            }
+            catch (Exception ex)
+            {
+                editor.Close();
+                editor.Error = ex.Message;
+            }
         }
         Invalidate();
     }
@@ -229,6 +235,8 @@ public sealed partial class MainPage
         SaveOnBlur(file);
         if (!file.Dirty)
         {
+            if (file.IsImage)
+                ReleaseEditorImage();
             file.Close();
             editor = null;
             Invalidate();
@@ -380,6 +388,10 @@ public sealed partial class MainPage
         }
         var path = file.Path;
         var doc = file.Document;
+        var image = file.IsImage ? EnsureEditorImageState(file) : null;
+        var hasLoadedImage = image?.After?.Ready == true;
+        var imageFailed = image != null && !image.Loading && (image.Error != null || image.After is { Ready: false });
+        var zoomToggle = hasLoadedImage ? ImageZoomToggle() : null;
         var change = data!.Changes.FirstOrDefault(c => c.Path == path);
         var historyPath = EditorHistoryPath(file, change);
         var name = Path.GetFileName(path);
@@ -395,6 +407,8 @@ public sealed partial class MainPage
             file.Dirty ? Box("editorDot") : null,
             change != null ? ExplorerBadge(change) : null,
             Gap(),
+            zoomToggle,
+            imageFailed ? Tool(L.RefreshCw, Strings.Reload, () => ReloadDocument(file), "reloadDocument") : null,
             doc != null ? Tool(L.Save, Strings.SaveCtrlS, () => SaveDocument(file), "saveDocument" + (file.Dirty ? " accent" : "")) : null,
             doc != null ? Tool(L.Search, Strings.FindCtrlFReplaceCtrlH, () => ToggleFind(file, true)) : null,
             historyPath != null
@@ -407,7 +421,7 @@ public sealed partial class MainPage
                     ? LabeledTool(L.FileCode, Strings.ViewDiff, () => ExplorerDiff(change), "editorDiff")
                     : Tool(L.FileCode, Strings.ViewDiff, () => ExplorerDiff(change), "editorDiff")
                 : null,
-            Tool(L.ExternalLink, Strings.OpenInNotepad, () => OpenWorkFile(new(path, ' ', ' '), false))
+            Tool(L.ExternalLink, file.IsImage ? Strings.OpenWithDefaultApp : Strings.OpenInNotepad, () => OpenWorkFile(new(path, ' ', ' '), false, defaultApp: file.IsImage))
         );
         var mode = prefs.EditorSave switch
         {
@@ -426,8 +440,8 @@ public sealed partial class MainPage
                     Btn(Strings.Reload, () => ReloadDocument(file), L.RefreshCw, "flat reloadDocument")
                 )
                 : null,
-            doc == null
-                ? Box("empty", Icon(L.File, 32), T(name, "medium"), Btn(Strings.OpenInNotepad, () => OpenWorkFile(new(path, ' ', ' '), false), L.ExternalLink))
+            image != null ? ImageStageBody(image, new FileVersion(path, null), path)
+                : doc == null ? Box("empty", Icon(L.File, 32), T(name, "medium"), Btn(Strings.OpenInNotepad, () => OpenWorkFile(new(path, ' ', ' '), false), L.ExternalLink))
                 : Box(
                     "column grow editorSurface",
                     DocumentInput(file),

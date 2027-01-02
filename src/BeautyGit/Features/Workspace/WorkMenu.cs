@@ -198,12 +198,17 @@ public sealed partial class MainPage
             await CopyToClipboard(paths);
         });
 
-    void OpenWorkFile(Change file, bool reveal) => RunReadOnly(reveal ? Strings.LocateFile : Strings.OpenFile, () =>
+    void OpenWorkFile(Change file, bool reveal, bool defaultApp = false) => RunReadOnly(reveal ? Strings.LocateFile : Strings.OpenFile, () =>
         {
             var path = repo!.WorkPath(file.Path);
             var exists = File.Exists(path) || Directory.Exists(path);
             if (!exists && !reveal)
                 throw new FileNotFoundException(Strings.FileMissingRefreshTheWorkingTree);
+            if (defaultApp && !reveal)
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+                return Task.CompletedTask;
+            }
             var folder = Environment.GetFolderPath(reveal ? Environment.SpecialFolder.Windows : Environment.SpecialFolder.System);
             var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(folder, reveal ? "explorer.exe" : "notepad.exe")) { UseShellExecute = false };
             if (reveal && exists)

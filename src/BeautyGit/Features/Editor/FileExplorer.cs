@@ -316,7 +316,7 @@ public sealed partial class MainPage
                 row.OnDoubleClick = e =>
                 {
                     e.StopPropagation();
-                    OpenWorkFile(new(path, ' ', ' '), false);
+                    OpenWorkFile(new(path, ' ', ' '), false, defaultApp: ImageFiles.IsRasterImage(path));
                 };
             AttachActions(row, menu => ExplorerMenu(menu, path, folder, file));
             return row;
@@ -364,10 +364,11 @@ public sealed partial class MainPage
     void ExplorerMenu(MenuItems menu, string path, bool folder, Change? change)
     {
         var file = change ?? new Change(path, ' ', ' ');
+        var isImage = !folder && ImageFiles.IsRasterImage(path);
         if (!folder)
         {
             menu.Add("openLocal", L.FileCode, Strings.OpenFile, () => OpenDocument(path));
-            menu.Add("editLocal", L.ExternalLink, Strings.OpenInNotepad, () => OpenWorkFile(file, false));
+            menu.Add("editLocal", L.ExternalLink, isImage ? Strings.OpenWithDefaultApp : Strings.OpenInNotepad, () => OpenWorkFile(file, false, defaultApp: isImage));
         }
         menu.Add("showLocal", L.FolderOpen, Strings.ShowInFileExplorer, () => OpenWorkFile(file, true));
         menu.Divider();
@@ -375,7 +376,7 @@ public sealed partial class MainPage
         {
             var original = file.From ?? path;
             menu.Add("localHistory", L.Clock, folder ? Strings.FolderHistory : Strings.FileHistory, () => FileHistory(original, folder));
-            if (!folder)
+            if (!folder && !isImage)
                 menu.Add("localBlame", BlameIcon, Strings.BlameHEAD, () => BlameView(head, original));
         }
         if (!folder && change != null)

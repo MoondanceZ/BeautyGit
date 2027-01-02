@@ -26,7 +26,6 @@ public sealed partial class MainPage
         public DecodedImage? Before,
             After;
         public ImageViewMode Mode = ImageViewMode.SideBySide;
-        public bool ActualSize;
         public int StageWidth,
             StageHeight;
         public CancellationTokenSource? Request;
@@ -41,14 +40,15 @@ public sealed partial class MainPage
     }
 
     readonly Dictionary<DiffState, ImagePreviewState> imageStates = [];
+    readonly DiffState editorImage = new();
 
-    ImagePreviewState EnsureImageState(DiffState key, FileVersion version)
+    ImagePreviewState EnsureImageState(DiffState key, FileVersion version, long extraStamp = 0)
     {
         if (!imageStates.TryGetValue(key, out var state))
         {
             if (imageStates.Count >= 16)
             {
-                foreach (var old in imageStates.Keys.Where(k => k != mainDiff && k != treeDiff).ToArray())
+                foreach (var old in imageStates.Keys.Where(k => k != mainDiff && k != treeDiff && k != editorImage).ToArray())
                 {
                     imageStates[old].Cancel();
                     imageStates.Remove(old);
@@ -57,7 +57,7 @@ public sealed partial class MainPage
             imageStates[key] = state = new();
         }
         var live = version.Tree is null or FileVersion.Index || version.Before?.Tree is null or FileVersion.Index;
-        long stamp = live ? HashCode.Combine(ActiveSnapshot?.Watch.Version ?? 0, data?.StagedVersion ?? "") : 0;
+        long stamp = live ? HashCode.Combine(ActiveSnapshot?.Watch.Version ?? 0, data?.StagedVersion ?? "", extraStamp) : extraStamp;
         if (state.Repository != repo || state.Version != version || state.Stamp != stamp)
         {
             state.Cancel();
@@ -69,7 +69,6 @@ public sealed partial class MainPage
             state.Before = null;
             state.After = null;
             state.Mode = ImageViewMode.SideBySide;
-            state.ActualSize = false;
             StartImageLoad(state, repo!, version, stamp);
         }
         return state;
@@ -153,6 +152,14 @@ public sealed partial class MainPage
         }
     }
 
+    Node ImageZoomToggle()
+    {
+        var actual = prefs.ImageActualSize;
+        var button = Hit("line imgZoomBtn" + (actual ? " modeOn" : ""), () => Update(() => prefs.ImageActualSize = !prefs.ImageActualSize, true), T(actual ? Strings.Fit : "100%"));
+        button.AriaLabel = actual ? Strings.FitToWindow : Strings.ActualSize100;
+        return button;
+    }
+
     Node? TryImageDiffView(FileVersion version, DiffState state, Change? file, bool history, Div? workToolbar)
     {
         if (!ImageFiles.IsRasterImage(version.Path))
@@ -185,11 +192,7 @@ public sealed partial class MainPage
                 ModePill("imgModeBefore", Strings.Old, img.Mode == ImageViewMode.BeforeOnly, () => Update(() => img.Mode = ImageViewMode.BeforeOnly))
             )
             : null;
-        var zoomToggle = hasLoaded
-            ? Hit("line imgZoomBtn" + (img.ActualSize ? " modeOn" : ""), () => Update(() => img.ActualSize = !img.ActualSize), T(img.ActualSize ? Strings.Fit : "100%"))
-            : null;
-        if (zoomToggle != null)
-            zoomToggle.AriaLabel = img.ActualSize ? Strings.FitToWindow : Strings.ActualSize100;
+        var zoomToggle = hasLoaded ? ImageZoomToggle() : null;
 
         var width = state.Width > 0 ? state.Width : 600;
         var controlsWidth = (hasBoth ? 126 : 0) + (zoomToggle != null ? 66 : 0) + (zoom != null ? 36 : 0) + (copy != null ? 36 : 0);
@@ -236,10 +239,31 @@ public sealed partial class MainPage
         return Box("column grow", head, ImageStageBody(img, version, path));
     }
 
-    Node ImageTreeBody(FileVersion version)
+    ImagePreviewState EnsureEditorImageState(LocalEditor file) => EnsureImageState(editorImage, new FileVersion(file.Path, null), file.Revision);
+
+    void ReleaseEditorImage()
+    {
+        if (imageStates.TryGetValue(editorImage, out var state))
+        {
+            state.Cancel();
+            state.Repository = null;
+            state.Version = null;
+            state.Before = null;
+            state.After = null;
+            state.Error = null;
+            state.Loading = false;
+        }
+    }
+
+    ImagePreviewState EnsureTreeImageState(FileVersion version)
     {
         treeDiff ??= new DiffState();
-        var img = EnsureImageState(treeDiff, version);
+        return EnsureImageState(treeDiff, version);
+    }
+
+    Node ImageTreeBody(FileVersion version, ImagePreviewState? state = null)
+    {
+        var img = state ?? EnsureTreeImageState(version);
         return ImageStageBody(img, version, version.Path);
     }
 
@@ -250,11 +274,17 @@ public sealed partial class MainPage
         if (img.Error is { } err)
             return Box("empty grow", Icon(L.Image, 28, "muted"), T(Strings.CannotLoadImage, "medium"), T(err, "small muted wrap"));
 
+        var actualSize = prefs.ImageActualSize;
         var hasBoth = img.Before != null && img.After != null;
         var stageW = img.StageWidth > 0 ? img.StageWidth : 720;
         var stageH = img.StageHeight > 0 ? img.StageHeight : 520;
         var sideBySideImages = hasBoth && img.Mode == ImageViewMode.SideBySide;
         var stackPair = sideBySideImages && stageW < 620;
+        var compactStage = panelWindowWidth <= 1250;
+        var stagePad = compactStage ? 28 : 40;
+        var cardChromeX = compactStage ? 40 : 44;
+        var cardChromeY = compactStage ? 72 : 76;
+        var pairGap = compactStage ? 12 : 16;
 
         static (int W, int H, int Percent) FitBox(int imgW, int imgH, int availW, int availH, bool actual)
         {
@@ -264,7 +294,7 @@ public sealed partial class MainPage
             return (Math.Max(1, (int)Math.Round(imgW * scale)), Math.Max(1, (int)Math.Round(imgH * scale)), Math.Max(1, (int)Math.Round(scale * 100)));
         }
 
-        Node RenderCard(DecodedImage pic, string role, string? dotCss, int availW, int availH, string? extraMeta = null)
+        Node RenderCard(DecodedImage pic, string role, string? dotCss, int availW, int availH, out int renderedW, out int renderedH, string? extraMeta = null)
         {
             var headRow =
                 dotCss != null
@@ -280,9 +310,13 @@ public sealed partial class MainPage
                     : null;
             if (!pic.Ready)
             {
+                renderedW = 200;
+                renderedH = 120;
                 return Box("column imageCard", headRow, Box("empty", Icon(L.Image, 24, "muted"), T(pic.Message ?? Strings.CannotPreviewImage, "small muted wrap")));
             }
-            var (w, h, pct) = FitBox(pic.Width, pic.Height, availW, availH, img.ActualSize);
+            var (w, h, pct) = FitBox(pic.Width, pic.Height, availW, availH, actualSize);
+            renderedW = w;
+            renderedH = h;
             var bitmap = new Image
             {
                 Source = pic.Source!,
@@ -302,24 +336,34 @@ public sealed partial class MainPage
                         T(ImageFiles.FormatBytes(pic.Bytes), "tiny muted"),
                         pic.Format.Length > 0 ? T("·", "tiny muted") : null,
                         pic.Format.Length > 0 ? T(pic.Format, "tiny mono muted") : null,
-                        pct < 100 || img.ActualSize ? T("·", "tiny muted") : null,
-                        pct < 100 || img.ActualSize ? T($"{pct}%", "tiny mono muted") : null
+                        pct < 100 || actualSize ? T("·", "tiny muted") : null,
+                        pct < 100 || actualSize ? T($"{pct}%", "tiny mono muted") : null
                     )
                     : null;
             return Box("column imageCard", headRow, Box("imageBackdrop", bitmap), meta);
         }
 
         Node content;
+        int contentW,
+            contentH;
         if (sideBySideImages)
         {
             var availW = stackPair ? Math.Max(160, stageW - 96) : Math.Max(140, (stageW - 164) / 2);
             var availH = stackPair ? Math.Max(140, (stageH - 152) / 2) : Math.Max(140, stageH - 140);
             var delta = img.Before!.Bytes > 0 && img.After!.Bytes > 0 ? ImageFiles.FormatDelta(img.Before.Bytes, img.After.Bytes) : null;
-            content = Box(
-                "line imagePair" + (stackPair ? " stackedPair" : ""),
-                RenderCard(img.Before!, Strings.Before, "beforeDot", availW, availH),
-                RenderCard(img.After!, Strings.After, "afterDot", availW, availH, delta)
-            );
+            var beforeCard = RenderCard(img.Before!, Strings.Before, "beforeDot", availW, availH, out var w1, out var h1);
+            var afterCard = RenderCard(img.After!, Strings.After, "afterDot", availW, availH, out var w2, out var h2, delta);
+            content = Box("line imagePair" + (stackPair ? " stackedPair" : ""), beforeCard, afterCard);
+            if (stackPair)
+            {
+                contentW = Math.Max(w1, w2) + cardChromeX + 4;
+                contentH = h1 + h2 + cardChromeY * 2 + pairGap + 8;
+            }
+            else
+            {
+                contentW = w1 + w2 + cardChromeX * 2 + pairGap + 8;
+                contentH = Math.Max(h1, h2) + cardChromeY + 4;
+            }
         }
         else
         {
@@ -334,13 +378,14 @@ public sealed partial class MainPage
                 : Strings.CurrentVersion;
             var availW = Math.Max(160, stageW - 96);
             var availH = Math.Max(140, stageH - 132);
-            content = RenderCard(chosen, role, null, availW, availH);
+            content = RenderCard(chosen, role, null, availW, availH, out var w, out var h);
+            contentW = w + cardChromeX + 4;
+            contentH = h + cardChromeY + 4;
         }
 
-        var stageClass =
-            img.ActualSize ? " actualStage"
-            : stackPair ? " stackedStage"
-            : " centeredStage";
+        var overflowX = contentW > stageW - stagePad;
+        var overflowY = contentH > stageH - stagePad;
+        var stageClass = (overflowX ? " stageStartX" : " stageCenterX") + (overflowY ? " stageStartY" : " stageCenterY") + (actualSize ? " actualStage" : "");
         var stage = Box("column imageStage" + stageClass, content);
         var stageRef = new Ref<Element>();
         stage.Ref = stageRef;

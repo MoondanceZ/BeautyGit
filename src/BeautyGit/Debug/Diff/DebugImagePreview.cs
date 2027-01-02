@@ -66,18 +66,24 @@ public sealed partial class MainPage
             File.WriteAllBytes(full, bytes);
         }
 
-        // Initial commit with two images so we can test Modify, Delete, History, and Tree
+        // Initial commit with two images + nested WebP assets so we can test Modify, Delete, History, and File Tree
+        var webpLossless = Convert.FromBase64String("UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=");
+        var webpLossy = Convert.FromBase64String("UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=");
         WriteBytes("design/modified-card.png", MakePng(640, 400, Color.Parse("#eef3f8"), Color.Parse("#3b82f6"), Color.Parse("#1e293b")));
         WriteBytes("design/deleted-banner.png", MakePng(480, 260, Color.Parse("#fff5f5"), Color.Parse("#ef4444"), Color.Parse("#7f1d1d")));
+        WriteBytes("public/template-library/sample-lossless.webp", webpLossless);
+        WriteBytes("public/template-library/sample-lossy.webp", webpLossy);
         await Git("add", "-A");
         await Git("commit", "-m", "chore: 添加初始设计图");
 
-        // Workspace staged changes: Added large screenshot, Modified image, Deleted image, Small 32x32 icon, Corrupted PNG
+        // Workspace staged changes: Added large screenshot, Tall portrait, Modified image, Deleted image, Small 32x32 icon, Corrupted PNG & WebP
         WriteBytes("18-分支管理.png", MakePng(1280, 720, Color.Parse("#f8fafc"), Color.Parse("#00a18b"), Color.Parse("#0f172a")));
+        WriteBytes("19-portrait-tall.png", MakePng(360, 960, Color.Parse("#fdf2f8"), Color.Parse("#ec4899"), Color.Parse("#831843")));
         WriteBytes("design/modified-card.png", MakePng(800, 480, Color.Parse("#ecfdf5"), Color.Parse("#059669"), Color.Parse("#064e3b")));
         File.Delete(source.WorkPath("design/deleted-banner.png"));
         WriteBytes("icons/tiny-32.png", MakePng(32, 32, Color.Parse("#fef3c7"), Color.Parse("#d97706"), Color.Parse("#78350f")));
         WriteBytes("broken.png", System.Text.Encoding.UTF8.GetBytes("not a real png file\0\0\0"));
+        WriteBytes("broken.webp", System.Text.Encoding.UTF8.GetBytes("not a real webp file\0\0\0"));
         await Git("add", "-A");
 
         prefs.Avatars = prefs.DetailAvatars = false;
@@ -106,6 +112,17 @@ public sealed partial class MainPage
         Element? TryFind(string css) => walk(Root!.RootElement).FirstOrDefault(e => e.HasClass(css));
         async Task TapElement(Element el)
         {
+            var container = el.GetScrollContainer();
+            if (container != null && container.Element is { } viewport)
+            {
+                var rect = el.BoundingRect;
+                var box = viewport.BoundingRect;
+                if (rect.Bottom > box.Bottom || rect.Top < box.Top)
+                {
+                    container.JumpTo(container.OffsetX, Math.Clamp(container.OffsetY + rect.Center.Y - box.Center.Y, 0, container.MaxOffset.Y));
+                    await Settle();
+                }
+            }
             var point = el.BoundingRect.Center;
             time += 700;
             foreach (var type in new[] { RawPointerEventType.Down, RawPointerEventType.Up })
@@ -157,17 +174,37 @@ public sealed partial class MainPage
                 throw new Exception($"{sz} added image unexpected fit size: {fitRect}");
             await Capture($"{sz}-added-png");
 
-            // Toggle 100% actual size via mouse click, then back to Fit via keyboard Enter
+            // Toggle 100% actual size via mouse click — verify it persists across switching to tall portrait image and centers portrait horizontally!
             await TapElement(Find("imgZoomBtn"));
             var fullRect = Find("previewBitmap").BoundingRect;
             if (Math.Abs(fullRect.Width - 1280) > 2 || Math.Abs(fullRect.Height - 720) > 2)
                 throw new Exception($"{sz} 100% actual size mismatch: {fullRect}");
+            if (!prefs.ImageActualSize || !Preferences.Load(SettingsPath).ImageActualSize)
+                throw new Exception($"{sz} ImageActualSize preference was not persisted");
+
+            var portraitRow = walk(Root!.RootElement).First(e => e.HasClass("changeItem") && e.AriaLabel == "19-portrait-tall.png");
+            await TapElement(portraitRow);
+            var portraitRect = Find("previewBitmap").BoundingRect;
+            var stageRect = Find("imageStage").BoundingRect;
+            if (!prefs.ImageActualSize || Math.Abs(portraitRect.Width - 360) > 2 || Math.Abs(portraitRect.Height - 960) > 2)
+                throw new Exception($"{sz} switching images reset 100% zoom mode: actual={prefs.ImageActualSize}, rect={portraitRect}");
+            var portraitCenterOffset = Math.Abs(portraitRect.Center.X - stageRect.Center.X);
+            if (portraitCenterOffset > 20)
+                throw new Exception($"{sz} tall portrait image at 100% was not horizontally centered: pic={portraitRect}, stage={stageRect}, dx={portraitCenterOffset:F1}");
+            if (!compact)
+                await Capture("normal-portrait-100pct");
+
+            // Return to 18-分支管理.png and return to Fit via keyboard Enter
+            await TapElement(walk(Root!.RootElement).First(e => e.HasClass("changeItem") && e.AriaLabel == "18-分支管理.png"));
             Find("imgZoomBtn").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
             await Key(PhysicalKey.Enter);
             var restoredRect = Find("previewBitmap").BoundingRect;
-            if (restoredRect.Width >= 1280)
+            if (prefs.ImageActualSize || restoredRect.Width >= 1280)
                 throw new Exception($"{sz} keyboard Enter did not return to Fit mode");
-            File.AppendAllText(Path.Combine(output, "image-ui.log"), $"{sz}-added-and-zoom OK ({fitRect.Width:F0}x{fitRect.Height:F0} -> 1280x720)\n");
+            File.AppendAllText(
+                Path.Combine(output, "image-ui.log"),
+                $"{sz}-added-zoom-persist-and-portrait-center OK ({fitRect.Width:F0}x{fitRect.Height:F0} -> 1280x720, portrait dx={portraitCenterOffset:F1})\n"
+            );
 
             // 2. Modified image (Before + After comparison)
             var modRow = walk(Root!.RootElement).First(e => e.HasClass("changeItem") && e.AriaLabel == "design/modified-card.png");
@@ -229,6 +266,88 @@ public sealed partial class MainPage
             throw new Exception("History file tree did not render image");
         await Capture("normal-history-tree-png");
         File.AppendAllText(Path.Combine(output, "image-ui.log"), "history-changes-and-tree OK\n");
+
+        // 7. Working-tree File Tree (nav-files) image preview for PNG, WebP (lossless/lossy) & corrupted WebP
+        async Task WaitExplorerReady()
+        {
+            var tree = explorers[source.Root];
+            for (var i = 0; i < 100 && tree.Loading != null; i++)
+                await Task.Delay(30);
+            await Settle();
+        }
+        async Task TapExplorer(string path)
+        {
+            for (var i = 0; i < 60; i++)
+            {
+                var row = walk(Root!.RootElement).FirstOrDefault(e => e.HasClass("explorerItem") && e.AriaLabel == path);
+                if (row != null)
+                {
+                    await TapElement(row);
+                    await WaitExplorerReady();
+                    return;
+                }
+                await Task.Delay(40);
+            }
+            throw new Exception("Missing explorer item: " + path);
+        }
+
+        await TapElement(Find("nav-files"));
+        await WaitExplorerReady();
+        await TapExplorer("public");
+        await TapExplorer("public/template-library");
+
+        foreach (var compact in new[] { false, true })
+        {
+            var sz = compact ? "compact" : "normal";
+            HostWindow!.Resize(compact ? new Size(1080, 660) : new Size(1440, 900));
+            await Settle();
+
+            // 7a. Lossless WebP in nested File Tree folder
+            await TapExplorer("public/template-library/sample-lossless.webp");
+            if (TryFind("editorWarning") != null)
+                throw new Exception($"{sz} file tree WebP unexpectedly showed editorWarning");
+            if (walk(Root!.RootElement).Count(e => e.HasClass("previewBitmap")) != 1)
+                throw new Exception($"{sz} file tree lossless WebP did not render previewBitmap");
+            await Capture($"{sz}-explorer-webp");
+
+            // 7b. Lossy WebP in nested File Tree folder
+            await TapExplorer("public/template-library/sample-lossy.webp");
+            if (TryFind("editorWarning") != null || walk(Root!.RootElement).Count(e => e.HasClass("previewBitmap")) != 1)
+                throw new Exception($"{sz} file tree lossy WebP did not render previewBitmap");
+
+            // 7c. Large 1280x720 PNG in File Tree + 100% mouse toggle persists to portrait-tall.png (centered!) + keyboard Enter Fit toggle
+            await TapExplorer("18-分支管理.png");
+            var explorerFit = Find("previewBitmap").BoundingRect;
+            if (explorerFit.Width <= 100 || explorerFit.Width >= 1280 || explorerFit.Height <= 50)
+                throw new Exception($"{sz} file tree PNG unexpected fit size: {explorerFit}");
+            await Capture($"{sz}-explorer-png");
+            await TapElement(Find("imgZoomBtn"));
+            var explorerFull = Find("previewBitmap").BoundingRect;
+            if (Math.Abs(explorerFull.Width - 1280) > 2 || Math.Abs(explorerFull.Height - 720) > 2)
+                throw new Exception($"{sz} file tree 100% actual size mismatch: {explorerFull}");
+            await TapExplorer("19-portrait-tall.png");
+            var expPortraitRect = Find("previewBitmap").BoundingRect;
+            var expStageRect = Find("imageStage").BoundingRect;
+            if (!prefs.ImageActualSize || Math.Abs(expPortraitRect.Width - 360) > 2 || Math.Abs(expPortraitRect.Height - 960) > 2)
+                throw new Exception($"{sz} file tree switching images reset 100% mode: {expPortraitRect}");
+            if (Math.Abs(expPortraitRect.Center.X - expStageRect.Center.X) > 20)
+                throw new Exception($"{sz} file tree portrait at 100% not centered: pic={expPortraitRect}, stage={expStageRect}");
+            Find("imgZoomBtn").Focus(new FocusOptions { Origin = FocusOrigin.Keyboard });
+            await Key(PhysicalKey.Enter);
+            if (prefs.ImageActualSize || Find("previewBitmap").BoundingRect.Height >= 960)
+                throw new Exception($"{sz} file tree keyboard Enter did not restore Fit mode");
+
+            // 7d. Corrupted WebP degrades cleanly without text-encoding editorWarning, and offers Reload
+            await TapExplorer("broken.webp");
+            if (TryFind("editorWarning") != null || walk(Root!.RootElement).Any(e => e.HasClass("previewBitmap")) || TryFind("reloadDocument") == null)
+                throw new Exception($"{sz} file tree corrupted WebP did not degrade cleanly");
+
+            // 7e. Back button cleanly closes image preview
+            await TapElement(Find("editorBack"));
+            if (editor != null || TryFind("documentPane") != null)
+                throw new Exception($"{sz} file tree Back button did not close image preview");
+            File.AppendAllText(Path.Combine(output, "image-ui.log"), $"{sz}-explorer-images OK\n");
+        }
     }
 }
 #endif

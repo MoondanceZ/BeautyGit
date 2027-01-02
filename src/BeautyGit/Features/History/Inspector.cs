@@ -380,14 +380,22 @@ public sealed partial class MainPage
             return DiffView(detailVersion, preview, history: true);
         var missing = detailTab == 1 || !treeBlame && preview.Length == 0;
         var isImage = ImageFiles.IsRasterImage(detailPath);
+        var treeImageVersion = isImage && !missing ? new FileVersion(detailPath, r.Id) : null;
+        var treeImage = treeImageVersion != null ? EnsureTreeImageState(treeImageVersion) : null;
+        var canZoomImage = treeImage?.After?.Ready == true;
         var canBlame = detailTab == 2 && !missing && !isImage;
         var showingBlame = canBlame && treeBlame;
         var width = InFocusedHistory ? panelWindowWidth : HistoryWidth - FilesWidth(detailTab == 1 ? Panel.HistoryFiles : Panel.Tree);
+        var captionReserve =
+            canZoomImage ? 174
+            : canBlame ? 136
+            : 102;
         return Box(
             "column grow",
             Box(
                 "fileCaption",
-                Hint(detailPath, T(FitLabel(detailPath, width - (canBlame ? 136 : 102), prefs.Fonts.UiSize - 1, 500, true), "grow small medium")),
+                Hint(detailPath, T(FitLabel(detailPath, width - captionReserve, prefs.Fonts.UiSize - 1, 500, true), "grow small medium")),
+                canZoomImage ? ImageZoomToggle() : null,
                 canBlame
                     ? Tool(BlameIcon, showingBlame ? Strings.ExitBlame : Strings.Blame, () => ToggleTreeBlame(r, detailPath), "treeBlameBtn" + (showingBlame ? " modeOn" : ""))
                     : null,
@@ -395,7 +403,7 @@ public sealed partial class MainPage
                 missing ? null : HistoryZoom()
             ),
             missing ? Box("empty", Icon(L.FileText, 22), T(detailTab == 1 ? Strings.FileUnchangedInThisCommit : Strings.DeletedInThisVersion, "muted small"))
-                : isImage ? ImageTreeBody(new FileVersion(detailPath, r.Id))
+                : isImage ? ImageTreeBody(treeImageVersion!, treeImage)
                 : showingBlame ? TreeBlameBody(r, detailPath)
                 : TreeDocument(r)
         );
