@@ -38,13 +38,14 @@ public sealed partial class MainPage
         var bounds = state.Context!.Bounds(state.Patch!.Hunks[index]);
         var above = direction == ContextRow.Above;
         var count = Math.Min(HunkContext.Step, above ? bounds.AvailableAbove : bounds.AvailableBelow);
-        var label = above ? Strings.HunkMoreAbove(count) : Strings.HunkMoreBelow(count);
-        return Hit(
+        var button = Hit(
             "line contextEdge " + (above ? "contextAbove" : "contextBelow"),
             () => ResizeContext(state, index, direction),
             Icon(above ? L.ArrowUp : L.ArrowDown, 14),
-            T(label, "tiny")
+            T(Strings.ExpandHunkContext, "tiny")
         );
+        button.AriaLabel = above ? Strings.HunkMoreAbove(count) : Strings.HunkMoreBelow(count);
+        return button;
     }
 
     async void ExpandContext(DiffState state, int index)

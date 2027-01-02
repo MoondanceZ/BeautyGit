@@ -115,6 +115,10 @@ public sealed partial class MainPage
                     tag + " expands just one block"
                 );
                 Visible(tag);
+                Check(
+                    Find("contextAbove").TextContent == Strings.ExpandHunkContext && Find("contextBelow").TextContent == Strings.ExpandHunkContext,
+                    tag + " both context edges show the same short label"
+                );
                 var more = Find("hunkContext").BoundingRect;
                 var reset = Find("collapseContext").BoundingRect;
                 Check(
